@@ -1,0 +1,22 @@
+{
+  "name": "payback-billing",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "tpl": "node ./cli/index.mjs",
+    "bootstrap": "node ./cli/index.mjs setup",
+    "start": "node ./cli/index.mjs start",
+    "reload": "node ./cli/index.mjs restart",
+    "stop": "node ./cli/index.mjs stop",
+    "logs": "node ./cli/index.mjs logs",
+    "build": "node ./cli/index.mjs build",
+    "add-pkg": "node ./cli/index.mjs pkg",
+    "migrate": "node ./cli/index.mjs migrate",
+    "remote": "node ./cli/index.mjs remote",
+    "clear-cache": "node ./cli/index.mjs clear-cache",
+    "clean": "node ./cli/index.mjs clean"
+  }
+}

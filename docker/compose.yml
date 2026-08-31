@@ -1,0 +1,238 @@
+# Internals only. Host ports come from docker/.compose-publish.yml (*_EXPOSE).
+# Images, names, ports, volume names: env/docker.env — not hardcoded here.
+
+name: ${COMPOSE_PROJECT_NAME}
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres
+    expose:
+      - "${POSTGRES_INTERNAL}"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: ${RESTART_POLICY}
+    networks:
+      - app
+
+  redis:
+    image: ${REDIS_IMAGE}
+    container_name: ${COMPOSE_PROJECT_NAME}-redis
+    expose:
+      - "${REDIS_INTERNAL}"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: ${RESTART_POLICY}
+    networks:
+      - app
+
+  mailpit:
+    image: ${MAILPIT_IMAGE}
+    container_name: ${COMPOSE_PROJECT_NAME}-mailpit
+    expose:
+      - "${MAILPIT_SMTP_INTERNAL}"
+      - "${MAILPIT_UI_INTERNAL}"
+    command: ["--webroot", "/mailpit"]
+    restart: ${RESTART_POLICY}
+    networks:
+      - app
+
+  server:
+    build:
+      context: ..
+      dockerfile: docker/server.Dockerfile
+      target: ${SERVER_BUILD_TARGET}
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        NODE_OPTIONS_MAX_OLD_SPACE_SIZE: ${NODE_OPTIONS_MAX_OLD_SPACE_SIZE}
+    image: ${COMPOSE_PROJECT_NAME}-server${IMAGE_SUFFIX}
+    container_name: ${COMPOSE_PROJECT_NAME}-server
+    expose:
+      - "${SERVER_INTERNAL}"
+    environment:
+      NODE_ENV: ${SERVER_NODE_ENV}
+      ENV_FILE: /app/env/server.env
+      PORT: ${SERVER_INTERNAL}
+      CI: "true"
+      NODE_OPTIONS: ${NODE_OPTIONS}
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:${POSTGRES_INTERNAL}/${POSTGRES_DB}
+      REDIS_URL: redis://redis:${REDIS_INTERNAL}
+      GATEWAY_EXPOSE: ${GATEWAY_EXPOSE}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ${V_SERVER_1}
+      - ${V_SERVER_2}
+      - ${V_SERVER_3}
+      - ${V_SERVER_4}
+      - ${V_SERVER_5}
+      - ${V_SERVER_6}
+      - ${V_SERVER_7}
+      - ${V_SERVER_8}
+      - ${V_SERVER_9}
+      - ${V_SERVER_10}
+      - ${V_SERVER_11}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: ${SERVER_RESTART}
+    tty: true
+    networks:
+      - app
+
+  client:
+    build:
+      context: ..
+      dockerfile: docker/client.Dockerfile
+      target: ${CLIENT_BUILD_TARGET}
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        CLIENT_ENV_FILE: ${CLIENT_ENV_FILE}
+        NODE_OPTIONS_MAX_OLD_SPACE_SIZE: ${NODE_OPTIONS_MAX_OLD_SPACE_SIZE}
+    image: ${COMPOSE_PROJECT_NAME}-client${IMAGE_SUFFIX}
+    container_name: ${COMPOSE_PROJECT_NAME}-client
+    expose:
+      - "${CLIENT_INTERNAL}"
+    environment:
+      NODE_ENV: ${CLIENT_NODE_ENV}
+      ENV_FILE: /app/env/client.env
+      VITE_API_URL: ${VITE_API_URL}
+      CI: "true"
+      NODE_OPTIONS: ${NODE_OPTIONS}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ${V_CLIENT_1}
+      - ${V_CLIENT_2}
+      - ${V_CLIENT_3}
+      - ${V_CLIENT_4}
+      - ${V_CLIENT_5}
+      - ${V_CLIENT_6}
+      - ${V_CLIENT_7}
+      - ${V_CLIENT_8}
+      - ${V_CLIENT_9}
+      - ${V_CLIENT_10}
+    tty: true
+    restart: ${CLIENT_RESTART}
+    networks:
+      - app
+
+  mcp:
+    build:
+      context: ..
+      dockerfile: docker/mcp.Dockerfile
+      target: ${MCP_BUILD_TARGET}
+      args:
+        NODE_OPTIONS_MAX_OLD_SPACE_SIZE: ${NODE_OPTIONS_MAX_OLD_SPACE_SIZE}
+    image: ${COMPOSE_PROJECT_NAME}-mcp${IMAGE_SUFFIX}
+    container_name: ${COMPOSE_PROJECT_NAME}-mcp
+    expose:
+      - "${MCP_INTERNAL}"
+    environment:
+      NODE_ENV: ${MCP_NODE_ENV}
+      ENV_FILE: /app/env/mcp.env
+      MCP_PORT: ${MCP_INTERNAL}
+      MCP_API_BASE_URL: http://server:${SERVER_INTERNAL}
+      CI: "true"
+      NODE_OPTIONS: ${NODE_OPTIONS}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ${V_MCP_1}
+      - ${V_MCP_2}
+      - ${V_MCP_3}
+      - ${V_MCP_4}
+      - ${V_MCP_5}
+      - ${V_MCP_6}
+      - ${V_MCP_7}
+      - ${V_MCP_8}
+    tty: true
+    restart: ${MCP_RESTART}
+    networks:
+      - app
+
+  website:
+    build:
+      context: ..
+      dockerfile: docker/website.Dockerfile
+      target: ${WEBSITE_BUILD_TARGET}
+      args:
+        WEBSITE_ENV_FILE: ${WEBSITE_ENV_FILE}
+        NODE_OPTIONS_MAX_OLD_SPACE_SIZE: ${NODE_OPTIONS_MAX_OLD_SPACE_SIZE}
+    image: ${COMPOSE_PROJECT_NAME}-website${IMAGE_SUFFIX}
+    container_name: ${COMPOSE_PROJECT_NAME}-website
+    expose:
+      - "${WEBSITE_INTERNAL}"
+    environment:
+      NODE_ENV: ${WEBSITE_NODE_ENV}
+      ENV_FILE: /app/env/website.env
+      GATEWAY_EXPOSE: ${GATEWAY_EXPOSE}
+      CI: "true"
+      NODE_OPTIONS: ${NODE_OPTIONS}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ${V_WEBSITE_1}
+      - ${V_WEBSITE_2}
+      - ${V_WEBSITE_3}
+      - ${V_WEBSITE_4}
+      - ${V_WEBSITE_5}
+      - ${V_WEBSITE_6}
+      - ${V_WEBSITE_7}
+      - ${V_WEBSITE_8}
+    tty: true
+    restart: ${WEBSITE_RESTART}
+    networks:
+      - app
+
+  gateway:
+    image: ${NGINX_IMAGE}
+    container_name: ${COMPOSE_PROJECT_NAME}-gateway
+    expose:
+      - "${GATEWAY_INTERNAL}"
+    environment:
+      GATEWAY_INTERNAL: ${GATEWAY_INTERNAL}
+      GATEWAY_DOMAIN: ${GATEWAY_DOMAIN}
+      SERVER_INTERNAL: ${SERVER_INTERNAL}
+      CLIENT_INTERNAL: ${CLIENT_INTERNAL}
+      WEBSITE_INTERNAL: ${WEBSITE_INTERNAL}
+      MCP_INTERNAL: ${MCP_INTERNAL}
+      MAILPIT_UI_INTERNAL: ${MAILPIT_UI_INTERNAL}
+      GATEWAY_APP_UPSTREAM: ${GATEWAY_APP_UPSTREAM}
+    volumes:
+      - ${GATEWAY_NGINX_TEMPLATE}:/etc/nginx/templates/default.conf.template:ro
+      - ./gateway-www:/usr/share/nginx/gateway-www:ro
+      - ${GATEWAY_CLIENT_STATIC}:/var/www/client:ro
+      - ${GATEWAY_WEBSITE_STATIC}:/var/www/website:ro
+    restart: ${GATEWAY_RESTART}
+    networks:
+      - app
+
+volumes:
+  postgres_data:
+    name: ${POSTGRES_VOLUME_NAME}
+  redis_data:
+    name: ${REDIS_VOLUME_NAME}
+  server_logs:
+    name: ${LOGS_VOLUME_NAME}
+
+networks:
+  app:
+    name: ${COMPOSE_PROJECT_NAME}-net
+    driver: bridge

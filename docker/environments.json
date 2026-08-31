@@ -1,0 +1,75 @@
+{
+  "compose": "docker/compose.yml",
+  "envDir": "env",
+  "apps": ["server", "client", "mcp", "website"],
+  "dockerEnvRequired": [
+    "COMPOSE_PROJECT_NAME",
+    "POSTGRES_IMAGE",
+    "REDIS_IMAGE",
+    "MAILPIT_IMAGE",
+    "NGINX_IMAGE",
+    "POSTGRES_VOLUME_NAME",
+    "REDIS_VOLUME_NAME",
+    "GATEWAY_INTERNAL",
+    "GATEWAY_EXPOSE",
+    "GATEWAY_DOMAIN",
+    "LOGS_VOLUME_NAME",
+    "SERVER_INTERNAL",
+    "CLIENT_INTERNAL",
+    "WEBSITE_INTERNAL",
+    "MCP_INTERNAL",
+    "POSTGRES_INTERNAL",
+    "REDIS_INTERNAL",
+    "MAILPIT_SMTP_INTERNAL",
+    "MAILPIT_UI_INTERNAL",
+    "POSTGRES_DB",
+    "POSTGRES_USER",
+    "POSTGRES_PASSWORD",
+    "BUILDKIT_MAX_PARALLELISM",
+    "NODE_OPTIONS_MAX_OLD_SPACE_SIZE"
+  ],
+  "serviceOrder": [
+    "postgres",
+    "redis",
+    "mailpit",
+    "server",
+    "client",
+    "mcp",
+    "website",
+    "gateway"
+  ],
+  "environments": {
+    "local": {
+      "dockerEnv": "env/docker.env",
+      "server": {
+        "env": "env/server.env",
+        "requires": ["postgres", "redis", "mailpit"],
+        "buildTarget": "dev",
+        "nodeEnv": "development",
+        "restart": "no"
+      },
+      "client": {
+        "env": "env/client.env",
+        "buildTarget": "dev",
+        "nodeEnv": "development",
+        "restart": "no"
+      },
+      "mcp": {
+        "env": "env/mcp.env",
+        "requires": ["server"],
+        "buildTarget": "dev",
+        "nodeEnv": "development",
+        "restart": "no"
+      },
+      "website": {
+        "env": "env/website.env",
+        "buildTarget": "dev",
+        "nodeEnv": "development",
+        "restart": "no"
+      },
+      "gateway": {
+        "restart": "no"
+      }
+    }
+  }
+}

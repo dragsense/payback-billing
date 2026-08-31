@@ -1,0 +1,11 @@
+{
+  "user": "ubuntu",
+  "host": "YOUR_SERVER_IP",
+  "path": "/opt/projects/payback-billing",
+  "branch": "main",
+  "sshKey": "~/.ssh/id_ed25519",
+  "githubSshKey": "~/.ssh/id_ed25519",
+  "gitUrl": "git@github.com:ORG/payback-billing.git",
+  "defaultHost": null,
+  "hosts": {}
+}
