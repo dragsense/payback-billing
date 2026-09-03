@@ -5,7 +5,8 @@ const nodeExternals = require("webpack-node-externals");
  * @payback-billing/contracts is source-only (src/index.ts). Always bundle it
  * so edits rebuild in dev and production never require() a dist.
  *
- * WSL bind mounts often drop inotify — compose sets WATCHPACK_POLLING.
+ * Compose defaults to native FS events. Set WATCHPACK_POLLING / CHOKIDAR_USEPOLLING
+ * when Docker Desktop / WSL drops inotify.
  */
 module.exports = (options) => {
   const polling =
@@ -13,7 +14,7 @@ module.exports = (options) => {
     process.env.WATCHPACK_POLLING === "1" ||
     process.env.CHOKIDAR_USEPOLLING === "true" ||
     process.env.CHOKIDAR_USEPOLLING === "1";
-  const pollMs = Number(process.env.WATCHPACK_POLL_INTERVAL || 1000);
+  const pollMs = Number(process.env.WATCHPACK_POLL_INTERVAL || 250);
 
   const rules = (options.module?.rules ?? []).map((rule) => {
     if (!rule || !rule.test || !String(rule.test).includes("tsx?")) {
@@ -48,7 +49,7 @@ module.exports = (options) => {
       ...(options.watchOptions ?? {}),
       ignored: /node_modules/,
       aggregateTimeout: 300,
-      ...(polling ? { poll: Number.isFinite(pollMs) ? pollMs : 1000 } : {}),
+      ...(polling ? { poll: Number.isFinite(pollMs) ? pollMs : 250 } : {}),
     },
   };
 };
