@@ -34,6 +34,7 @@ Only the **gateway** is published on the host (default `:8088`). Everything else
 | http://localhost:8088/ | Website |
 | http://localhost:8088/app/ | Client |
 | http://localhost:8088/server/health | Server |
+| http://localhost:8088/server/docs | Scalar API docs |
 | http://localhost:8088/mcp | MCP |
 | http://localhost:8088/mailpit/ | Mailpit |
 

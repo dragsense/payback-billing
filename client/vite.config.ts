@@ -80,7 +80,9 @@ export default defineConfig(({ command }) => {
 
   return {
     envDir: path.resolve(__dirname, "../env"),
-    base: command === "serve" ? "/app" : "/app/",
+    // Trailing slash required — RR critical CSS is `${base}@react-router/critical.css`.
+    // Without it, href becomes `/app@react-router/...` (404) and HydrateFallback is unstyled.
+    base: "/app/",
     plugins: [tailwindcss(), reactRouter()],
     define: {
       ...viteEnvDefine(clientEnv),

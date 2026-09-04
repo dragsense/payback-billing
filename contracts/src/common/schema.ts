@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+/**
+ * Comma-separated or repeated query params → string[].
+ * `?_relations=a,b` or `?_relations=a&_relations=b`
+ */
+export const queryStringArraySchema = z.preprocess((value) => {
+  if (value == null || value === "") return undefined;
+  if (Array.isArray(value)) {
+    return value
+      .flatMap((item) => String(item).split(","))
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return undefined;
+}, z.array(z.string()).optional());
+
+/**
+ * Shared list query base (page / limit / search / sort / FE-driven joins).
+ */
+export const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().optional(),
+  _relations: queryStringArraySchema,
+  _select: queryStringArraySchema,
+  sortBy: z.string().optional(),
+  sortOrder: z
+    .enum(["ASC", "DESC"])
+    .or(z.enum(["asc", "desc"]))
+    .transform((v) => v.toUpperCase() as "ASC" | "DESC")
+    .optional(),
+  sortFields: queryStringArraySchema,
+});
+
+export const getQuerySchema = listQuerySchema.pick({
+  _relations: true,
+  _select: true,
+});

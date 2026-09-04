@@ -11,4 +11,4 @@ class HealthService extends BaseService<IHealth> {
   }
 }
 
-export const healthApi = new HealthService();
+export const healthService = new HealthService();

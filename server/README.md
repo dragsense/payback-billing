@@ -10,6 +10,8 @@ server/src/
   health.controller.ts  GET /health → IHealth
 ```
 
-Gateway: [http://localhost:8088/server/health](http://localhost:8088/server/health)
+Gateway: [http://localhost:8088/server/health](http://localhost:8088/server/health) · Scalar: [http://localhost:8088/server/docs](http://localhost:8088/server/docs)
+
+OpenAPI UI is Scalar at `/docs` (not Swagger UI). Disable with `API_DOCS_ENABLED=false`.
 
 Env: `env/server.env`. Prefer `pnpm tpl` from the repo root.

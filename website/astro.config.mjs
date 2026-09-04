@@ -1,9 +1,9 @@
-// @ts-check
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
 
 const websiteDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +25,6 @@ function parseEnvFile(filePath) {
   }
 }
 
-/** Docker: ENV_FILE or /app/env/website.env. Host: repo env/website.env. */
 function loadWebsiteEnv() {
   const candidates = [
     process.env.ENV_FILE,
@@ -44,10 +43,6 @@ function loadWebsiteEnv() {
 
 loadWebsiteEnv();
 
-/**
- * Docker/WSL bind mounts may drop inotify — enable polling only when needed.
- * Compose default CHOKIDAR_USEPOLLING=false (native FS events). Set true if edits/deletes miss.
- */
 function watchPolling() {
   const enabled =
     process.env.CHOKIDAR_USEPOLLING === "true" ||
@@ -69,6 +64,12 @@ export default defineConfig({
   },
   vite: {
     envDir: path.resolve(websiteDir, "../env"),
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: {
+        "@": path.join(websiteDir, "src"),
+      },
+    },
     server: {
       host: "0.0.0.0",
       watch: watchPolling(),

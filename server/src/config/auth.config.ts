@@ -1,0 +1,39 @@
+import { registerAs } from "@nestjs/config";
+
+export type AuthConfig = {
+  jwtSecret: string;
+  accessTtlSeconds: number;
+  refreshTtlSeconds: number;
+  accessCookieName: string;
+  accessCookiePath: string;
+  refreshCookieName: string;
+  refreshCookiePath: string;
+  cookieSecure: boolean;
+  cookieSecret: string;
+  publicServerPath: string;
+  csrfEnabled: boolean;
+  otpTtlMs: number;
+  otpMaxAttempts: number;
+};
+
+export default registerAs(
+  "auth",
+  (): AuthConfig => {
+    const publicServerPath = process.env.PUBLIC_SERVER_PATH || "/server";
+    return {
+      jwtSecret: process.env.JWT_SECRET || "dev-change-me-jwt-secret",
+      accessTtlSeconds: Number(process.env.JWT_ACCESS_TTL_SEC || 900),
+      refreshTtlSeconds: Number(process.env.JWT_REFRESH_TTL_SEC || 604800),
+      accessCookieName: process.env.ACCESS_COOKIE_NAME || "access_token",
+      accessCookiePath: process.env.ACCESS_COOKIE_PATH || publicServerPath,
+      refreshCookieName: process.env.REFRESH_COOKIE_NAME || "refresh_token",
+      refreshCookiePath: process.env.REFRESH_COOKIE_PATH || `${publicServerPath}/auth`,
+      cookieSecure: process.env.NODE_ENV === "production",
+      cookieSecret: process.env.COOKIE_SECRET || "",
+      publicServerPath,
+      csrfEnabled: process.env.CSRF_ENABLED !== "false",
+      otpTtlMs: Number(process.env.OTP_TTL_MS || 300_000),
+      otpMaxAttempts: Number(process.env.OTP_MAX_ATTEMPTS || 5),
+    };
+  },
+);

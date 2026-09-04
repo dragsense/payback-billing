@@ -1,0 +1,27 @@
+/**
+ * Auth feature ops.
+ *
+ * ```txt
+ * ops/
+ *   core.ts         authOpsCore + session cache helpers
+ *   login.ts        / page pack
+ *   email-login.ts  /email-login pack
+ *   verify-otp.ts   /verify-otp pack
+ * ```
+ *
+ * Session user = React Query only (`authKeys.session` + useSession hooks).
+ * Zustand lives in page packs via createOps / OpsProvider — not lib/store.
+ */
+export {
+  authOpsCore,
+  clearAuthCache,
+  fetchSessionUser,
+  applyLoginSession,
+  invalidateAuthSession,
+  type AppSession,
+  type AuthOpsCore,
+  type AuthOpName,
+} from "./core";
+export { loginPageOps } from "./login";
+export { emailLoginPageOps } from "./email-login";
+export { verifyOtpPageOps } from "./verify-otp";

@@ -1,14 +1,35 @@
 ---
+import Base from "../layouts/Base.astro";
+import SiteShell from "../layouts/global/site-shell.astro";
+import {
+  LandingHero,
+  LandingMarquee,
+  LandingFbr,
+  LandingFeatures,
+  LandingPricing,
+  LandingContact,
+} from "../features/landing";
+import { getSiteConfig } from "../config";
 
+const site = getSiteConfig();
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>payback-billing</title>
-	</head>
-	<body>
-		<h1>payback-billing</h1>
-	</body>
-</html>
+<Base title={site.name} description={site.description}>
+  <link
+    slot="head"
+    rel="preload"
+    as="image"
+    type="image/webp"
+    imagesrcset="/images/hero-cover-800.webp 800w, /images/hero-cover.webp 1280w"
+    imagesizes="100vw"
+    fetchpriority="high"
+  />
+  <SiteShell>
+    <LandingHero />
+    <LandingMarquee />
+    <LandingFbr />
+    <LandingFeatures />
+    <LandingPricing />
+    <LandingContact client:load />
+  </SiteShell>
+</Base>

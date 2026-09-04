@@ -1,0 +1,177 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { ApiBearerAuth, ApiCookieAuth, ApiTags } from "@nestjs/swagger";
+import {
+  emailLoginSchema,
+  loginSchema,
+  verifyOtpSchema,
+  type ICsrfTokenResponse,
+  type IMessageResponse,
+  type TEmailLoginData,
+  type TLoginData,
+  type TVerifyOtpData,
+} from "@payback-billing/contracts";
+import type { CookieOptions, Request, Response } from "express";
+import type { AuthConfig } from "../../config";
+import { CurrentUser, Public } from "../../common/auth";
+import type { UserEntity } from "../../common/base";
+import {
+  clearCsrfCookie,
+  createCsrfToken,
+  readCsrfCookie,
+  setCsrfCookie,
+} from "../../common/security";
+import { ZodValidationPipe } from "../../common/validation";
+import { AuthService } from "./auth.service";
+import type { AuthSession } from "./types";
+
+@ApiTags("Auth")
+@ApiBearerAuth("access-token")
+@ApiCookieAuth("access_token")
+@Controller("auth")
+export class AuthController {
+  private readonly auth: AuthConfig;
+
+  constructor(
+    private readonly authService: AuthService,
+    config: ConfigService,
+  ) {
+    this.auth = config.getOrThrow<AuthConfig>("auth");
+  }
+
+  @Public()
+  @Get("csrf")
+  csrf(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): ICsrfTokenResponse {
+    const existing = readCsrfCookie(req);
+    const token = existing ?? createCsrfToken();
+    if (!existing) this.issueCsrf(res, token);
+    return { csrfToken: token };
+  }
+
+  @Public()
+  @Post("login")
+  async login(
+    @Body(new ZodValidationPipe(loginSchema)) body: TLoginData,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.authService.login(body);
+    this.setSessionCookies(res, session);
+    const csrfToken = createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...session.response, csrfToken };
+  }
+
+  @Public()
+  @Post("email-login")
+  emailLogin(
+    @Body(new ZodValidationPipe(emailLoginSchema)) body: TEmailLoginData,
+  ) {
+    return this.authService.emailLogin(body);
+  }
+
+  @Public()
+  @Post("verify-otp")
+  async verifyOtp(
+    @Body(new ZodValidationPipe(verifyOtpSchema)) body: TVerifyOtpData,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.authService.verifyOtp(body);
+    this.setSessionCookies(res, session);
+    const csrfToken = createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...session.response, csrfToken };
+  }
+
+  @Public()
+  @Post("refresh")
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const raw = this.readRefreshCookie(req);
+    const session = await this.authService.refresh(raw);
+    this.setSessionCookies(res, session);
+    const csrfToken = readCsrfCookie(req) ?? createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...session.response, csrfToken };
+  }
+
+  @Get("me")
+  me(@CurrentUser() user: UserEntity) {
+    return this.authService.me(user.id);
+  }
+
+  @Public()
+  @Post("logout")
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<IMessageResponse> {
+    const raw = this.readRefreshCookie(req);
+    const result = await this.authService.logout(raw);
+    this.clearSessionCookies(res);
+    clearCsrfCookie(res, {
+      cookieSecret: this.auth.cookieSecret,
+      secure: this.auth.cookieSecure,
+      publicServerPath: this.auth.publicServerPath,
+    });
+    return result;
+  }
+
+  private readRefreshCookie(req: Request): string | undefined {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    return cookies?.[this.auth.refreshCookieName];
+  }
+
+  private accessCookieBase(): CookieOptions {
+    return {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: this.auth.cookieSecure,
+      path: this.auth.accessCookiePath,
+    };
+  }
+
+  private refreshCookieBase(): CookieOptions {
+    return {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: this.auth.cookieSecure,
+      path: this.auth.refreshCookiePath,
+    };
+  }
+
+  private setSessionCookies(res: Response, session: AuthSession) {
+    res.cookie(this.auth.accessCookieName, session.accessToken, {
+      ...this.accessCookieBase(),
+      maxAge: this.auth.accessTtlSeconds * 1000,
+    });
+    res.cookie(this.auth.refreshCookieName, session.refreshToken, {
+      ...this.refreshCookieBase(),
+      maxAge: this.auth.refreshTtlSeconds * 1000,
+    });
+  }
+
+  private clearSessionCookies(res: Response) {
+    res.clearCookie(this.auth.accessCookieName, this.accessCookieBase());
+    res.clearCookie(this.auth.refreshCookieName, this.refreshCookieBase());
+  }
+
+  private issueCsrf(res: Response, token: string) {
+    setCsrfCookie(res, token, {
+      cookieSecret: this.auth.cookieSecret,
+      secure: this.auth.cookieSecure,
+      publicServerPath: this.auth.publicServerPath,
+    });
+  }
+}

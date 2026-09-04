@@ -1,0 +1,174 @@
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui";
+import { CONTACT } from "../content";
+
+type FormState = {
+  firstName: string;
+  lastName: string;
+  businessName: string;
+  email: string;
+  phone: string;
+  plan: string;
+  message: string;
+};
+
+const EMPTY: FormState = {
+  firstName: "",
+  lastName: "",
+  businessName: "",
+  email: "",
+  phone: "",
+  plan: "starter",
+  message: "",
+};
+
+/** Contact form — same fields/copy as Payback home (mailto until API exists). */
+export function LandingContact() {
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const onChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const planLabel =
+      CONTACT.plans.find((p) => p.value === form.plan)?.label ?? form.plan;
+    const subject = encodeURIComponent(
+      `Payback access — ${form.businessName || "New business"} (${planLabel})`,
+    );
+    const body = encodeURIComponent(
+      [
+        `Name: ${form.firstName} ${form.lastName}`.trim(),
+        `Business: ${form.businessName}`,
+        `Email: ${form.email}`,
+        `Phone: ${form.phone}`,
+        `Plan: ${planLabel}`,
+        "",
+        form.message || "(no message)",
+      ].join("\n"),
+    );
+    window.location.href = `mailto:hello@paybackbilling.com?subject=${subject}&body=${body}`;
+    setSent(true);
+    setLoading(false);
+    setForm(EMPTY);
+  };
+
+  return (
+    <section id="contact" className="lp-section lp-section--muted">
+      <div className="lp-section__inner lp-contact">
+        <div>
+          <p className="lp-eyebrow">{CONTACT.eyebrow}</p>
+          <h2 className="lp-title">{CONTACT.title}</h2>
+          <p className="lp-support lp-support--mb">{CONTACT.support}</p>
+
+          <div className="lp-contact__points">
+            {CONTACT.points.map((point) => (
+              <div key={point.title} className="lp-contact__point">
+                <div className="lp-fbr__check">
+                  <Check className="size-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="lp-fbr__point-title">{point.title}</div>
+                  <div className="lp-fbr__point-desc">{point.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <form className="lp-form" onSubmit={onSubmit}>
+          <div className="lp-form__head">
+            <h3 className="lp-form__title">{CONTACT.formTitle}</h3>
+            <p className="lp-form__desc">{CONTACT.formDesc}</p>
+          </div>
+
+          {sent ? (
+            <p className="lp-form__ok">Message sent successfully ✓</p>
+          ) : null}
+
+          <div className="lp-form__row">
+            <input
+              className="lp-input"
+              name="firstName"
+              placeholder="First name"
+              value={form.firstName}
+              onChange={onChange}
+              required
+            />
+            <input
+              className="lp-input"
+              name="lastName"
+              placeholder="Last name"
+              value={form.lastName}
+              onChange={onChange}
+              required
+            />
+          </div>
+
+          <input
+            className="lp-input"
+            name="businessName"
+            placeholder="Business name"
+            value={form.businessName}
+            onChange={onChange}
+            required
+          />
+          <input
+            className="lp-input"
+            name="email"
+            type="email"
+            placeholder="Email"
+            value={form.email}
+            onChange={onChange}
+            required
+          />
+          <input
+            className="lp-input"
+            name="phone"
+            placeholder="Phone / WhatsApp"
+            value={form.phone}
+            onChange={onChange}
+          />
+          <select
+            className="lp-input"
+            name="plan"
+            value={form.plan}
+            onChange={onChange}
+            aria-label="Select plan"
+          >
+            {CONTACT.plans.map((plan) => (
+              <option key={plan.value} value={plan.value}>
+                {plan.label}
+              </option>
+            ))}
+          </select>
+          <textarea
+            className="lp-input lp-input--area"
+            name="message"
+            placeholder="Message (optional)"
+            value={form.message}
+            onChange={onChange}
+            rows={4}
+          />
+
+          <Button
+            type="submit"
+            variant="secondary"
+            className="w-full"
+            disabled={loading || sent}
+          >
+            {loading ? "Sending..." : sent ? "Sent ✓" : "Send message"}
+          </Button>
+        </form>
+      </div>
+    </section>
+  );
+}

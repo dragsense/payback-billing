@@ -1,0 +1,19 @@
+---
+import { AuthButton } from "@/features/auth";
+import { BlankShell } from "./blank-shell";
+import { HeaderPrefs, SiteHeader } from "./header";
+import { SiteFooter } from "./footer";
+---
+
+<BlankShell client:load>
+  <div class="landing">
+    <SiteHeader client:load>
+      <HeaderPrefs client:idle />
+      <AuthButton client:load />
+    </SiteHeader>
+    <main class="landing__main">
+      <slot />
+    </main>
+    <SiteFooter client:load />
+  </div>
+</BlankShell>

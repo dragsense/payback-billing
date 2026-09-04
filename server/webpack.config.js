@@ -1,3 +1,4 @@
+const webpack = require("webpack");
 const nodeExternals = require("webpack-node-externals");
 
 /**
@@ -32,6 +33,15 @@ module.exports = (options) => {
       ...options.module,
       rules,
     },
+    plugins: [
+      ...(options.plugins ?? []),
+      // Express app — @nestjs/swagger optionally requires Fastify static.
+      new webpack.IgnorePlugin({
+        checkResource(resource) {
+          return resource === "@fastify/static";
+        },
+      }),
+    ],
     externals: [
       nodeExternals({
         allowlist: [/^@payback-billing\/contracts($|\/)/],

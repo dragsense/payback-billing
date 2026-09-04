@@ -1,56 +1,192 @@
+import axios, {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { getCsrfToken, setCsrfToken } from "./csrf";
 import { toQueryString } from "./query-params";
+
+import { getAppConfig } from "~/config";
+
+export const API_BASE_URL = getAppConfig().apiUrl;
+
+export type THttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+
+const REQUEST_TIMEOUT_MS = 20_000;
+
+type RetryConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+};
+
+type ApiErrorPayload = {
+  message?: string | string[];
+  error?: { message?: string } | string;
+};
+
+type QueueEntry = {
+  resolve: () => void;
+  reject: (reason?: unknown) => void;
+};
+
+let isRefreshing = false;
+let failedQueue: QueueEntry[] = [];
+let refreshUnavailable = false;
+
+export function markRefreshUnavailable(): void {
+  refreshUnavailable = true;
+}
+
+export function clearRefreshUnavailable(): void {
+  refreshUnavailable = false;
+}
+
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  timeout: REQUEST_TIMEOUT_MS,
+});
+
+/** Internal only — csrf + refresh must not re-enter the 401 interceptor. */
+const refreshApi = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  timeout: REQUEST_TIMEOUT_MS,
+});
+
+function applyCommonHeaders(config: InternalAxiosRequestConfig): void {
+  const headers = AxiosHeaders.from(config.headers);
+  const csrf = getCsrfToken();
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+  config.headers = headers;
+}
+
+api.interceptors.request.use(async (config) => {
+  await ensureCsrfToken();
+  applyCommonHeaders(config);
+  return config;
+});
+
+refreshApi.interceptors.request.use((config) => {
+  applyCommonHeaders(config);
+  return config;
+});
+
+export async function ensureCsrfToken(): Promise<string | null> {
+  const existing = getCsrfToken();
+  if (existing) return existing;
+  try {
+    const { data } = await refreshApi.get<{ csrfToken?: string }>("/auth/csrf");
+    if (typeof data?.csrfToken === "string") {
+      setCsrfToken(data.csrfToken);
+      return data.csrfToken;
+    }
+  } catch {
+    /* CSRF optional when CSRF_ENABLED=false */
+  }
+  return getCsrfToken();
+}
+
+function processQueue(error: unknown): void {
+  for (const entry of failedQueue) {
+    if (error) entry.reject(error);
+    else entry.resolve();
+  }
+  failedQueue = [];
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError<ApiErrorPayload>) => {
+    const original = error.config as RetryConfig | undefined;
+
+    if (
+      error.response?.status !== 401 ||
+      !original ||
+      original._retry ||
+      refreshUnavailable
+    ) {
+      return Promise.reject(error);
+    }
+
+    if (isRefreshing) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        });
+        original._retry = true;
+        return api(original);
+      } catch (queueError) {
+        return Promise.reject(queueError);
+      }
+    }
+
+    original._retry = true;
+    isRefreshing = true;
+
+    try {
+      await ensureCsrfToken();
+      await refreshApi.post("/auth/refresh", {});
+      clearRefreshUnavailable();
+      processQueue(null);
+      return api(original);
+    } catch (refreshError) {
+      markRefreshUnavailable();
+      processQueue(refreshError);
+      return Promise.reject(refreshError);
+    } finally {
+      isRefreshing = false;
+    }
+  },
+);
 
 export class ApiError extends Error {
   constructor(
     message: string,
-    readonly status: number,
-    readonly body?: unknown,
+    readonly status?: number,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-export type THttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL ?? "/server"
-).replace(/\/$/, "");
+function toApiError(error: unknown): Error {
+  if (!axios.isAxiosError<ApiErrorPayload>(error)) {
+    return error instanceof Error ? error : new Error("Something went wrong");
+  }
+  const status = error.response?.status;
+  const payload = error.response?.data;
+  const raw =
+    payload?.message ??
+    (typeof payload?.error === "string"
+      ? payload.error
+      : payload?.error?.message);
+  const message = Array.isArray(raw)
+    ? raw.join(", ")
+    : raw || error.message || "Something went wrong";
+  return new ApiError(message, status);
+}
 
 export async function apiRequest<T>(
   path: string,
-  method: THttpMethod = "GET",
+  methodOrOptions: THttpMethod | AxiosRequestConfig = "GET",
   body?: unknown,
 ): Promise<T> {
-  const suffix = path.startsWith("/") ? path : `/${path}`;
-  const res = await fetch(`${API_BASE_URL}${suffix}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  let parsed: unknown = text;
-  if (text) {
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      parsed = text;
-    }
+  const requestConfig: AxiosRequestConfig =
+    typeof methodOrOptions === "string"
+      ? { method: methodOrOptions, data: body }
+      : methodOrOptions;
+
+  try {
+    const response = await api.request<T>({
+      url: path,
+      ...requestConfig,
+    });
+    if (response.status === 204) return null as T;
+    return response.data;
+  } catch (error) {
+    throw toApiError(error);
   }
-  if (!res.ok) {
-    const msg =
-      typeof parsed === "object" &&
-      parsed &&
-      "message" in parsed &&
-      typeof (parsed as { message: unknown }).message === "string"
-        ? (parsed as { message: string }).message
-        : `API ${res.status} ${method} ${path}`;
-    throw new ApiError(msg, res.status, parsed);
-  }
-  return parsed as T;
 }
 
 export function buildApiUrl(
