@@ -6,6 +6,7 @@ import type {
   IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
+import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
@@ -25,6 +26,7 @@ export function BusinessDetail({
   error,
   store,
 }: QueryOpComponentProps) {
+  const { t } = useI18n();
   const editBiz = useOp(store, "updateBusinessFields");
   const editOwner = useOp(store, "updateBusinessOwner");
   const editCompany = useOp(store, "updateBusinessCompany");
