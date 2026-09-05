@@ -70,7 +70,7 @@ export function opT(
   let lang = DEFAULT_LANGUAGE;
   if (typeof window !== "undefined") {
     const raw = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (raw === ELanguage.EN || raw === ELanguage.UR) lang = raw;
+    if (raw && raw in LOCALE_CATALOG) lang = raw as ELanguage;
   }
   return resolveTranslation(LOCALE_CATALOG[lang].dict, key, params);
 }

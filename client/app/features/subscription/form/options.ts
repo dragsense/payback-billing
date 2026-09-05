@@ -4,24 +4,43 @@ import {
   ESubscriptionFrequency,
   ESubscriptionStatus,
 } from "@payback-billing/contracts";
+import type { TranslationKey } from "~/locales";
 
 /** Same modules Payback exposes on the subscription form (no chat). */
 export const FEATURE_OPTIONS: {
   value: ESubscriptionFeatures;
-  label: string;
+  labelKey: TranslationKey;
 }[] = [
-  { value: ESubscriptionFeatures.CUSTOMIZATION, label: "Customization" },
+  {
+    value: ESubscriptionFeatures.CUSTOMIZATION,
+    labelKey: "subscriptions.features.customization",
+  },
   {
     value: ESubscriptionFeatures.CLIENTSUBSCRIPTION,
-    label: "Client Subscriptions",
+    labelKey: "subscriptions.features.clientSubscriptions",
   },
-  { value: ESubscriptionFeatures.STAFF, label: "Staff" },
-  { value: ESubscriptionFeatures.ROLES, label: "Roles" },
+  { value: ESubscriptionFeatures.STAFF, labelKey: "subscriptions.features.staff" },
+  { value: ESubscriptionFeatures.ROLES, labelKey: "subscriptions.features.roles" },
 ];
 
 export const FREQUENCY_OPTIONS = Object.values(ESubscriptionFrequency);
 
+export const FREQUENCY_LABEL_KEYS: Record<
+  ESubscriptionFrequency,
+  TranslationKey
+> = {
+  [ESubscriptionFrequency.FIXED]: "subscriptions.frequency.fixed",
+  [ESubscriptionFrequency.MONTHLY]: "subscriptions.frequency.monthly",
+  [ESubscriptionFrequency.YEARLY]: "subscriptions.frequency.yearly",
+};
+
 export const STATUS_OPTIONS = Object.values(ESubscriptionStatus);
+
+export const STATUS_LABEL_KEYS: Record<ESubscriptionStatus, TranslationKey> = {
+  [ESubscriptionStatus.ACTIVE]: "subscriptions.status.active",
+  [ESubscriptionStatus.INACTIVE]: "subscriptions.status.inactive",
+  [ESubscriptionStatus.EXPIRED]: "subscriptions.status.expired",
+};
 
 export const CURRENCY_OPTIONS = Object.values(ESubscriptionBillingCurrency);
 

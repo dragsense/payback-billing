@@ -6,14 +6,27 @@ import type {
   ServerToClientEvents,
 } from "./socket.events";
 
-/** Socket.IO connects to API host root — not the `/api` prefix. */
-export const SOCKET_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, "");
+/**
+ * Gateway Engine.IO path (`/server/api` → `/server/socket.io`).
+ * Nest listens on `/socket.io`; nginx strips the `/server` prefix.
+ */
+export const SOCKET_PATH = API_BASE_URL.replace(/\/api\/?$/, "/socket.io");
+
+/** Absolute API origin, or undefined for same-origin (path carries `/server`). */
+export const SOCKET_BASE_URL = (() => {
+  const withoutApi = API_BASE_URL.replace(/\/api\/?$/, "");
+  if (/^https?:\/\//i.test(withoutApi)) {
+    return new URL(withoutApi).origin;
+  }
+  return undefined;
+})();
 
 let socket: Socket<ServerToClientEvents, ClientToServerEvents> | null = null;
 
 export function getSocket() {
   if (!socket) {
     socket = io(SOCKET_BASE_URL, {
+      path: SOCKET_PATH,
       transports: ["polling", "websocket"],
       autoConnect: false,
       reconnection: true,

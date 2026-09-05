@@ -128,7 +128,7 @@ export function BusinessDetail({
                 onClick={() => editOwner.open(business)}
               >
                 <UserRound className="size-3.5" />
-                Owner
+                {t("businesses.detail.editOwner")}
               </Button>
             ) : null}
             {editCompany.allowed ? (
@@ -139,7 +139,7 @@ export function BusinessDetail({
                 onClick={() => editCompany.open(business)}
               >
                 <Pencil className="size-3.5" />
-                Company
+                {t("businesses.detail.editCompany")}
               </Button>
             ) : null}
           </div>
@@ -154,7 +154,7 @@ export function BusinessDetail({
                 }
               >
                 <CreditCard className="size-4" />
-                Activate subscription
+                {t("businesses.activate.title")}
               </Button>
             ) : null}
             {integrate.allowed ? (
@@ -167,7 +167,7 @@ export function BusinessDetail({
                 }
               >
                 <Cable className="size-4" />
-                Integrate
+                {t("businesses.detail.integrate")}
               </Button>
             ) : null}
           </div>
@@ -176,10 +176,10 @@ export function BusinessDetail({
         <div className="space-y-6">
           <section className="space-y-2">
             <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Owner
+              {t("businesses.detail.owner")}
             </h2>
             <p className="text-sm">
-              {ownerName || "—"}
+              {ownerName || t("common.status.dash")}
               {business.user?.email ? (
                 <span className="text-muted-foreground">
                   {" "}
@@ -191,28 +191,32 @@ export function BusinessDetail({
 
           <section className="space-y-2">
             <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Active subscription
+              {t("businesses.detail.activeSubscription")}
             </h2>
             {activeSub ? (
               <p className="text-sm">
-                Plan {activeSub.subscriptionId.slice(0, 8)}…
+                {t("businesses.detail.plan", {
+                  id: activeSub.subscriptionId.slice(0, 8),
+                })}
                 {activeSub.selectedFrequency
                   ? ` · ${activeSub.selectedFrequency}`
                   : ""}
                 {activeSub.timezone ? ` · ${activeSub.timezone}` : ""}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">No active plan.</p>
+              <p className="text-sm text-muted-foreground">
+                {t("businesses.detail.noActivePlan")}
+              </p>
             )}
           </section>
 
           <section className="space-y-2">
             <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Integrations
+              {t("businesses.detail.integrations")}
             </h2>
             {integrations.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No providers attached.
+                {t("businesses.detail.noIntegrations")}
               </p>
             ) : (
               <ul className="space-y-2">
@@ -223,7 +227,9 @@ export function BusinessDetail({
                   >
                     <span>{row.type}</span>
                     <span className="text-muted-foreground">
-                      {row.isEnabled ? "enabled" : "disabled"}
+                      {row.isEnabled
+                        ? t("common.status.enabled")
+                        : t("common.status.disabled")}
                     </span>
                   </li>
                 ))}
@@ -233,14 +239,16 @@ export function BusinessDetail({
 
           <section className="space-y-2">
             <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              Features
+              {t("businesses.detail.features")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Include:{" "}
-              {(business.includeFeatures ?? []).join(", ") || "none"}
+              {t("businesses.fields.includeFeatures")}:{" "}
+              {(business.includeFeatures ?? []).join(", ") ||
+                t("common.status.none")}
               <br />
-              Exclude:{" "}
-              {(business.excludeFeatures ?? []).join(", ") || "none"}
+              {t("businesses.fields.excludeFeatures")}:{" "}
+              {(business.excludeFeatures ?? []).join(", ") ||
+                t("common.status.none")}
             </p>
           </section>
         </div>

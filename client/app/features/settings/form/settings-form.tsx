@@ -10,6 +10,7 @@ import { CardPanel } from "~/components/layout-ui";
 import { Label } from "~/components/ui/label";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
+import { LOCALE_CATALOG } from "~/locales";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { mergePreferences, resolvePreferences } from "../lib/preferences";
 
@@ -102,7 +103,7 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
                   disabled={busy}
                   onChange={(e) => {
                     const value = e.target.value as ELanguage;
-                    if (value === ELanguage.EN || value === ELanguage.UR) {
+                    if (value in LOCALE_CATALOG) {
                       void save({ language: value });
                     }
                   }}

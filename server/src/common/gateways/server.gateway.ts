@@ -14,8 +14,14 @@ import { Server, Socket } from "socket.io";
 /**
  * Reusable Socket.IO gateway — emit to rooms, clients, or everyone.
  * Also handles `joinUserRoom` so notifications work without a chat module.
+ *
+ * Path is `/socket.io` on Nest; the gateway exposes `/server/socket.io`
+ * (nginx rewrites `/server/(.*)` → `/$1`, same as `/server/api` → `/api`).
  */
-@WebSocketGateway({ cors: { origin: true, credentials: true } })
+@WebSocketGateway({
+  path: "/socket.io",
+  cors: { origin: true, credentials: true },
+})
 export class ServerGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {

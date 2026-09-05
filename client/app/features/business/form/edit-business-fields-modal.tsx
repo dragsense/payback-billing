@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { FeaturePickers } from "~/features/business/form/create-business-modal";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 type BusinessPayload = {
@@ -25,6 +26,7 @@ export function EditBusinessFieldsModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const row = (payload ?? {}) as BusinessPayload;
   const [name, setName] = useState(row.name ?? "");
   const [subdomain, setSubdomain] = useState(row.subdomain ?? "");

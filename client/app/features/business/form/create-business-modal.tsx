@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { CredentialModal } from "./credential-modal";
 
@@ -21,6 +22,7 @@ export function CreateBusinessModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [subdomain, setSubdomain] = useState("");
   const [email, setEmail] = useState("");
@@ -111,28 +113,30 @@ export function CreateBusinessModal({
     <>
       {isOpen ? (
         <Modal
-          title="New business"
-          description="Creates owner account (password generated server-side), business, and optional company information."
+          title={t("businesses.create.title")}
+          description={t("businesses.create.description")}
           onClose={close}
           className={MODAL_LARGE_CLASS}
           error={
             isError
               ? error instanceof Error
                 ? error.message
-                : "Create failed"
+                : t("businesses.create.failed")
               : null
           }
           footer={
             <>
               <Button type="button" variant="outline" onClick={close}>
-                Cancel
+                {t("common.actions.cancel")}
               </Button>
               <Button
                 type="submit"
                 form="create-business-form"
                 disabled={isPending}
               >
-                {isPending ? "Creating…" : "Create business"}
+                {isPending
+                  ? t("businesses.create.submitting")
+                  : t("businesses.create.submit")}
               </Button>
             </>
           }
@@ -143,7 +147,9 @@ export function CreateBusinessModal({
               onSubmit={(e) => void onSubmit(e)}
             >
               <div className="grid gap-2">
-                <Label htmlFor="biz-name">Business name</Label>
+                <Label htmlFor="biz-name">
+                  {t("businesses.fields.businessName")}
+                </Label>
                 <Input
                   id="biz-name"
                   value={name}
@@ -152,7 +158,9 @@ export function CreateBusinessModal({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="biz-subdomain">Subdomain</Label>
+                <Label htmlFor="biz-subdomain">
+                  {t("businesses.fields.subdomain")}
+                </Label>
                 <Input
                   id="biz-subdomain"
                   value={subdomain}
@@ -163,7 +171,9 @@ export function CreateBusinessModal({
               </div>
               <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                 <div className="grid gap-2">
-                  <Label htmlFor="biz-first">Owner first name</Label>
+                  <Label htmlFor="biz-first">
+                    {t("businesses.fields.ownerFirstName")}
+                  </Label>
                   <Input
                     id="biz-first"
                     value={firstName}
@@ -172,7 +182,9 @@ export function CreateBusinessModal({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="biz-last">Owner last name</Label>
+                  <Label htmlFor="biz-last">
+                    {t("businesses.fields.ownerLastName")}
+                  </Label>
                   <Input
                     id="biz-last"
                     value={lastName}
@@ -182,7 +194,9 @@ export function CreateBusinessModal({
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="biz-email">Owner email</Label>
+                <Label htmlFor="biz-email">
+                  {t("businesses.fields.ownerEmail")}
+                </Label>
                 <Input
                   id="biz-email"
                   type="email"
@@ -194,10 +208,12 @@ export function CreateBusinessModal({
 
               <fieldset className="grid gap-3 rounded-lg border border-border/60 p-3">
                 <legend className="px-1 text-sm font-medium">
-                  Company information
+                  {t("businesses.create.companyInformation")}
                 </legend>
                 <div className="grid gap-2">
-                  <Label htmlFor="co-name">Company name</Label>
+                  <Label htmlFor="co-name">
+                    {t("businesses.fields.companyName")}
+                  </Label>
                   <Input
                     id="co-name"
                     value={companyName}
@@ -206,17 +222,19 @@ export function CreateBusinessModal({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                   <div className="grid gap-2">
-                    <Label htmlFor="co-ntn">NTN</Label>
+                    <Label htmlFor="co-ntn">{t("businesses.fields.ntn")}</Label>
                     <Input
                       id="co-ntn"
                       value={ntn}
                       onChange={(e) => setNtn(e.target.value.toUpperCase())}
-                      placeholder="7 chars or 13-digit CNIC"
+                      placeholder={t("businesses.fields.ntnPlaceholder")}
                     />
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="co-address">Address</Label>
+                  <Label htmlFor="co-address">
+                    {t("businesses.fields.address")}
+                  </Label>
                   <Input
                     id="co-address"
                     value={companyAddress}
@@ -224,7 +242,9 @@ export function CreateBusinessModal({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="co-phone">Phone</Label>
+                  <Label htmlFor="co-phone">
+                    {t("businesses.fields.phone")}
+                  </Label>
                   <Input
                     id="co-phone"
                     value={companyPhoneNumber}
@@ -233,7 +253,9 @@ export function CreateBusinessModal({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                   <div className="grid gap-2">
-                    <Label htmlFor="co-province">Province</Label>
+                    <Label htmlFor="co-province">
+                      {t("businesses.fields.province")}
+                    </Label>
                     <Input
                       id="co-province"
                       value={companyProvince}
@@ -241,7 +263,9 @@ export function CreateBusinessModal({
                     />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="co-country">Country</Label>
+                    <Label htmlFor="co-country">
+                      {t("businesses.fields.country")}
+                    </Label>
                     <Input
                       id="co-country"
                       value={companyCountry}
@@ -250,7 +274,9 @@ export function CreateBusinessModal({
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="co-bank">Bank notes</Label>
+                  <Label htmlFor="co-bank">
+                    {t("businesses.fields.bankNotes")}
+                  </Label>
                   <Input
                     id="co-bank"
                     value={bankNotes}
@@ -263,7 +289,7 @@ export function CreateBusinessModal({
                     checked={isRegistered}
                     onChange={(e) => setIsRegistered(e.target.checked)}
                   />
-                  Registered sales tax payer
+                  {t("businesses.fields.isRegistered")}
                 </label>
               </fieldset>
 
@@ -302,12 +328,16 @@ export function FeaturePickers({
   onIncludeChange: (next: ESubscriptionFeatures[]) => void;
   onExcludeChange: (next: ESubscriptionFeatures[]) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <>
       <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Include features</legend>
+        <legend className="text-sm font-medium">
+          {t("businesses.fields.includeFeatures")}
+        </legend>
         <p className="text-xs text-muted-foreground">
-          Added on top of the subscription plan (once assigned).
+          {t("businesses.fields.includeFeaturesHint")}
         </p>
         <div className="flex flex-wrap gap-3">
           {FEATURE_OPTIONS.map((opt) => (
@@ -324,15 +354,17 @@ export function FeaturePickers({
                   )
                 }
               />
-              {opt.label}
+              {t(opt.labelKey)}
             </label>
           ))}
         </div>
       </fieldset>
       <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Exclude features</legend>
+        <legend className="text-sm font-medium">
+          {t("businesses.fields.excludeFeatures")}
+        </legend>
         <p className="text-xs text-muted-foreground">
-          Removed from the subscription plan (once assigned).
+          {t("businesses.fields.excludeFeaturesHint")}
         </p>
         <div className="flex flex-wrap gap-3">
           {FEATURE_OPTIONS.map((opt) => (
@@ -349,7 +381,7 @@ export function FeaturePickers({
                   )
                 }
               />
-              {opt.label}
+              {t(opt.labelKey)}
             </label>
           ))}
         </div>

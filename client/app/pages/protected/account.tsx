@@ -1,10 +1,25 @@
 import { OpsProvider } from "~/ops";
 import { accountPageOps } from "~/features/account";
+import { useI18n } from "~/hooks";
+import { Page } from "~/layouts/page";
 
 export function meta() {
   return [{ title: "Account" }];
 }
 
 export default function AccountRoute() {
-  return <OpsProvider store={accountPageOps} />;
+  const { t } = useI18n();
+
+  return (
+    <Page title={t("account.title")} description={t("account.description")}>
+      <OpsProvider store={accountPageOps}>
+        {({ components }) => (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {components.updateMe}
+            {components.changePassword}
+          </div>
+        )}
+      </OpsProvider>
+    </Page>
+  );
 }

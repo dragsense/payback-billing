@@ -338,6 +338,8 @@ export const en = {
       editBusiness: "Business",
       editOwner: "Owner",
       editCompany: "Company",
+      integrate: "Integrate",
+      features: "Features",
     },
     fields: {
       businessName: "Business name",
@@ -345,6 +347,8 @@ export const en = {
       companyName: "Company name",
       ntn: "NTN",
       ntnOrCnic: "NTN / CNIC",
+      ntnPlaceholder: "7 chars or 13-digit CNIC",
+      isRegistered: "Registered sales tax payer",
       phone: "Phone",
       address: "Address",
       country: "Country",
@@ -357,11 +361,16 @@ export const en = {
       lastName: "Last name",
       email: "Email",
       includeFeatures: "Include features",
+      includeFeaturesHint:
+        "Added on top of the subscription plan (once assigned).",
       excludeFeatures: "Exclude features",
+      excludeFeaturesHint:
+        "Removed from the subscription plan (once assigned).",
     },
     create: {
       title: "New business",
       description: "Create a business with its owner account and company details.",
+      companyInformation: "Company information",
       submit: "Create business",
       submitting: "Creating…",
       failed: "Create failed",

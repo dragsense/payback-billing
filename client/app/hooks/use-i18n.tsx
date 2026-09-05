@@ -37,7 +37,7 @@ function readStoredLanguage(): ELanguage {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, ELanguage.UR);
     return ELanguage.UR;
   }
-  if (raw === ELanguage.EN || raw === ELanguage.UR) return raw;
+  if (raw && raw in LOCALE_CATALOG) return raw as ELanguage;
   return DEFAULT_LANGUAGE;
 }
 

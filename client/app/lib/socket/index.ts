@@ -4,6 +4,7 @@ export type {
 } from "./socket.events";
 export {
   SOCKET_BASE_URL,
+  SOCKET_PATH,
   disconnectSocket,
   ensureSocketConnected,
   getSocket,

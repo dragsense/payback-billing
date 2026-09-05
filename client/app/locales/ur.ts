@@ -336,6 +336,8 @@ export const ur: EnDict = {
       editBusiness: "کاروبار",
       editOwner: "مالک",
       editCompany: "کمپنی",
+      integrate: "منسلک کریں",
+      features: "خصوصیات",
     },
     fields: {
       businessName: "کاروبار کا نام",
@@ -343,6 +345,8 @@ export const ur: EnDict = {
       companyName: "کمپنی کا نام",
       ntn: "NTN",
       ntnOrCnic: "NTN / شناختی کارڈ نمبر",
+      ntnPlaceholder: "7 حروف یا 13 ہندسوں کا شناختی کارڈ نمبر",
+      isRegistered: "رجسٹرڈ سیلز ٹیکس دہندہ",
       phone: "فون",
       address: "پتہ",
       country: "ملک",
@@ -355,11 +359,16 @@ export const ur: EnDict = {
       lastName: "آخری نام",
       email: "ای میل",
       includeFeatures: "شامل کی گئی خصوصیات",
+      includeFeaturesHint:
+        "سبسکرپشن پلان کے علاوہ اضافی طور پر شامل کی جاتی ہیں (پلان تفویض ہونے پر)۔",
       excludeFeatures: "خارج کی گئی خصوصیات",
+      excludeFeaturesHint:
+        "سبسکرپشن پلان میں سے نکال دی جاتی ہیں (پلان تفویض ہونے پر)۔",
     },
     create: {
       title: "نیا کاروبار",
       description: "مالک کے اکاؤنٹ اور کمپنی کی تفصیلات کے ساتھ کاروبار بنائیں۔",
+      companyInformation: "کمپنی کی معلومات",
       submit: "کاروبار بنائیں",
       submitting: "بن رہا ہے…",
       failed: "کاروبار نہیں بن سکا",

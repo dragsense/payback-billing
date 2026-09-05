@@ -5,7 +5,8 @@ import type {
 import { invalidateQueriesKey, refetchOp, type OpConfig, type OpsBag } from "~/ops";
 import { authKeys } from "~/features/auth/query-keys";
 import { accountService } from "../api";
-import { AccountPage } from "../form/account-page";
+import { AccountForm } from "../form/account-form";
+import { ChangePasswordForm } from "../form/change-password-form";
 import { accountKeys } from "../query-keys";
 
 export const accountOpsCore = {
@@ -14,14 +15,13 @@ export const accountOpsCore = {
     fetch: () => accountService.getMe(),
     queryKey: () => accountKeys.me(),
     invalidateKey: accountKeys.me(),
-    component: AccountPage,
-    auto: true,
     queryOptions: { staleTime: 30_000 },
   },
   updateMe: {
     kind: "mutation" as const,
     mutate: (vars: unknown) =>
       accountService.updateMe(vars as TUpdateMeData),
+    component: AccountForm,
     auto: false,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "myProfile");
@@ -32,6 +32,7 @@ export const accountOpsCore = {
     kind: "mutation" as const,
     mutate: (vars: unknown) =>
       accountService.changePassword(vars as TChangePasswordData),
+    component: ChangePasswordForm,
     auto: false,
   },
 } satisfies Record<string, OpConfig>;
