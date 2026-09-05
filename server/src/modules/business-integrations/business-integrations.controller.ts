@@ -1,0 +1,88 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import {
+  EPermissionAction,
+  EResource,
+  businessIntegrationListQuerySchema,
+  createBusinessIntegrationSchema,
+  updateBusinessIntegrationSchema,
+  type IMessageResponse,
+  type IPaginatedResponse,
+  type TBusinessIntegrationListQuery,
+  type TCreateBusinessIntegrationData,
+  type TCreateBusinessIntegrationResponse,
+  type TUpdateBusinessIntegrationData,
+} from "@payback-billing/contracts";
+import { RequirePermissions } from "../../common/auth";
+import { ZodValidationPipe } from "../../common/validation";
+import { BusinessIntegrationEntity } from "./entities";
+import { BusinessIntegrationsService } from "./business-integrations.service";
+
+@ApiTags("Business Integrations")
+@ApiBearerAuth("access-token")
+@Controller("business-integrations")
+export class BusinessIntegrationsController {
+  constructor(
+    private readonly businessIntegrations: BusinessIntegrationsService,
+  ) {}
+
+  @Get()
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.READ,
+  })
+  list(
+    @Query(new ZodValidationPipe(businessIntegrationListQuerySchema))
+    query: TBusinessIntegrationListQuery,
+  ): Promise<IPaginatedResponse<BusinessIntegrationEntity>> {
+    return this.businessIntegrations.list(query);
+  }
+
+  @Post()
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.CREATE,
+  })
+  create(
+    @Body(new ZodValidationPipe(createBusinessIntegrationSchema))
+    body: TCreateBusinessIntegrationData,
+  ): Promise<TCreateBusinessIntegrationResponse> {
+    return this.businessIntegrations.create(body);
+  }
+
+  @Patch(":id")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateBusinessIntegrationSchema))
+    body: TUpdateBusinessIntegrationData,
+  ): Promise<IMessageResponse> {
+    return this.businessIntegrations.update(id, body);
+  }
+
+  @Delete(":id")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IMessageResponse> {
+    return this.businessIntegrations.remove(id);
+  }
+}

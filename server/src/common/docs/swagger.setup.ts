@@ -7,8 +7,9 @@ import type { ScalarConfig } from "../../config/scalar.config";
 import type { AppLoggerService } from "../logging";
 
 /**
- * Mount Scalar OpenAPI UI at `/docs` (no Nest global `/api` prefix).
- * Gateway: `/server/docs`.
+ * Mount Scalar OpenAPI UI at `/api/docs`.
+ * Gateway: `/server/api/docs`. Nest global prefix is `api`.
+ * Try-it uses API key (`X-Api-Key` / Bearer with prefix), not session cookies.
  */
 export function setupApiDocumentation(
   app: INestApplication,
@@ -23,34 +24,42 @@ export function setupApiDocumentation(
   const description =
     scalar?.description || "Payback Billing API with shared Zod contracts";
   const port = appConfig.port ?? 3000;
-  const publicServerPath = appConfig.publicServerPath || "/server";
+  const publicApiPath = `${appConfig.publicServerPath || "/server"}/api`;
 
   const config = new DocumentBuilder()
     .setTitle(title)
     .setDescription(description)
     .setVersion("0.1.0")
+    .addApiKey(
+      {
+        type: "apiKey",
+        name: "X-Api-Key",
+        in: "header",
+        description:
+          "User API key (`tk_…`). Preferred for Scalar Try Request / machine clients.",
+      },
+      "api-key",
+    )
     .addBearerAuth(
       {
         type: "http",
         scheme: "bearer",
-        bearerFormat: "JWT",
-        description: "Session JWT (cookie or Authorization: Bearer).",
+        bearerFormat: "API key or JWT",
+        description:
+          "API key (`tk_…`) or session JWT. Prefer X-Api-Key for API keys.",
         in: "header",
       },
       "access-token",
     )
-    .addCookieAuth("access_token", {
-      type: "apiKey",
-      in: "cookie",
-      name: "access_token",
-    })
-    .addServer(publicServerPath, "Gateway")
+    .addServer(publicApiPath, "Gateway API")
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
+  const document = SwaggerModule.createDocument(app, config, {
+    ignoreGlobalPrefix: true,
+  });
 
   app.use(
-    "/docs",
+    "/api/docs",
     apiReference({
       content: document,
       title,
@@ -59,14 +68,22 @@ export function setupApiDocumentation(
       showSidebar: scalar?.showSidebar ?? true,
       hideDownloadButton: scalar?.hideDownloadButton ?? false,
       hideTestRequestButton: scalar?.hideTryItPanel ?? false,
-    }),
+      meta: {
+        description,
+      },
+      authentication: {
+        preferredSecurityScheme: "api-key",
+      },
+    } as Parameters<typeof apiReference>[0]),
   );
+
+  SwaggerModule.setup("api/swagger-docs", app, document);
 
   const httpAdapter = app.getHttpAdapter();
   if (httpAdapter.getType() === "express") {
     const instance = httpAdapter.getInstance();
     instance.get(
-      "/docs-json",
+      "/api/docs-json",
       (
         _req: unknown,
         res: {
@@ -81,11 +98,11 @@ export function setupApiDocumentation(
   }
 
   logger.log(
-    `Scalar API docs: http://localhost:${port}/docs (gateway ${publicServerPath}/docs)`,
+    `Scalar API docs: http://localhost:${port}/api/docs (gateway ${publicApiPath}/docs)`,
     "Docs",
   );
   logger.log(
-    `OpenAPI JSON: http://localhost:${port}/docs-json`,
+    `OpenAPI JSON: http://localhost:${port}/api/docs-json`,
     "Docs",
   );
 }

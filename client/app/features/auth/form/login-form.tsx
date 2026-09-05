@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 /** loginPageOps.login component. */
@@ -16,6 +17,7 @@ export function LoginForm({
   error,
 }: MutationOpComponentProps) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -32,8 +34,8 @@ export function LoginForm({
   return (
     <SurfaceCard
       className="border-border/60 bg-card/90 shadow-sm backdrop-blur"
-      title="Welcome back"
-      description="Sign in with your email and password"
+      title={t("auth.login.title")}
+      description={t("auth.login.description")}
       contentClassName="space-y-4"
       footer={
         <p className="w-full text-center text-sm text-muted-foreground">
@@ -41,14 +43,14 @@ export function LoginForm({
             className="text-primary underline-offset-4 hover:underline"
             to={PUBLIC_ROUTES.EMAIL_LOGIN}
           >
-            Sign in with email code
+            {t("auth.login.emailCodeLink")}
           </Link>
         </p>
       }
     >
       <form className="flex flex-col gap-4" onSubmit={(e) => void onSubmit(e)}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("auth.login.email")}</Label>
           <Input
             id="email"
             type="email"
@@ -59,7 +61,15 @@ export function LoginForm({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="password">{t("auth.login.password")}</Label>
+            <Link
+              className="text-xs text-primary underline-offset-4 hover:underline"
+              to={PUBLIC_ROUTES.FORGOT_PASSWORD}
+            >
+              {t("auth.login.forgotPassword")}
+            </Link>
+          </div>
           <Input
             id="password"
             type="password"
@@ -71,11 +81,11 @@ export function LoginForm({
         </div>
         {isError ? (
           <p className="text-sm text-destructive" role="alert">
-            {error instanceof Error ? error.message : "Login failed"}
+            {error instanceof Error ? error.message : t("auth.login.failed")}
           </p>
         ) : null}
         <Button type="submit" disabled={isPending} className="w-full">
-          {isPending ? "Signing in…" : "Sign in"}
+          {isPending ? t("auth.login.submitting") : t("auth.login.submit")}
         </Button>
       </form>
     </SurfaceCard>

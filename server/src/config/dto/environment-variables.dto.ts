@@ -38,6 +38,14 @@ export class EnvironmentVariables {
   @MinLength(1)
   SERVICE_NAME!: string;
 
+  @IsOptional()
+  @IsString()
+  APP_NAME?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_URL?: string;
+
   @Type(() => Number)
   @IsInt()
   @IsPositive()
@@ -58,6 +66,18 @@ export class EnvironmentVariables {
   @ToBoolean()
   @IsBoolean()
   CSRF_ENABLED!: boolean;
+
+  @IsString()
+  @MinLength(1)
+  CORS_ORIGIN!: string;
+
+  @IsOptional()
+  @IsString()
+  CSRF_SKIP_PATHS?: string;
+
+  @IsOptional()
+  @IsString()
+  CSRF_PROTECTED_PATHS?: string;
 
   @IsString()
   @MinLength(1)
@@ -131,6 +151,15 @@ export class EnvironmentVariables {
   @IsString()
   REFRESH_COOKIE_PATH?: string;
 
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  AUTH_API_KEY_ENABLED?: boolean;
+
+  @IsOptional()
+  @IsString()
+  AUTH_API_KEY_PREFIX?: string;
+
   @Type(() => Number)
   @IsInt()
   @IsPositive()
@@ -141,7 +170,11 @@ export class EnvironmentVariables {
   @Min(1)
   OTP_MAX_ATTEMPTS!: number;
 
-  // ─── Redis / cache (optional until wired) ───────────────────────────────
+  // ─── Redis / cache ──────────────────────────────────────────────────────
+
+  @IsOptional()
+  @IsString()
+  REDIS_URL?: string;
 
   @IsOptional()
   @IsString()
@@ -152,6 +185,10 @@ export class EnvironmentVariables {
   @IsInt()
   @IsPositive()
   REDIS_PORT?: number;
+
+  @IsOptional()
+  @IsString()
+  REDIS_PASSWORD?: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -175,10 +212,156 @@ export class EnvironmentVariables {
   CACHE_PORT?: number;
 
   @IsOptional()
+  @IsString()
+  CACHE_PASSWORD?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   CACHE_DB?: number;
+
+  @IsOptional()
+  @IsString()
+  CACHE_PREFIX?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  CACHE_DEFAULT_TTL?: number;
+
+  // ─── Cluster ─────────────────────────────────────────────────────────────
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  CLUSTER_ENABLED?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  CLUSTER_WORKERS?: number;
+
+  @IsOptional()
+  @IsString()
+  CLIENT_STATIC_DIR?: string;
+
+  // ─── Feature flags ───────────────────────────────────────────────────────
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  ACTIVITY_LOGS_ENABLED?: boolean;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  EVENTS_ENABLED?: boolean;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  ENCRYPTION_ENABLED?: boolean;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  DB_ENCRYPTION_ENABLED?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  ENCRYPTION_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  ENCRYPTION_ALGORITHM?: string;
+
+  @IsOptional()
+  @IsString()
+  ENCRYPTION_AAD?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  ENCRYPTION_ITERATIONS?: number;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  BULL_BOARD_ENABLED?: boolean;
+
+  @IsOptional()
+  @IsString()
+  BULL_BOARD_ROUTE?: string;
+
+  @IsOptional()
+  @IsString()
+  BULL_BOARD_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  BULL_BOARD_PASSWORD?: string;
+
+  // ─── Tenant ──────────────────────────────────────────────────────────────
+
+  @IsOptional()
+  @IsString()
+  APP_MODE?: string;
+
+  @IsOptional()
+  @IsString()
+  DB_MODE?: string;
+
+  @IsOptional()
+  @IsString()
+  RESERVED_SUBDOMAINS?: string;
+
+  // ─── Storage ─────────────────────────────────────────────────────────────
+
+  @IsOptional()
+  @IsString()
+  STORAGE_DRIVER?: string;
+
+  @IsOptional()
+  @IsString()
+  UPLOAD_LOCAL_ROOT?: string;
+
+  @IsOptional()
+  @IsString()
+  UPLOAD_PUBLIC_BASE_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_SECRET_ACCESS_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_REGION?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_PUBLIC_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_ENDPOINT?: string;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  AWS_S3_FORCE_PATH_STYLE?: boolean;
 
   // ─── Mail ───────────────────────────────────────────────────────────────
 
@@ -195,6 +378,11 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   MAIL_FROM?: string;
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  MAIL_ENABLED?: boolean;
 
   @IsOptional()
   @IsString()
@@ -236,4 +424,54 @@ export class EnvironmentVariables {
   @ToBoolean()
   @IsBoolean()
   SCALAR_HIDE_TRY_IT?: boolean;
+
+  // ─── Seed / platform owner ──────────────────────────────────────────────
+
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  SEED_ENABLED?: boolean;
+
+  @IsOptional()
+  @IsString()
+  PLATFORM_OWNER_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(6)
+  PLATFORM_OWNER_PASSWORD?: string;
+
+  @IsOptional()
+  @IsString()
+  PLATFORM_OWNER_FIRST_NAME?: string;
+
+  @IsOptional()
+  @IsString()
+  PLATFORM_OWNER_LAST_NAME?: string;
+
+  // ─── Notifications (Web Push / FCM) ───────────────────────────────────────
+
+  @IsOptional()
+  @IsString()
+  VAPID_PUBLIC_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  VAPID_PRIVATE_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  VAPID_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_PROJECT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_CLIENT_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  FIREBASE_PRIVATE_KEY?: string;
 }

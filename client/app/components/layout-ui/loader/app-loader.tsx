@@ -2,8 +2,6 @@ import { cn } from "~/lib/utils";
 import { getAppConfig } from "~/config";
 
 export type AppLoaderProps = {
-  /** Brand mark letter (defaults from app config). */
-  initial?: string;
   /** App / product name under the mark. */
   title?: string;
   /** Status line under the dots. */
@@ -16,13 +14,11 @@ export type AppLoaderProps = {
  * No hooks: safe before Theme providers mount.
  */
 export function AppLoader({
-  initial,
   title,
   message = "Loading…",
   className,
 }: AppLoaderProps) {
   const app = getAppConfig();
-  const mark = initial ?? app.initial;
   const name = title ?? app.name;
 
   return (
@@ -38,11 +34,11 @@ export function AppLoader({
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,oklch(0.5876_0.1389_241.9661_/_0.14),transparent_55%),radial-gradient(ellipse_at_bottom_right,oklch(0.7049_0.1867_47.6044_/_0.1),transparent_50%)]"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/15 via-transparent to-secondary/10"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:linear-gradient(to_right,oklch(0.5_0.02_250_/_0.06)_1px,transparent_1px),linear-gradient(to_bottom,oklch(0.5_0.02_250_/_0.06)_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
       />
 
       <div className="relative flex flex-col items-center gap-7 px-6">
@@ -55,13 +51,20 @@ export function AppLoader({
             aria-hidden
             className="app-loader-orbit absolute inset-[-6px] rounded-[1.6rem] border border-transparent border-t-primary/70 border-r-primary/20"
           />
-          <span className="app-loader-mark relative flex size-14 items-center justify-center rounded-2xl bg-primary text-xl font-semibold tracking-tight text-primary-foreground shadow-[0_12px_40px_-12px_oklch(0.5876_0.1389_241.9661_/_0.65)]">
-            {mark}
+          <span className="app-loader-mark relative flex size-14 items-center justify-center rounded-2xl bg-card p-2 shadow-lg shadow-primary/25 ring-1 ring-border">
+            <img
+              src={app.logoMark}
+              alt=""
+              width={40}
+              height={48}
+              className="h-10 w-auto object-contain"
+              decoding="async"
+            />
           </span>
         </div>
 
         <div className="flex flex-col items-center gap-3 text-center">
-          <p className="app-loader-title text-lg font-semibold tracking-tight text-foreground">
+          <p className="app-loader-title font-heading text-lg font-semibold tracking-tight text-foreground">
             {name}
           </p>
           <div className="flex items-center gap-1.5" aria-hidden>

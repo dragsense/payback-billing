@@ -194,9 +194,8 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
   }
 
   if (runMigrations) {
-    console.log(
-      `${c.dim}skip migrations — TypeORM is not in this repo yet (pnpm migrate later)${c.reset}`,
-    );
+    const { migrateCmd } = await import("./migrate.mjs");
+    await migrateCmd();
   }
 
   console.log(`${c.green}✓ bootstrap complete${c.reset}`);

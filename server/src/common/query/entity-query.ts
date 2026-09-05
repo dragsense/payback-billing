@@ -26,6 +26,11 @@ export type BuildEntityQueryOptions = {
    */
   access?: AccessScope | AccessScope[];
   /**
+   * Skip `tenantId` RequestContext filter (global catalogs such as lookups).
+   * Default false — tenant isolation remains on for normal entities.
+   */
+  skipTenantScope?: boolean;
+  /**
    * Extra QB tweaks after `_select`/`_relations` + access (joins for ACL, etc.).
    * Prefer named scope helpers on the feature service when possible.
    */
@@ -64,7 +69,9 @@ export async function buildEntityQuery<Entity extends ObjectLiteral>(
   const qb = repo.createQueryBuilder(config.alias);
   applyQueryOptions(qb, config, query, repo);
 
-  applyTenantScope(qb, repo, config.alias);
+  if (!options?.skipTenantScope) {
+    applyTenantScope(qb, repo, config.alias);
+  }
   applyAccessScopes(
     qb,
     config.alias,

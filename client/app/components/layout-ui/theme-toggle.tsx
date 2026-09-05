@@ -6,10 +6,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { useTheme, type Theme } from "~/hooks/use-theme";
+import { useI18n, useTheme } from "~/hooks";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { t, alignEnd } = useI18n();
 
   const icon =
     theme === "light" ? (
@@ -25,21 +26,21 @@ export function ThemeToggle() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-sm" className="size-9">
           {icon}
-          <span className="sr-only">Toggle theme</span>
+          <span className="sr-only">{t("common.toggleTheme")}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align={alignEnd}>
         <DropdownMenuItem onSelect={() => setTheme("light")}>
           <Sun className="size-4" />
-          Light
+          {t("settings.appearance.themeOptions.light")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setTheme("dark")}>
           <Moon className="size-4" />
-          Dark
+          {t("settings.appearance.themeOptions.dark")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setTheme("system")}>
           <Monitor className="size-4" />
-          System
+          {t("settings.appearance.themeOptions.system")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -2,7 +2,9 @@ export { EOtpPurpose } from "./enum";
 export {
   loginSchema,
   emailLoginSchema,
+  forgotPasswordSchema,
   verifyOtpSchema,
+  resetPasswordWithOtpSchema,
   authUserSchema,
   loginResponseSchema,
   otpChallengeSchema,
@@ -14,4 +16,10 @@ export type {
   IOtpChallenge,
   ICsrfTokenResponse,
 } from "./interface";
-export type { TLoginData, TEmailLoginData, TVerifyOtpData } from "./types";
+export type {
+  TLoginData,
+  TEmailLoginData,
+  TForgotPasswordData,
+  TVerifyOtpData,
+  TResetPasswordWithOtpData,
+} from "./types";

@@ -3,10 +3,12 @@
  *
  * ```txt
  * ops/
- *   core.ts         authOpsCore + session cache helpers
- *   login.ts        / page pack
- *   email-login.ts  /email-login pack
- *   verify-otp.ts   /verify-otp pack
+ *   core.ts              authOpsCore + session cache helpers
+ *   login.ts             / page pack
+ *   email-login.ts       /email-login pack
+ *   forgot-password.ts   /forgot-password pack
+ *   reset-password.ts    /reset-password pack
+ *   verify-otp.ts        /verify-otp pack
  * ```
  *
  * Session user = React Query only (`authKeys.session` + useSession hooks).
@@ -24,4 +26,6 @@ export {
 } from "./core";
 export { loginPageOps } from "./login";
 export { emailLoginPageOps } from "./email-login";
+export { forgotPasswordPageOps } from "./forgot-password";
+export { resetPasswordPageOps } from "./reset-password";
 export { verifyOtpPageOps } from "./verify-otp";

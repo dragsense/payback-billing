@@ -9,7 +9,9 @@ import {
   type IMessageResponse,
   type IOtpChallenge,
   type TEmailLoginData,
+  type TForgotPasswordData,
   type TLoginData,
+  type TResetPasswordWithOtpData,
   type TVerifyOtpData,
 } from "@payback-billing/contracts";
 import { BaseUsersService } from "../../common/base";
@@ -18,6 +20,10 @@ import { TokenService } from "./services/tokens.service";
 import type { AuthSession } from "./types";
 
 const EMAIL_ACK: IMessageResponse = {
+  message: "If an account exists for that email, an OTP was sent.",
+};
+
+const FORGOT_ACK: IMessageResponse = {
   message: "If an account exists for that email, an OTP was sent.",
 };
 
@@ -49,6 +55,30 @@ export class AuthService {
     const user = await this.users.findByEmail(input.email);
     if (!user || !user.isActive) return EMAIL_ACK;
     return this.otp.createChallenge(user, EOtpPurpose.EMAIL_LOGIN);
+  }
+
+  /**
+   * Forgot password — OTP only (no email link).
+   * Returns a challenge when the account exists so the SPA can show the reset form.
+   */
+  async forgotPassword(
+    input: TForgotPasswordData,
+  ): Promise<IOtpChallenge | IMessageResponse> {
+    const user = await this.users.findByEmail(input.email);
+    if (!user || !user.isActive) return FORGOT_ACK;
+    return this.otp.createChallenge(user, EOtpPurpose.PASSWORD_RESET);
+  }
+
+  async resetPasswordWithOtp(
+    input: TResetPasswordWithOtpData,
+  ): Promise<IMessageResponse> {
+    const { user } = await this.otp.verifyChallenge({
+      challengeId: input.challengeId,
+      code: input.code,
+      expectedPurpose: EOtpPurpose.PASSWORD_RESET,
+    });
+    await this.users.updatePassword(user.id, input.password);
+    return { message: "Password updated. You can sign in now." };
   }
 
   async verifyOtp(input: TVerifyOtpData): Promise<AuthSession> {

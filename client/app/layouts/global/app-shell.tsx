@@ -1,10 +1,21 @@
 import type { ReactNode } from "react";
-import { Link, Outlet } from "react-router";
+import { Outlet } from "react-router";
 import type { IAuthUser } from "@payback-billing/contracts";
-import { ThemeToggle } from "~/components/layout-ui/theme-toggle";
-import { Button } from "~/components/ui/button";
-import { APP_ROUTES, getAppConfig } from "~/config";
-import { useLogout, useSession } from "~/features/auth";
+import { AppSidebar } from "~/components/layout-ui/sidebar";
+import { LanguageToggle, ThemeToggle } from "~/components/layout-ui";
+import { Separator } from "~/components/ui/separator";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "~/components/ui/sidebar";
+import { getAppConfig } from "~/config";
+import { useSession } from "~/features/auth";
+import { notificationsOps } from "~/features/notifications";
+import { useI18n } from "~/hooks";
+import { GlobalHeader, UserMenu } from "~/layouts/global/header";
+import { NotificationBell } from "~/layouts/global/notification-bell";
+import { OpsProvider } from "~/ops";
 import { cn } from "~/lib/utils";
 
 export type AppShellProps = {
@@ -13,52 +24,48 @@ export type AppShellProps = {
   className?: string;
 };
 
-/** Authenticated shell — top bar + scrollable main. */
 export function AppShell({ user, children, className }: AppShellProps) {
-  const { logout, isLoading } = useLogout();
+  const year = new Date().getFullYear();
   const app = getAppConfig();
+  const { t } = useI18n();
 
   return (
-    <div
-      className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}
-    >
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/80 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/70 sm:px-6">
-        <Link
-          to={APP_ROUTES.HOME}
-          className="flex min-w-0 items-center gap-2.5"
+    <>
+      <OpsProvider store={notificationsOps} />
+      <SidebarProvider className="min-h-0 flex-1 overflow-hidden">
+        <AppSidebar user={user} />
+        <SidebarInset
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            className,
+          )}
         >
-          <img
-            src={app.logoMark}
-            alt=""
-            width={32}
-            height={38}
-            className="h-8 w-auto shrink-0 object-contain"
-            decoding="async"
+          <GlobalHeader
+            className="sticky top-0 z-20 shrink-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+            start={
+              <>
+                <SidebarTrigger />
+                <Separator orientation="vertical" className="me-2 h-4" />
+              </>
+            }
+            actions={
+              <>
+                <NotificationBell />
+                <LanguageToggle />
+                <ThemeToggle />
+                <UserMenu user={user} />
+              </>
+            }
           />
-          <span className="truncate font-heading font-semibold tracking-tight">
-            {app.name}
-          </span>
-        </Link>
-        <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-3">
-          <span className="hidden truncate text-muted-foreground sm:inline">
-            {user.firstName} {user.lastName}
-          </span>
-          <ThemeToggle />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isLoading}
-            onClick={() => void logout()}
-          >
-            {isLoading ? "Signing out…" : "Log out"}
-          </Button>
-        </div>
-      </header>
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-auto p-4 sm:p-6">
-        {children}
-      </main>
-    </div>
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-auto p-4 sm:p-6">
+            {children}
+          </main>
+          <footer className="shrink-0 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
+            {t("app.copyright", { year, name: app.name })}
+          </footer>
+        </SidebarInset>
+      </SidebarProvider>
+    </>
   );
 }
 

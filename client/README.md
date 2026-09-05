@@ -1,6 +1,6 @@
 # Client (`@payback-billing/client`)
 
-React Router v7 SPA. `basename` `/app`. Browser `fetch` to Nest through nginx (`VITE_API_URL=/server`). No CSRF or tokens yet.
+React Router v7 SPA. `basename` `/app`. Browser `fetch` to Nest through nginx (`VITE_API_URL=/server/api`). Auth via cookies + CSRF.
 
 ```txt
 client/app/

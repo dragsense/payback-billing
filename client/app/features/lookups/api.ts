@@ -1,0 +1,56 @@
+import type {
+  ILookupValue,
+  IMessageResponse,
+  IPaginatedResponse,
+  TCreateLookupValueData,
+  TCreateLookupValueResponse,
+  TCreateRateData,
+  TLookupListQuery,
+} from "@payback-billing/contracts";
+import { BaseService } from "~/lib/api";
+import type { LookupKind } from "./kinds";
+
+class LookupCatalogService extends BaseService<
+  ILookupValue,
+  TCreateLookupValueData | TCreateRateData
+> {
+  constructor(apiPath: string) {
+    super(apiPath);
+  }
+
+  list(query: Partial<TLookupListQuery> = {}) {
+    const { page = 1, limit = 50, ...rest } = query;
+    return this.get<ILookupValue>({
+      page,
+      limit,
+      ...rest,
+    }) as Promise<IPaginatedResponse<ILookupValue>>;
+  }
+
+  create(body: TCreateLookupValueData | TCreateRateData) {
+    return this.post(body) as Promise<TCreateLookupValueResponse>;
+  }
+
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+}
+
+const catalogs: Record<LookupKind, LookupCatalogService> = {
+  "hs-codes": new LookupCatalogService("/hs-codes"),
+  rates: new LookupCatalogService("/rates"),
+  "item-nos": new LookupCatalogService("/item-nos"),
+  sros: new LookupCatalogService("/sros"),
+  uoms: new LookupCatalogService("/uoms"),
+};
+
+export function lookupsService(kind: LookupKind) {
+  return catalogs[kind];
+}
+
+export function isLookupKind(value: unknown): value is LookupKind {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(catalogs, value)
+  );
+}

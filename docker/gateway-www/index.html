@@ -1,17 +1,73 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>payback-billing</title>
-</head>
-<body>
-  <h1>payback-billing</h1>
-  <ul>
-    <li><a href="/">website</a></li>
-    <li><a href="/app/">app</a></li>
-    <li><a href="/server/health">api</a></li>
-    <li><a href="/mcp/">mcp</a></li>
-    <li><a href="/mailpit/">mailpit</a></li>
-  </ul>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>payback-billing — gateway</title>
+    <link rel="stylesheet" href="/errors/style.css" />
+    <style>
+      main {
+        text-align: left;
+      }
+      h1 {
+        text-align: center;
+      }
+      ul {
+        list-style: none;
+        margin: 1rem 0 0;
+        padding: 0;
+      }
+      li {
+        margin: 0 0 0.45rem;
+      }
+      li a {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.65rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--text);
+        text-decoration: none;
+      }
+      li a:hover {
+        border-color: var(--accent);
+      }
+      li span {
+        color: var(--muted);
+        font-family: ui-monospace, monospace;
+        font-size: 0.85em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Payback Billing</h1>
+      <p style="text-align: center">Local gateway routes</p>
+      <ul>
+        <li>
+          <a href="/"><span>Website</span><span>/</span></a>
+        </li>
+        <li>
+          <a href="/app/"><span>App</span><span>/app/</span></a>
+        </li>
+        <li>
+          <a href="/server/api/health"
+            ><span>API health</span><span>/server/api/health</span></a
+          >
+        </li>
+        <li>
+          <a href="/server/api/docs"
+            ><span>Scalar docs</span><span>/server/api/docs</span></a
+          >
+        </li>
+        <li>
+          <a href="/mcp/"><span>MCP</span><span>/mcp/</span></a>
+        </li>
+        <li>
+          <a href="/mailpit/"><span>Mailpit</span><span>/mailpit/</span></a>
+        </li>
+      </ul>
+    </main>
+  </body>
 </html>

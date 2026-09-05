@@ -4,7 +4,7 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { getCsrfToken, setCsrfToken } from "./csrf";
+import { decryptionService } from "../encryption/decryption.service";
 import { toQueryString } from "./query-params";
 
 import { getAppConfig } from "~/config";
@@ -14,6 +14,17 @@ export const API_BASE_URL = getAppConfig().apiUrl;
 export type THttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 const REQUEST_TIMEOUT_MS = 20_000;
+
+/** In-memory CSRF token (pairs with HttpOnly `csrf_token` cookie). */
+let csrfToken: string | null = null;
+
+export function getCsrfToken(): string | null {
+  return csrfToken;
+}
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
 
 type RetryConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
@@ -58,6 +69,23 @@ function applyCommonHeaders(config: InternalAxiosRequestConfig): void {
   const headers = AxiosHeaders.from(config.headers);
   const csrf = getCsrfToken();
   if (csrf) headers.set("X-CSRF-Token", csrf);
+
+  const method = (config.method ?? "get").toUpperCase();
+  if (
+    (method === "POST" ||
+      method === "PUT" ||
+      method === "PATCH" ||
+      method === "DELETE") &&
+    !headers.get("Idempotency-Key")
+  ) {
+    headers.set(
+      "Idempotency-Key",
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+  }
+
   config.headers = headers;
 }
 
@@ -183,7 +211,7 @@ export async function apiRequest<T>(
       ...requestConfig,
     });
     if (response.status === 204) return null as T;
-    return response.data;
+    return (await decryptionService.decryptResponse(response.data)) as T;
   } catch (error) {
     throw toApiError(error);
   }

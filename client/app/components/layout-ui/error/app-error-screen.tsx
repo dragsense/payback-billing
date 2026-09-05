@@ -9,6 +9,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { withAppBasename } from "~/lib/app-base";
 import { cn } from "~/lib/utils";
+import { opT } from "~/locales";
 
 export type AppErrorScreenProps = {
   error: unknown;
@@ -28,55 +29,51 @@ function resolveError(error: unknown): ResolvedError {
     if (error.status === 404) {
       return {
         status: 404,
-        title: "Page not found",
+        title: opT("errors.notFound.title"),
         message:
           typeof error.data === "string" && error.data
             ? error.data
-            : "This page doesn’t exist or was moved.",
-        hint: "Check the URL, or go back home and try again from there.",
+            : opT("errors.notFound.message"),
+        hint: opT("errors.notFound.hint"),
       };
     }
     if (error.status === 401 || error.status === 403) {
+      const scope = error.status === 401 ? "unauthorized" : "forbidden";
       return {
         status: error.status,
-        title: error.status === 401 ? "Sign in required" : "Access denied",
+        title: opT(`errors.${scope}.title`),
         message:
           typeof error.data === "string" && error.data
             ? error.data
-            : error.status === 401
-              ? "Your session expired or you aren’t signed in."
-              : "You don’t have permission to view this page.",
-        hint:
-          error.status === 401
-            ? "Sign in again to continue."
-            : "Ask an admin if you think you should have access.",
+            : opT(`errors.${scope}.message`),
+        hint: opT(`errors.${scope}.hint`),
       };
     }
     return {
       status: error.status,
-      title: `Error ${error.status}`,
+      title: opT("errors.httpError.title"),
       message:
         typeof error.data === "string" && error.data
           ? error.data
-          : error.statusText || "The server returned an unexpected response.",
-      hint: "Try refreshing the page. If it keeps happening, contact support.",
+          : error.statusText || opT("errors.httpError.message"),
+      hint: opT("errors.httpError.hint"),
     };
   }
 
   if (error instanceof Error) {
     return {
-      title: "Something went wrong",
-      message: error.message || "An unexpected application error occurred.",
-      hint: "Try refreshing. If the problem continues, copy the details below and share them with your team.",
+      title: opT("errors.unexpected.title"),
+      message: error.message || opT("errors.unexpected.message"),
+      hint: opT("errors.unexpected.hint"),
       details:
         import.meta.env.DEV && error.stack ? error.stack : undefined,
     };
   }
 
   return {
-    title: "Something went wrong",
-    message: "An unexpected application error occurred.",
-    hint: "Try refreshing the page or returning home.",
+    title: opT("errors.unexpected.title"),
+    message: opT("errors.unexpected.message"),
+    hint: opT("errors.unexpected.hint"),
   };
 }
 
@@ -104,11 +101,11 @@ export function AppErrorScreen({ error, className }: AppErrorScreenProps) {
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,oklch(0.55_0.2_25_/_0.12),transparent_55%),radial-gradient(ellipse_at_bottom_left,oklch(0.51_0.09_180_/_0.1),transparent_50%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_left,color-mix(in_oklch,var(--brand-accent)_14%,transparent),transparent_50%)]"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.3] [background-image:linear-gradient(to_right,oklch(0.5_0.02_250_/_0.06)_1px,transparent_1px),linear-gradient(to_bottom,oklch(0.5_0.02_250_/_0.06)_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_72%)]"
+        className="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:linear-gradient(to_right,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--foreground)_6%,transparent)_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_25%,transparent_72%)]"
       />
 
       <div className="relative w-full max-w-lg rounded-2xl border bg-card/90 p-6 shadow-lg backdrop-blur-sm sm:p-8">
@@ -135,7 +132,7 @@ export function AppErrorScreen({ error, className }: AppErrorScreenProps) {
         {resolved.details ? (
           <details className="mt-5 rounded-lg border bg-muted/40 text-start">
             <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground">
-              Technical details
+              {opT("errors.technicalDetails")}
             </summary>
             <pre className="max-h-48 overflow-auto border-t px-3 py-2 text-[11px] leading-relaxed text-muted-foreground whitespace-pre-wrap">
               {resolved.details}
@@ -147,7 +144,7 @@ export function AppErrorScreen({ error, className }: AppErrorScreenProps) {
           <Button variant="outline" asChild className="gap-2">
             <a href={withAppBasename("/")}>
               <LogIn className="size-4" />
-              Sign in
+              {opT("auth.login.submit")}
             </a>
           </Button>
           <Button
@@ -156,7 +153,7 @@ export function AppErrorScreen({ error, className }: AppErrorScreenProps) {
             onClick={() => window.location.reload()}
           >
             <RefreshCw className="size-4" />
-            Try again
+            {opT("common.actions.retry")}
           </Button>
         </div>
       </div>

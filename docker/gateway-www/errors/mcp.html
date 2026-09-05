@@ -1,1 +1,29 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>MCP unavailable</title></head><body><p>MCP is not running.</p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MCP unavailable — Payback Billing</title>
+    <link rel="stylesheet" href="/errors/style.css" />
+  </head>
+  <body>
+    <main>
+      <div class="badge">502 · service down</div>
+      <div class="icon" aria-hidden="true">◈</div>
+      <h1>MCP server is not running</h1>
+      <p>
+        The MCP service (<code>/mcp</code>) did not respond. It may be stopped,
+        still starting, or crashed.
+      </p>
+      <p>Start (or restart) it from the monorepo:</p>
+      <p><code>pnpm tpl start</code></p>
+      <div class="actions">
+        <a class="button primary" href="javascript:location.reload()">Try again</a>
+        <a class="button" href="/hub/">Gateway hub</a>
+      </div>
+      <p class="hint">
+        Check logs with <code>pnpm logs mcp</code> if it keeps failing.
+      </p>
+    </main>
+  </body>
+</html>

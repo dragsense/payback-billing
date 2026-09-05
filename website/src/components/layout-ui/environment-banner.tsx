@@ -21,16 +21,16 @@ const TONE: Record<
   { bar: string; chip: string; wash: string; mark: string }
 > = {
   development: {
-    bar: "bg-gradient-to-r from-amber-500/95 via-amber-400/95 to-orange-400/95 text-amber-950",
-    chip: "bg-amber-950/15 text-amber-950",
-    wash: "bg-amber-500/[0.04]",
-    mark: "text-amber-700/20",
+    bar: "bg-gradient-to-r from-[#fca014]/95 via-amber-400/95 to-orange-400/95 text-[#1c1838]",
+    chip: "bg-[#1800a0]/15 text-[#1800a0]",
+    wash: "bg-[#fca014]/[0.05]",
+    mark: "text-[#fca014]/25",
   },
   testing: {
-    bar: "bg-gradient-to-r from-sky-600/95 via-sky-500/95 to-cyan-500/95 text-white",
+    bar: "bg-gradient-to-r from-[#1800a0]/95 via-[#2a1ab8]/95 to-[#5a5fff]/95 text-white",
     chip: "bg-white/20 text-white",
-    wash: "bg-sky-500/[0.04]",
-    mark: "text-sky-700/20",
+    wash: "bg-[#1800a0]/[0.04]",
+    mark: "text-[#1800a0]/20",
   },
   staging: {
     bar: "bg-gradient-to-r from-teal-800/95 via-teal-700/95 to-emerald-700/95 text-white",
@@ -41,8 +41,10 @@ const TONE: Record<
 };
 
 const GATEWAY_LINKS: { href: string; label: string }[] = [
+  { href: "/hub/", label: "Hub" },
   { href: "/app/", label: "App" },
-  { href: "/server/docs", label: "Scalar" },
+  { href: "/server/api/docs", label: "Scalar" },
+  { href: "/server/api/health", label: "API" },
   { href: "/mailpit/", label: "Mailpit" },
 ];
 

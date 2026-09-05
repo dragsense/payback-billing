@@ -16,9 +16,6 @@ export class EntityRouterService {
     entity: EntityTarget<T>,
     tenantId?: string,
   ): Repository<T> {
-    if (RequestContext.get("isPlatformBusiness")) {
-      return this.databaseManager.getRepository(entity, {});
-    }
     const resolved =
       tenantId ?? RequestContext.get("tenantId") ?? undefined;
     return this.databaseManager.getRepository(entity, {

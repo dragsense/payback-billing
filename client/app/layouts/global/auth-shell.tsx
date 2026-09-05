@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, Outlet } from "react-router";
-import { ThemeToggle } from "~/components/layout-ui/theme-toggle";
+import { LanguageToggle, ThemeToggle } from "~/components/layout-ui";
 import { getAppConfig, ROOT_ROUTE } from "~/config";
+import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
 import { AppFooter } from "./footer";
 
@@ -14,10 +15,12 @@ export type AuthShellProps = {
 export function AuthShell({ children, className }: AuthShellProps) {
   const app = getAppConfig();
   const year = new Date().getFullYear();
+  const { t } = useI18n();
 
   return (
     <div className={cn("relative flex h-full min-h-0 flex-col", className)}>
-      <div className="absolute end-4 top-4 z-10">
+      <div className="absolute end-4 top-4 z-10 flex items-center gap-1">
+        <LanguageToggle />
         <ThemeToggle />
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto px-4 py-10">
@@ -39,14 +42,14 @@ export function AuthShell({ children, className }: AuthShellProps) {
             </span>
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">
-            Sign in to continue
+            {t("auth.signInContinue")}
           </p>
         </div>
         <div className="w-full max-w-md">{children}</div>
       </div>
       <AppFooter className="px-6 py-4">
         <p className="text-center text-xs text-muted-foreground">
-          © {year} {app.name}. All rights reserved.
+          {t("app.copyright", { year, name: app.name })}
         </p>
       </AppFooter>
     </div>

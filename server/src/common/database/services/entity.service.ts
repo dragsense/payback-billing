@@ -56,7 +56,8 @@ export class EntityService implements IEntityService {
         this.get(entity, config, key, options, manager),
       require: (key, options, manager) =>
         this.require(entity, config, key, options, manager),
-      create: (data, callbacks) => this.create(entity, data, callbacks),
+      create: (data, callbacks, manager) =>
+        this.create(entity, data, callbacks, manager),
       update: (key, data, callbacks, options) =>
         this.update(entity, config, key, data, callbacks, options),
       softDelete: (key, callbacks, options) =>
@@ -152,23 +153,27 @@ export class EntityService implements IEntityService {
     entity: EntityTarget<T>,
     data: TData,
     callbacks?: ICreateEntityCallbacks<T, TData>,
+    manager?: EntityManager,
   ): Promise<T> {
-    return this.getManager(entity).transaction(async (manager) => {
-      const repo = manager.getRepository(entity);
+    const run = async (mgr: EntityManager) => {
+      const repo = mgr.getRepository(entity);
       let processed = this.stampTenant(repo, { ...data }) as TData;
 
       if (callbacks?.beforeCreate) {
-        processed = await callbacks.beforeCreate(processed, manager);
+        processed = await callbacks.beforeCreate(processed, mgr);
       }
 
-      const saved = await manager.save(repo.create(processed));
+      const saved = await mgr.save(repo.create(processed));
 
       if (callbacks?.afterCreate) {
-        await callbacks.afterCreate(saved, manager);
+        await callbacks.afterCreate(saved, mgr);
       }
 
       return saved;
-    });
+    };
+
+    if (manager) return run(manager);
+    return this.getManager(entity).transaction(run);
   }
 
   update<T extends ObjectLiteral, TData extends Partial<T> = Partial<T>>(
@@ -328,7 +333,8 @@ export class EntityService implements IEntityService {
     );
     if (!hasTenant) return data;
     const row = data as { tenantId?: string | null };
-    if (row.tenantId != null) return data;
+    // Explicit `tenantId` (including null for global rows) wins over context.
+    if (Object.prototype.hasOwnProperty.call(row, "tenantId")) return data;
     return {
       ...data,
       tenantId: RequestContext.get("tenantId") ?? null,

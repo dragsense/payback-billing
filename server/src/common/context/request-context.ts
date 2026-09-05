@@ -7,7 +7,8 @@ export type RequestContextValues = {
   userId: string;
   userLevel: EUserLevels | number;
   tenantId: string | undefined;
-  isPlatformBusiness: boolean | undefined;
+  businessId: string | undefined;
+  subdomain: string | undefined;
 };
 
 export class RequestContext {

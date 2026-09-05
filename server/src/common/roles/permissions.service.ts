@@ -1,0 +1,280 @@
+import { Injectable, OnModuleInit } from "@nestjs/common";
+import {
+  EPermissionAction,
+  EResource,
+  EUserLevels,
+} from "@payback-billing/contracts";
+import { In, type EntityManager } from "typeorm";
+import {
+  EntityService,
+  type IBoundEntityService,
+} from "../database";
+import type { EntityQueryConfig } from "../query";
+import {
+  Permission,
+  Resource,
+  UserPermission,
+  UserPrivilege,
+  UserPrivilegePermission,
+} from "./entities";
+
+const WILDCARD = "*:*";
+const ALL_ACTIONS = Object.values(EPermissionAction);
+
+export const RESOURCE_QUERY: EntityQueryConfig = {
+  alias: "resource",
+  sortable: ["createdAt", "name"],
+  defaultSort: { field: "name", order: "ASC" },
+  searchable: ["name", "displayName"],
+};
+
+export const PERMISSION_QUERY: EntityQueryConfig = {
+  alias: "permission",
+  sortable: ["createdAt", "name"],
+  defaultSort: { field: "name", order: "ASC" },
+  searchable: ["name", "displayName"],
+};
+
+export const USER_PERMISSION_QUERY: EntityQueryConfig = {
+  alias: "userPermission",
+  sortable: ["createdAt"],
+  defaultSort: { field: "createdAt", order: "ASC" },
+};
+
+function titleCase(value: string): string {
+  return value
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function permissionDisplayName(
+  resourceName: string,
+  action: EPermissionAction,
+): string {
+  return `${titleCase(action)} ${titleCase(resourceName)}`;
+}
+
+@Injectable()
+export class PermissionsService implements OnModuleInit {
+  private readonly resources: IBoundEntityService<Resource>;
+  private readonly permissions: IBoundEntityService<Permission>;
+  private readonly userPermissions: IBoundEntityService<UserPermission>;
+
+  constructor(private readonly entityService: EntityService) {
+    this.resources = this.entityService.bind(Resource, RESOURCE_QUERY);
+    this.permissions = this.entityService.bind(Permission, PERMISSION_QUERY);
+    this.userPermissions = this.entityService.bind(
+      UserPermission,
+      USER_PERMISSION_QUERY,
+    );
+  }
+
+  /** Platform wildcard only; feature modules seed their own resources via ensureResource. */
+  async onModuleInit(): Promise<void> {
+    await this.ensurePermissions([
+      {
+        name: WILDCARD,
+        resourceName: "*",
+        action: EPermissionAction.MANAGE,
+        displayName: "All",
+      },
+    ]);
+  }
+
+  /**
+   * Idempotent catalog upsert used by feature modules on init.
+   * Example: `ensureResource(EResource.SCHEDULES)` from ScheduleService.
+   */
+  async ensureResource(
+    resource: EResource,
+    actions: readonly EPermissionAction[] = ALL_ACTIONS,
+  ): Promise<void> {
+    const row = await this.ensureResourceRow(resource, titleCase(resource));
+    for (const action of actions) {
+      const name = `${resource}:${action}`;
+      const existing = await this.permissions.get({ name });
+      if (!existing) {
+        await this.permissions.create({
+          name,
+          displayName: permissionDisplayName(resource, action),
+          action,
+          resourceId: row.id,
+          isSystem: true,
+        });
+      }
+    }
+  }
+
+  /** Seed every `EResource` × action — needed before assigning elevated grants. */
+  async ensureAllResources(): Promise<void> {
+    for (const resource of Object.values(EResource)) {
+      await this.ensureResource(resource);
+    }
+  }
+
+  /**
+   * Create Permission rows (and their Resource parents) if missing.
+   * Production shape: displayName, action enum, resourceId, isSystem.
+   */
+  async ensurePermissions(
+    items: Array<{
+      name: string;
+      resourceName: string;
+      action: EPermissionAction;
+      displayName: string;
+    }>,
+  ): Promise<void> {
+    for (const item of items) {
+      const resource = await this.ensureResourceRow(
+        item.resourceName,
+        item.resourceName === "*" ? "All" : titleCase(item.resourceName),
+      );
+      const existing = await this.permissions.get({ name: item.name });
+      if (!existing) {
+        await this.permissions.create({
+          name: item.name,
+          displayName: item.displayName,
+          action: item.action,
+          resourceId: resource.id,
+          isSystem: true,
+        });
+      }
+    }
+  }
+
+  /** Attach permissions to a user by name (`user_permissions`). */
+  async assignToUser(
+    userId: string,
+    names: string[],
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (names.length === 0) return;
+
+    const permRepo = manager
+      ? manager.getRepository(Permission)
+      : this.permissions.getRepository();
+    const grantRepo = manager
+      ? manager.getRepository(UserPermission)
+      : this.userPermissions.getRepository();
+
+    const perms = await permRepo.find({
+      where: { name: In(names) },
+    });
+
+    for (const permission of perms) {
+      const exists = manager
+        ? await grantRepo.findOne({
+            where: { userId, permissionId: permission.id },
+          })
+        : await this.userPermissions.get({
+            userId,
+            permissionId: permission.id,
+          });
+      if (!exists) {
+        if (manager) {
+          await grantRepo.save(
+            grantRepo.create({ userId, permissionId: permission.id }),
+          );
+        } else {
+          await this.userPermissions.create({
+            userId,
+            permissionId: permission.id,
+          });
+        }
+      }
+    }
+  }
+
+  /**
+   * Payback-style privilege bundle: one `user_privileges` row +
+   * `user_privilege_permissions` for the given permission names.
+   */
+  async assignPrivilegeBundle(
+    userId: string,
+    permissionNames: string[],
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (permissionNames.length === 0) return;
+
+    const mgr = manager ?? this.entityService.getManager(UserPrivilege);
+    const privilegeRepo = mgr.getRepository(UserPrivilege);
+    const privilegePermRepo = mgr.getRepository(UserPrivilegePermission);
+    const permissionRepo = mgr.getRepository(Permission);
+
+    const permissionEntities = await permissionRepo.find({
+      where: { name: In(permissionNames) },
+    });
+    if (permissionEntities.length === 0) return;
+
+    const savedPrivilege = await privilegeRepo.save(
+      privilegeRepo.create({ userId }),
+    );
+
+    await privilegePermRepo.save(
+      permissionEntities.map((permission) =>
+        privilegePermRepo.create({
+          userPrivilegeId: savedPrivilege.id,
+          permissionId: permission.id,
+        }),
+      ),
+    );
+  }
+
+  async resolveForUser(user: {
+    id: string;
+    level: EUserLevels;
+  }): Promise<string[]> {
+    if (user.level === EUserLevels.PLATFORM_OWNER) {
+      return [WILDCARD];
+    }
+
+    const names = new Set<string>();
+
+    const direct = await this.userPermissions
+      .getRepository()
+      .createQueryBuilder("grant")
+      .innerJoinAndSelect("grant.permission", "permission")
+      .where("grant.userId = :userId", { userId: user.id })
+      .andWhere("grant.deletedAt IS NULL")
+      .getMany();
+
+    for (const row of direct as Array<
+      UserPermission & { permission: Permission }
+    >) {
+      names.add(row.permission.name);
+    }
+
+    const privileges = await this.entityService
+      .getRepository(UserPrivilege)
+      .createQueryBuilder("privilege")
+      .innerJoinAndSelect("privilege.permissions", "privPerm")
+      .innerJoinAndSelect("privPerm.permission", "permission")
+      .where("privilege.userId = :userId", { userId: user.id })
+      .andWhere("privilege.deletedAt IS NULL")
+      .getMany();
+
+    for (const privilege of privileges) {
+      for (const link of privilege.permissions ?? []) {
+        const perm = (
+          link as UserPrivilegePermission & { permission?: Permission }
+        ).permission;
+        if (perm?.name) names.add(perm.name);
+      }
+    }
+
+    return [...names];
+  }
+
+  private async ensureResourceRow(
+    name: string,
+    displayName: string,
+  ): Promise<Resource> {
+    const existing = await this.resources.get({ name });
+    if (existing) return existing;
+    return this.resources.create({
+      name,
+      displayName,
+      isActive: true,
+    });
+  }
+}

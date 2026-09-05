@@ -43,3 +43,21 @@ export const getQuerySchema = listQuerySchema.pick({
   _relations: true,
   _select: true,
 });
+
+export const paginationMetaSchema = z.object({
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  lastPage: z.number().int().nonnegative(),
+  hasNextPage: z.boolean(),
+  hasPrevPage: z.boolean(),
+});
+
+/** Flat paginated envelope (`IPaginatedResponse`). */
+export function createPaginatedSchema<TItem extends z.ZodTypeAny>(
+  itemSchema: TItem,
+) {
+  return paginationMetaSchema.extend({
+    data: z.array(itemSchema),
+  });
+}

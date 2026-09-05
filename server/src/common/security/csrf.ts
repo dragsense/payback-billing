@@ -1,34 +1,28 @@
 import type { NextFunction, Request, Response } from "express";
 import { randomBytes } from "crypto";
+import {
+  matchesSecurityPath,
+  requestPathFromUrl,
+} from "../../config/security-skip.config";
+import type { CsrfOptions } from "./types";
 
 export const CSRF_COOKIE_NAME = "csrf_token";
 export const CSRF_HEADER_NAME = "x-csrf-token";
-
-export type CsrfOptions = {
-  enabled: boolean;
-  cookieSecret?: string;
-  secure: boolean;
-  /** Browser path prefix (gateway), e.g. `/server`. */
-  publicServerPath: string;
-  protectedPaths?: RegExp[];
-};
 
 export function createCsrfToken(): string {
   return randomBytes(32).toString("hex");
 }
 
 export function readCsrfCookie(req: Request): string | undefined {
-  const signed = (req as Request & { signedCookies?: Record<string, string> })
-    .signedCookies?.[CSRF_COOKIE_NAME];
+  const signed = req.signedCookies?.[CSRF_COOKIE_NAME];
   if (typeof signed === "string" && signed) return signed;
-  const plain = (req.cookies as Record<string, string> | undefined)?.[
-    CSRF_COOKIE_NAME
-  ];
+  const plain = req.cookies?.[CSRF_COOKIE_NAME];
   return typeof plain === "string" ? plain : undefined;
 }
 
-function csrfCookiePath(publicServerPath: string): string {
-  return (publicServerPath || "/server").replace(/\/$/, "") || "/server";
+function csrfCookiePath(options: { publicServerPath?: string }): string {
+  const prefix = (options.publicServerPath ?? "/server").replace(/\/$/, "");
+  return `${prefix}/api`;
 }
 
 export function setCsrfCookie(
@@ -40,7 +34,7 @@ export function setCsrfCookie(
     httpOnly: true,
     sameSite: "lax",
     secure: options.secure,
-    path: csrfCookiePath(options.publicServerPath),
+    path: csrfCookiePath(options),
     signed: Boolean(options.cookieSecret),
   });
 }
@@ -50,7 +44,7 @@ export function clearCsrfCookie(
   options: Pick<CsrfOptions, "cookieSecret" | "secure" | "publicServerPath">,
 ): void {
   res.clearCookie(CSRF_COOKIE_NAME, {
-    path: csrfCookiePath(options.publicServerPath),
+    path: csrfCookiePath(options),
     httpOnly: true,
     sameSite: "lax",
     secure: options.secure,
@@ -58,11 +52,14 @@ export function clearCsrfCookie(
   });
 }
 
-/** Double-submit cookie CSRF for refresh / logout (template pattern). */
+/**
+ * Cookie ↔ header synchronizer for configured protected paths.
+ * Skip only via `securitySkip.csrfSkipPaths` (plus safe HTTP methods).
+ */
 export function csrfMiddleware(options: CsrfOptions) {
+  const skipPaths = options.skipPaths ?? [];
   const protectedPaths = options.protectedPaths ?? [
-    /^\/auth\/refresh\/?$/,
-    /^\/auth\/logout\/?$/,
+    /^\/auth\/(refresh|logout)\/?$/,
   ];
 
   return (req: Request, res: Response, next: NextFunction) => {
@@ -73,8 +70,13 @@ export function csrfMiddleware(options: CsrfOptions) {
       return next();
     }
 
-    const path = (req.originalUrl || req.path).split("?")[0] ?? req.path;
-    if (!protectedPaths.some((re) => re.test(path))) {
+    const path = requestPathFromUrl(req.originalUrl, req.path);
+
+    if (matchesSecurityPath(path, skipPaths)) {
+      return next();
+    }
+
+    if (!matchesSecurityPath(path, protectedPaths)) {
       return next();
     }
 

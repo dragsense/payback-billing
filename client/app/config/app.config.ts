@@ -12,16 +12,28 @@ export type AppConfig = {
   logoMark: string;
   /** Full logo — `public/logo.png` under `/app`. */
   logo: string;
-  /** API origin (gateway `/server`). */
+  /** API origin (gateway `/server/api`). */
   apiUrl: string;
+  /** Bull Board UI (gateway `/server/queues`). */
+  queuesUrl: string;
 };
 
 export function getAppConfig(): AppConfig {
+  const apiUrl = (import.meta.env.VITE_API_URL ?? "/server/api").replace(
+    /\/$/,
+    "",
+  );
+  const queuesUrl = (
+    import.meta.env.VITE_QUEUES_URL ??
+    apiUrl.replace(/\/api$/, "/queues")
+  ).replace(/\/$/, "");
+
   return {
     name: import.meta.env.VITE_APP_NAME ?? "Payback Billing",
     initial: import.meta.env.VITE_APP_INITIAL ?? "PB",
     logoMark: withAppBasename("/logo-mark.png"),
     logo: withAppBasename("/logo.png"),
-    apiUrl: (import.meta.env.VITE_API_URL ?? "/server").replace(/\/$/, ""),
+    apiUrl,
+    queuesUrl,
   };
 }

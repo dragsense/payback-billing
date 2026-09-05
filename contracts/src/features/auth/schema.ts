@@ -10,9 +10,20 @@ export const emailLoginSchema = z.object({
   email: z.string().email("Invalid email"),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().email("Invalid email"),
+});
+
 export const verifyOtpSchema = z.object({
   challengeId: z.string().uuid("Invalid challenge"),
   code: z.string().min(4).max(10),
+});
+
+/** POST /auth/reset-password — OTP only (no reset link). */
+export const resetPasswordWithOtpSchema = z.object({
+  challengeId: z.string().uuid("Invalid challenge"),
+  code: z.string().min(4).max(10),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
 export const authUserSchema = z.object({

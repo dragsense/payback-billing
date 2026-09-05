@@ -42,6 +42,47 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       error,
     );
 
+    const isBrowserNavigation =
+      request.method === "GET" &&
+      Boolean(request.headers.accept?.includes("text/html")) &&
+      !(request as Request & { xhr?: boolean }).xhr;
+
+    if (isBrowserNavigation) {
+      const display =
+        statusCode >= 500 && !isDevelopment
+          ? "Internal Server Error"
+          : body.message;
+      response.status(statusCode).type("html").send(`<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Error ${statusCode}</title>
+    <style>
+      body { font-family: system-ui, sans-serif; text-align: center; padding: 50px; background: #f8f9fa; }
+      h1 { font-size: 3em; margin-bottom: 0.5em; color: #dc3545; }
+      p { color: #555; margin-bottom: 1em; }
+      pre { background: #eee; padding: 1em; border-radius: 5px; text-align: left; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Error ${statusCode}</h1>
+    <p>While requesting <code>${escapeHtml(request.url)}</code></p>
+    ${
+      isDevelopment
+        ? `<pre>${escapeHtml(JSON.stringify(display, null, 2))}</pre>`
+        : `<p>${escapeHtml(typeof display === "string" ? display : "An error occurred")}</p>`
+    }
+    ${
+      isDevelopment && error?.stack
+        ? `<pre>${escapeHtml(error.stack)}</pre>`
+        : ""
+    }
+    <p><a href="/server/api/docs">API Docs</a></p>
+  </body>
+</html>`);
+      return;
+    }
+
     response.status(statusCode).json({
       statusCode,
       message:
@@ -78,4 +119,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       ...(body.error ? { error: body.error } : {}),
     };
   }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }

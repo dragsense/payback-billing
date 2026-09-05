@@ -1,19 +1,21 @@
+import { useI18n } from "~/hooks";
 import {
   getAppEnvironment,
   isNonProductionEnvironment,
   type AppEnvironment,
 } from "~/lib/app-environment";
 import { cn } from "~/lib/utils";
+import type { TranslationKey } from "~/locales";
 
 export const ENV_BANNER_HEIGHT_PX = 32;
 export const ENV_BANNER_OFFSET_CLASS = "pt-8";
 
 type NonProd = Exclude<AppEnvironment, "production">;
 
-const LABEL: Record<NonProd, string> = {
-  development: "Development",
-  testing: "Testing",
-  staging: "Staging",
+const LABEL_KEYS: Record<NonProd, TranslationKey> = {
+  development: "env.development",
+  testing: "env.testing",
+  staging: "env.staging",
 };
 
 const TONE: Record<
@@ -21,16 +23,16 @@ const TONE: Record<
   { bar: string; chip: string; wash: string; mark: string }
 > = {
   development: {
-    bar: "bg-gradient-to-r from-amber-500/95 via-amber-400/95 to-orange-400/95 text-amber-950",
-    chip: "bg-amber-950/15 text-amber-950",
-    wash: "bg-amber-500/[0.04]",
-    mark: "text-amber-700/20",
+    bar: "bg-gradient-to-r from-[#fca014]/95 via-amber-400/95 to-orange-400/95 text-[#1c1838]",
+    chip: "bg-[#1800a0]/15 text-[#1800a0]",
+    wash: "bg-[#fca014]/[0.05]",
+    mark: "text-[#fca014]/25",
   },
   testing: {
-    bar: "bg-gradient-to-r from-sky-600/95 via-sky-500/95 to-cyan-500/95 text-white",
+    bar: "bg-gradient-to-r from-[#1800a0]/95 via-[#2a1ab8]/95 to-[#5a5fff]/95 text-white",
     chip: "bg-white/20 text-white",
-    wash: "bg-sky-500/[0.04]",
-    mark: "text-sky-700/20",
+    wash: "bg-[#1800a0]/[0.04]",
+    mark: "text-[#1800a0]/20",
   },
   staging: {
     bar: "bg-gradient-to-r from-teal-800/95 via-teal-700/95 to-emerald-700/95 text-white",
@@ -40,14 +42,17 @@ const TONE: Record<
   },
 };
 
-const GATEWAY_LINKS: { href: string; label: string }[] = [
-  { href: "/", label: "Website" },
-  { href: "/server/docs", label: "Scalar" },
-  { href: "/mailpit/", label: "Mailpit" },
+const GATEWAY_LINKS: { href: string; labelKey: TranslationKey }[] = [
+  { href: "/hub/", labelKey: "env.links.hub" },
+  { href: "/", labelKey: "env.links.website" },
+  { href: "/server/api/docs", labelKey: "env.links.scalar" },
+  { href: "/server/api/health", labelKey: "env.links.api" },
+  { href: "/mailpit/", labelKey: "env.links.mailpit" },
 ];
 
 /** Non-prod bar + overlay. Production → null. */
 export function EnvironmentBanner({ className }: { className?: string }) {
+  const { t } = useI18n();
   const env = getAppEnvironment();
   if (!isNonProductionEnvironment(env)) return null;
 
@@ -85,7 +90,9 @@ export function EnvironmentBanner({ className }: { className?: string }) {
         >
           {env}
         </span>
-        <span className="truncate">{LABEL[env]} environment</span>
+        <span className="truncate">
+          {t("env.banner", { name: t(LABEL_KEYS[env]) })}
+        </span>
         <nav className="pointer-events-auto flex items-center gap-2">
           {GATEWAY_LINKS.map((item) => (
             <a
@@ -95,7 +102,7 @@ export function EnvironmentBanner({ className }: { className?: string }) {
               className="underline-offset-2 hover:underline"
               rel="noreferrer"
             >
-              {item.label}
+              {t(item.labelKey)}
             </a>
           ))}
         </nav>

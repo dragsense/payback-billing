@@ -5,7 +5,9 @@ import type {
   IMessageResponse,
   IOtpChallenge,
   TEmailLoginData,
+  TForgotPasswordData,
   TLoginData,
+  TResetPasswordWithOtpData,
   TVerifyOtpData,
 } from "@payback-billing/contracts";
 import { BaseService } from "../../lib/api";
@@ -28,6 +30,18 @@ class AuthService extends BaseService<
       undefined,
       "/email-login",
     );
+  }
+
+  forgotPassword(body: TForgotPasswordData) {
+    return this.post<IOtpChallenge | IMessageResponse>(
+      body,
+      undefined,
+      "/forgot-password",
+    );
+  }
+
+  resetPasswordWithOtp(body: TResetPasswordWithOtpData) {
+    return this.post<IMessageResponse>(body, undefined, "/reset-password");
   }
 
   verifyOtp(body: TVerifyOtpData) {

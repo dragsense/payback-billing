@@ -33,8 +33,8 @@ Only the **gateway** is published on the host (default `:8088`). Everything else
 |---|---|
 | http://localhost:8088/ | Website |
 | http://localhost:8088/app/ | Client |
-| http://localhost:8088/server/health | Server |
-| http://localhost:8088/server/docs | Scalar API docs |
+| http://localhost:8088/server/api/health | Server |
+| http://localhost:8088/server/api/docs | Scalar API docs |
 | http://localhost:8088/mcp | MCP |
 | http://localhost:8088/mailpit/ | Mailpit |
 
@@ -64,7 +64,7 @@ Each app reads `env/<app>.env`. Compose sets `ENV_FILE`. Host access is always t
 
 | Variable | Path |
 |---|---|
-| `VITE_API_URL` | `/server` → `http://localhost:8088/server/health` |
+| `VITE_API_URL` | `/server/api` → `http://localhost:8088/server/api/health` |
 | `MCP_API_BASE_URL` | Host: `http://localhost:8088/server`. Compose: `http://server:3000` |
 
 Package READMEs: [client](client/README.md) · [server](server/README.md) · [website](website/README.md) · [mcp](mcp/README.md) · [contracts](contracts/README.md)

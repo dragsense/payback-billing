@@ -2,12 +2,10 @@ const webpack = require("webpack");
 const nodeExternals = require("webpack-node-externals");
 
 /**
- * Nest default webpack options are merged here.
- * @payback-billing/contracts is source-only (src/index.ts). Always bundle it
- * so edits rebuild in dev and production never require() a dist.
+ * Nest passes its default webpack options; we merge so
+ * `@payback-billing/contracts` (source-only) is bundled and rebuilds on edit.
  *
- * Compose defaults to native FS events. Set WATCHPACK_POLLING / CHOKIDAR_USEPOLLING
- * when Docker Desktop / WSL drops inotify.
+ * Docker / WSL bind mounts often drop inotify events — set WATCHPACK_POLLING.
  */
 module.exports = (options) => {
   const polling =
@@ -35,7 +33,6 @@ module.exports = (options) => {
     },
     plugins: [
       ...(options.plugins ?? []),
-      // Express app — @nestjs/swagger optionally requires Fastify static.
       new webpack.IgnorePlugin({
         checkResource(resource) {
           return resource === "@fastify/static";

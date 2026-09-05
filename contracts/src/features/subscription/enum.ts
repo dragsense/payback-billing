@@ -1,0 +1,29 @@
+export enum ESubscriptionStatus {
+  ACTIVE = "active",
+  INACTIVE = "inactive",
+  EXPIRED = "expired",
+}
+
+export enum ESubscriptionFrequency {
+  FIXED = "fixed",
+  MONTHLY = "monthly",
+  YEARLY = "yearly",
+}
+
+/**
+ * Plan modules offered in product UI / contracts.
+ * DB enum still contains legacy `chat`; we do not expose or assign it.
+ */
+export enum ESubscriptionFeatures {
+  ROLES = "roles",
+  CUSTOMIZATION = "customization",
+  CLIENTSUBSCRIPTION = "clientSubscriptions",
+  STAFF = "staff",
+}
+
+/** Matches DB `subscriptions_billingcurrency_enum`. */
+export enum ESubscriptionBillingCurrency {
+  USD = "USD",
+  AED = "AED",
+  PKR = "PKR",
+}

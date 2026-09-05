@@ -4,6 +4,18 @@
  * Shell chrome lives in `~/layouts`. Import from here for shared surfaces.
  */
 export { ThemeToggle } from "./theme-toggle";
+export { LanguageToggle } from "./language-toggle";
+
+export {
+  Modal,
+  ModalDialog,
+  ModalSheet,
+  ModalSurface,
+  MODAL_LARGE_CLASS,
+  type ModalDialogProps,
+  type ModalSheetProps,
+  type ModalSurfaceProps,
+} from "./modal";
 
 export {
   EnvironmentBanner,

@@ -1,0 +1,75 @@
+import { z } from "zod";
+import {
+  EDateFormat,
+  ELanguage,
+  ESettingType,
+  ETheme,
+  ETimeFormat,
+} from "./enum.js";
+
+export const settingRowSchema = z.object({
+  id: z.string().uuid(),
+  entityId: z.string().min(1),
+  key: z.string().min(1).max(100),
+  value: z.string(),
+  type: z.nativeEnum(ESettingType),
+  description: z.string().nullable().optional(),
+  isPublic: z.boolean().default(false),
+  isEditable: z.boolean().default(true),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+/** Internal write batch entry for BaseSettingsService.saveSettings. */
+export const settingWriteSchema = z.object({
+  value: z.unknown(),
+  type: z.nativeEnum(ESettingType).optional(),
+  description: z.string().optional(),
+  clear: z.boolean().optional(),
+});
+
+/** PUT /entity-settings/:entityId — nested object saved as dot-keys. */
+export const saveEntitySettingsSchema = z.record(z.string(), z.unknown());
+
+export const entitySettingsParamsSchema = z.object({
+  entityId: z.string().min(1),
+});
+
+export const entitySettingKeyParamsSchema = entitySettingsParamsSchema.extend({
+  key: z.string().min(1).max(100),
+});
+
+export const themeSettingsSchema = z.object({
+  theme: z.nativeEnum(ETheme).default(ETheme.SYSTEM),
+});
+
+export const timeSettingsSchema = z.object({
+  dateFormat: z.nativeEnum(EDateFormat).default(EDateFormat.MMM_DD_YYYY),
+  timeFormat: z.nativeEnum(ETimeFormat).default(ETimeFormat.TWELVE_HOUR),
+  timezone: z.string().min(1).nullable().default(null),
+});
+
+export const notificationSettingsSchema = z.object({
+  pushEnabled: z.boolean().default(true),
+  inAppEnabled: z.boolean().default(true),
+  bellEnabled: z.boolean().default(true),
+});
+
+/** User preferences persisted via entity-settings/me. */
+export const userPreferencesSchema = z.object({
+  language: z.preprocess(
+    (value) => (value === "ar" ? ELanguage.UR : value),
+    z.nativeEnum(ELanguage).default(ELanguage.EN),
+  ),
+  theme: themeSettingsSchema.default({ theme: ETheme.SYSTEM }),
+  time: timeSettingsSchema.default({
+    dateFormat: EDateFormat.MMM_DD_YYYY,
+    timeFormat: ETimeFormat.TWELVE_HOUR,
+    timezone: null,
+  }),
+  notifications: notificationSettingsSchema.default({
+    pushEnabled: true,
+    inAppEnabled: true,
+    bellEnabled: true,
+  }),
+});

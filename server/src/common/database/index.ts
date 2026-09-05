@@ -1,4 +1,4 @@
-export { DatabaseModule } from "./database.module";
+export { TenantDatabaseModule } from "./tenant-database.module";
 export {
   DatabaseManager,
   EntityRouterService,

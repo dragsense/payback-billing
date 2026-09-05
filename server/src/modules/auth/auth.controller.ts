@@ -10,12 +10,16 @@ import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import {
   emailLoginSchema,
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordWithOtpSchema,
   verifyOtpSchema,
   type ICsrfTokenResponse,
   type IMessageResponse,
   type TEmailLoginData,
+  type TForgotPasswordData,
   type TLoginData,
+  type TResetPasswordWithOtpData,
   type TVerifyOtpData,
 } from "@payback-billing/contracts";
 import type { CookieOptions, Request, Response } from "express";
@@ -77,6 +81,24 @@ export class AuthController {
     @Body(new ZodValidationPipe(emailLoginSchema)) body: TEmailLoginData,
   ) {
     return this.authService.emailLogin(body);
+  }
+
+  @Public()
+  @Post("forgot-password")
+  forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema))
+    body: TForgotPasswordData,
+  ) {
+    return this.authService.forgotPassword(body);
+  }
+
+  @Public()
+  @Post("reset-password")
+  resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordWithOtpSchema))
+    body: TResetPasswordWithOtpData,
+  ) {
+    return this.authService.resetPasswordWithOtp(body);
   }
 
   @Public()

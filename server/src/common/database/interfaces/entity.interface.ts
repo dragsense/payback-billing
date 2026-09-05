@@ -94,9 +94,14 @@ export interface IBoundEntityService<T extends ObjectLiteral> {
     manager?: EntityManager,
   ): Promise<T>;
 
+  /**
+   * Persist a row. Pass `manager` to join an outer transaction
+   * (skips opening a new one).
+   */
   create<TData extends DeepPartial<T> = DeepPartial<T>>(
     data: TData,
     callbacks?: ICreateEntityCallbacks<T, TData>,
+    manager?: EntityManager,
   ): Promise<T>;
 
   update<TData extends Partial<T> = Partial<T>>(
@@ -174,6 +179,7 @@ export interface IEntityService {
     entity: EntityTarget<T>,
     data: TData,
     callbacks?: ICreateEntityCallbacks<T, TData>,
+    manager?: EntityManager,
   ): Promise<T>;
 
   update<T extends ObjectLiteral, TData extends Partial<T> = Partial<T>>(

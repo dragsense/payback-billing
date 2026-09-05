@@ -3,27 +3,38 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { InjectRepository } from "@nestjs/typeorm";
 import { EOtpPurpose, type IOtpChallenge } from "@payback-billing/contracts";
-import { Repository } from "typeorm";
 import type { AuthConfig } from "../../../config";
-import { MailService } from "../../../common/email";
 import { UserEntity } from "../../../common/base";
+import {
+  EntityService,
+  type IBoundEntityService,
+} from "../../../common/database";
+import type { EntityQueryConfig } from "../../../common/query";
+import { AuthMailService } from "./auth-mail.service";
 import { OtpCodeEntity } from "../entities/otp-code.entity";
 import { generateOtpCode } from "../utils/auth-crypto";
+
+const OTP_QUERY: EntityQueryConfig = {
+  alias: "otp",
+  restrictedFields: ["code"],
+  sortable: ["createdAt"],
+  defaultSort: { field: "createdAt", order: "DESC" },
+};
 
 @Injectable()
 export class OtpService {
   private readonly auth: AuthConfig;
   private readonly attempts = new Map<string, number>();
+  private readonly otps: IBoundEntityService<OtpCodeEntity>;
 
   constructor(
-    @InjectRepository(OtpCodeEntity)
-    private readonly otps: Repository<OtpCodeEntity>,
-    private readonly mail: MailService,
+    entityService: EntityService,
+    private readonly authMail: AuthMailService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
+    this.otps = entityService.bind(OtpCodeEntity, OTP_QUERY);
   }
 
   async createChallenge(
@@ -32,7 +43,7 @@ export class OtpService {
   ): Promise<IOtpChallenge> {
     const code = generateOtpCode();
     const expiresAt = new Date(Date.now() + this.auth.otpTtlMs);
-    const row = this.otps.create({
+    const row = await this.otps.create({
       userId: user.id,
       code,
       purpose,
@@ -40,8 +51,7 @@ export class OtpService {
       expiresAt,
       isUsed: false,
     });
-    await this.otps.save(row);
-    await this.mail.sendOtp(user.email, code);
+    void this.authMail.sendOtp(user, purpose, code);
     this.attempts.delete(row.id);
 
     return {
@@ -57,9 +67,9 @@ export class OtpService {
     code: string;
     expectedPurpose: EOtpPurpose;
   }): Promise<{ user: UserEntity }> {
-    const row = await this.otps.findOne({
-      where: { id: input.challengeId },
-      relations: ["user"],
+    const row = await this.otps.get(input.challengeId, {
+      access: [],
+      _relations: ["user"],
     });
     if (!row || !row.user) {
       throw new BadRequestException("Invalid or expired code");
@@ -74,8 +84,7 @@ export class OtpService {
     const tries = (this.attempts.get(row.id) ?? 0) + 1;
     this.attempts.set(row.id, tries);
     if (tries > this.auth.otpMaxAttempts) {
-      row.isUsed = true;
-      await this.otps.save(row);
+      await this.otps.update(row.id, { isUsed: true });
       throw new BadRequestException("Too many attempts");
     }
 
@@ -83,8 +92,7 @@ export class OtpService {
       throw new BadRequestException("Invalid or expired code");
     }
 
-    row.isUsed = true;
-    await this.otps.save(row);
+    await this.otps.update(row.id, { isUsed: true });
     this.attempts.delete(row.id);
 
     if (!row.user.isActive) {

@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { clearOtpChallenge, readOtpChallenge } from "../session";
 
@@ -17,6 +18,7 @@ export function VerifyOtpForm({
   error,
 }: MutationOpComponentProps) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [challenge, setChallenge] = useState(() => readOtpChallenge());
   const [code, setCode] = useState("");
 
@@ -46,28 +48,19 @@ export function VerifyOtpForm({
 
   if (!challenge) {
     return (
-      <p className="text-center text-sm text-muted-foreground">Loading…</p>
+      <p className="text-center text-sm text-muted-foreground">
+        {t("auth.verifyOtp.loading")}
+      </p>
     );
   }
 
   return (
     <SurfaceCard
       className="border-border/60 bg-card/90 shadow-sm backdrop-blur"
-      title="Enter code"
-      description={
-        <>
-          Sent to {challenge.email}. Check{" "}
-          <a
-            className="text-primary underline-offset-4 hover:underline"
-            href="/mailpit/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Mailpit
-          </a>
-          .
-        </>
-      }
+      title={t("auth.verifyOtp.title")}
+      description={t("auth.verifyOtp.description", {
+        email: challenge.email ?? "",
+      })}
       contentClassName="space-y-4"
       footer={
         <p className="w-full text-center text-sm text-muted-foreground">
@@ -75,18 +68,19 @@ export function VerifyOtpForm({
             className="text-primary underline-offset-4 hover:underline"
             to={PUBLIC_ROUTES.EMAIL_LOGIN}
           >
-            Resend
+            {t("auth.verifyOtp.resend")}
           </Link>
         </p>
       }
     >
       <form className="flex flex-col gap-4" onSubmit={(e) => void onSubmit(e)}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="code">Code</Label>
+          <Label htmlFor="code">{t("auth.verifyOtp.code")}</Label>
           <Input
             id="code"
             inputMode="numeric"
             autoComplete="one-time-code"
+            placeholder={t("auth.verifyOtp.codePlaceholder")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             required
@@ -94,11 +88,15 @@ export function VerifyOtpForm({
         </div>
         {isError ? (
           <p className="text-sm text-destructive" role="alert">
-            {error instanceof Error ? error.message : "Verification failed"}
+            {error instanceof Error
+              ? error.message
+              : t("auth.verifyOtp.failed")}
           </p>
         ) : null}
         <Button type="submit" disabled={isPending} className="w-full">
-          {isPending ? "Verifying…" : "Verify"}
+          {isPending
+            ? t("auth.verifyOtp.submitting")
+            : t("auth.verifyOtp.submit")}
         </Button>
       </form>
     </SurfaceCard>

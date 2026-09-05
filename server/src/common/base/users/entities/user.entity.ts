@@ -1,12 +1,17 @@
 import {
-  Column,
-  Entity,
   BeforeInsert,
   BeforeUpdate,
+  Column,
+  Entity,
+  OneToMany,
 } from "typeorm";
 import * as bcrypt from "bcrypt";
+import { UserPermission } from "../../../roles/entities/user-permission.entity";
+import { UserPrivilege } from "../../../roles/entities/user-privilege.entity";
+import { UserRole } from "../../../roles/entities/user-role.entity";
 import { GeneralBaseEntity } from "../../../entities";
 
+/** Production `users` table — match Payback `User` columns / relations. */
 @Entity("users")
 export class UserEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 255, unique: true })
@@ -54,6 +59,15 @@ export class UserEntity extends GeneralBaseEntity {
   @Column({ type: "boolean", default: false, nullable: true })
   isAdministrative!: boolean | null;
 
+  @OneToMany(() => UserRole, (userRole) => userRole.user)
+  roles?: UserRole[];
+
+  @OneToMany(() => UserPermission, (userPermission) => userPermission.user)
+  permissions?: UserPermission[];
+
+  @OneToMany(() => UserPrivilege, (userPrivilege) => userPrivilege.user)
+  privileges?: UserPrivilege[];
+
   @BeforeInsert()
   @BeforeUpdate()
   syncFullName() {
@@ -62,7 +76,10 @@ export class UserEntity extends GeneralBaseEntity {
     }
   }
 
-  /** Hash only when password is newly set as plain text (not already bcrypt). */
+  /**
+   * Hash only when password is newly set as plain text (not already bcrypt).
+   * Keeps existing production hashes login-compatible.
+   */
   @BeforeInsert()
   @BeforeUpdate()
   async hashPassword() {
@@ -71,6 +88,10 @@ export class UserEntity extends GeneralBaseEntity {
     const salt = await bcrypt.genSalt();
     this.password = await bcrypt.hash(this.password, salt);
     this.lastPasswordChange = new Date();
+    this.passwordHistory = [this.password, ...(this.passwordHistory || [])].slice(
+      0,
+      5,
+    );
   }
 
   async comparePassword(plain: string): Promise<boolean> {

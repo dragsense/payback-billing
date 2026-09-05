@@ -1,25 +1,39 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
-import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
 import type { AuthConfig } from "../../../config";
 import { UserEntity } from "../../../common/base";
+import {
+  EntityService,
+  type IBoundEntityService,
+} from "../../../common/database";
+import type { EntityQueryConfig } from "../../../common/query";
 import { RefreshTokenEntity } from "../entities/refresh-token.entity";
 import { generateRefreshToken, hashToken } from "../utils/auth-crypto";
 import { toAuthUser, type AuthSession } from "../types";
 
+const REFRESH_QUERY: EntityQueryConfig = {
+  alias: "refresh",
+  restrictedFields: ["token", "lastToken"],
+  sortable: ["createdAt"],
+  defaultSort: { field: "createdAt", order: "DESC" },
+};
+
 @Injectable()
 export class TokenService {
   private readonly auth: AuthConfig;
+  private readonly refreshTokens: IBoundEntityService<RefreshTokenEntity>;
 
   constructor(
-    @InjectRepository(RefreshTokenEntity)
-    private readonly refreshTokens: Repository<RefreshTokenEntity>,
+    entityService: EntityService,
     private readonly jwt: JwtService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
+    this.refreshTokens = entityService.bind(
+      RefreshTokenEntity,
+      REFRESH_QUERY,
+    );
   }
 
   async issueSession(user: UserEntity): Promise<AuthSession> {
@@ -28,14 +42,13 @@ export class TokenService {
       { expiresIn: this.auth.accessTtlSeconds },
     );
     const rawRefresh = generateRefreshToken();
-    const row = this.refreshTokens.create({
+    await this.refreshTokens.create({
       userId: user.id,
       token: hashToken(rawRefresh),
       lastToken: null,
       expiresAt: new Date(Date.now() + this.auth.refreshTtlSeconds * 1000),
       revoked: false,
     });
-    await this.refreshTokens.save(row);
 
     return {
       accessToken,
@@ -52,31 +65,37 @@ export class TokenService {
       throw new UnauthorizedException("Missing refresh token");
     }
     const hashed = hashToken(rawRefreshToken);
-    const stored = await this.refreshTokens.findOne({
-      where: { token: hashed },
-      relations: ["user"],
-    });
+    const stored = await this.refreshTokens
+      .getRepository()
+      .createQueryBuilder("refresh")
+      .leftJoinAndSelect("refresh.user", "user")
+      .where("refresh.token = :hashed", { hashed })
+      .andWhere("refresh.deletedAt IS NULL")
+      .getOne();
+
     if (!stored?.user || !stored.user.isActive || !stored.isValid()) {
       if (stored && !stored.revoked) {
-        stored.revoked = true;
-        await this.refreshTokens.save(stored);
+        await this.refreshTokens.update(stored.id, { revoked: true });
       }
       throw new UnauthorizedException("Invalid refresh token");
     }
 
-    stored.revoked = true;
-    await this.refreshTokens.save(stored);
+    await this.refreshTokens.update(stored.id, { revoked: true });
     return this.issueSession(stored.user);
   }
 
   async revokeByRawToken(rawRefreshToken?: string): Promise<void> {
     if (!rawRefreshToken) return;
-    const stored = await this.refreshTokens.findOne({
-      where: { token: hashToken(rawRefreshToken) },
-    });
+    const stored = await this.refreshTokens
+      .getRepository()
+      .createQueryBuilder("refresh")
+      .where("refresh.token = :hashed", {
+        hashed: hashToken(rawRefreshToken),
+      })
+      .andWhere("refresh.deletedAt IS NULL")
+      .getOne();
     if (stored && !stored.revoked) {
-      stored.revoked = true;
-      await this.refreshTokens.save(stored);
+      await this.refreshTokens.update(stored.id, { revoked: true });
     }
   }
 }

@@ -20,7 +20,7 @@ export function getSiteConfig(): SiteConfig {
       "The complete billing infrastructure for Pakistani businesses — multi-currency invoicing, seamless payment tracking, and fully automated FBR-compliant invoicing with NTN & SRO support.",
     coverImage: import.meta.env.PUBLIC_SITE_COVER ?? "/images/hero-cover.webp",
     appUrl: sameOriginGatewayUrl(import.meta.env.PUBLIC_APP_URL, "/app"),
-    apiUrl: sameOriginGatewayUrl(import.meta.env.PUBLIC_API_URL, "/server"),
+    apiUrl: sameOriginGatewayUrl(import.meta.env.PUBLIC_API_URL, "/server/api"),
   };
 }
 

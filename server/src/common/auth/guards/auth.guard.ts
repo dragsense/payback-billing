@@ -1,16 +1,24 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
+import { EAuthMethod } from "@payback-billing/contracts";
 import type { AuthConfig } from "../../../config";
 import { RequestContext } from "../../context";
-import { BaseUsersService } from "../../base";
-import { IS_PUBLIC_KEY } from "../decorators/auth.decorators";
+import { BaseUsersService, UserEntity } from "../../base";
+import { ApiKeysService } from "../../api-keys/api-keys.service";
+import {
+  AUTH_MODES_KEY,
+  IS_PUBLIC_KEY,
+  MAX_USER_LEVEL_KEY,
+  REQUIRED_USER_LEVELS_KEY,
+} from "../decorators/auth.decorators";
 import type { AuthenticatedRequest } from "../types";
 import { looksLikeJwt } from "../utils/jwt-shape";
 
@@ -21,8 +29,15 @@ type AccessPayload = {
 };
 
 /**
- * Global auth guard — JWT from HttpOnly access cookie or `Authorization: Bearer`
- * (moon-tailors session + optional Bearer for non-browser clients).
+ * Global auth guard — JWT (cookie/Bearer) **or** user API key.
+ *
+ * Credentials:
+ * - `Authorization: Bearer <jwt>`
+ * - `Authorization: Bearer tk_…` (API key prefix)
+ * - `X-Api-Key: tk_…`
+ * - HttpOnly access cookie (JWT)
+ *
+ * Use `@JwtOnly()` / `@ApiKeyOnly()` / `@AuthModes(...)` to restrict.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -32,6 +47,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly users: BaseUsersService,
+    private readonly apiKeys: ApiKeysService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
@@ -47,41 +63,140 @@ export class AuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const token = this.extractToken(request);
-    if (!token) throw new UnauthorizedException("Unauthorized");
+    const allowed =
+      this.reflector.getAllAndOverride<EAuthMethod[]>(AUTH_MODES_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? this.defaultModes();
 
-    let payload: AccessPayload;
+    const credential = this.extractCredential(request);
+    if (!credential) throw new UnauthorizedException("Unauthorized");
+
+    if (credential.method === EAuthMethod.JWT) {
+      if (!allowed.includes(EAuthMethod.JWT)) {
+        throw new UnauthorizedException("JWT authentication required");
+      }
+      await this.authenticateJwt(request, credential.token);
+      this.assertLevel(context, request.user!);
+      return true;
+    }
+
+    if (!allowed.includes(EAuthMethod.API_KEY)) {
+      throw new UnauthorizedException("API key authentication is not allowed here");
+    }
+    await this.authenticateApiKey(request, credential.token);
+    this.assertLevel(context, request.user!);
+    return true;
+  }
+
+  private defaultModes(): EAuthMethod[] {
+    return this.auth.apiKeyEnabled
+      ? [EAuthMethod.JWT, EAuthMethod.API_KEY]
+      : [EAuthMethod.JWT];
+  }
+
+  private extractCredential(
+    request: AuthenticatedRequest,
+  ): { method: EAuthMethod; token: string } | null {
+    const headerKey = request.headers["x-api-key"]?.trim();
+    if (headerKey) {
+      return { method: EAuthMethod.API_KEY, token: headerKey };
+    }
+
+    const [scheme, token] = request.headers.authorization?.split(" ") ?? [];
+    if (scheme === "Bearer" && token) {
+      if (looksLikeJwt(token)) {
+        return { method: EAuthMethod.JWT, token };
+      }
+      const prefix = this.auth.apiKeyPrefix;
+      const normalized = prefix.endsWith("_") ? prefix : `${prefix}_`;
+      if (this.auth.apiKeyEnabled && token.startsWith(normalized)) {
+        return { method: EAuthMethod.API_KEY, token };
+      }
+      if (this.auth.apiKeyEnabled) {
+        return { method: EAuthMethod.API_KEY, token };
+      }
+      return { method: EAuthMethod.JWT, token };
+    }
+
+    const cookieToken = this.readAccessCookie(request);
+    if (cookieToken && looksLikeJwt(cookieToken)) {
+      return { method: EAuthMethod.JWT, token: cookieToken };
+    }
+
+    return null;
+  }
+
+  private async authenticateJwt(
+    request: AuthenticatedRequest,
+    token: string,
+  ): Promise<void> {
     try {
-      payload = await this.jwt.verifyAsync<AccessPayload>(token);
+      const payload = await this.jwt.verifyAsync<AccessPayload>(token);
+      const user = await this.users.findByIdForAuth(payload.sub);
+      if (!user || !user.isActive) {
+        throw new UnauthorizedException("Unauthorized");
+      }
+      this.attachUser(request, user, EAuthMethod.JWT);
     } catch {
       throw new UnauthorizedException("Unauthorized");
     }
+  }
 
-    const user = await this.users.findByIdForAuth(payload.sub);
+  private async authenticateApiKey(
+    request: AuthenticatedRequest,
+    raw: string,
+  ): Promise<void> {
+    const resolved = await this.apiKeys.resolveRawKey(raw);
+    if (!resolved) throw new UnauthorizedException("Unauthorized");
+
+    const user =
+      resolved.entity.user ??
+      (await this.users.findByIdForAuth(resolved.userId));
     if (!user || !user.isActive) {
       throw new UnauthorizedException("Unauthorized");
     }
+
+    this.attachUser(request, user, EAuthMethod.API_KEY, {
+      apiKeyId: resolved.entity.id,
+      apiKeyScopes: resolved.scopes,
+    });
+  }
+
+  private assertLevel(context: ExecutionContext, user: UserEntity): void {
+    const targets = [context.getHandler(), context.getClass()];
+    const requiredLevels = this.reflector.getAllAndOverride<number[]>(
+      REQUIRED_USER_LEVELS_KEY,
+      targets,
+    );
+    if (requiredLevels?.length && !requiredLevels.includes(user.level)) {
+      throw new ForbiddenException("Insufficient account level");
+    }
+
+    const maxUserLevel = this.reflector.getAllAndOverride<number>(
+      MAX_USER_LEVEL_KEY,
+      targets,
+    );
+    if (maxUserLevel !== undefined && user.level > maxUserLevel) {
+      throw new ForbiddenException("Insufficient account level");
+    }
+  }
+
+  private attachUser(
+    request: AuthenticatedRequest,
+    user: UserEntity,
+    method: EAuthMethod,
+    extra?: { apiKeyId?: string; apiKeyScopes?: string[] | null },
+  ) {
     request.user = user;
+    request.authMethod = method;
+    request.apiKeyId = extra?.apiKeyId;
+    request.apiKeyScopes = extra?.apiKeyScopes ?? null;
     RequestContext.set("userId", user.id);
     RequestContext.set("userLevel", user.level);
     if (user.tenantId) {
       RequestContext.set("tenantId", user.tenantId);
     }
-    return true;
-  }
-
-  private extractToken(request: AuthenticatedRequest): string | null {
-    const [scheme, bearer] = request.headers.authorization?.split(" ") ?? [];
-    if (scheme === "Bearer" && bearer && looksLikeJwt(bearer)) {
-      return bearer;
-    }
-
-    const cookieToken = this.readAccessCookie(request);
-    if (cookieToken && looksLikeJwt(cookieToken)) {
-      return cookieToken;
-    }
-
-    return null;
   }
 
   private readAccessCookie(request: AuthenticatedRequest): string | undefined {
@@ -95,7 +210,9 @@ export class AuthGuard implements CanActivate {
       }
     ).signedCookies?.[name];
     if (typeof signed === "string" && signed) return signed;
-
     return undefined;
   }
 }
+
+/** @deprecated Use AuthGuard — kept as alias for existing imports. */
+export { AuthGuard as JwtAuthGuard };

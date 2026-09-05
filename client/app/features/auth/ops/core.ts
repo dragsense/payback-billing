@@ -1,5 +1,5 @@
 /**
- * Auth ops catalog — login / email-login / verify-otp.
+ * Auth ops catalog — login / email-login / verify-otp / forgot / reset.
  * Session lives in React Query only (`authKeys.session` via useSession).
  * Page packs pick from here via pickOps — not a separate UI store.
  */
@@ -9,14 +9,22 @@ import type {
   IMessageResponse,
   IOtpChallenge,
   TEmailLoginData,
+  TForgotPasswordData,
   TLoginData,
+  TResetPasswordWithOtpData,
   TVerifyOtpData,
 } from "@payback-billing/contracts";
 import { markRefreshUnavailable, setCsrfToken } from "~/lib/api";
 import { queryClient } from "~/lib/query";
 import { invalidateQueriesKey, type OpConfig } from "~/ops";
 import { authService } from "../api";
-import { EmailLoginForm, LoginForm, VerifyOtpForm } from "../form";
+import {
+  EmailLoginForm,
+  ForgotPasswordForm,
+  LoginForm,
+  ResetPasswordForm,
+  VerifyOtpForm,
+} from "../form";
 import { authKeys } from "../query-keys";
 
 export type AppSession = {
@@ -67,6 +75,26 @@ export const authOpsCore = {
     auto: true,
     onError: (error: Error) => {
       console.error("[auth.emailLogin]", error.message);
+    },
+  },
+  forgotPassword: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      authService.forgotPassword(vars as TForgotPasswordData),
+    component: ForgotPasswordForm,
+    auto: true,
+    onError: (error: Error) => {
+      console.error("[auth.forgotPassword]", error.message);
+    },
+  },
+  resetPassword: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      authService.resetPasswordWithOtp(vars as TResetPasswordWithOtpData),
+    component: ResetPasswordForm,
+    auto: true,
+    onError: (error: Error) => {
+      console.error("[auth.resetPassword]", error.message);
     },
   },
   verifyOtp: {

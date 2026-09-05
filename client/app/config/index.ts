@@ -3,8 +3,10 @@
  *
  * ```txt
  * config/
- *   app.config.ts     name, logos (public/), API origin
- *   routes.config.ts  routes, titles, access helpers
+ *   app.config.ts         name, logos (public/), API origin
+ *   routes.config.ts      routes, titles, access helpers
+ *   nav.config.ts         sidebar groups / items
+ *   breadcrumb.config.ts  crumb trail from pathname
  * ```
  */
 export { getAppConfig, type AppConfig } from "./app.config";
@@ -16,8 +18,23 @@ export {
   PUBLIC_ROUTES,
   ROOT_ROUTE,
   ROUTE_TITLES,
+  ROUTE_TITLE_KEYS,
   canAccessRoute,
   getRouteTitle,
+  getRouteTitleKey,
   type AppRoute,
   type PublicRoute,
 } from "./routes.config";
+
+export {
+  getNavItems,
+  getAccountNavItems,
+  type NavItem,
+  type NavItemGroup,
+} from "./nav.config";
+
+export {
+  buildBreadcrumbs,
+  shouldShowBreadcrumbs,
+  type BreadcrumbItem,
+} from "./breadcrumb.config";

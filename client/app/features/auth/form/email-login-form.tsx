@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { PUBLIC_ROUTES } from "~/config";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { saveOtpChallenge } from "../session";
 
@@ -30,6 +31,7 @@ export function EmailLoginForm({
   error,
 }: MutationOpComponentProps) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [ack, setAck] = useState<string | null>(null);
 
@@ -45,8 +47,7 @@ export function EmailLoginForm({
           return;
         }
         setAck(
-          (res as IMessageResponse).message ??
-            "If an account exists, a code was sent.",
+          (res as IMessageResponse).message ?? t("auth.emailLogin.sent"),
         );
       },
     });
@@ -55,8 +56,8 @@ export function EmailLoginForm({
   return (
     <SurfaceCard
       className="border-border/60 bg-card/90 shadow-sm backdrop-blur"
-      title="Email login"
-      description="We will email a one-time code"
+      title={t("auth.emailLogin.title")}
+      description={t("auth.emailLogin.description")}
       contentClassName="space-y-4"
       footer={
         <p className="w-full text-center text-sm text-muted-foreground">
@@ -64,14 +65,14 @@ export function EmailLoginForm({
             className="text-primary underline-offset-4 hover:underline"
             to={PUBLIC_ROUTES.LOGIN}
           >
-            Password login
+            {t("auth.emailLogin.passwordLink")}
           </Link>
         </p>
       }
     >
       <form className="flex flex-col gap-4" onSubmit={(e) => void onSubmit(e)}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("auth.emailLogin.email")}</Label>
           <Input
             id="email"
             type="email"
@@ -84,11 +85,15 @@ export function EmailLoginForm({
         {ack ? <p className="text-sm text-muted-foreground">{ack}</p> : null}
         {isError ? (
           <p className="text-sm text-destructive" role="alert">
-            {error instanceof Error ? error.message : "Request failed"}
+            {error instanceof Error
+              ? error.message
+              : t("auth.emailLogin.failed")}
           </p>
         ) : null}
         <Button type="submit" disabled={isPending} className="w-full">
-          {isPending ? "Sending…" : "Send code"}
+          {isPending
+            ? t("auth.emailLogin.submitting")
+            : t("auth.emailLogin.submit")}
         </Button>
       </form>
     </SurfaceCard>

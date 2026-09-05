@@ -24,7 +24,6 @@ function columnNames<Entity extends ObjectLiteral>(
  */
 const SKIP_DEFAULT_OWNER_LEVELS: ReadonlySet<EUserLevels> = new Set([
   EUserLevels.PLATFORM_OWNER,
-  EUserLevels.SUPER_ADMIN,
   EUserLevels.ADMIN,
 ]);
 
