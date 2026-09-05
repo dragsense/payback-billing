@@ -50,7 +50,7 @@ export function BusinessDetail({
     isError && error instanceof Error
       ? error.message
       : isError
-        ? "Failed to load business"
+        ? t("businesses.detail.loadFailed")
         : null;
 
   const subsPage =
@@ -67,17 +67,19 @@ export function BusinessDetail({
 
   if (isPending && !business) {
     return (
-      <Page title="Business">
-        <p className="text-sm text-muted-foreground">Loading…</p>
+      <Page title={t("businesses.detail.title")}>
+        <p className="text-sm text-muted-foreground">
+          {t("businesses.detail.loading")}
+        </p>
       </Page>
     );
   }
 
   if (errorMessage || !business) {
     return (
-      <Page title="Business">
+      <Page title={t("businesses.detail.title")}>
         <p className="text-sm text-destructive">
-          {errorMessage ?? "Business not found"}
+          {errorMessage ?? t("businesses.notFound")}
         </p>
       </Page>
     );
@@ -90,7 +92,7 @@ export function BusinessDetail({
   return (
     <Page
       title={business.name}
-      description={business.subdomain ?? "No subdomain"}
+      description={business.subdomain ?? t("businesses.noSubdomain")}
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
         <aside className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
@@ -101,7 +103,7 @@ export function BusinessDetail({
             <div className="min-w-0">
               <p className="truncate font-medium">{business.name}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {business.subdomain ?? "—"}
+                {business.subdomain ?? t("common.status.dash")}
               </p>
             </div>
           </div>
@@ -115,7 +117,7 @@ export function BusinessDetail({
                 onClick={() => editBiz.open(business)}
               >
                 <Pencil className="size-3.5" />
-                Business
+                {t("businesses.detail.editBusiness")}
               </Button>
             ) : null}
             {editOwner.allowed ? (
