@@ -11,9 +11,11 @@ import {
   Receipt,
   Settings,
   UserRound,
+  Users,
+  Contact,
   type LucideIcon,
 } from "lucide-react";
-import type { EUserLevels, IAuthUser } from "@payback-billing/contracts";
+import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
 import type { TranslationKey } from "~/locales";
 import { getAppConfig } from "./app.config";
 import { APP_ROUTES } from "./routes.config";
@@ -53,21 +55,55 @@ function buildNavItems(): NavItemGroup[] {
           titleKey: "nav.items.businesses",
           url: APP_ROUTES.BUSINESSES,
           icon: Building2,
+          levels: [EUserLevels.PLATFORM_OWNER],
+        },
+        {
+          titleKey: "nav.items.clients",
+          url: APP_ROUTES.CLIENTS,
+          icon: Users,
+          levels: [
+            EUserLevels.SUPER_ADMIN,
+            EUserLevels.ADMIN,
+            EUserLevels.STAFF,
+          ],
+        },
+        {
+          titleKey: "nav.items.staff",
+          url: APP_ROUTES.STAFF,
+          icon: Contact,
+          levels: [EUserLevels.SUPER_ADMIN, EUserLevels.ADMIN],
         },
         {
           titleKey: "nav.items.subscriptions",
           url: APP_ROUTES.SUBSCRIPTIONS,
           icon: CreditCard,
+          levels: [
+            EUserLevels.PLATFORM_OWNER,
+            EUserLevels.SUPER_ADMIN,
+            EUserLevels.ADMIN,
+            EUserLevels.STAFF,
+          ],
         },
         {
           titleKey: "nav.items.lookups",
           url: APP_ROUTES.LOOKUPS,
           icon: Library,
+          levels: [
+            EUserLevels.PLATFORM_OWNER,
+            EUserLevels.SUPER_ADMIN,
+            EUserLevels.ADMIN,
+            EUserLevels.STAFF,
+          ],
         },
         {
           titleKey: "nav.items.billings",
           url: APP_ROUTES.BILLINGS,
           icon: Receipt,
+          levels: [
+            EUserLevels.SUPER_ADMIN,
+            EUserLevels.ADMIN,
+            EUserLevels.STAFF,
+          ],
         },
       ],
     },
@@ -78,11 +114,17 @@ function buildNavItems(): NavItemGroup[] {
           titleKey: "nav.items.schedules",
           url: APP_ROUTES.SCHEDULES,
           icon: CalendarClock,
+          levels: [
+            EUserLevels.PLATFORM_OWNER,
+            EUserLevels.SUPER_ADMIN,
+            EUserLevels.ADMIN,
+          ],
         },
         {
           titleKey: "nav.items.activityLogs",
           url: APP_ROUTES.ACTIVITY_LOGS,
           icon: Activity,
+          levels: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
         },
         {
           titleKey: "nav.items.files",
@@ -94,6 +136,7 @@ function buildNavItems(): NavItemGroup[] {
           url: queuesUrl,
           icon: Layers,
           external: true,
+          levels: [EUserLevels.PLATFORM_OWNER],
         },
       ],
     },

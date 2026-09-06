@@ -87,6 +87,12 @@ async function installForServices(apps) {
   );
 }
 
+export async function installCmd(argv) {
+  ensureLocalEnvFiles();
+  const picked = await resolvePicked(argv, "Which apps to install deps for?");
+  await installForServices(picked);
+}
+
 export async function setupCmd(argv) {
   const picked = await resolvePicked(argv, "Which apps to bootstrap?");
   console.log(`

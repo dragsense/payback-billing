@@ -62,6 +62,18 @@ export default [
             "pages/protected/business-detail.tsx",
           ),
           route(
+            path(APP_ROUTES.CLIENTS),
+            "pages/protected/clients.tsx",
+          ),
+          route(
+            "clients/:id",
+            "pages/protected/client-detail.tsx",
+          ),
+          route(
+            path(APP_ROUTES.STAFF),
+            "pages/protected/staff.tsx",
+          ),
+          route(
             path(APP_ROUTES.SUBSCRIPTIONS),
             "pages/protected/subscriptions.tsx",
           ),

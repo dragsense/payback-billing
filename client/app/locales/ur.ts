@@ -48,6 +48,12 @@ export const ur: EnDict = {
       saveChanges: "تبدیلیاں محفوظ کریں",
       viewAll: "سب دیکھیں",
       backToDashboard: "ڈیش بورڈ پر واپس",
+      more: "مزید",
+      toggleSidebar: "سائیڈبار ٹوگل کریں",
+    },
+    sidebar: {
+      title: "سائیڈبار",
+      description: "موبائل سائیڈبار دکھاتا ہے۔",
     },
     status: {
       success: "کامیابی",
@@ -198,6 +204,8 @@ export const ur: EnDict = {
     items: {
       dashboard: "ڈیش بورڈ",
       businesses: "کاروبار",
+      clients: "کلائنٹس",
+      staff: "عملہ",
       subscriptions: "سبسکرپشنز",
       lookups: "لک اپ فہرستیں",
       billings: "بلنگ",
@@ -221,6 +229,8 @@ export const ur: EnDict = {
     dashboard: "ڈیش بورڈ",
     businesses: "کاروبار",
     business: "کاروبار",
+    clients: "کلائنٹس",
+    staff: "عملہ",
     subscriptions: "سبسکرپشنز",
     lookups: "لک اپ فہرستیں",
     billings: "بلنگ",
@@ -310,6 +320,60 @@ export const ur: EnDict = {
       plans: "پلان کا کوئی ڈیٹا نہیں۔",
       billings: "اس مدت میں کوئی بلنگ نہیں۔",
     },
+    business: {
+      title: "کاروباری ڈیش بورڈ",
+      description: "کلائنٹس، عملہ، انوینٹری، اور بلنگ ایک نظر میں",
+      kpis: {
+        totalClients: "کلائنٹس",
+        activeClientSubscriptions: "فعال سبسکرپشنز",
+        totalStaff: "عملہ",
+        lowStockProducts: "کم اسٹاک",
+        pendingBillings: "زیر التوا بلنگ",
+        paidRevenueThisMonth: "اس ماہ کی آمدنی",
+      },
+      sections: {
+        recentBillings: "حالیہ بلنگ",
+        upcomingRenewals: "آئندہ تجدیدات",
+      },
+      empty: {
+        billings: "ابھی تک کوئی بلنگ نہیں۔",
+        renewals: "کوئی آئندہ تجدید نہیں۔",
+      },
+    },
+    staff: {
+      title: "عملہ ڈیش بورڈ",
+      description: "کلائنٹس، سبسکرپشنز، اور انوینٹری ایک نظر میں",
+      kpis: {
+        totalClients: "کلائنٹس",
+        activeClientSubscriptions: "فعال سبسکرپشنز",
+        pendingBillings: "زیر التوا بلنگ",
+        lowStockProducts: "کم اسٹاک",
+      },
+      sections: {
+        upcomingRenewals: "آئندہ تجدیدات",
+      },
+      empty: {
+        renewals: "کوئی آئندہ تجدید نہیں۔",
+      },
+    },
+    client: {
+      title: "میری سبسکرپشن",
+      description: "آپ کا پلان، رسائی، اور حالیہ انوائسز",
+      noSubscription: "ابھی تک آپ کی کوئی فعال سبسکرپشن نہیں ہے۔",
+      trialBadge: "ٹرائل",
+      kpis: {
+        plan: "پلان",
+        status: "حیثیت",
+        accessUntil: "رسائی کی مدت",
+        outstandingBalance: "بقایا رقم",
+      },
+      sections: {
+        recentInvoices: "حالیہ انوائسز",
+      },
+      empty: {
+        invoices: "ابھی تک کوئی انوائس نہیں۔",
+      },
+    },
   },
 
   businesses: {
@@ -337,6 +401,9 @@ export const ur: EnDict = {
       editOwner: "مالک",
       editCompany: "کمپنی",
       integrate: "منسلک کریں",
+      apiKeys: "API کیز",
+      noApiKeys: "ابھی تک کوئی API کی نہیں۔",
+      createApiKey: "API کی بنائیں",
       features: "خصوصیات",
     },
     fields: {
@@ -413,7 +480,10 @@ export const ur: EnDict = {
       plansFailed: "پلان لوڈ نہیں ہو سکے",
       frequency: "دورانیہ",
       timezone: "ٹائم زون",
+      integration: "ٹیکس انٹیگریشن",
+      noIntegration: "کوئی نہیں",
       includeIntegrationFee: "انٹیگریشن فیس شامل کریں",
+      noFeeOnPlan: "پلان پر کوئی فیس نہیں",
       submit: "فعال کریں",
       submitting: "فعال ہو رہا ہے…",
       failed: "فعال نہیں ہو سکا",
@@ -437,11 +507,133 @@ export const ur: EnDict = {
       password: "پاس ورڈ",
       copy: "اسناد کاپی کریں",
       copied: "اسناد کاپی ہو گئیں",
+      shareWhatsApp: "واٹس ایپ کے ذریعے شیئر کریں",
     },
     deleteConfirm: {
       title: "کاروبار حذف کریں",
       description: "یہ کاروبار اور اس کے مالک کا اکاؤنٹ حذف کریں؟ یہ عمل واپس نہیں ہو سکتا۔",
       confirmLabel: "حذف کریں",
+    },
+  },
+
+  apiKeys: {
+    fields: {
+      name: "نام",
+      expiresInDays: "میعاد ختم ہونے میں (دن)",
+      neverExpires: "کبھی ختم نہیں ہوتی",
+    },
+    create: {
+      title: "API کی بنائیں",
+      description: "یہ کی صارف کی ایپ کو API کال کرنے دیتی ہے۔ سیکرٹ صرف ایک بار دکھایا جائے گا۔",
+      submit: "بنائیں",
+      submitting: "بن رہی ہے…",
+      failed: "بننے میں ناکامی",
+    },
+    secret: {
+      title: "API کی بن گئی",
+      description: "یہ سیکرٹ ابھی کاپی کر لیں — دوبارہ نہیں دکھایا جائے گا۔",
+      key: "سیکرٹ کی",
+    },
+    list: {
+      revoke: "منسوخ کریں",
+      revoked: "منسوخ شدہ",
+      expired: "میعاد ختم",
+      neverExpires: "کبھی ختم نہیں ہوتی",
+      expiresOn: "میعاد {{date}} کو ختم ہوگی",
+    },
+  },
+
+  clients: {
+    title: "کلائنٹس",
+    description: "وہ افراد جو اس کاروبار کے کلائنٹ پلانز کے سبسکرائبر ہیں",
+    loading: "کلائنٹس لوڈ ہو رہے ہیں…",
+    loadFailed: "کلائنٹس لوڈ نہیں ہو سکے",
+    empty: "ابھی کوئی کلائنٹ نہیں۔",
+    new: "نیا کلائنٹ",
+    notFound: "کلائنٹ نہیں ملا",
+    fields: {
+      firstName: "پہلا نام",
+      lastName: "آخری نام",
+      email: "ای میل",
+    },
+    create: {
+      title: "نیا کلائنٹ",
+      description: "کلائنٹ پورٹل اکاؤنٹ بنائیں۔",
+      submit: "کلائنٹ بنائیں",
+      submitting: "بن رہا ہے…",
+      failed: "کلائنٹ نہیں بن سکا",
+    },
+    credentials: {
+      title: "کلائنٹ اکاؤنٹ بن گیا",
+      description: "یہ اسناد کلائنٹ کو دے دیں — پاس ورڈ صرف ایک بار دکھایا جائے گا۔",
+      password: "پاس ورڈ",
+      loginUrl: "لاگ ان لنک",
+    },
+    detail: {
+      title: "کلائنٹ",
+      loading: "لوڈ ہو رہا ہے…",
+      loadFailed: "کلائنٹ لوڈ نہیں ہو سکا",
+      subscriptions: "سبسکرپشنز",
+      noSubscriptions: "ابھی کوئی سبسکرپشن نہیں۔",
+      statusActive: "فعال",
+      statusInactive: "غیر فعال",
+      accessUntil: "رسائی {{date}} تک",
+      suspend: "معطل کریں",
+      expire: "ختم کریں",
+      cancel: "منسوخ کریں",
+    },
+    assign: {
+      title: "سبسکرپشن تفویض کریں",
+      description: "اس کلائنٹ کے لیے پلان منتخب کریں۔ پلان فوری طور پر تفویض اور فعال کر دیا جائے گا۔",
+      plan: "پلان",
+      selectPlan: "پلان منتخب کریں…",
+      loadingPlans: "پلان لوڈ ہو رہے ہیں…",
+      plansFailed: "پلان لوڈ نہیں ہو سکے",
+      timezone: "ٹائم زون",
+      integration: "ٹیکس انٹیگریشن",
+      noIntegration: "کوئی نہیں",
+      includeSignupFee: "سائن اپ فیس شامل کریں",
+      noFeeOnPlan: "پلان پر کوئی فیس نہیں",
+      submit: "تفویض اور فعال کریں",
+      submitting: "تفویض ہو رہا ہے…",
+      failed: "تفویض ناکام ہوئی",
+    },
+  },
+
+  staff: {
+    title: "عملہ",
+    description: "اس کاروبار کے ملازمین جن کا پورٹل اکاؤنٹ ہے",
+    loading: "عملہ لوڈ ہو رہا ہے…",
+    loadFailed: "عملہ لوڈ نہیں ہو سکا",
+    empty: "ابھی کوئی عملہ نہیں۔",
+    new: "نیا عملہ",
+    yearsExperience: "{{count}} سال تجربہ",
+    fields: {
+      firstName: "پہلا نام",
+      lastName: "آخری نام",
+      email: "ای میل",
+      specialization: "مہارت",
+      experience: "تجربہ (سال)",
+    },
+    create: {
+      title: "نیا عملہ",
+      description: "عملے کا پورٹل اکاؤنٹ بنائیں۔",
+      submit: "عملہ بنائیں",
+      submitting: "بن رہا ہے…",
+      failed: "عملہ نہیں بن سکا",
+    },
+    edit: {
+      title: "عملہ میں ترمیم",
+      description: "مہارت اور تجربہ تازہ کریں۔",
+      submit: "محفوظ کریں",
+      submitting: "محفوظ ہو رہا ہے…",
+      failed: "تبدیلی محفوظ نہیں ہو سکی",
+    },
+    credentials: {
+      title: "عملہ اکاؤنٹ بن گیا",
+      description: "یہ اسناد عملے کے رکن کو دے دیں — پاس ورڈ صرف ایک بار دکھایا جائے گا۔",
+      password: "پاس ورڈ",
+      loginUrl: "لاگ ان لنک",
     },
   },
 
@@ -466,7 +658,9 @@ export const ur: EnDict = {
       color: "رنگ",
       status: "حیثیت",
       features: "خصوصیات",
+      autoRenewal: "خودکار تجدید",
     },
+    noFeatures: "کوئی خصوصیت نہیں",
     features: {
       roles: "کردار",
       customization: "حسبِ ضرورت ترتیب",
@@ -531,6 +725,7 @@ export const ur: EnDict = {
       description: "لک اپ اقدار تمام کاروباروں میں مشترکہ طور پر استعمال ہوتی ہیں۔",
       type: "قسم",
       value: "قدر",
+      ratePlaceholder: "مثلاً 18",
       submit: "بنائیں",
       submitting: "محفوظ ہو رہا ہے…",
       failed: "قدر شامل نہیں ہو سکی",
@@ -540,6 +735,8 @@ export const ur: EnDict = {
       description: "یہ کیٹلاگ قدر حذف کریں؟ یہ عمل واپس نہیں ہو سکتا۔",
       confirmLabel: "حذف کریں",
     },
+    badgeSystem: "سسٹم",
+    badgeCustom: "حسب ضرورت",
   },
 
   billings: {
@@ -575,6 +772,21 @@ export const ur: EnDict = {
       creditNote: "کریڈٹ نوٹ",
       debitNote: "ڈیبٹ نوٹ",
       stwh: "STWH",
+    },
+  },
+
+  globalSearch: {
+    placeholder: "کاروبار، کلائنٹس، انوائسز تلاش کریں…",
+    loading: "تلاش جاری ہے…",
+    empty: "کوئی نتیجہ نہیں ملا",
+    minChars: "کم از کم 2 حروف درج کریں",
+    groups: {
+      business: "کاروبار",
+      clients: "کلائنٹس",
+      staff: "عملہ",
+      subscriptions: "سبسکرپشن پلانز",
+      billings: "بلنگ",
+      clientSubscriptions: "کلائنٹ سبسکرپشنز",
     },
   },
 
@@ -635,6 +847,10 @@ export const ur: EnDict = {
       failed: "ناکام",
       pending: "زیر التوا",
     },
+    filters: {
+      all: "تمام",
+      allTypes: "تمام اقسام",
+    },
   },
 
   files: {
@@ -647,6 +863,9 @@ export const ur: EnDict = {
     loadingFolders: "فولڈرز لوڈ ہو رہے ہیں…",
     selectFolder: "فائلیں دیکھنے کے لیے کوئی فولڈر منتخب کریں۔",
     searchPlaceholder: "فائل کا نام",
+    systemBadge: "سسٹم",
+    systemFolderNotice: "سسٹم فولڈر کی فائلیں فائل مینیجر سے حذف نہیں کی جا سکتیں۔",
+    fileCount: "{{count}} فائلیں",
     fields: {
       name: "نام",
       size: "حجم",

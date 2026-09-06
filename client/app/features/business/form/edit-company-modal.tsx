@@ -3,6 +3,7 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 type CompanyPayload = {
@@ -28,6 +29,7 @@ export function EditCompanyModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const row = (payload ?? {}) as CompanyPayload;
   const c = row.companyInformation ?? {};
   const [companyName, setCompanyName] = useState(c.companyName ?? "");
@@ -48,24 +50,26 @@ export function EditCompanyModal({
   return (
     <Modal
       open={isOpen}
-      title="Edit company"
-      description="Company information for invoices (tokens live under Integrate)."
+      title={t("businesses.editCompany.title")}
+      description={t("businesses.editCompany.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Update failed"
+            : t("businesses.editCompany.failed")
           : null
       }
       footer={
         <>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button type="submit" form="edit-company-form" disabled={isPending}>
-            {isPending ? "Saving…" : "Save"}
+            {isPending
+              ? t("businesses.editCompany.submitting")
+              : t("businesses.editCompany.submit")}
           </Button>
         </>
       }
@@ -91,7 +95,7 @@ export function EditCompanyModal({
         }}
       >
         <div className="grid gap-2">
-          <Label htmlFor="co-name">Company name</Label>
+          <Label htmlFor="co-name">{t("businesses.fields.companyName")}</Label>
           <Input
             id="co-name"
             value={companyName}
@@ -100,7 +104,7 @@ export function EditCompanyModal({
         </div>
         <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           <div className="grid gap-2">
-            <Label htmlFor="co-ntn">NTN / CNIC</Label>
+            <Label htmlFor="co-ntn">{t("businesses.fields.ntnOrCnic")}</Label>
             <Input
               id="co-ntn"
               value={ntn}
@@ -109,7 +113,7 @@ export function EditCompanyModal({
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="co-addr">Address</Label>
+          <Label htmlFor="co-addr">{t("businesses.fields.address")}</Label>
           <Input
             id="co-addr"
             value={companyAddress}
@@ -118,7 +122,7 @@ export function EditCompanyModal({
         </div>
         <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           <div className="grid gap-2">
-            <Label htmlFor="co-phone">Phone</Label>
+            <Label htmlFor="co-phone">{t("businesses.fields.phone")}</Label>
             <Input
               id="co-phone"
               value={companyPhoneNumber}
@@ -126,7 +130,7 @@ export function EditCompanyModal({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="co-prov">Province</Label>
+            <Label htmlFor="co-prov">{t("businesses.fields.province")}</Label>
             <Input
               id="co-prov"
               value={companyProvince}
@@ -135,7 +139,7 @@ export function EditCompanyModal({
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="co-country">Country</Label>
+          <Label htmlFor="co-country">{t("businesses.fields.country")}</Label>
           <Input
             id="co-country"
             value={companyCountry}
@@ -143,7 +147,7 @@ export function EditCompanyModal({
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="co-bank">Bank notes</Label>
+          <Label htmlFor="co-bank">{t("businesses.fields.bankNotes")}</Label>
           <Input
             id="co-bank"
             value={bankNotes}
@@ -156,7 +160,7 @@ export function EditCompanyModal({
             checked={isRegistered}
             onChange={(e) => setIsRegistered(e.target.checked)}
           />
-          Registered sales tax payer
+          {t("businesses.fields.isRegistered")}
         </label>
       </form>
     </Modal>

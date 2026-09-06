@@ -24,7 +24,7 @@ import {
 } from "@payback-billing/contracts";
 import type { CookieOptions, Request, Response } from "express";
 import type { AuthConfig } from "../../config";
-import { CurrentUser, Public } from "../../common/auth";
+import { CurrentUser, Public, SkipBusinessAccess } from "../../common/auth";
 import type { UserEntity } from "../../common/base";
 import {
   clearCsrfCookie,
@@ -128,6 +128,7 @@ export class AuthController {
     return { ...session.response, csrfToken };
   }
 
+  @SkipBusinessAccess()
   @Get("me")
   me(@CurrentUser() user: UserEntity) {
     return this.authService.me(user.id);

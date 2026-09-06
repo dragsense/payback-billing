@@ -8,6 +8,7 @@ import {
 import { Folder, FolderLock } from "lucide-react";
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { cn } from "~/lib/utils";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -29,6 +30,7 @@ export function FilesGallery({
   setParams,
   store,
 }: QueryOpComponentProps) {
+  const { t } = useI18n();
   const foldersOp = useOp(store, "listFolders");
   const deleteOp = useOp(store, "deleteFile");
   const folders =
@@ -45,19 +47,19 @@ export function FilesGallery({
     isError && error instanceof Error
       ? error.message
       : isError
-        ? "Failed to load files"
+        ? t("files.loadFailed")
         : null;
 
   return (
-    <Page title="Files" description="Browse uploads by folder">
+    <Page title={t("files.title")} description={t("files.description")}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <CardPanel
-          title="Folders"
-          description="Select a folder to browse its files."
+          title={t("files.folders")}
+          description={t("files.selectFolder")}
           className="w-full shrink-0 lg:w-64 xl:w-72"
         >
           {foldersLoading ? (
-            <p className="text-sm text-muted-foreground">Loading folders…</p>
+            <p className="text-sm text-muted-foreground">{t("files.loadingFolders")}</p>
           ) : (
             <div className="flex max-h-[70vh] flex-col gap-1 overflow-y-auto">
               {(folders.length
@@ -96,8 +98,7 @@ export function FilesGallery({
                         {folderLabel(folder.folder)}
                       </div>
                       <p className="truncate text-xs text-muted-foreground">
-                        {folder.count}{" "}
-                        {folder.count === 1 ? "file" : "files"}
+                        {t("files.fileCount", { count: folder.count })}
                       </p>
                     </div>
                   </button>
@@ -114,18 +115,18 @@ export function FilesGallery({
             </h2>
             {systemFolder ? (
               <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                System
+                {t("files.systemBadge")}
               </span>
             ) : null}
           </div>
           {systemFolder ? (
             <p className="text-sm text-muted-foreground">
-              System folder files cannot be deleted from the file manager.
+              {t("files.systemFolderNotice")}
             </p>
           ) : null}
 
           {isPending ? (
-            <p className="text-sm text-muted-foreground">Loading files…</p>
+            <p className="text-sm text-muted-foreground">{t("files.loading")}</p>
           ) : null}
           {errorMessage ? (
             <p className="text-sm text-destructive">{errorMessage}</p>
@@ -149,7 +150,7 @@ export function FilesGallery({
           </div>
 
           {!isPending && !errorMessage && rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No files in this folder.</p>
+            <p className="text-sm text-muted-foreground">{t("files.empty")}</p>
           ) : null}
 
           {page && page.lastPage > 1 ? (
@@ -166,10 +167,10 @@ export function FilesGallery({
                   })
                 }
               >
-                Previous
+                {t("common.actions.previous")}
               </Button>
               <span className="text-xs text-muted-foreground">
-                Page {page.page} of {page.lastPage}
+                {t("common.pagination.page", { page: page.page, last: page.lastPage })}
               </span>
               <Button
                 type="button"
@@ -183,7 +184,7 @@ export function FilesGallery({
                   })
                 }
               >
-                Next
+                {t("common.actions.next")}
               </Button>
             </div>
           ) : null}

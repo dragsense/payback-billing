@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(///wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing/client/app/**)",
+      "Read(///wsl.localhost/Ubuntu/home/linux_admin/projects/payback/backend/src/modules/v1/**)",
+      "Read(///wsl.localhost/Ubuntu/home/linux_admin/projects/payback/backend/src/modules/**)",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\"; echo \"--- root package.json check for turbo ---\"; grep -i turbo package.json pnpm-lock.yaml | head -5; echo \"--- contracts tsconfig ---\"; cat contracts/tsconfig.json 2>/dev/null; echo \"--- server/mcp: check contracts consumption confirmed already ---\"; grep -rl \"@payback-billing/contracts\" server/src | wc -l)",
+      "Read(///wsl.localhost/Ubuntu/home/linux_admin/projects/**)",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\"; grep -i \"CLUSTER\" env/server.env env/server.env.example 2>/dev/null)",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\"; grep -n \"GATEWAY_CLIENT_STATIC\\\\|GATEWAY_WEBSITE_STATIC\\\\|SERVER_BUILD_TARGET\\\\|CLIENT_BUILD_TARGET\" env/docker.env env/docker.env.example scripts/docker-env.mjs 2>/dev/null | head -40)",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\"; grep -rn \"deploy.mjs\" --include=\"*.md\" --include=\"*.json\" . 2>/dev/null | grep -v node_modules; echo \"---README---\"; grep -n -i \"deploy\" README.md | head -20; echo \"---plans---\"; ls plans 2>/dev/null)",
+      "PowerShell(wsl -e bash -lc \"cd /home/linux_admin/projects/payback-billing/contracts && pnpm typecheck 2>&1 | tail -100\")",
+      "Bash(wsl.exe -e bash -lc \"find /home/linux_admin/projects/payback-billing/node_modules/.pnpm -maxdepth 1 -iname '*react-popover*' 2>/dev/null\")",
+      "Bash(wsl.exe -e bash -lc \"cat '/home/linux_admin/projects/payback-billing/node_modules/.pnpm/@radix-ui+react-popover@1.1.23_@types+react-dom@19.2.5_@types+react@19.2.18__@types+react@19._5bzp4efdjrdxdwzmhpgyic3gjm/node_modules/@radix-ui/react-popover/dist/index.d.mts' 2>/dev/null | grep -E '^\\(export|declare\\) ' | head -60\")",
+      "Bash(wsl.exe -e bash -lc \"cat '/home/linux_admin/projects/payback-billing/node_modules/.pnpm/@radix-ui+react-popover@1.1.23_@types+react-dom@19.2.5_@types+react@19.2.18__@types+react@19._5bzp4efdjrdxdwzmhpgyic3gjm/node_modules/@radix-ui/react-popover/dist/index.d.mts' | grep -E '^\\(export|declare\\) '\")",
+      "PowerShell(wsl -e bash -lc 'cd /home/linux_admin/projects/payback-billing/client && pnpm typecheck 2>&1 | tail -200')",
+      "PowerShell(wsl -e bash -lc 'ls -la /home/linux_admin/projects/payback-billing/client/.react-router/types/ 2>&1 | head -5; whoami')",
+      "PowerShell(wsl -e bash -lc 'cd /home/linux_admin/projects/payback-billing/client && npx tsc --noEmit 2>&1 | tail -200')"
+    ]
+  }
+}

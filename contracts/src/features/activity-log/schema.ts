@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listQuerySchema } from "../../common/schema.js";
 import { EActivityStatus, EActivityType } from "./enum.js";
 
 export const createActivityLogSchema = z.object({
@@ -29,4 +30,9 @@ export const activityLogSchema = z.object({
   errorMessage: z.string().nullable().optional(),
   createdAt: z.string().datetime().or(z.string()),
   updatedAt: z.string().datetime().or(z.string()).optional(),
+});
+
+export const activityLogListQuerySchema = listQuerySchema.extend({
+  type: z.nativeEnum(EActivityType).optional(),
+  status: z.nativeEnum(EActivityStatus).optional(),
 });

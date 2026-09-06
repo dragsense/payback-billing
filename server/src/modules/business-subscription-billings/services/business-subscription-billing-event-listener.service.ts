@@ -32,6 +32,10 @@ export const PROCESS_BUSINESS_SUBSCRIPTION_BILLING =
  * - No trial → create first invoice now (optional integration fee), then
  *   schedule recurring from the next period.
  * - Recurring runs never re-apply integration fee (first linked billing only).
+ * - Every successful invoice sets `accessUntil` (the paid-through date) on
+ *   the subscription row, so a later cancel still allows access until then.
+ * - On upgrade, unused paid time on the old plan is credited against the
+ *   new plan's first invoice, and the recurring schedule is replaced.
  */
 @Injectable()
 export class BusinessSubscriptionBillingEventListener
@@ -69,6 +73,20 @@ export class BusinessSubscriptionBillingEventListener
 
   @OnEvent("businesssubscription.cancelled")
   async onCancelled(payload: EventPayload): Promise<void> {
+    await this.cancelSchedules(payload);
+  }
+
+  @OnEvent("businesssubscription.suspended")
+  async onSuspended(payload: EventPayload): Promise<void> {
+    await this.cancelSchedules(payload);
+  }
+
+  @OnEvent("businesssubscription.expired")
+  async onExpired(payload: EventPayload): Promise<void> {
+    await this.cancelSchedules(payload);
+  }
+
+  private async cancelSchedules(payload: EventPayload): Promise<void> {
     await runWithEventContext(payload, async () => {
       if (!payload.entityId) return;
       try {
@@ -120,6 +138,75 @@ export class BusinessSubscriptionBillingEventListener
     });
   }
 
+  /**
+   * Unused paid time on the old plan (`oldAccessUntil`) is credited against
+   * the new plan's first invoice. Any existing billing schedule (tied to the
+   * old plan's cadence) is cancelled and replaced with one for the new plan.
+   */
+  @OnEvent("businesssubscription.upgraded")
+  async onUpgraded(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, async () => {
+      if (!payload.entityId) return;
+      try {
+        const row = await this.businessSubscriptions.get(payload.entityId);
+        const frequency = row.selectedFrequency;
+        if (!frequency) {
+          this.logger.log(
+            `Business subscription ${row.id} has no frequency — skip schedule`,
+          );
+          return;
+        }
+
+        await this.schedules.cancelActiveByEntityActions(payload.entityId, [
+          PROCESS_BUSINESS_SUBSCRIPTION_BILLING,
+        ]);
+
+        const currentUserId =
+          typeof payload.data?.currentUserId === "string"
+            ? payload.data.currentUserId
+            : undefined;
+        const includeIntegrationFee =
+          payload.data?.includeIntegrationFee === true;
+        const oldPrice = Number(payload.data?.oldPrice) || 0;
+        const oldFrequency = payload.data?.oldFrequency as
+          | ESubscriptionFrequency
+          | undefined;
+        const oldAccessUntil =
+          typeof payload.data?.oldAccessUntil === "string"
+            ? new Date(payload.data.oldAccessUntil)
+            : null;
+
+        const now = new Date();
+        const credit = this.computeUpgradeCredit(
+          oldPrice,
+          oldFrequency,
+          oldAccessUntil,
+          now,
+        );
+
+        await this.createSubscriptionInvoice(row, {
+          includeIntegrationFee,
+          recurring: false,
+          creditAmount: credit,
+        });
+
+        const billingStartDate = this.calculateNextBillingDate(now, frequency);
+        await this.scheduleRecurringBilling(
+          row,
+          frequency,
+          billingStartDate,
+          currentUserId,
+          false,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.error(
+          `Failed processing upgrade billing for ${payload.entityId}: ${message}`,
+        );
+      }
+    });
+  }
+
   private async scheduleBusinessSubscriptionBilling(
     businessSubscription: BusinessSubscriptionEntity,
     currentUserId?: string,
@@ -130,7 +217,6 @@ export class BusinessSubscriptionBillingEventListener
 
     const frequency =
       businessSubscription.selectedFrequency ?? ESubscriptionFrequency.MONTHLY;
-    const timezone = businessSubscription.timezone ?? "UTC";
     const now = new Date();
     const trialEndsAt = businessSubscription.trialEndsAt
       ? new Date(businessSubscription.trialEndsAt)
@@ -151,6 +237,27 @@ export class BusinessSubscriptionBillingEventListener
       });
       billingStartDate = this.calculateNextBillingDate(now, frequency);
     }
+
+    await this.scheduleRecurringBilling(
+      businessSubscription,
+      frequency,
+      billingStartDate,
+      currentUserId,
+      // First scheduled run may still be the initial charge (trial case).
+      trialActive ? includeIntegrationFee : false,
+    );
+  }
+
+  private async scheduleRecurringBilling(
+    businessSubscription: BusinessSubscriptionEntity,
+    frequency: ESubscriptionFrequency,
+    billingStartDate: Date,
+    currentUserId: string | undefined,
+    includeIntegrationFee: boolean,
+  ): Promise<void> {
+    const subscription = businessSubscription.subscription;
+    if (!subscription) return;
+    const timezone = businessSubscription.timezone ?? "UTC";
 
     const scheduleFrequency =
       this.mapSubscriptionFrequencyToScheduleFrequency(frequency);
@@ -181,8 +288,7 @@ export class BusinessSubscriptionBillingEventListener
         frequency,
         lastBillingDate: billingStartDate.toISOString(),
         currentUserId,
-        // First scheduled run may still be the initial charge (trial case).
-        includeIntegrationFee: trialActive ? includeIntegrationFee : false,
+        includeIntegrationFee,
       },
     });
 
@@ -229,7 +335,12 @@ export class BusinessSubscriptionBillingEventListener
 
   private async createSubscriptionInvoice(
     businessSubscription: BusinessSubscriptionEntity,
-    opts: { includeIntegrationFee: boolean; recurring: boolean },
+    opts: {
+      includeIntegrationFee: boolean;
+      recurring: boolean;
+      /** Prorated credit from an upgrade's unused old-plan time. */
+      creditAmount?: number;
+    },
   ): Promise<void> {
     const business = businessSubscription.business;
     const subscription = businessSubscription.subscription;
@@ -240,14 +351,24 @@ export class BusinessSubscriptionBillingEventListener
     const frequency =
       businessSubscription.selectedFrequency ?? ESubscriptionFrequency.MONTHLY;
     const timezone = businessSubscription.timezone ?? "UTC";
-    const amount = this.computeInvoiceAmount(
+    const credit = opts.creditAmount ?? 0;
+    let amount = this.computeInvoiceAmount(
       subscription,
       frequency,
       opts.includeIntegrationFee,
     );
+    if (credit > 0) {
+      amount = Math.max(0, Math.round((amount - credit) * 100) / 100);
+    }
     if (amount <= 0) {
       this.logger.warn(
-        `Invalid price for business subscription ${businessSubscription.id}`,
+        credit > 0
+          ? `Upgrade credit covers the full amount for business subscription ${businessSubscription.id} — no invoice created`
+          : `Invalid price for business subscription ${businessSubscription.id}`,
+      );
+      await this.businessSubscriptions.updateAccessUntil(
+        businessSubscription.id,
+        this.calculateNextBillingDate(new Date(), frequency),
       );
       return;
     }
@@ -260,13 +381,14 @@ export class BusinessSubscriptionBillingEventListener
       opts.includeIntegrationFee && Number(subscription.integrationFee) > 0
         ? " (includes integration fee)"
         : "";
-    const titleSuffix = opts.recurring ? " (Recurring)" : feeNote;
+    const creditNote = credit > 0 ? ` (upgrade, credited ${credit.toFixed(2)})` : "";
+    const titleSuffix = opts.recurring ? " (Recurring)" : `${feeNote}${creditNote}`;
 
     const created = await this.billings.create({
       title: `Business Subscription Payment - ${subscription.title}${titleSuffix}`,
       description: opts.recurring
         ? `Recurring payment for ${subscription.title} subscription`
-        : `Initial payment for ${subscription.title} subscription${feeNote}`,
+        : `Initial payment for ${subscription.title} subscription${feeNote}${creditNote}`,
       amount,
       taxRate: Number(subscription.taxRate) || 0,
       issueDate: now,
@@ -291,6 +413,11 @@ export class BusinessSubscriptionBillingEventListener
       selectedFrequency: frequency,
       timezone,
     });
+
+    await this.businessSubscriptions.updateAccessUntil(
+      businessSubscription.id,
+      this.calculateNextBillingDate(now, frequency),
+    );
 
     this.logger.log(
       `Created ${opts.recurring ? "recurring" : "initial"} billing ${created.id} for ${businessSubscription.id} amount=${amount}`,
@@ -319,6 +446,37 @@ export class BusinessSubscriptionBillingEventListener
       if (fee > 0) amount += fee;
     }
     return Math.round(amount * 100) / 100;
+  }
+
+  /** Prorated credit for unused time on the old plan at the moment of upgrade. */
+  private computeUpgradeCredit(
+    oldPrice: number,
+    oldFrequency: ESubscriptionFrequency | undefined,
+    oldAccessUntil: Date | null,
+    now: Date,
+  ): number {
+    if (!oldFrequency || !oldAccessUntil || oldPrice <= 0) return 0;
+    const unusedMs = oldAccessUntil.getTime() - now.getTime();
+    if (unusedMs <= 0) return 0;
+    const periodDays = this.daysInPeriod(oldFrequency);
+    if (periodDays <= 0) return 0;
+    const unusedDays = unusedMs / (24 * 60 * 60 * 1000);
+    const credit = (unusedDays / periodDays) * oldPrice;
+    return Math.round(Math.min(credit, oldPrice) * 100) / 100;
+  }
+
+  /** Approximate calendar-day length of a billing period, for proration. */
+  private daysInPeriod(frequency: ESubscriptionFrequency): number {
+    switch (frequency) {
+      case ESubscriptionFrequency.MONTHLY:
+        return 30;
+      case ESubscriptionFrequency.YEARLY:
+        return 365;
+      // "fixed" is a one-time price, not a recurring period — no proration.
+      case ESubscriptionFrequency.FIXED:
+      default:
+        return 0;
+    }
   }
 
   private calculateNextBillingDate(

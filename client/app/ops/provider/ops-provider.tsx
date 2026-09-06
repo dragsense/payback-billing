@@ -8,7 +8,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
-import { useApiMutationKeyed, useApiQueryKeyed, useConfirm } from "~/hooks";
+import { useApiMutationKeyed, useApiQueryKeyed, useConfirm, useI18n } from "~/hooks";
 import type {
   MutationOpComponentProps,
   MutationOpConfig,
@@ -95,6 +95,7 @@ export function OpsProvider({
   children,
 }: OpsProviderProps) {
   const qc = useQueryClient();
+  const { t } = useI18n();
   const runFns = useRef<Record<string, RunFn>>({});
   const seededRef = useRef<string | null>(null);
   const { confirm, ConfirmDialog } = useConfirm();
@@ -229,19 +230,20 @@ export function OpsProvider({
                     title: resolveConfirmText(
                       confirmConfig.title,
                       vars,
-                      "Are you sure?",
+                      t("common.confirm.title"),
                     ),
                     description: resolveConfirmText(
                       confirmConfig.description,
                       vars,
-                      "This action cannot be undone.",
+                      t("common.confirm.irreversible"),
                     ),
                     confirmLabel: resolveConfirmText(
                       confirmConfig.confirmLabel,
                       vars,
-                      "Confirm",
+                      t("common.actions.confirm"),
                     ),
-                    cancelLabel: confirmConfig.cancelLabel ?? "Cancel",
+                    cancelLabel:
+                      confirmConfig.cancelLabel ?? t("common.actions.cancel"),
                     tone: confirmConfig.tone ?? "destructive",
                   },
                   async () => {
@@ -269,7 +271,7 @@ export function OpsProvider({
       }
     }
     return bag;
-  }, [opNames, opsConfig, store, qc]);
+  }, [opNames, opsConfig, store, qc, t]);
 
   useEffect(() => {
     store.getState()._setOps(opsBag);

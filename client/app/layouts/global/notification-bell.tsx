@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { APP_ROUTES } from "~/config";
+import { useI18n } from "~/hooks";
 import { useNotificationSocket } from "~/hooks/use-notification-socket";
 import { useOp } from "~/ops";
 import { notificationsOps } from "~/features/notifications";
@@ -25,6 +26,7 @@ import { cn } from "~/lib/utils";
 import { useEffect } from "react";
 
 export function NotificationBell() {
+  const { t } = useI18n();
   const session = useSession();
   const preferences = DEFAULT_USER_PREFERENCES.notifications;
 
@@ -75,27 +77,27 @@ export function NotificationBell() {
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           ) : null}
-          <span className="sr-only">Notifications</span>
+          <span className="sr-only">{t("notifications.bell.title")}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel className="flex items-center justify-between">
-          <span>Notifications</span>
+          <span>{t("notifications.bell.title")}</span>
           {unreadCount > 0 && markAllReadOp.kind === "mutation" ? (
             <button
               type="button"
               className="text-xs font-normal text-primary"
               onClick={() => void markAllReadOp.run(undefined)}
             >
-              Mark all read
+              {t("notifications.markAllRead")}
             </button>
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {isLoading ? (
-          <DropdownMenuItem disabled>Loading…</DropdownMenuItem>
+          <DropdownMenuItem disabled>{t("notifications.bell.loading")}</DropdownMenuItem>
         ) : notifications.length === 0 ? (
-          <DropdownMenuItem disabled>No notifications</DropdownMenuItem>
+          <DropdownMenuItem disabled>{t("notifications.bell.empty")}</DropdownMenuItem>
         ) : (
           notifications.slice(0, 8).map((item) => (
             <DropdownMenuItem
@@ -119,7 +121,7 @@ export function NotificationBell() {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to={APP_ROUTES.NOTIFICATIONS}>View all notifications</Link>
+          <Link to={APP_ROUTES.NOTIFICATIONS}>{t("notifications.bell.viewAll")}</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

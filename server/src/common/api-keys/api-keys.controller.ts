@@ -14,18 +14,23 @@ import {
   EPermissionAction,
   EResource,
   EUserLevels,
+  apiKeyAdminListQuerySchema,
   apiKeyListQuerySchema,
+  createApiKeyForUserSchema,
   createApiKeySchema,
   type ICreateApiKeyResponse,
   type IPaginatedResponse,
+  type TApiKeyAdminListQuery,
   type TApiKeyListQuery,
   type TCreateApiKeyData,
+  type TCreateApiKeyForUserData,
 } from "@payback-billing/contracts";
 import {
   CurrentUser,
   JwtOnly,
   MaxUserLevel,
   RequirePermissions,
+  RequireUserLevels,
 } from "../auth";
 import type { UserEntity } from "../base";
 import { ZodValidationPipe } from "../validation";
@@ -81,5 +86,49 @@ export class ApiKeysController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<{ message: string }> {
     return this.apiKeys.revoke(user.id, id);
+  }
+
+  /**
+   * Platform-owner-only: mint/list/revoke API keys on behalf of any user.
+   * `@RequireUserLevels` narrows the class-level `@MaxUserLevel` down to
+   * `PLATFORM_OWNER` only for these three routes.
+   */
+  @Get("admin")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.API_KEYS,
+    action: EPermissionAction.READ,
+  })
+  listForUserAsAdmin(
+    @Query(new ZodValidationPipe(apiKeyAdminListQuerySchema))
+    query: TApiKeyAdminListQuery,
+  ): Promise<IPaginatedResponse<ApiKeyEntity>> {
+    return this.apiKeys.listForUserAsAdmin(query);
+  }
+
+  @Post("admin")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.API_KEYS,
+    action: EPermissionAction.CREATE,
+  })
+  createForUser(
+    @Body(new ZodValidationPipe(createApiKeyForUserSchema))
+    body: TCreateApiKeyForUserData,
+  ): Promise<ICreateApiKeyResponse> {
+    return this.apiKeys.createForUser(body);
+  }
+
+  @Delete("admin/:id")
+  @HttpCode(200)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.API_KEYS,
+    action: EPermissionAction.DELETE,
+  })
+  revokeAsAdmin(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<{ message: string }> {
+    return this.apiKeys.revokeAsAdmin(id);
   }
 }

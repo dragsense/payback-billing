@@ -1,7 +1,7 @@
 import type {
   IActivityLog,
   IPaginatedResponse,
-  TListQuery,
+  TActivityLogListQuery,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
@@ -10,7 +10,7 @@ class ActivityLogsService extends BaseService<IActivityLog> {
     super("/activity-logs");
   }
 
-  list(query: Partial<TListQuery> = {}) {
+  list(query: Partial<TActivityLogListQuery> = {}) {
     return this.get<IActivityLog>({
       page: query.page ?? 1,
       limit: query.limit ?? 30,

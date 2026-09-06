@@ -3,6 +3,7 @@ import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { isLookupKind } from "../api";
 import { LOOKUP_TABS, lookupTabMeta, type LookupKind } from "../kinds";
@@ -31,6 +32,7 @@ export function CreateLookupModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const defaultKind = kindFromPayload(payload);
   const [kind, setKind] = useState<LookupKind>(defaultKind);
   const [value, setValue] = useState("");
@@ -47,8 +49,8 @@ export function CreateLookupModal({
   return (
     <Modal
       open={isOpen}
-      title="Add lookup value"
-      description="Lookup values are shared globally across businesses."
+      title={t("lookups.create.title")}
+      description={t("lookups.create.description")}
       onClose={() => {
         setValue("");
         close();
@@ -57,7 +59,7 @@ export function CreateLookupModal({
         isError
           ? error instanceof Error
             ? error.message
-            : "Create failed"
+            : t("lookups.create.failed")
           : null
       }
       footer={
@@ -70,14 +72,14 @@ export function CreateLookupModal({
               close();
             }}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="submit"
             form="create-lookup-form"
             disabled={isPending || !value.trim()}
           >
-            {isPending ? "Saving…" : "Create"}
+            {isPending ? t("lookups.create.submitting") : t("lookups.create.submit")}
           </Button>
         </>
       }
@@ -94,7 +96,7 @@ export function CreateLookupModal({
         }}
       >
         <div className="grid gap-2">
-          <Label htmlFor="lookup-kind">Type</Label>
+          <Label htmlFor="lookup-kind">{t("lookups.create.type")}</Label>
           <select
             id="lookup-kind"
             className={selectClass}
@@ -105,18 +107,18 @@ export function CreateLookupModal({
           >
             {LOOKUP_TABS.map((tab) => (
               <option key={tab.kind} value={tab.kind}>
-                {tab.label}
+                {t(tab.labelKey)}
               </option>
             ))}
           </select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="lookup-value">{meta.valueLabel}</Label>
+          <Label htmlFor="lookup-value">{t(meta.valueLabelKey)}</Label>
           <Input
             id="lookup-value"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder={kind === "rates" ? "e.g. 18" : undefined}
+            placeholder={kind === "rates" ? t("lookups.create.ratePlaceholder") : undefined}
             required
             autoFocus
           />

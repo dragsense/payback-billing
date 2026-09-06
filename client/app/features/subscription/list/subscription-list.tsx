@@ -1,8 +1,10 @@
 import type { IPaginatedResponse, ISubscription } from "@payback-billing/contracts";
 import { CardRow } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { useOp, type QueryOpComponentProps } from "~/ops";
+import { STATUS_LABEL_KEYS } from "../form/options";
 
 export function SubscriptionList({
   data,
@@ -13,6 +15,7 @@ export function SubscriptionList({
   params,
   setParams,
 }: QueryOpComponentProps) {
+  const { t } = useI18n();
   const createOp = useOp(store, "createSubscription");
   const updateOp = useOp(store, "updateSubscription");
 
@@ -26,23 +29,23 @@ export function SubscriptionList({
     isError && error instanceof Error
       ? error.message
       : isError
-        ? "Failed to load subscriptions"
+        ? t("subscriptions.loadFailed")
         : null;
 
   return (
     <Page
-      title="Subscriptions"
-      description="Plans that define which modules a business can access"
+      title={t("subscriptions.title")}
+      description={t("subscriptions.description")}
       actions={
         createOp.allowed ? (
           <Button type="button" onClick={() => createOp.open()}>
-            New plan
+            {t("subscriptions.new")}
           </Button>
         ) : null
       }
     >
       {isPending ? (
-        <p className="text-sm text-muted-foreground">Loading plans…</p>
+        <p className="text-sm text-muted-foreground">{t("subscriptions.loading")}</p>
       ) : null}
       {errorMessage ? (
         <p className="text-sm text-destructive">{errorMessage}</p>
@@ -61,19 +64,19 @@ export function SubscriptionList({
                   size="sm"
                   onClick={() => updateOp.open(row)}
                 >
-                  Edit
+                  {t("common.actions.edit")}
                 </Button>
               ) : null
             }
           >
             <p className="text-sm text-muted-foreground">
-              {row.status} · ${Number(row.price).toFixed(2)} ·{" "}
-              {(row.features ?? []).join(", ") || "no features"}
+              {t(STATUS_LABEL_KEYS[row.status])} · ${Number(row.price).toFixed(2)} ·{" "}
+              {(row.features ?? []).join(", ") || t("subscriptions.noFeatures")}
             </p>
           </CardRow>
         ))}
         {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No plans yet.</p>
+          <p className="text-sm text-muted-foreground">{t("subscriptions.empty")}</p>
         ) : null}
       </div>
 
@@ -91,10 +94,10 @@ export function SubscriptionList({
               })
             }
           >
-            Previous
+            {t("common.actions.previous")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            Page {page.page} of {page.lastPage}
+            {t("common.pagination.page", { page: page.page, last: page.lastPage })}
           </span>
           <Button
             type="button"
@@ -108,7 +111,7 @@ export function SubscriptionList({
               })
             }
           >
-            Next
+            {t("common.actions.next")}
           </Button>
         </div>
       ) : null}

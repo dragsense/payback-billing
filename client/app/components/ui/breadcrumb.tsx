@@ -2,6 +2,7 @@ import * as React from "react"
 import { Slot } from "radix-ui"
 
 import { cn } from "~/lib/utils"
+import { useI18n } from "~/hooks"
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
@@ -93,6 +94,7 @@ function BreadcrumbEllipsis({
   className,
   ...props
 }: React.ComponentProps<"span">) {
+  const { t } = useI18n()
   return (
     <span
       data-slot="breadcrumb-ellipsis"
@@ -106,7 +108,7 @@ function BreadcrumbEllipsis({
     >
       <MoreHorizontalIcon
       />
-      <span className="sr-only">More</span>
+      <span className="sr-only">{t("common.actions.more")}</span>
     </span>
   )
 }

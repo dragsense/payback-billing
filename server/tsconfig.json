@@ -19,6 +19,12 @@
     "esModuleInterop": true,
     "strictPropertyInitialization": false
   },
+  "ts-node": {
+    "moduleTypes": {
+      "../contracts/**/*": "cjs",
+      "**/contracts/src/**/*": "cjs"
+    }
+  },
   "watchOptions": {
     "watchFile": "dynamicPriorityPolling",
     "watchDirectory": "dynamicPriorityPolling",

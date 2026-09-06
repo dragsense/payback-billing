@@ -1,5 +1,15 @@
-import { Building2, Cable, CreditCard, Pencil, UserRound } from "lucide-react";
+import { useEffect } from "react";
+import {
+  Building2,
+  Cable,
+  CreditCard,
+  KeyRound,
+  Pencil,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import type {
+  IApiKey,
   IBusiness,
   IBusinessIntegration,
   IBusinessSubscription,
@@ -34,18 +44,31 @@ export function BusinessDetail({
   const integrate = useOp(store, "createBusinessIntegration");
   const subsOp = useOp(store, "listBusinessSubscriptionsForBusiness");
   const intsOp = useOp(store, "listBusinessIntegrationsForBusiness");
+  const apiKeysOp = useOp(store, "listApiKeysForOwner");
+  const createApiKey = useOp(store, "createApiKeyForOwner");
+  const revokeApiKey = useOp(store, "revokeApiKeyForOwner");
+
+  const business = data as BusinessDetailRow | null | undefined;
+
+  useEffect(() => {
+    if (business?.userId && apiKeysOp.kind === "query") {
+      apiKeysOp.setParams({ userId: business.userId });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [business?.userId]);
 
   if (
     editBiz.kind !== "mutation" ||
     editOwner.kind !== "mutation" ||
     editCompany.kind !== "mutation" ||
     activate.kind !== "mutation" ||
-    integrate.kind !== "mutation"
+    integrate.kind !== "mutation" ||
+    createApiKey.kind !== "mutation" ||
+    revokeApiKey.kind !== "mutation"
   ) {
     return null;
   }
 
-  const business = data as BusinessDetailRow | null | undefined;
   const errorMessage =
     isError && error instanceof Error
       ? error.message
@@ -64,6 +87,11 @@ export function BusinessDetail({
 
   const activeSub = (subsPage?.data ?? []).find((s) => s.isActive);
   const integrations = intsPage?.data ?? [];
+  const apiKeysPage =
+    apiKeysOp.kind === "query"
+      ? (apiKeysOp.data as IPaginatedResponse<IApiKey> | undefined)
+      : undefined;
+  const apiKeys = apiKeysPage?.data ?? [];
 
   if (isPending && !business) {
     return (
@@ -170,6 +198,19 @@ export function BusinessDetail({
                 {t("businesses.detail.integrate")}
               </Button>
             ) : null}
+            {createApiKey.allowed && business.userId ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() =>
+                  createApiKey.open({ userId: business.userId })
+                }
+              >
+                <KeyRound className="size-4" />
+                {t("businesses.detail.createApiKey")}
+              </Button>
+            ) : null}
           </div>
         </aside>
 
@@ -233,6 +274,68 @@ export function BusinessDetail({
                     </span>
                   </li>
                 ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+              {t("businesses.detail.apiKeys")}
+            </h2>
+            {apiKeys.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("businesses.detail.noApiKeys")}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {apiKeys.map((row) => {
+                  const revoked = Boolean(row.revokedAt);
+                  const expired =
+                    !revoked &&
+                    row.expiresAt != null &&
+                    new Date(row.expiresAt).getTime() <= Date.now();
+                  return (
+                    <li
+                      key={row.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{row.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {row.keyPrefix}
+                          {row.expiresAt
+                            ? ` · ${t("apiKeys.list.expiresOn", {
+                                date: new Date(
+                                  row.expiresAt,
+                                ).toLocaleDateString(),
+                              })}`
+                            : ` · ${t("apiKeys.list.neverExpires")}`}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {revoked
+                            ? t("apiKeys.list.revoked")
+                            : expired
+                              ? t("apiKeys.list.expired")
+                              : t("common.status.active")}
+                        </span>
+                        {!revoked && revokeApiKey.allowed ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            aria-label={t("apiKeys.list.revoke")}
+                            onClick={() => revokeApiKey.run({ id: row.id })}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

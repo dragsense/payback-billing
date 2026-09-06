@@ -16,3 +16,15 @@ export enum EBillingType {
   DEBIT_NOTE = "Debit Note",
   STWH = "STWH",
 }
+
+/**
+ * Which tax authority a line item is filed under — a business may register
+ * with more than one (FBR, PRA, …). Matches DB
+ * `billing_line_items_taxauthority_enum`. Replaces the old single-authority
+ * `isFbrTaxable` boolean.
+ */
+export enum ETaxAuthority {
+  FBR = "FBR",
+  PRA = "PRA",
+  NONE = "NONE",
+}

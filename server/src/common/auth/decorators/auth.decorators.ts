@@ -59,3 +59,12 @@ export const RequireUserLevels = (...levels: number[]) =>
 export const MAX_USER_LEVEL_KEY = "maxUserLevel";
 export const MaxUserLevel = (level: number) =>
   SetMetadata(MAX_USER_LEVEL_KEY, level);
+
+/**
+ * Exempt a route from `BusinessAccessGuard` (business subscription access
+ * window check for `EUserLevels.ADMIN`) — e.g. self-service endpoints an
+ * admin still needs while locked out (viewing/paying their own invoices).
+ */
+export const SKIP_BUSINESS_ACCESS_KEY = "skipBusinessAccess";
+export const SkipBusinessAccess = () =>
+  SetMetadata(SKIP_BUSINESS_ACCESS_KEY, true);

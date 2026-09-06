@@ -1,0 +1,95 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import {
+  EPermissionAction,
+  EResource,
+  adjustProductStockSchema,
+  createProductSchema,
+  productListQuerySchema,
+  updateProductSchema,
+  type IPaginatedResponse,
+  type TAdjustProductStockData,
+  type TCreateProductData,
+  type TCreateProductResponse,
+  type TProductListQuery,
+  type TUpdateProductData,
+} from "@payback-billing/contracts";
+import { RequirePermissions } from "../../common/auth";
+import { ZodValidationPipe } from "../../common/validation";
+import { ProductsService } from "./products.service";
+import { ProductEntity } from "./entities";
+
+@ApiTags("Products")
+@ApiBearerAuth("access-token")
+@Controller("products")
+export class ProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.READ,
+  })
+  list(
+    @Query(new ZodValidationPipe(productListQuerySchema))
+    query: TProductListQuery,
+  ): Promise<IPaginatedResponse<ProductEntity>> {
+    return this.products.list(query);
+  }
+
+  @Get(":id")
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.READ,
+  })
+  get(@Param("id", ParseUUIDPipe) id: string): Promise<ProductEntity> {
+    return this.products.get(id);
+  }
+
+  @Post()
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.CREATE,
+  })
+  create(
+    @Body(new ZodValidationPipe(createProductSchema))
+    body: TCreateProductData,
+  ): Promise<TCreateProductResponse> {
+    return this.products.create(body);
+  }
+
+  @Patch(":id")
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.UPDATE,
+  })
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateProductSchema))
+    body: TUpdateProductData,
+  ): Promise<TCreateProductResponse> {
+    return this.products.update(id, body);
+  }
+
+  @Patch(":id/adjust-stock")
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.UPDATE,
+  })
+  adjustStock(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(adjustProductStockSchema))
+    body: TAdjustProductStockData,
+  ) {
+    return this.products.adjustStock(id, body);
+  }
+}

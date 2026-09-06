@@ -5,8 +5,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { EPermissionAction } from "@payback-billing/contracts";
-import { PermissionsService } from "../../roles";
+import { PermissionsService, permissionNamesAllow } from "../../roles";
 import {
   REQUIRED_PERMISSIONS_KEY,
   type RequiredPermission,
@@ -36,13 +35,7 @@ export class PermissionGuard implements CanActivate {
     const names = await this.permissions.resolveForUser(user);
 
     const allowed = required.every(({ resource, action }) =>
-      [
-        `${resource}:${action}`,
-        `${resource}:${EPermissionAction.MANAGE}`,
-        `${resource}:*`,
-        `*:${action}`,
-        "*:*",
-      ].some((name) => names.includes(name)),
+      permissionNamesAllow(names, resource, action),
     );
 
     if (!allowed) throw new ForbiddenException("Forbidden");

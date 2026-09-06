@@ -37,10 +37,12 @@ export { EPermissionAction, EResource } from "./permission/index";
 export {
   EAuthMethod,
   createApiKeySchema,
+  createApiKeyForUserSchema,
   apiKeySchema,
   createApiKeyResponseSchema,
   apiKeyListResponseSchema,
   apiKeyListQuerySchema,
+  apiKeyAdminListQuerySchema,
   revokeApiKeyResponseSchema,
 } from "./api-key/index";
 export type {
@@ -48,8 +50,10 @@ export type {
   ICreateApiKeyResponse,
   IApiKeyListResponse,
   TCreateApiKeyData,
+  TCreateApiKeyForUserData,
   TApiKey,
   TApiKeyListQuery,
+  TApiKeyAdminListQuery,
   TCreateApiKeyResponse,
   TApiKeyListResponse,
   TRevokeApiKeyResponse,
@@ -114,18 +118,37 @@ export {
   EActivityType,
   createActivityLogSchema,
   activityLogSchema,
+  activityLogListQuerySchema,
 } from "./activity-log/index";
-export type { TCreateActivityLogData, IActivityLog } from "./activity-log/index";
+export type {
+  TCreateActivityLogData,
+  IActivityLog,
+  TActivityLogListQuery,
+} from "./activity-log/index";
 export { EAppMode, EDbMode } from "./tenant/index";
 
 export {
   platformOwnerDashboardQuerySchema,
   platformOwnerDashboardOverviewSchema,
   platformOwnerDashboardStatsSchema,
+  businessDashboardOverviewSchema,
+  businessDashboardRecentBillingSchema,
+  businessDashboardRenewalSchema,
+  businessDashboardStatsSchema,
+  staffDashboardRenewalSchema,
+  staffDashboardStatsSchema,
+  clientDashboardSubscriptionSchema,
+  clientDashboardInvoiceSchema,
+  clientDashboardStatsSchema,
 } from "./dashboard/index";
 export type {
   TPlatformOwnerDashboardQuery,
   IPlatformOwnerDashboardStats,
+  IBusinessDashboardStats,
+  IStaffDashboardStats,
+  IClientDashboardStats,
+  IClientDashboardSubscription,
+  IClientDashboardInvoice,
 } from "./dashboard/index";
 
 export {
@@ -229,25 +252,34 @@ export {
   businessSubscriptionSchema,
   createBusinessSubscriptionSchema,
   activateBusinessSubscriptionSchema,
+  upgradeBusinessSubscriptionSchema,
   businessSubscriptionListQuerySchema,
 } from "./business-subscription/index";
 export type {
   IBusinessSubscription,
   TCreateBusinessSubscriptionData,
   TActivateBusinessSubscriptionData,
+  TUpgradeBusinessSubscriptionData,
   TBusinessSubscriptionListQuery,
   TCreateBusinessSubscriptionResponse,
 } from "./business-subscription/index";
 export {
   EBillingStatus,
   EBillingType,
+  ETaxAuthority,
   billingSchema,
+  billingLineItemSchema,
+  billingTotalsSchema,
   billingListQuerySchema,
   createBillingSchema,
+  createBillingLineItemSchema,
 } from "./billing/index";
 export type {
   IBilling,
+  IBillingLineItem,
+  IBillingTotals,
   TCreateBillingData,
+  TCreateBillingLineItemData,
   TBillingListQuery,
   TCreateBillingResponse,
 } from "./billing/index";
@@ -281,3 +313,164 @@ export type {
   TBusinessSubscriptionBillingListQuery,
   TCreateBusinessSubscriptionBillingResponse,
 } from "./business-subscription-billing/index";
+
+export {
+  clientSchema,
+  createClientSchema,
+  createClientUserSchema,
+  updateClientSchema,
+  clientListQuerySchema,
+} from "./client/index";
+export type {
+  IClient,
+  TCreateClientData,
+  TUpdateClientData,
+  TClientListQuery,
+  TCreateClientUserData,
+  TClientCredentials,
+  TCreateClientResponse,
+} from "./client/index";
+
+export {
+  EClientSubscriptionBillingFrequency,
+  EClientSubscriptionExpiry,
+  EPaymentPreference,
+  clientSubscriptionPlanSchema,
+  createClientSubscriptionPlanSchema,
+  updateClientSubscriptionPlanSchema,
+  clientSubscriptionPlanListQuerySchema,
+} from "./client-subscription-plan/index";
+export type {
+  IClientSubscriptionPlan,
+  TCreateClientSubscriptionPlanData,
+  TUpdateClientSubscriptionPlanData,
+  TClientSubscriptionPlanListQuery,
+  TCreateClientSubscriptionPlanResponse,
+} from "./client-subscription-plan/index";
+
+export {
+  EClientSubscriptionStatus,
+  clientSubscriptionSchema,
+  createClientSubscriptionSchema,
+  activateClientSubscriptionSchema,
+  upgradeClientSubscriptionSchema,
+  clientSubscriptionListQuerySchema,
+} from "./client-subscription/index";
+export type {
+  IClientSubscription,
+  TCreateClientSubscriptionData,
+  TActivateClientSubscriptionData,
+  TUpgradeClientSubscriptionData,
+  TClientSubscriptionListQuery,
+  TCreateClientSubscriptionResponse,
+} from "./client-subscription/index";
+
+export {
+  clientSubscriptionBillingSchema,
+  createClientSubscriptionBillingSchema,
+  clientSubscriptionBillingListQuerySchema,
+} from "./client-subscription-billing/index";
+export type {
+  IClientSubscriptionBilling,
+  TCreateClientSubscriptionBillingData,
+  TClientSubscriptionBillingListQuery,
+  TCreateClientSubscriptionBillingResponse,
+} from "./client-subscription-billing/index";
+
+export {
+  EInvoiceDateSegment,
+  EInvoiceSequenceFormat,
+  ECustomizationSection,
+  currencyCustomizationSchema,
+  timeCustomizationSchema,
+  limitsCustomizationSchema,
+  businessCustomizationSchema,
+  billingCustomizationSchema,
+  notificationsCustomizationSchema,
+  themeCustomizationSchema,
+  portalCustomizationSchema,
+  presentationSchema,
+  presentationCustomizationSchema,
+  customizationSchema,
+  updateCustomizationSchema,
+  resetCustomizationSectionSchema,
+  portalBootstrapSchema,
+} from "./customization/index";
+export type {
+  ICustomization,
+  IPortalBootstrap,
+  TUpdateCustomizationData,
+  TResetCustomizationSectionData,
+} from "./customization/index";
+
+export {
+  staffSchema,
+  createStaffSchema,
+  createStaffUserSchema,
+  updateStaffSchema,
+  staffListQuerySchema,
+} from "./staff/index";
+export type {
+  IStaff,
+  TCreateStaffData,
+  TUpdateStaffData,
+  TStaffListQuery,
+  TCreateStaffUserData,
+  TStaffCredentials,
+  TCreateStaffResponse,
+} from "./staff/index";
+
+export {
+  productSchema,
+  createProductSchema,
+  updateProductSchema,
+  productListQuerySchema,
+  adjustProductStockSchema,
+} from "./product/index";
+export type {
+  IProduct,
+  TCreateProductData,
+  TUpdateProductData,
+  TProductListQuery,
+  TAdjustProductStockData,
+  TCreateProductResponse,
+} from "./product/index";
+
+export {
+  EPurchaseStatus,
+  purchaseSchema,
+  purchaseItemSchema,
+  createPurchaseSchema,
+  createPurchaseItemSchema,
+  purchaseListQuerySchema,
+} from "./purchase/index";
+export type {
+  IPurchase,
+  IPurchaseItem,
+  TCreatePurchaseData,
+  TCreatePurchaseItemData,
+  TPurchaseListQuery,
+  TCreatePurchaseResponse,
+} from "./purchase/index";
+
+export {
+  EInventoryMovementType,
+  inventoryMovementSchema,
+  inventoryMovementListQuerySchema,
+} from "./inventory-movement/index";
+export type {
+  IInventoryMovement,
+  TInventoryMovementListQuery,
+} from "./inventory-movement/index";
+
+export {
+  ESearchModule,
+  globalSearchQuerySchema,
+  globalSearchResultItemSchema,
+  globalSearchResponseSchema,
+} from "./search/index";
+export type {
+  IGlobalSearchResultItem,
+  IGlobalSearchResponse,
+  TGlobalSearchQuery,
+} from "./search/index";

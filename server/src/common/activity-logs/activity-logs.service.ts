@@ -4,8 +4,8 @@ import {
   EPermissionAction,
   EResource,
   type IPaginatedResponse,
+  type TActivityLogListQuery,
   type TCreateActivityLogData,
-  type TListQuery,
 } from "@payback-billing/contracts";
 import type { ActivityLogsConfig } from "../../config";
 import { PermissionsService } from "../roles";
@@ -23,6 +23,10 @@ export const ACTIVITY_LOG_QUERY: EntityQueryConfig = {
   searchable: ["description", "endpoint", "errorMessage"],
   sortable: ["createdAt", "updatedAt", "statusCode", "type", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  filters: {
+    type: { type: "eq", column: "type" },
+    status: { type: "eq", column: "status" },
+  },
 };
 
 @Injectable()
@@ -85,7 +89,9 @@ export class ActivityLogsService implements OnModuleInit {
     });
   }
 
-  list(query: TListQuery): Promise<IPaginatedResponse<ActivityLogEntity>> {
+  list(
+    query: TActivityLogListQuery,
+  ): Promise<IPaginatedResponse<ActivityLogEntity>> {
     return this.entity.list(query);
   }
 }

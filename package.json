@@ -17,6 +17,7 @@
     "migrate": "node ./cli/index.mjs migrate",
     "remote": "node ./cli/index.mjs remote",
     "clear-cache": "node ./cli/index.mjs clear-cache",
-    "clean": "node ./cli/index.mjs clean"
+    "clean": "node ./cli/index.mjs clean",
+    "install-deps": "node ./cli/index.mjs install-deps"
   }
 }

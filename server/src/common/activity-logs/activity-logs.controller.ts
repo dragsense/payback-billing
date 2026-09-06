@@ -4,9 +4,9 @@ import {
   EPermissionAction,
   EResource,
   EUserLevels,
-  listQuerySchema,
+  activityLogListQuerySchema,
   type IPaginatedResponse,
-  type TListQuery,
+  type TActivityLogListQuery,
 } from "@payback-billing/contracts";
 import { RequirePermissions, RequireUserLevels } from "../auth";
 import { ZodValidationPipe } from "../validation";
@@ -41,7 +41,8 @@ export class ActivityLogsController {
     action: EPermissionAction.READ,
   })
   list(
-    @Query(new ZodValidationPipe(listQuerySchema)) query: TListQuery,
+    @Query(new ZodValidationPipe(activityLogListQuerySchema))
+    query: TActivityLogListQuery,
   ): Promise<IPaginatedResponse<ActivityLogEntity>> {
     return this.activityLogs.list(query);
   }

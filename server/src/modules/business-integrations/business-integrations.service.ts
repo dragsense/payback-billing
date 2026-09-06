@@ -108,6 +108,13 @@ export class BusinessIntegrationsService implements OnModuleInit {
       type: input.type as EIntegrationType,
       isEnabled: input.isEnabled ?? true,
       token: input.token ?? null,
+      ntn: input.ntn ?? null,
+      companyName: input.companyName ?? null,
+      companyAddress: input.companyAddress ?? null,
+      companyPhoneNumber: input.companyPhoneNumber ?? null,
+      companyProvince: input.companyProvince ?? null,
+      companyCountry: input.companyCountry ?? null,
+      isRegistered: input.isRegistered ?? false,
     });
 
     this.logger.log(`Business integration created: ${row.id} (${row.type})`);
@@ -125,6 +132,18 @@ export class BusinessIntegrationsService implements OnModuleInit {
     const patch: Partial<BusinessIntegrationEntity> = {};
     if (input.isEnabled !== undefined) patch.isEnabled = input.isEnabled;
     if (input.token !== undefined) patch.token = input.token;
+    if (input.ntn !== undefined) patch.ntn = input.ntn;
+    if (input.companyName !== undefined) patch.companyName = input.companyName;
+    if (input.companyAddress !== undefined)
+      patch.companyAddress = input.companyAddress;
+    if (input.companyPhoneNumber !== undefined)
+      patch.companyPhoneNumber = input.companyPhoneNumber;
+    if (input.companyProvince !== undefined)
+      patch.companyProvince = input.companyProvince;
+    if (input.companyCountry !== undefined)
+      patch.companyCountry = input.companyCountry;
+    if (input.isRegistered !== undefined)
+      patch.isRegistered = input.isRegistered;
     await this.entity.update(id, patch, undefined, { access: [] });
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };

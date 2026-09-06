@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { migrations } from "../migrations";
+import { MigrationsRunnerService } from "./migrations-runner.service";
 import { ActivityLogEntity } from "../common/activity-logs/entities";
 import { BusinessEntity } from "../common/base/business/entities/business.entity";
 import { CompanyInformationEntity } from "../modules/company-information/entities";
@@ -15,7 +17,19 @@ import {
   BusinessSubscriptionHistoryEntity,
 } from "../modules/business-subscriptions/entities";
 import { BusinessSubscriptionBillingEntity } from "../modules/business-subscription-billings/entities";
-import { BillingEntity } from "../modules/billings/entities";
+import { BillingEntity, BillingLineItemEntity } from "../modules/billings/entities";
+import { StaffEntity } from "../modules/staff/entities";
+import { ProductEntity } from "../modules/products/entities";
+import { PurchaseEntity, PurchaseItemEntity } from "../modules/purchases/entities";
+import { InventoryMovementEntity } from "../modules/inventory-movements/entities";
+import { ClientEntity } from "../modules/clients/entities";
+import { ClientSubscriptionPlanEntity } from "../modules/client-subscription-plans/entities";
+import {
+  ClientSubscriptionEntity,
+  ClientSubscriptionHistoryEntity,
+} from "../modules/client-subscriptions/entities";
+import { ClientSubscriptionBillingEntity } from "../modules/client-subscription-billings/entities";
+import { BusinessThemeEntity } from "../modules/business-themes/entities";
 import {
   BillingIntegrationStatusEntity,
   BusinessIntegrationEntity,
@@ -68,9 +82,21 @@ import {
             BusinessSubscriptionEntity,
             BusinessSubscriptionHistoryEntity,
             BillingEntity,
+            BillingLineItemEntity,
+            StaffEntity,
+            ProductEntity,
+            PurchaseEntity,
+            PurchaseItemEntity,
+            InventoryMovementEntity,
             BusinessIntegrationEntity,
             BillingIntegrationStatusEntity,
             BusinessSubscriptionBillingEntity,
+            ClientEntity,
+            ClientSubscriptionPlanEntity,
+            ClientSubscriptionEntity,
+            ClientSubscriptionHistoryEntity,
+            ClientSubscriptionBillingEntity,
+            BusinessThemeEntity,
             RefreshTokenEntity,
             OtpCodeEntity,
             ApiKeyEntity,
@@ -97,10 +123,14 @@ import {
           ],
           autoLoadEntities: true,
           synchronize,
+          migrations,
+          migrationsTableName: "migrations",
+          migrationsRun: false,
           logging: config.get("NODE_ENV") === "development" ? ["error"] : false,
         };
       },
     }),
   ],
+  providers: [MigrationsRunnerService],
 })
 export class DatabaseModule {}

@@ -4,6 +4,7 @@ import {
   type TSettingWriteData,
 } from "@payback-billing/contracts";
 import type { EntityManager } from "typeorm";
+import { QueryFailedError } from "typeorm";
 import {
   EntityService,
   type IBoundEntityService,
@@ -74,6 +75,31 @@ export class BaseSettingsService {
     description?: string,
     manager?: EntityManager,
   ): Promise<SettingEntity> {
+    try {
+      return await this.writeSetting(
+        entityId,
+        key,
+        value,
+        type,
+        description,
+        manager,
+      );
+    } catch (error) {
+      // Concurrent writers can both miss the existing row and race to
+      // insert; retry once as an update once the other insert has landed.
+      if (!this.isDuplicateSettingError(error)) throw error;
+      return this.writeSetting(entityId, key, value, type, description, manager);
+    }
+  }
+
+  private async writeSetting(
+    entityId: string,
+    key: string,
+    value: unknown,
+    type: ESettingType,
+    description: string | undefined,
+    manager: EntityManager | undefined,
+  ): Promise<SettingEntity> {
     const stringValue = this.stringifyValue(value, type);
     const existing = manager
       ? await manager.getRepository(SettingEntity).findOne({
@@ -115,6 +141,13 @@ export class BaseSettingsService {
     }
 
     return this.entity.create(row);
+  }
+
+  private isDuplicateSettingError(error: unknown): boolean {
+    return (
+      error instanceof QueryFailedError &&
+      (error.driverError as { code?: string } | undefined)?.code === "23505"
+    );
   }
 
   async saveSettings(

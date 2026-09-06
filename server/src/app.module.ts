@@ -30,9 +30,21 @@ import { BusinessSubscriptionBillingsModule } from "./modules/business-subscript
 import { BusinessSubscriptionsModule } from "./modules/business-subscriptions";
 import { BusinessIntegrationsModule } from "./modules/business-integrations";
 import { BillingsModule } from "./modules/billings";
+import { StaffModule } from "./modules/staff";
+import { ProductsModule } from "./modules/products";
+import { PurchasesModule } from "./modules/purchases";
+import { InventoryMovementsModule } from "./modules/inventory-movements";
+import { ClientsModule } from "./modules/clients";
+import { ClientSubscriptionPlansModule } from "./modules/client-subscription-plans";
+import { ClientSubscriptionsModule } from "./modules/client-subscriptions";
+import { ClientSubscriptionBillingsModule } from "./modules/client-subscription-billings";
+import { BusinessThemesModule } from "./modules/business-themes";
+import { CustomizationModule } from "./modules/customization";
+import { PortalBootstrapModule } from "./modules/portal-bootstrap";
 import { EntitySettingsModule } from "./modules/entity-settings/entity-settings.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { LookupsModule } from "./modules/lookups";
+import { SearchModule } from "./modules/search";
 import { SubscriptionsModule } from "./modules/subscriptions";
 import { UsersModule } from "./modules/users";
 import { DashboardsModule } from "./modules/dashboards";
@@ -69,12 +81,24 @@ import { HealthController } from "./health.controller";
     BusinessSubscriptionsModule,
     BusinessIntegrationsModule,
     BillingsModule,
+    StaffModule,
+    InventoryMovementsModule,
+    ProductsModule,
+    PurchasesModule,
     BusinessSubscriptionBillingsModule,
+    ClientsModule,
+    ClientSubscriptionPlansModule,
+    ClientSubscriptionsModule,
+    ClientSubscriptionBillingsModule,
+    BusinessThemesModule,
+    CustomizationModule,
+    PortalBootstrapModule,
     LookupsModule,
     AuthModule,
     EntitySettingsModule,
     NotificationsModule,
     DashboardsModule,
+    SearchModule,
   ],
   controllers: [HealthController],
 })

@@ -5,7 +5,9 @@ import {
 import {
   EUserLevels,
   type TCreateBusinessOwnerUserData,
+  type TCreateClientUserData,
   type TCreatePlatformOwnerData,
+  type TCreateStaffUserData,
 } from "@payback-billing/contracts";
 import { type EntityManager } from "typeorm";
 import {
@@ -182,6 +184,96 @@ export class BaseUsersService {
       },
       manager,
     );
+  }
+
+  /**
+   * Client portal account (`EUserLevels.CLIENT`) — attaches to the calling
+   * business's existing tenant (no new tenant, unlike `createBusinessOwner`).
+   */
+  async createClientUser(
+    input: TCreateClientUserData & { password: string },
+    tenantId: string,
+    callbacks?: ICreateEntityCallbacks<UserEntity>,
+    manager?: EntityManager,
+  ): Promise<UserEntity> {
+    const email = input.email.toLowerCase().trim();
+    const existingEmail = await this.findByEmail(email);
+    if (existingEmail) {
+      throw new ConflictException("Email already registered");
+    }
+
+    return this.entity.create(
+      {
+        email,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        password: input.password,
+        level: EUserLevels.CLIENT,
+        tenantId,
+        isActive: true,
+        isVerified: true,
+        isPlatformOwner: false,
+        isAdministrative: false,
+      },
+      {
+        beforeCreate: callbacks?.beforeCreate,
+        afterCreate: callbacks?.afterCreate,
+      },
+      manager,
+    );
+  }
+
+  /** Patch client profile (email / name) — same fields as a business owner. */
+  async updateClientUser(
+    userId: string,
+    input: Partial<TCreateClientUserData>,
+  ): Promise<UserEntity> {
+    return this.updateBusinessOwner(userId, input as TCreateBusinessOwnerUserData);
+  }
+
+  /**
+   * Staff portal account (`EUserLevels.STAFF`) — attaches to the calling
+   * business's existing tenant (no new tenant, unlike `createBusinessOwner`).
+   */
+  async createStaffUser(
+    input: TCreateStaffUserData & { password: string },
+    tenantId: string,
+    callbacks?: ICreateEntityCallbacks<UserEntity>,
+    manager?: EntityManager,
+  ): Promise<UserEntity> {
+    const email = input.email.toLowerCase().trim();
+    const existingEmail = await this.findByEmail(email);
+    if (existingEmail) {
+      throw new ConflictException("Email already registered");
+    }
+
+    return this.entity.create(
+      {
+        email,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        password: input.password,
+        level: EUserLevels.STAFF,
+        tenantId,
+        isActive: true,
+        isVerified: true,
+        isPlatformOwner: false,
+        isAdministrative: false,
+      },
+      {
+        beforeCreate: callbacks?.beforeCreate,
+        afterCreate: callbacks?.afterCreate,
+      },
+      manager,
+    );
+  }
+
+  /** Patch staff profile (email / name) — same fields as a business owner. */
+  async updateStaffUser(
+    userId: string,
+    input: Partial<TCreateStaffUserData>,
+  ): Promise<UserEntity> {
+    return this.updateBusinessOwner(userId, input as TCreateBusinessOwnerUserData);
   }
 
   /**

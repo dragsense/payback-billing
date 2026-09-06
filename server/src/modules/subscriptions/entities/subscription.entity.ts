@@ -119,7 +119,4 @@ export class SubscriptionEntity extends GeneralBaseEntity {
 
   @Column({ type: "varchar", length: 50, nullable: true })
   stWithheldAtSource!: string | null;
-
-  @Column({ type: "boolean", default: false })
-  sendBillingsToFBR!: boolean;
 }

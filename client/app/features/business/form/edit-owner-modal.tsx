@@ -3,6 +3,7 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 type OwnerPayload = {
@@ -23,6 +24,7 @@ export function EditOwnerModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const row = (payload ?? {}) as OwnerPayload;
   const [email, setEmail] = useState(row.user?.email ?? "");
   const [firstName, setFirstName] = useState(row.user?.firstName ?? "");
@@ -33,24 +35,26 @@ export function EditOwnerModal({
   return (
     <Modal
       open={isOpen}
-      title="Edit owner"
-      description="Update the business owner account."
+      title={t("businesses.editOwner.title")}
+      description={t("businesses.editOwner.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Update failed"
+            : t("businesses.editOwner.failed")
           : null
       }
       footer={
         <>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button type="submit" form="edit-owner-form" disabled={isPending}>
-            {isPending ? "Saving…" : "Save"}
+            {isPending
+              ? t("businesses.editOwner.submitting")
+              : t("businesses.editOwner.submit")}
           </Button>
         </>
       }
@@ -72,7 +76,7 @@ export function EditOwnerModal({
       >
         <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           <div className="grid gap-2">
-            <Label htmlFor="owner-first">First name</Label>
+            <Label htmlFor="owner-first">{t("businesses.fields.firstName")}</Label>
             <Input
               id="owner-first"
               value={firstName}
@@ -81,7 +85,7 @@ export function EditOwnerModal({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="owner-last">Last name</Label>
+            <Label htmlFor="owner-last">{t("businesses.fields.lastName")}</Label>
             <Input
               id="owner-last"
               value={lastName}
@@ -91,7 +95,7 @@ export function EditOwnerModal({
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="owner-email">Email</Label>
+          <Label htmlFor="owner-email">{t("businesses.fields.email")}</Label>
           <Input
             id="owner-email"
             type="email"

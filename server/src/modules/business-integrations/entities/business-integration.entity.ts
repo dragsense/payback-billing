@@ -28,6 +28,32 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 512, nullable: true, select: false })
   token!: string | null;
 
+  /**
+   * Own company/tax profile per integration (new for payback-billing) — a
+   * business may register separately with FBR vs PRA, so this isn't shared
+   * with `company_information`.
+   */
+  @Column({ type: "varchar", length: 50, nullable: true })
+  ntn!: string | null;
+
+  @Column({ type: "varchar", length: 255, nullable: true })
+  companyName!: string | null;
+
+  @Column({ type: "text", nullable: true })
+  companyAddress!: string | null;
+
+  @Column({ type: "varchar", length: 20, nullable: true })
+  companyPhoneNumber!: string | null;
+
+  @Column({ type: "text", nullable: true })
+  companyProvince!: string | null;
+
+  @Column({ type: "text", nullable: true })
+  companyCountry!: string | null;
+
+  @Column({ type: "boolean", default: false })
+  isRegistered!: boolean;
+
   @ManyToOne(() => BusinessEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "businessId" })
   business?: BusinessEntity;

@@ -42,24 +42,26 @@ export function EditBusinessFieldsModal({
   return (
     <Modal
       open={isOpen}
-      title="Edit business"
-      description="Update name, subdomain, and feature overrides."
+      title={t("businesses.editFields.title")}
+      description={t("businesses.editFields.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Update failed"
+            : t("businesses.editFields.failed")
           : null
       }
       footer={
         <>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button type="submit" form="edit-biz-fields-form" disabled={isPending}>
-            {isPending ? "Saving…" : "Save"}
+            {isPending
+              ? t("businesses.editFields.submitting")
+              : t("businesses.editFields.submit")}
           </Button>
         </>
       }
@@ -79,7 +81,7 @@ export function EditBusinessFieldsModal({
         }}
       >
         <div className="grid gap-2">
-          <Label htmlFor="biz-fields-name">Business name</Label>
+          <Label htmlFor="biz-fields-name">{t("businesses.fields.businessName")}</Label>
           <Input
             id="biz-fields-name"
             value={name}
@@ -88,7 +90,7 @@ export function EditBusinessFieldsModal({
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="biz-fields-sub">Subdomain</Label>
+          <Label htmlFor="biz-fields-sub">{t("businesses.fields.subdomain")}</Label>
           <Input
             id="biz-fields-sub"
             value={subdomain}

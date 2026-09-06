@@ -21,7 +21,7 @@ import {
   type TCreateBusinessSubscriptionBillingData,
   type TCreateBusinessSubscriptionBillingResponse,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions, SkipBusinessAccess } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessSubscriptionBillingEntity } from "./entities";
 import { BusinessSubscriptionBillingsService } from "./business-subscription-billings.service";
@@ -29,6 +29,7 @@ import { BusinessSubscriptionBillingsService } from "./business-subscription-bil
 @ApiTags("Business Subscription Billings")
 @ApiBearerAuth("access-token")
 @Controller("business-subscription-billings")
+@SkipBusinessAccess()
 export class BusinessSubscriptionBillingsController {
   constructor(
     private readonly billings: BusinessSubscriptionBillingsService,

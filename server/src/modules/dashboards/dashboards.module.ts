@@ -6,10 +6,21 @@ import { BillingEntity } from "../billings/entities/billing.entity";
 import { BusinessIntegrationEntity } from "../business-integrations/entities/business-integration.entity";
 import { BusinessSubscriptionBillingEntity } from "../business-subscription-billings/entities/business-subscription-billing.entity";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
+import { ClientEntity } from "../clients/entities";
+import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
+import { ClientSubscriptionBillingEntity } from "../client-subscription-billings/entities";
+import { ProductEntity } from "../products/entities";
+import { StaffEntity } from "../staff/entities";
 import {
   PlatformOwnerDashboardController,
   PlatformOwnerDashboardService,
 } from "./platform-owner";
+import {
+  BusinessDashboardController,
+  BusinessDashboardService,
+} from "./business";
+import { StaffDashboardController, StaffDashboardService } from "./staff";
+import { ClientDashboardController, ClientDashboardService } from "./client";
 
 @Module({
   imports: [
@@ -20,10 +31,25 @@ import {
       BusinessSubscriptionBillingEntity,
       BillingEntity,
       BusinessIntegrationEntity,
+      ClientEntity,
+      ClientSubscriptionEntity,
+      ClientSubscriptionBillingEntity,
+      ProductEntity,
+      StaffEntity,
     ]),
   ],
-  controllers: [PlatformOwnerDashboardController],
-  providers: [PlatformOwnerDashboardService],
+  controllers: [
+    PlatformOwnerDashboardController,
+    BusinessDashboardController,
+    StaffDashboardController,
+    ClientDashboardController,
+  ],
+  providers: [
+    PlatformOwnerDashboardService,
+    BusinessDashboardService,
+    StaffDashboardService,
+    ClientDashboardService,
+  ],
   exports: [PlatformOwnerDashboardService],
 })
 export class DashboardsModule {}

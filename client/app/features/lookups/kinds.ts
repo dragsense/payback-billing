@@ -1,3 +1,5 @@
+import type { TranslationKey } from "~/locales";
+
 export type LookupKind =
   | "hs-codes"
   | "rates"
@@ -7,14 +9,14 @@ export type LookupKind =
 
 export const LOOKUP_TABS: {
   kind: LookupKind;
-  label: string;
-  valueLabel: string;
+  labelKey: TranslationKey;
+  valueLabelKey: TranslationKey;
 }[] = [
-  { kind: "hs-codes", label: "HS codes", valueLabel: "HS code" },
-  { kind: "rates", label: "Rates", valueLabel: "Rate" },
-  { kind: "item-nos", label: "Item nos", valueLabel: "Item no" },
-  { kind: "sros", label: "SROs", valueLabel: "SRO" },
-  { kind: "uoms", label: "UOMs", valueLabel: "UOM" },
+  { kind: "hs-codes", labelKey: "lookups.kinds.hsCodes", valueLabelKey: "lookups.kindValues.hsCode" },
+  { kind: "rates", labelKey: "lookups.kinds.rates", valueLabelKey: "lookups.kindValues.rate" },
+  { kind: "item-nos", labelKey: "lookups.kinds.itemNos", valueLabelKey: "lookups.kindValues.itemNo" },
+  { kind: "sros", labelKey: "lookups.kinds.sros", valueLabelKey: "lookups.kindValues.sro" },
+  { kind: "uoms", labelKey: "lookups.kinds.uoms", valueLabelKey: "lookups.kindValues.uom" },
 ];
 
 export function lookupTabMeta(kind: string) {

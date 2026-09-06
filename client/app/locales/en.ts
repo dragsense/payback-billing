@@ -50,6 +50,12 @@ export const en = {
       saveChanges: "Save changes",
       viewAll: "View all",
       backToDashboard: "Back to dashboard",
+      more: "More",
+      toggleSidebar: "Toggle Sidebar",
+    },
+    sidebar: {
+      title: "Sidebar",
+      description: "Displays the mobile sidebar.",
     },
     status: {
       success: "Success",
@@ -200,6 +206,8 @@ export const en = {
     items: {
       dashboard: "Dashboard",
       businesses: "Businesses",
+      clients: "Clients",
+      staff: "Staff",
       subscriptions: "Subscriptions",
       lookups: "Lookups",
       billings: "Billings",
@@ -223,6 +231,8 @@ export const en = {
     dashboard: "Dashboard",
     businesses: "Businesses",
     business: "Business",
+    clients: "Clients",
+    staff: "Staff",
     subscriptions: "Subscriptions",
     lookups: "Lookups",
     billings: "Billings",
@@ -312,6 +322,60 @@ export const en = {
       plans: "No plan data.",
       billings: "No billings in range.",
     },
+    business: {
+      title: "Business dashboard",
+      description: "Clients, staff, inventory, and billing at a glance",
+      kpis: {
+        totalClients: "Clients",
+        activeClientSubscriptions: "Active subscriptions",
+        totalStaff: "Staff",
+        lowStockProducts: "Low stock",
+        pendingBillings: "Pending billings",
+        paidRevenueThisMonth: "Revenue this month",
+      },
+      sections: {
+        recentBillings: "Recent billings",
+        upcomingRenewals: "Upcoming renewals",
+      },
+      empty: {
+        billings: "No billings yet.",
+        renewals: "No upcoming renewals.",
+      },
+    },
+    staff: {
+      title: "Staff dashboard",
+      description: "Clients, subscriptions, and inventory at a glance",
+      kpis: {
+        totalClients: "Clients",
+        activeClientSubscriptions: "Active subscriptions",
+        pendingBillings: "Pending billings",
+        lowStockProducts: "Low stock",
+      },
+      sections: {
+        upcomingRenewals: "Upcoming renewals",
+      },
+      empty: {
+        renewals: "No upcoming renewals.",
+      },
+    },
+    client: {
+      title: "My subscription",
+      description: "Your plan, access, and recent invoices",
+      noSubscription: "You don't have an active subscription yet.",
+      trialBadge: "Trial",
+      kpis: {
+        plan: "Plan",
+        status: "Status",
+        accessUntil: "Access until",
+        outstandingBalance: "Outstanding balance",
+      },
+      sections: {
+        recentInvoices: "Recent invoices",
+      },
+      empty: {
+        invoices: "No invoices yet.",
+      },
+    },
   },
 
   businesses: {
@@ -339,6 +403,9 @@ export const en = {
       editOwner: "Owner",
       editCompany: "Company",
       integrate: "Integrate",
+      apiKeys: "API keys",
+      noApiKeys: "No API keys yet.",
+      createApiKey: "Create API key",
       features: "Features",
     },
     fields: {
@@ -415,7 +482,10 @@ export const en = {
       plansFailed: "Failed to load plans",
       frequency: "Frequency",
       timezone: "Timezone",
+      integration: "Tax integration",
+      noIntegration: "None",
       includeIntegrationFee: "Include integration fee",
+      noFeeOnPlan: "none on plan",
       submit: "Activate",
       submitting: "Activating…",
       failed: "Activation failed",
@@ -439,11 +509,134 @@ export const en = {
       password: "Password",
       copy: "Copy credentials",
       copied: "Credentials copied",
+      shareWhatsApp: "Share via WhatsApp",
     },
     deleteConfirm: {
       title: "Delete business",
       description: "Remove this business and its owner account? This cannot be undone.",
       confirmLabel: "Delete",
+    },
+  },
+
+  apiKeys: {
+    fields: {
+      name: "Name",
+      expiresInDays: "Expires in (days)",
+      neverExpires: "Never expires",
+    },
+    create: {
+      title: "Create API key",
+      description: "This key lets the user's app call the API. The secret is shown once.",
+      submit: "Create",
+      submitting: "Creating…",
+      failed: "Create failed",
+    },
+    secret: {
+      title: "API key created",
+      description: "Copy this secret now — it will not be shown again.",
+      key: "Secret key",
+    },
+    list: {
+      revoke: "Revoke",
+      revoked: "Revoked",
+      expired: "Expired",
+      neverExpires: "Never expires",
+      expiresOn: "Expires {{date}}",
+    },
+  },
+
+  clients: {
+    title: "Clients",
+    description: "People subscribed to this business's client plans",
+    loading: "Loading clients…",
+    loadFailed: "Failed to load clients",
+    empty: "No clients yet.",
+    new: "New client",
+    notFound: "Client not found",
+    fields: {
+      firstName: "First name",
+      lastName: "Last name",
+      email: "Email",
+    },
+    create: {
+      title: "New client",
+      description: "Create a client portal account.",
+      submit: "Create client",
+      submitting: "Creating…",
+      failed: "Create failed",
+    },
+    credentials: {
+      title: "Client account created",
+      description: "Share these credentials with the client — the password is shown once.",
+      password: "Password",
+      loginUrl: "Login URL",
+    },
+    detail: {
+      title: "Client",
+      loading: "Loading…",
+      loadFailed: "Failed to load client",
+      subscriptions: "Subscriptions",
+      noSubscriptions: "No subscriptions yet.",
+      statusActive: "Active",
+      statusInactive: "Inactive",
+      accessUntil: "Access until {{date}}",
+      suspend: "Suspend",
+      expire: "Expire",
+      cancel: "Cancel",
+    },
+    assign: {
+      title: "Assign subscription",
+      description:
+        "Choose a plan for this client. The plan is assigned and activated immediately.",
+      plan: "Plan",
+      selectPlan: "Select plan…",
+      loadingPlans: "Loading plans…",
+      plansFailed: "Failed to load plans",
+      timezone: "Timezone",
+      integration: "Tax integration",
+      noIntegration: "None",
+      includeSignupFee: "Include signup fee",
+      noFeeOnPlan: "none on plan",
+      submit: "Assign & activate",
+      submitting: "Assigning…",
+      failed: "Assignment failed",
+    },
+  },
+
+  staff: {
+    title: "Staff",
+    description: "Employees with a portal account for this business",
+    loading: "Loading staff…",
+    loadFailed: "Failed to load staff",
+    empty: "No staff yet.",
+    new: "New staff",
+    yearsExperience: "{{count}} yrs experience",
+    fields: {
+      firstName: "First name",
+      lastName: "Last name",
+      email: "Email",
+      specialization: "Specialization",
+      experience: "Experience (years)",
+    },
+    create: {
+      title: "New staff",
+      description: "Create a staff portal account.",
+      submit: "Create staff",
+      submitting: "Creating…",
+      failed: "Create failed",
+    },
+    edit: {
+      title: "Edit staff",
+      description: "Update specialization and experience.",
+      submit: "Save",
+      submitting: "Saving…",
+      failed: "Update failed",
+    },
+    credentials: {
+      title: "Staff account created",
+      description: "Share these credentials with the staff member — the password is shown once.",
+      password: "Password",
+      loginUrl: "Login URL",
     },
   },
 
@@ -468,7 +661,9 @@ export const en = {
       color: "Color",
       status: "Status",
       features: "Features",
+      autoRenewal: "Auto renewal",
     },
+    noFeatures: "no features",
     features: {
       roles: "Roles",
       customization: "Customization",
@@ -533,6 +728,7 @@ export const en = {
       description: "Lookup values are shared globally across businesses.",
       type: "Type",
       value: "Value",
+      ratePlaceholder: "e.g. 18",
       submit: "Create",
       submitting: "Saving…",
       failed: "Create failed",
@@ -542,6 +738,8 @@ export const en = {
       description: "Remove this catalog value? This cannot be undone.",
       confirmLabel: "Delete",
     },
+    badgeSystem: "system",
+    badgeCustom: "custom",
   },
 
   billings: {
@@ -577,6 +775,21 @@ export const en = {
       creditNote: "Credit note",
       debitNote: "Debit note",
       stwh: "STWH",
+    },
+  },
+
+  globalSearch: {
+    placeholder: "Search businesses, clients, invoices…",
+    loading: "Searching…",
+    empty: "No results",
+    minChars: "Type at least 2 characters",
+    groups: {
+      business: "Businesses",
+      clients: "Clients",
+      staff: "Staff",
+      subscriptions: "Subscription plans",
+      billings: "Billings",
+      clientSubscriptions: "Client subscriptions",
     },
   },
 
@@ -637,6 +850,10 @@ export const en = {
       failed: "Failed",
       pending: "Pending",
     },
+    filters: {
+      all: "All",
+      allTypes: "All types",
+    },
   },
 
   files: {
@@ -649,6 +866,9 @@ export const en = {
     loadingFolders: "Loading folders…",
     selectFolder: "Select a folder to browse its files.",
     searchPlaceholder: "File name",
+    systemBadge: "System",
+    systemFolderNotice: "System folder files cannot be deleted from the file manager.",
+    fileCount: "{{count}} files",
     fields: {
       name: "Name",
       size: "Size",

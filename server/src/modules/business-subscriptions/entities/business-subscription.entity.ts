@@ -9,6 +9,7 @@ import {
 import { ESubscriptionFrequency } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
+import { BusinessIntegrationEntity } from "../../business-integrations/entities";
 import { SubscriptionEntity } from "../../subscriptions/entities";
 import { BusinessSubscriptionHistoryEntity } from "./business-subscription-history.entity";
 
@@ -39,6 +40,22 @@ export class BusinessSubscriptionEntity extends GeneralBaseEntity {
   /** When trial ends — first charge is scheduled at/after this instant. */
   @Column({ type: "timestamptz", nullable: true })
   trialEndsAt?: Date | null;
+
+  /** Paid-through date — access continues until this even after cancel. */
+  @Column({ type: "timestamptz", nullable: true })
+  accessUntil?: Date | null;
+
+  /**
+   * Which of the business's own integrations (FBR / PRA / none) this
+   * business's subscription billings submit through — chosen by the
+   * platform owner at assignment time.
+   */
+  @Column({ type: "uuid", nullable: true })
+  businessIntegrationId?: string | null;
+
+  @ManyToOne(() => BusinessIntegrationEntity, { eager: true, nullable: true })
+  @JoinColumn({ name: "businessIntegrationId" })
+  businessIntegration?: BusinessIntegrationEntity | null;
 
   @ManyToOne(() => BusinessEntity, { eager: true })
   @JoinColumn({ name: "businessId" })

@@ -1,5 +1,6 @@
 export { RolesModule } from "./roles.module";
 export { PermissionsService } from "./permissions.service";
+export { permissionNamesAllow } from "./permission-check.util";
 export {
   Permission,
   Resource,

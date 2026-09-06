@@ -4,7 +4,7 @@ import {
   EResource,
   EUserLevels,
 } from "@payback-billing/contracts";
-import { In, type EntityManager } from "typeorm";
+import { In, QueryFailedError, type EntityManager } from "typeorm";
 import {
   EntityService,
   type IBoundEntityService,
@@ -94,7 +94,7 @@ export class PermissionsService implements OnModuleInit {
       const name = `${resource}:${action}`;
       const existing = await this.permissions.get({ name });
       if (!existing) {
-        await this.permissions.create({
+        await this.createPermissionIfMissing(name, {
           name,
           displayName: permissionDisplayName(resource, action),
           action,
@@ -131,7 +131,7 @@ export class PermissionsService implements OnModuleInit {
       );
       const existing = await this.permissions.get({ name: item.name });
       if (!existing) {
-        await this.permissions.create({
+        await this.createPermissionIfMissing(item.name, {
           name: item.name,
           displayName: item.displayName,
           action: item.action,
@@ -271,10 +271,47 @@ export class PermissionsService implements OnModuleInit {
   ): Promise<Resource> {
     const existing = await this.resources.get({ name });
     if (existing) return existing;
-    return this.resources.create({
-      name,
-      displayName,
-      isActive: true,
-    });
+    try {
+      return await this.resources.create({
+        name,
+        displayName,
+        isActive: true,
+      });
+    } catch (error) {
+      // Sibling onModuleInit hooks (dashboards, staff, etc.) can race to seed
+      // the same resource — fall back to the row the winner just inserted.
+      if (!this.isDuplicateKeyError(error)) throw error;
+      const row = await this.resources.get({ name });
+      if (row) return row;
+      throw error;
+    }
+  }
+
+  /** Same race as `ensureResourceRow`, for the permission row itself. */
+  private async createPermissionIfMissing(
+    name: string,
+    data: {
+      name: string;
+      displayName: string;
+      action: EPermissionAction;
+      resourceId: string;
+      isSystem: boolean;
+    },
+  ): Promise<Permission> {
+    try {
+      return await this.permissions.create(data);
+    } catch (error) {
+      if (!this.isDuplicateKeyError(error)) throw error;
+      const row = await this.permissions.get({ name });
+      if (row) return row;
+      throw error;
+    }
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      error instanceof QueryFailedError &&
+      (error.driverError as { code?: string } | undefined)?.code === "23505"
+    );
   }
 }

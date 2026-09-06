@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { businessesService } from "../api";
 import { FeaturePickers } from "./create-business-modal";
@@ -45,6 +46,7 @@ export function EditBusinessModal({
   isPending,
   payload,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const row = isBusiness(payload) ? payload : null;
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function EditBusinessModal({
       .catch((err: unknown) => {
         if (cancelled) return;
         setLoadError(
-          err instanceof Error ? err.message : "Failed to load business",
+          err instanceof Error ? err.message : t("businesses.edit.loadFailed"),
         );
       })
       .finally(() => {
@@ -151,32 +153,34 @@ export function EditBusinessModal({
   return (
     <Modal
       open={isOpen}
-      title="Edit business"
-      description="Update business, owner account, and company information."
+      title={t("businesses.edit.title")}
+      description={t("businesses.edit.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Update failed"
+            : t("businesses.edit.failed")
           : null
       }
       footer={
         loading || loadError ? null : (
           <>
             <Button type="button" variant="outline" onClick={close}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" form="edit-business-form" disabled={isPending}>
-              {isPending ? "Saving…" : "Save changes"}
+              {isPending
+                ? t("businesses.edit.submitting")
+                : t("businesses.edit.submit")}
             </Button>
           </>
         )
       }
     >
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">{t("businesses.edit.loading")}</p>
       ) : loadError ? (
         <p className="text-sm text-destructive">{loadError}</p>
       ) : (
@@ -186,7 +190,7 @@ export function EditBusinessModal({
           onSubmit={(e) => void onSubmit(e)}
         >
             <div className="grid gap-2">
-              <Label htmlFor="edit-biz-name">Business name</Label>
+              <Label htmlFor="edit-biz-name">{t("businesses.fields.businessName")}</Label>
               <Input
                 id="edit-biz-name"
                 value={name}
@@ -195,7 +199,7 @@ export function EditBusinessModal({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="edit-biz-subdomain">Subdomain</Label>
+              <Label htmlFor="edit-biz-subdomain">{t("businesses.fields.subdomain")}</Label>
               <Input
                 id="edit-biz-subdomain"
                 value={subdomain}
@@ -205,7 +209,7 @@ export function EditBusinessModal({
             </div>
             <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
               <div className="grid gap-2">
-                <Label htmlFor="edit-biz-first">Owner first name</Label>
+                <Label htmlFor="edit-biz-first">{t("businesses.fields.ownerFirstName")}</Label>
                 <Input
                   id="edit-biz-first"
                   value={firstName}
@@ -214,7 +218,7 @@ export function EditBusinessModal({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="edit-biz-last">Owner last name</Label>
+                <Label htmlFor="edit-biz-last">{t("businesses.fields.ownerLastName")}</Label>
                 <Input
                   id="edit-biz-last"
                   value={lastName}
@@ -224,7 +228,7 @@ export function EditBusinessModal({
               </div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="edit-biz-email">Owner email</Label>
+              <Label htmlFor="edit-biz-email">{t("businesses.fields.ownerEmail")}</Label>
               <Input
                 id="edit-biz-email"
                 type="email"
@@ -236,10 +240,10 @@ export function EditBusinessModal({
 
             <fieldset className="grid gap-3 rounded-lg border border-border/60 p-3">
               <legend className="px-1 text-sm font-medium">
-                Company information
+                {t("businesses.create.companyInformation")}
               </legend>
               <div className="grid gap-2">
-                <Label htmlFor="edit-co-name">Company name</Label>
+                <Label htmlFor="edit-co-name">{t("businesses.fields.companyName")}</Label>
                 <Input
                   id="edit-co-name"
                   value={companyName}
@@ -248,17 +252,17 @@ export function EditBusinessModal({
               </div>
               <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                 <div className="grid gap-2">
-                  <Label htmlFor="edit-co-ntn">NTN</Label>
+                  <Label htmlFor="edit-co-ntn">{t("businesses.fields.ntn")}</Label>
                   <Input
                     id="edit-co-ntn"
                     value={ntn}
                     onChange={(e) => setNtn(e.target.value.toUpperCase())}
-                    placeholder="7 chars or 13-digit CNIC"
+                    placeholder={t("businesses.fields.ntnPlaceholder")}
                   />
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="edit-co-address">Address</Label>
+                <Label htmlFor="edit-co-address">{t("businesses.fields.address")}</Label>
                 <Input
                   id="edit-co-address"
                   value={companyAddress}
@@ -266,7 +270,7 @@ export function EditBusinessModal({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="edit-co-phone">Phone</Label>
+                <Label htmlFor="edit-co-phone">{t("businesses.fields.phone")}</Label>
                 <Input
                   id="edit-co-phone"
                   value={companyPhoneNumber}
@@ -275,7 +279,7 @@ export function EditBusinessModal({
               </div>
               <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                 <div className="grid gap-2">
-                  <Label htmlFor="edit-co-province">Province</Label>
+                  <Label htmlFor="edit-co-province">{t("businesses.fields.province")}</Label>
                   <Input
                     id="edit-co-province"
                     value={companyProvince}
@@ -283,7 +287,7 @@ export function EditBusinessModal({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="edit-co-country">Country</Label>
+                  <Label htmlFor="edit-co-country">{t("businesses.fields.country")}</Label>
                   <Input
                     id="edit-co-country"
                     value={companyCountry}
@@ -292,7 +296,7 @@ export function EditBusinessModal({
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="edit-co-bank">Bank notes</Label>
+                <Label htmlFor="edit-co-bank">{t("businesses.fields.bankNotes")}</Label>
                 <Input
                   id="edit-co-bank"
                   value={bankNotes}
@@ -305,7 +309,7 @@ export function EditBusinessModal({
                   checked={isRegistered}
                   onChange={(e) => setIsRegistered(e.target.checked)}
                 />
-                Registered sales tax payer
+                {t("businesses.fields.isRegistered")}
               </label>
             </fieldset>
 

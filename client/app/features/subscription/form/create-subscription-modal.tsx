@@ -10,11 +10,14 @@ import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import {
   CURRENCY_OPTIONS,
   FEATURE_OPTIONS,
+  FREQUENCY_LABEL_KEYS,
   FREQUENCY_OPTIONS,
+  STATUS_LABEL_KEYS,
   STATUS_OPTIONS,
   toggleInList,
 } from "./options";
@@ -27,6 +30,7 @@ export function CreateSubscriptionModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ESubscriptionStatus>(
@@ -48,7 +52,6 @@ export function CreateSubscriptionModal({
   const [trialPeriod, setTrialPeriod] = useState("");
   const [billingCurrency, setBillingCurrency] =
     useState<ESubscriptionBillingCurrency>(ESubscriptionBillingCurrency.USD);
-  const [sendBillingsToFBR, setSendBillingsToFBR] = useState(false);
 
   if (!isOpen) return null;
 
@@ -71,7 +74,6 @@ export function CreateSubscriptionModal({
       autoRenewal,
       trialPeriod: trialPeriod ? Number(trialPeriod) : null,
       billingCurrency,
-      sendBillingsToFBR,
     } satisfies TCreateSubscriptionData);
     close();
   };
@@ -79,28 +81,30 @@ export function CreateSubscriptionModal({
   return (
     <Modal
       open={isOpen}
-      title="New subscription plan"
-      description="Same plan fields as Payback (modules exclude chat)."
+      title={t("subscriptions.create.title")}
+      description={t("subscriptions.create.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Create failed"
+            : t("subscriptions.create.failed")
           : null
       }
       footer={
         <>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="submit"
             form="create-subscription-form"
             disabled={isPending || !frequency.length}
           >
-            {isPending ? "Saving…" : "Create plan"}
+            {isPending
+              ? t("subscriptions.create.submitting")
+              : t("subscriptions.create.submit")}
           </Button>
         </>
       }
@@ -111,7 +115,7 @@ export function CreateSubscriptionModal({
         onSubmit={(e) => void onSubmit(e)}
       >
           <div className="grid gap-2">
-            <Label htmlFor="sub-title">Title</Label>
+            <Label htmlFor="sub-title">{t("subscriptions.fields.title")}</Label>
             <Input
               id="sub-title"
               value={title}
@@ -120,7 +124,7 @@ export function CreateSubscriptionModal({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="sub-desc">Description</Label>
+            <Label htmlFor="sub-desc">{t("subscriptions.fields.description")}</Label>
             <Input
               id="sub-desc"
               value={description}
@@ -129,7 +133,7 @@ export function CreateSubscriptionModal({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="sub-status">Status</Label>
+              <Label htmlFor="sub-status">{t("subscriptions.fields.status")}</Label>
               <select
                 id="sub-status"
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -141,13 +145,13 @@ export function CreateSubscriptionModal({
               >
                 {STATUS_OPTIONS.map((value) => (
                   <option key={value} value={value}>
-                    {value}
+                    {t(STATUS_LABEL_KEYS[value])}
                   </option>
                 ))}
               </select>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="sub-sort">Sort order</Label>
+              <Label htmlFor="sub-sort">{t("subscriptions.fields.sortOrder")}</Label>
               <Input
                 id="sub-sort"
                 type="number"
@@ -159,7 +163,7 @@ export function CreateSubscriptionModal({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="sub-price">Price</Label>
+              <Label htmlFor="sub-price">{t("subscriptions.fields.price")}</Label>
               <Input
                 id="sub-price"
                 type="number"
@@ -171,7 +175,7 @@ export function CreateSubscriptionModal({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="sub-color">Color</Label>
+              <Label htmlFor="sub-color">{t("subscriptions.fields.color")}</Label>
               <Input
                 id="sub-color"
                 type="color"
@@ -182,7 +186,7 @@ export function CreateSubscriptionModal({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="sub-discount">Discount %</Label>
+              <Label htmlFor="sub-discount">{t("subscriptions.fields.discount")}</Label>
               <Input
                 id="sub-discount"
                 type="number"
@@ -193,7 +197,7 @@ export function CreateSubscriptionModal({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="sub-yearly">Yearly discount %</Label>
+              <Label htmlFor="sub-yearly">{t("subscriptions.fields.yearlyDiscount")}</Label>
               <Input
                 id="sub-yearly"
                 type="number"
@@ -206,7 +210,7 @@ export function CreateSubscriptionModal({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="sub-integration">Integration fee</Label>
+              <Label htmlFor="sub-integration">{t("subscriptions.fields.integrationFee")}</Label>
               <Input
                 id="sub-integration"
                 type="number"
@@ -219,7 +223,7 @@ export function CreateSubscriptionModal({
           </div>
           <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="sub-trial">Trial days</Label>
+              <Label htmlFor="sub-trial">{t("subscriptions.fields.trialDays")}</Label>
               <Input
                 id="sub-trial"
                 type="number"
@@ -229,7 +233,7 @@ export function CreateSubscriptionModal({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="sub-currency">Billing currency</Label>
+              <Label htmlFor="sub-currency">{t("subscriptions.fields.billingCurrency")}</Label>
               <select
                 id="sub-currency"
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -249,7 +253,7 @@ export function CreateSubscriptionModal({
             </div>
           </div>
           <fieldset className="grid gap-2">
-            <legend className="text-sm font-medium">Frequency</legend>
+            <legend className="text-sm font-medium">{t("subscriptions.fields.frequency")}</legend>
             <div className="flex flex-wrap gap-3">
               {FREQUENCY_OPTIONS.map((value) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
@@ -262,13 +266,13 @@ export function CreateSubscriptionModal({
                       )
                     }
                   />
-                  {value}
+                  {t(FREQUENCY_LABEL_KEYS[value])}
                 </label>
               ))}
             </div>
           </fieldset>
           <fieldset className="grid gap-2">
-            <legend className="text-sm font-medium">Features</legend>
+            <legend className="text-sm font-medium">{t("subscriptions.fields.features")}</legend>
             <div className="flex flex-wrap gap-3">
               {FEATURE_OPTIONS.map((opt) => (
                 <label
@@ -284,7 +288,7 @@ export function CreateSubscriptionModal({
                       )
                     }
                   />
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </label>
               ))}
             </div>
@@ -295,15 +299,7 @@ export function CreateSubscriptionModal({
               checked={autoRenewal}
               onChange={(e) => setAutoRenewal(e.target.checked)}
             />
-            Auto renewal
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={sendBillingsToFBR}
-              onChange={(e) => setSendBillingsToFBR(e.target.checked)}
-            />
-            Send billings to FBR
+            {t("subscriptions.fields.autoRenewal")}
           </label>
       </form>
     </Modal>

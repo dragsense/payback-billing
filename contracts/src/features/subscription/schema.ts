@@ -26,7 +26,6 @@ export const subscriptionSchema = z.object({
   autoRenewal: z.boolean(),
   trialPeriod: z.number().int().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-  sendBillingsToFBR: z.boolean(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -75,7 +74,6 @@ export const createSubscriptionSchema = z.object({
     .nativeEnum(ESubscriptionBillingCurrency)
     .optional()
     .default(ESubscriptionBillingCurrency.USD),
-  sendBillingsToFBR: z.boolean().optional().default(false),
 });
 
 export const updateSubscriptionSchema = createSubscriptionSchema.partial();

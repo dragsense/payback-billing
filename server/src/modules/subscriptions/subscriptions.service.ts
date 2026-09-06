@@ -126,7 +126,6 @@ export class SubscriptionsService implements OnModuleInit {
       autoRenewal: row.autoRenewal,
       trialPeriod: row.trialPeriod,
       billingCurrency: row.billingCurrency,
-      sendBillingsToFBR: row.sendBillingsToFBR,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

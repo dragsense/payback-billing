@@ -2,10 +2,15 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
-import { AuthGuard, PermissionGuard } from "../../common/auth";
+import {
+  AuthGuard,
+  BusinessAccessGuard,
+  PermissionGuard,
+} from "../../common/auth";
 import { BaseUsersModule, RolesModule } from "../../common/base";
 import type { AuthConfig } from "../../config";
 import { ApiKeysModule } from "../../common/api-keys";
+import { BusinessSubscriptionsModule } from "../business-subscriptions";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthMailService } from "./services/auth-mail.service";
@@ -17,6 +22,7 @@ import { TokenService } from "./services/tokens.service";
     BaseUsersModule,
     RolesModule,
     ApiKeysModule,
+    BusinessSubscriptionsModule,
     JwtModule.registerAsync({
       global: true,
       imports: [ConfigModule],
@@ -38,6 +44,7 @@ import { TokenService } from "./services/tokens.service";
     AuthMailService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: BusinessAccessGuard },
   ],
   exports: [AuthService],
 })

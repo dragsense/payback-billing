@@ -17,14 +17,16 @@ import {
   activateBusinessSubscriptionSchema,
   businessSubscriptionListQuerySchema,
   createBusinessSubscriptionSchema,
+  upgradeBusinessSubscriptionSchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type TActivateBusinessSubscriptionData,
   type TBusinessSubscriptionListQuery,
   type TCreateBusinessSubscriptionData,
   type TCreateBusinessSubscriptionResponse,
+  type TUpgradeBusinessSubscriptionData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions, SkipBusinessAccess } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessSubscriptionEntity } from "./entities";
 import { BusinessSubscriptionsService } from "./business-subscriptions.service";
@@ -32,6 +34,7 @@ import { BusinessSubscriptionsService } from "./business-subscriptions.service";
 @ApiTags("Business Subscriptions")
 @ApiBearerAuth("access-token")
 @Controller("business-subscriptions")
+@SkipBusinessAccess()
 export class BusinessSubscriptionsController {
   constructor(
     private readonly businessSubscriptions: BusinessSubscriptionsService,
@@ -72,6 +75,46 @@ export class BusinessSubscriptionsController {
     body: TActivateBusinessSubscriptionData = {},
   ): Promise<IMessageResponse> {
     return this.businessSubscriptions.activate(id, body);
+  }
+
+  @Patch(":id/upgrade")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_SUBSCRIPTIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  upgrade(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(upgradeBusinessSubscriptionSchema))
+    body: TUpgradeBusinessSubscriptionData,
+  ): Promise<IMessageResponse> {
+    return this.businessSubscriptions.upgrade(id, body);
+  }
+
+  @Patch(":id/cancel")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_SUBSCRIPTIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  cancel(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessSubscriptions.cancel(id);
+  }
+
+  @Patch(":id/suspend")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_SUBSCRIPTIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  suspend(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessSubscriptions.suspend(id);
+  }
+
+  @Patch(":id/expire")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_SUBSCRIPTIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  expire(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessSubscriptions.expire(id);
   }
 
   @Delete(":id")

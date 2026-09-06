@@ -4,6 +4,7 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 type IntegratePayload = {
@@ -21,6 +22,7 @@ export function IntegrateModal({
   submit,
   isPending,
 }: MutationOpComponentProps) {
+  const { t } = useI18n();
   const row = (payload ?? {}) as IntegratePayload;
   const [type, setType] = useState<EIntegrationType>(EIntegrationType.FBR);
   const [token, setToken] = useState("");
@@ -30,28 +32,30 @@ export function IntegrateModal({
   return (
     <Modal
       open={isOpen}
-      title="Integrate provider"
-      description="Attach FBR or PRA credentials to this business."
+      title={t("businesses.integrate.title")}
+      description={t("businesses.integrate.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : "Integrate failed"
+            : t("businesses.integrate.failed")
           : null
       }
       footer={
         <>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="submit"
             form="integrate-form"
             disabled={isPending || !token.trim()}
           >
-            {isPending ? "Saving…" : "Attach"}
+            {isPending
+              ? t("businesses.integrate.submitting")
+              : t("businesses.integrate.submit")}
           </Button>
         </>
       }
@@ -73,7 +77,7 @@ export function IntegrateModal({
         }}
       >
         <div className="grid gap-2">
-          <Label htmlFor="int-type">Provider</Label>
+          <Label htmlFor="int-type">{t("businesses.integrate.provider")}</Label>
           <select
             id="int-type"
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -88,7 +92,7 @@ export function IntegrateModal({
           </select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="int-token">Token</Label>
+          <Label htmlFor="int-token">{t("businesses.integrate.token")}</Label>
           <Input
             id="int-token"
             type="password"

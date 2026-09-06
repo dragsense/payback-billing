@@ -1,0 +1,145 @@
+import { Injectable, Logger, NotFoundException, OnModuleInit } from "@nestjs/common";
+import {
+  EResource,
+  type IPaginatedResponse,
+  type TClientSubscriptionPlanListQuery,
+  type TCreateClientSubscriptionPlanData,
+  type TCreateClientSubscriptionPlanResponse,
+  type TUpdateClientSubscriptionPlanData,
+} from "@payback-billing/contracts";
+import { ActivityLogRegistry } from "../../common/activity-logs";
+import { PermissionsService } from "../../common/base";
+import {
+  EntityService,
+  type IBoundEntityService,
+} from "../../common/database";
+import type { EntityQueryConfig } from "../../common/query";
+import { ClientSubscriptionPlanEntity } from "./entities";
+
+export const CLIENT_SUBSCRIPTION_PLAN_QUERY: EntityQueryConfig = {
+  alias: "clientSubscriptionPlan",
+  searchable: ["title", "description"],
+  sortable: ["createdAt", "updatedAt", "title", "price", "sortOrder"],
+  defaultSort: { field: "sortOrder", order: "ASC" },
+  filters: {
+    enabled: { type: "eq", column: "enabled" },
+  },
+};
+
+const DECIMAL_FIELDS = [
+  "price",
+  "calculatedPrice",
+  "signupFee",
+  "cancellationFee",
+  "discountPercentage",
+] as const;
+
+type TDecimalField = (typeof DECIMAL_FIELDS)[number];
+
+/** Decimal columns are strings on the entity. */
+function decimalPatch(
+  input: Partial<Record<TDecimalField, number | null>>,
+): Partial<Record<TDecimalField, string | null>> {
+  const patch: Partial<Record<TDecimalField, string | null>> = {};
+  for (const field of DECIMAL_FIELDS) {
+    if (!(field in input)) continue;
+    const value = input[field];
+    patch[field] = value == null ? null : String(value);
+  }
+  return patch;
+}
+
+@Injectable()
+export class ClientSubscriptionPlansService implements OnModuleInit {
+  private readonly logger = new Logger(ClientSubscriptionPlansService.name);
+  private readonly entity: IBoundEntityService<ClientSubscriptionPlanEntity>;
+
+  constructor(
+    private readonly entityService: EntityService,
+    private readonly permissions: PermissionsService,
+  ) {
+    this.entity = this.entityService.bind(
+      ClientSubscriptionPlanEntity,
+      CLIENT_SUBSCRIPTION_PLAN_QUERY,
+    );
+  }
+
+  async onModuleInit() {
+    await this.permissions.ensureResource(EResource.CLIENT_SUBSCRIPTION_PLANS);
+    ActivityLogRegistry.register({
+      module: "client-subscription-plans",
+      endpoints: ["/api/client-subscription-plans"],
+      methods: ["POST", "PATCH", "DELETE"],
+    });
+  }
+
+  list(
+    query: TClientSubscriptionPlanListQuery,
+  ): Promise<IPaginatedResponse<ClientSubscriptionPlanEntity>> {
+    return this.entity.list(query, { access: [] });
+  }
+
+  async get(id: string): Promise<ClientSubscriptionPlanEntity> {
+    const row = await this.entity.get(id, { access: [] });
+    if (!row) throw new NotFoundException("Client subscription plan not found");
+    return row;
+  }
+
+  async create(
+    input: TCreateClientSubscriptionPlanData,
+  ): Promise<TCreateClientSubscriptionPlanResponse> {
+    const {
+      price,
+      calculatedPrice,
+      signupFee,
+      cancellationFee,
+      discountPercentage,
+      ...rest
+    } = input;
+    const row = await this.entity.create({
+      ...rest,
+      ...decimalPatch({
+        price,
+        calculatedPrice,
+        signupFee,
+        cancellationFee,
+        discountPercentage,
+      }),
+    });
+    this.logger.log(`Client subscription plan created: ${row.id}`);
+    return {
+      message: "Client subscription plan created successfully",
+      id: row.id,
+    };
+  }
+
+  async update(
+    id: string,
+    input: TUpdateClientSubscriptionPlanData,
+  ): Promise<TCreateClientSubscriptionPlanResponse> {
+    await this.get(id);
+    const {
+      price,
+      calculatedPrice,
+      signupFee,
+      cancellationFee,
+      discountPercentage,
+      ...rest
+    } = input;
+    const row = await this.entity.update(id, {
+      ...rest,
+      ...decimalPatch({
+        price,
+        calculatedPrice,
+        signupFee,
+        cancellationFee,
+        discountPercentage,
+      }),
+    });
+    this.logger.log(`Client subscription plan updated: ${row.id}`);
+    return {
+      message: "Client subscription plan updated successfully",
+      id: row.id,
+    };
+  }
+}

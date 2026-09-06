@@ -1,3 +1,4 @@
+import "reflect-metadata";
 import "../load-env";
 import { DataSource, type DataSourceOptions } from "typeorm";
 import { join } from "path";

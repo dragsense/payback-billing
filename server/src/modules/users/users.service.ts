@@ -5,7 +5,9 @@ import {
   EResource,
   EUserLevels,
   type TCreateBusinessOwnerUserData,
+  type TCreateClientUserData,
   type TCreatePlatformOwnerData,
+  type TCreateStaffUserData,
 } from "@payback-billing/contracts";
 import {
   BaseSettingsService,
@@ -87,6 +89,68 @@ export class UsersService implements OnModuleInit {
   ): Promise<UserEntity> {
     const user = await this.baseUsers.updateBusinessOwner(userId, input);
     this.logger.log(`Business owner updated: ${user.email}`);
+    return user;
+  }
+
+  /**
+   * Creates client portal account with a generated password (Payback-style).
+   * Attaches to the calling business's existing tenant.
+   */
+  async createClientUser(
+    input: TCreateClientUserData,
+    tenantId: string,
+    manager?: EntityManager,
+  ): Promise<{ user: UserEntity; password: string }> {
+    const password = generateStrongPassword(12);
+    const user = await this.baseUsers.createClientUser(
+      { ...input, password },
+      tenantId,
+      {
+        afterCreate: (created, mgr) => this.afterCreateUser(created, mgr),
+      },
+      manager,
+    );
+    this.logger.log(`Client created: ${user.email}`);
+    return { user, password };
+  }
+
+  async updateClientUser(
+    userId: string,
+    input: Partial<TCreateClientUserData>,
+  ): Promise<UserEntity> {
+    const user = await this.baseUsers.updateClientUser(userId, input);
+    this.logger.log(`Client updated: ${user.email}`);
+    return user;
+  }
+
+  /**
+   * Creates staff portal account with a generated password (Payback-style).
+   * Attaches to the calling business's existing tenant.
+   */
+  async createStaffUser(
+    input: TCreateStaffUserData,
+    tenantId: string,
+    manager?: EntityManager,
+  ): Promise<{ user: UserEntity; password: string }> {
+    const password = generateStrongPassword(12);
+    const user = await this.baseUsers.createStaffUser(
+      { ...input, password },
+      tenantId,
+      {
+        afterCreate: (created, mgr) => this.afterCreateUser(created, mgr),
+      },
+      manager,
+    );
+    this.logger.log(`Staff created: ${user.email}`);
+    return { user, password };
+  }
+
+  async updateStaffUser(
+    userId: string,
+    input: Partial<TCreateStaffUserData>,
+  ): Promise<UserEntity> {
+    const user = await this.baseUsers.updateStaffUser(userId, input);
+    this.logger.log(`Staff updated: ${user.email}`);
     return user;
   }
 

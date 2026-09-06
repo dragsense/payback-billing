@@ -26,6 +26,14 @@ const STAFF_PERMS = [
   ),
   `${EResource.BUSINESS}:${EPermissionAction.READ}`,
   `${EResource.SUBSCRIPTIONS}:${EPermissionAction.READ}`,
+  `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
+  `${EResource.CLIENTS}:${EPermissionAction.READ}`,
+  `${EResource.CLIENTS}:${EPermissionAction.UPDATE}`,
+  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.READ}`,
+  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.UPDATE}`,
+  `${EResource.CLIENT_SUBSCRIPTION_BILLINGS}:${EPermissionAction.READ}`,
+  `${EResource.BILLINGS}:${EPermissionAction.READ}`,
+  `${EResource.PRODUCTS}:${EPermissionAction.READ}`,
 ] as const;
 
 const CLIENT_PERMS = [
@@ -34,6 +42,7 @@ const CLIENT_PERMS = [
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.NOTIFICATIONS}:${EPermissionAction.UPDATE}`,
   `${EResource.FILES}:${EPermissionAction.READ}`,
+  `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
 ] as const;
 
 /**

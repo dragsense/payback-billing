@@ -7,3 +7,28 @@ export type {
   TPlatformOwnerDashboardQuery,
   IPlatformOwnerDashboardStats,
 } from "./platform-owner/index.js";
+
+export {
+  businessDashboardOverviewSchema,
+  businessDashboardRecentBillingSchema,
+  businessDashboardRenewalSchema,
+  businessDashboardStatsSchema,
+} from "./business/index.js";
+export type { IBusinessDashboardStats } from "./business/index.js";
+
+export {
+  staffDashboardRenewalSchema,
+  staffDashboardStatsSchema,
+} from "./staff/index.js";
+export type { IStaffDashboardStats } from "./staff/index.js";
+
+export {
+  clientDashboardSubscriptionSchema,
+  clientDashboardInvoiceSchema,
+  clientDashboardStatsSchema,
+} from "./client/index.js";
+export type {
+  IClientDashboardStats,
+  IClientDashboardSubscription,
+  IClientDashboardInvoice,
+} from "./client/index.js";

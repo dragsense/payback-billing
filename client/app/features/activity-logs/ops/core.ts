@@ -1,3 +1,4 @@
+import type { EActivityStatus, EActivityType } from "@payback-billing/contracts";
 import type { OpConfig } from "~/ops";
 import { activityLogsService } from "../api";
 import { ActivityLogsList } from "../list/activity-logs-list";
@@ -15,6 +16,14 @@ export const activityLogsOpsCore = {
         limit: Number(params.limit ?? 30),
         search:
           typeof params.search === "string" ? params.search : undefined,
+        type:
+          typeof params.type === "string"
+            ? (params.type as EActivityType)
+            : undefined,
+        status:
+          typeof params.status === "string"
+            ? (params.status as EActivityStatus)
+            : undefined,
       }),
     component: ActivityLogsList,
     auto: false,

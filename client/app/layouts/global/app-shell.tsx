@@ -11,9 +11,11 @@ import {
 } from "~/components/ui/sidebar";
 import { getAppConfig } from "~/config";
 import { useSession } from "~/features/auth";
+import { globalSearchOps } from "~/features/global-search";
 import { notificationsOps } from "~/features/notifications";
 import { useI18n } from "~/hooks";
 import { GlobalHeader, UserMenu } from "~/layouts/global/header";
+import { GlobalSearch } from "~/layouts/global/global-search";
 import { NotificationBell } from "~/layouts/global/notification-bell";
 import { OpsProvider } from "~/ops";
 import { cn } from "~/lib/utils";
@@ -32,6 +34,7 @@ export function AppShell({ user, children, className }: AppShellProps) {
   return (
     <>
       <OpsProvider store={notificationsOps} />
+      <OpsProvider store={globalSearchOps} />
       <SidebarProvider className="min-h-0 flex-1 overflow-hidden">
         <AppSidebar user={user} />
         <SidebarInset
@@ -50,6 +53,7 @@ export function AppShell({ user, children, className }: AppShellProps) {
             }
             actions={
               <>
+                <GlobalSearch />
                 <NotificationBell />
                 <LanguageToggle />
                 <ThemeToggle />

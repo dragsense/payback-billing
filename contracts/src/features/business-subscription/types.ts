@@ -5,6 +5,7 @@ import {
   businessSubscriptionListQuerySchema,
   businessSubscriptionSchema,
   createBusinessSubscriptionSchema,
+  upgradeBusinessSubscriptionSchema,
 } from "./schema.js";
 
 export interface IBusinessSubscription
@@ -15,6 +16,9 @@ export type TCreateBusinessSubscriptionData = z.input<
 >;
 export type TActivateBusinessSubscriptionData = z.input<
   typeof activateBusinessSubscriptionSchema
+>;
+export type TUpgradeBusinessSubscriptionData = z.input<
+  typeof upgradeBusinessSubscriptionSchema
 >;
 export type TBusinessSubscriptionListQuery = z.infer<
   typeof businessSubscriptionListQuerySchema

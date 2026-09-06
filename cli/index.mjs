@@ -13,6 +13,7 @@ import {
   buildCmd,
   cleanCmd,
   clearCacheCmd,
+  installCmd,
   logsCmd,
   restartCmd,
   setupCmd,
@@ -90,6 +91,12 @@ const ACTION_PRESETS = [
     detail: "Remove containers for picked services.",
     cmd: "clean",
   },
+  {
+    key: "12",
+    label: "Install deps",
+    detail: "pnpm install --filter for picked apps on the host. Env local bind-mounts it — no Docker install.",
+    cmd: "install-deps",
+  },
 ];
 
 function help() {
@@ -97,7 +104,7 @@ function help() {
 ${c.cyan}${c.bold}payback-billing${c.reset} — one menu, or direct scripts
 
   ${c.cyan}pnpm tpl${c.reset}                 ask what to do
-  ${c.cyan}pnpm bootstrap|start|reload|stop|logs|build|add-pkg|migrate|remote|clear-cache|clean${c.reset}
+  ${c.cyan}pnpm bootstrap|start|reload|stop|logs|build|add-pkg|migrate|remote|clear-cache|clean|install-deps${c.reset}
 
 ${c.dim}Do not use \`pnpm setup\`, \`pnpm restart\`, \`pnpm pkg\`, or \`pnpm deploy\`. Use bootstrap / reload / add-pkg / remote.${c.reset}
 
@@ -147,6 +154,9 @@ async function dispatch(cmd, argv) {
     case "pkg":
     case "add-pkg":
       await addPkgCmd(argv);
+      return;
+    case "install-deps":
+      await installCmd(argv);
       return;
     case "migrate":
       await migrateCmd(argv);

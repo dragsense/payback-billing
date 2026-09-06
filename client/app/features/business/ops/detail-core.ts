@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  type TCreateApiKeyForUserData,
   type TCreateBusinessIntegrationData,
   type TCreateBusinessSubscriptionData,
   type TUpdateBusinessData,
@@ -13,6 +14,7 @@ import {
 } from "~/ops";
 import { businessesService } from "../api";
 import { businessKeys } from "../query-keys";
+import { apiKeysAdminService, apiKeyKeys } from "~/features/api-key";
 import { businessIntegrationsService } from "~/features/business-integration";
 import { businessIntegrationKeys } from "~/features/business-integration/query-keys";
 import { businessSubscriptionsService } from "~/features/business-subscription/api";
@@ -22,6 +24,7 @@ import { EditBusinessFieldsModal } from "../form/edit-business-fields-modal";
 import { EditCompanyModal } from "../form/edit-company-modal";
 import { EditOwnerModal } from "../form/edit-owner-modal";
 import { IntegrateModal } from "../form/integrate-modal";
+import { CreateApiKeyModal } from "~/features/api-key/form/create-api-key-modal";
 import { BusinessDetail } from "../view/business-detail";
 
 const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
@@ -31,6 +34,11 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(businessKeys.all);
   invalidateQueriesKey(businessSubscriptionKeys.lists());
   invalidateQueriesKey(businessIntegrationKeys.lists());
+};
+
+const refreshApiKeys = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "listApiKeysForOwner");
+  invalidateQueriesKey(apiKeyKeys.all);
 };
 
 export const businessDetailOpsCore = {
@@ -183,5 +191,57 @@ export const businessDetailOpsCore = {
     component: IntegrateModal,
     auto: true,
     onSuccess: refreshDetail,
+  },
+  listApiKeysForOwner: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.API_KEYS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { userId: "", page: 1, limit: 20 },
+    queryKey: apiKeyKeys.list,
+    invalidateKey: apiKeyKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const userId = typeof params.userId === "string" ? params.userId : "";
+      if (!userId) {
+        return Promise.resolve({
+          data: [],
+          page: 1,
+          limit: 20,
+          total: 0,
+          lastPage: 1,
+          hasNextPage: false,
+        });
+      }
+      return apiKeysAdminService.listForUser(userId, {
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 20),
+      });
+    },
+    auto: false,
+  },
+  createApiKeyForOwner: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.API_KEYS,
+      action: EPermissionAction.CREATE,
+    },
+    mutate: (body: unknown) =>
+      apiKeysAdminService.createForUser(body as TCreateApiKeyForUserData),
+    component: CreateApiKeyModal,
+    auto: true,
+    onSuccess: refreshApiKeys,
+  },
+  revokeApiKeyForOwner: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.API_KEYS,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) =>
+      apiKeysAdminService.revoke((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: refreshApiKeys,
   },
 } satisfies Record<string, OpConfig>;

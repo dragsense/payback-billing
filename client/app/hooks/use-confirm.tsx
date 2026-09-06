@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { ConfirmCard, type ConfirmTone } from "~/components/layout-ui";
+import { useI18n } from "./use-i18n";
 
 type ConfirmState = {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export type ConfirmOptions = {
  * Render `<ConfirmDialog />` once near the root of your screen or provider.
  */
 export function useConfirm() {
+  const { t } = useI18n();
   const [state, setState] = useState<ConfirmState>(initialState);
 
   const close = useCallback(() => {
@@ -60,8 +62,8 @@ export function useConfirm() {
         isOpen: true,
         title: options.title,
         description: options.description,
-        confirmLabel: options.confirmLabel ?? "Confirm",
-        cancelLabel: options.cancelLabel ?? "Cancel",
+        confirmLabel: options.confirmLabel ?? t("common.actions.confirm"),
+        cancelLabel: options.cancelLabel ?? t("common.actions.cancel"),
         tone: options.tone ?? "default",
         busy: false,
         error: null,
@@ -69,7 +71,7 @@ export function useConfirm() {
         onCancel: onCancel ?? null,
       });
     },
-    [],
+    [t],
   );
 
   function ConfirmDialog() {
@@ -96,7 +98,9 @@ export function useConfirm() {
               setConfirmState({
                 busy: false,
                 error:
-                  err instanceof Error ? err.message : "Request failed",
+                  err instanceof Error
+                    ? err.message
+                    : t("common.status.error"),
               });
             }
           })();

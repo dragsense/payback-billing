@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { PUBLIC_ROUTES } from "~/config/routes.config";
 import { withAppBasename } from "~/lib/app-base";
+import { useI18n } from "~/hooks";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -29,6 +30,7 @@ export function CredentialModal({
   subdomain,
   onClose,
 }: CredentialModalProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const loginPath = withAppBasename(PUBLIC_ROUTES.LOGIN);
   const loginUrl =
@@ -38,14 +40,14 @@ export function CredentialModal({
 
   const credentialsText = useMemo(() => {
     const lines = [
-      businessName ? `Business: ${businessName}` : null,
-      subdomain ? `Subdomain: ${subdomain}` : null,
-      `Email: ${email}`,
-      `Password: ${password}`,
-      `Login URL: ${loginUrl}`,
+      businessName ? `${t("businesses.credentials.business")}: ${businessName}` : null,
+      subdomain ? `${t("businesses.credentials.subdomain")}: ${subdomain}` : null,
+      `${t("businesses.credentials.email")}: ${email}`,
+      `${t("businesses.credentials.password")}: ${password}`,
+      `${t("businesses.credentials.loginUrl")}: ${loginUrl}`,
     ].filter(Boolean);
     return lines.join("\n");
-  }, [businessName, subdomain, email, password, loginUrl]);
+  }, [t, businessName, subdomain, email, password, loginUrl]);
 
   const copyAll = async () => {
     try {
@@ -66,9 +68,9 @@ export function CredentialModal({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Business account created</DialogTitle>
+          <DialogTitle>{t("businesses.credentials.title")}</DialogTitle>
           <DialogDescription>
-            Credentials were emailed to the owner. Copy or share them securely.
+            {t("businesses.credentials.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -79,7 +81,11 @@ export function CredentialModal({
             size="icon"
             className="absolute right-2 top-2 h-8 w-8"
             onClick={() => void copyAll()}
-            aria-label="Copy credentials"
+            aria-label={
+              copied
+                ? t("businesses.credentials.copied")
+                : t("businesses.credentials.copy")
+            }
           >
             {copied ? (
               <CheckIcon className="h-4 w-4" />
@@ -89,20 +95,22 @@ export function CredentialModal({
           </Button>
 
           {businessName ? (
-            <Field label="Business" value={businessName} />
+            <Field label={t("businesses.credentials.business")} value={businessName} />
           ) : null}
-          {subdomain ? <Field label="Subdomain" value={subdomain} /> : null}
-          <Field label="Email" value={email} />
-          <Field label="Password" value={password} />
-          <Field label="Login URL" value={loginUrl} />
+          {subdomain ? (
+            <Field label={t("businesses.credentials.subdomain")} value={subdomain} />
+          ) : null}
+          <Field label={t("businesses.credentials.email")} value={email} />
+          <Field label={t("businesses.credentials.password")} value={password} />
+          <Field label={t("businesses.credentials.loginUrl")} value={loginUrl} />
         </div>
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            {t("common.actions.close")}
           </Button>
           <Button type="button" onClick={shareWhatsApp}>
-            Share via WhatsApp
+            {t("businesses.credentials.shareWhatsApp")}
           </Button>
         </DialogFooter>
       </DialogContent>

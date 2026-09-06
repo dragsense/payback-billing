@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useSession } from "~/features/auth";
+import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { LOOKUP_TABS, type LookupKind } from "../kinds";
@@ -19,6 +20,7 @@ export function LookupsPage({
   params,
   setParams,
 }: QueryOpComponentProps) {
+  const { t } = useI18n();
   const session = useSession();
   const canDelete = session?.user.level === EUserLevels.PLATFORM_OWNER;
   const createOp = useOp(store, "createLookup");
@@ -37,20 +39,20 @@ export function LookupsPage({
     isError && error instanceof Error
       ? error.message
       : isError
-        ? "Failed to load lookups"
+        ? t("lookups.loadFailed")
         : null;
 
   return (
     <Page
-      title="Lookups"
-      description="Global FBR / tax catalog values (HS, rates, items, SROs, UOMs)"
+      title={t("lookups.title")}
+      description={t("lookups.description")}
       actions={
         createOp.allowed !== false ? (
           <Button
             type="button"
             onClick={() => createOp.open({ kind })}
           >
-            Add value
+            {t("lookups.new")}
           </Button>
         ) : null
       }
@@ -69,7 +71,7 @@ export function LookupsPage({
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-fit">
           {LOOKUP_TABS.map((tab) => (
             <TabsTrigger key={tab.kind} value={tab.kind} className="px-3">
-              {tab.label}
+              {t(tab.labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -78,7 +80,7 @@ export function LookupsPage({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Input
           className="sm:max-w-xs"
-          placeholder="Search…"
+          placeholder={t("lookups.searchPlaceholder")}
           value={search}
           onChange={(e) =>
             setParams({
@@ -91,7 +93,7 @@ export function LookupsPage({
       </div>
 
       {isPending ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t("lookups.loading")}</p>
       ) : null}
       {errorMessage ? (
         <p className="mt-4 text-sm text-destructive">{errorMessage}</p>
@@ -115,18 +117,18 @@ export function LookupsPage({
                       .catch(() => {})
                   }
                 >
-                  Delete
+                  {t("common.actions.delete")}
                 </Button>
               ) : null
             }
           >
             <p className="text-xs text-muted-foreground">
-              {row.isSystem ? "system" : "custom"}
+              {row.isSystem ? t("lookups.badgeSystem") : t("lookups.badgeCustom")}
             </p>
           </CardRow>
         ))}
         {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No values yet.</p>
+          <p className="text-sm text-muted-foreground">{t("lookups.empty")}</p>
         ) : null}
       </div>
 
@@ -144,10 +146,10 @@ export function LookupsPage({
               })
             }
           >
-            Previous
+            {t("common.actions.previous")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            Page {page.page} of {page.lastPage}
+            {t("common.pagination.page", { page: page.page, last: page.lastPage })}
           </span>
           <Button
             type="button"
@@ -161,7 +163,7 @@ export function LookupsPage({
               })
             }
           >
-            Next
+            {t("common.actions.next")}
           </Button>
         </div>
       ) : null}
