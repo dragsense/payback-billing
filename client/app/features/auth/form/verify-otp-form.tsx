@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import type { TVerifyOtpData } from "@payback-billing/contracts";
+import {
+  verifyOtpSchema,
+  type TVerifyOtpData,
+} from "@payback-billing/contracts";
 import { SurfaceCard } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
@@ -20,7 +22,6 @@ export function VerifyOtpForm({
   const navigate = useNavigate();
   const { t } = useI18n();
   const [challenge, setChallenge] = useState(() => readOtpChallenge());
-  const [code, setCode] = useState("");
 
   useEffect(() => {
     const stored = readOtpChallenge();
@@ -30,21 +31,6 @@ export function VerifyOtpForm({
     }
     setChallenge(stored);
   }, [navigate]);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!challenge) return;
-    const values: TVerifyOtpData = {
-      challengeId: challenge.challengeId,
-      code,
-    };
-    await submit(values, undefined, {
-      onSuccess: () => {
-        clearOtpChallenge();
-        void navigate(DEFAULT_HOME, { replace: true });
-      },
-    });
-  }
 
   if (!challenge) {
     return (
@@ -73,32 +59,48 @@ export function VerifyOtpForm({
         </p>
       }
     >
-      <form className="flex flex-col gap-4" onSubmit={(e) => void onSubmit(e)}>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="code">{t("auth.verifyOtp.code")}</Label>
-          <Input
-            id="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder={t("auth.verifyOtp.codePlaceholder")}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            required
-          />
-        </div>
-        {isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error instanceof Error
-              ? error.message
-              : t("auth.verifyOtp.failed")}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={isPending} className="w-full">
-          {isPending
-            ? t("auth.verifyOtp.submitting")
-            : t("auth.verifyOtp.submit")}
-        </Button>
-      </form>
+      <SchemaForm
+        schema={verifyOtpSchema}
+        defaultValues={{ challengeId: challenge.challengeId }}
+        fieldConfig={{
+          code: {
+            label: t("auth.verifyOtp.code"),
+            placeholder: t("auth.verifyOtp.codePlaceholder"),
+          },
+        }}
+        onSubmit={async (values) => {
+          await submit(values as TVerifyOtpData, undefined, {
+            onSuccess: () => {
+              clearOtpChallenge();
+              void navigate(DEFAULT_HOME, { replace: true });
+            },
+          });
+        }}
+        className="flex flex-col gap-4"
+      >
+        {({ fields, isSubmitting }) => (
+          <>
+            {fields.challengeId}
+            {fields.code}
+            {isError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error instanceof Error
+                  ? error.message
+                  : t("auth.verifyOtp.failed")}
+              </p>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={isPending || isSubmitting}
+              className="w-full"
+            >
+              {isPending || isSubmitting
+                ? t("auth.verifyOtp.submitting")
+                : t("auth.verifyOtp.submit")}
+            </Button>
+          </>
+        )}
+      </SchemaForm>
     </SurfaceCard>
   );
 }

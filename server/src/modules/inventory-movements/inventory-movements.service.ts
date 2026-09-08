@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EInventoryMovementType,
   EResource,
+  type IInventoryMovement,
   type IPaginatedResponse,
   type TInventoryMovementListQuery,
 } from "@payback-billing/contracts";
@@ -50,7 +51,7 @@ export class InventoryMovementsService implements OnModuleInit {
 
   list(
     query: TInventoryMovementListQuery,
-  ): Promise<IPaginatedResponse<InventoryMovementEntity>> {
+  ): Promise<IPaginatedResponse<IInventoryMovement>> {
     return this.entity.list(query, { access: [] });
   }
 
@@ -66,7 +67,7 @@ export class InventoryMovementsService implements OnModuleInit {
     return this.entity.create({
       productId: input.productId,
       type: input.type,
-      quantity: String(Math.abs(input.quantity)),
+      quantity: Math.abs(input.quantity),
       referenceType: input.referenceType ?? null,
       referenceId: input.referenceId ?? null,
       notes: input.notes ?? null,

@@ -3,11 +3,11 @@ import {
   EResource,
   type TCreateApiKeyForUserData,
   type TCreateBusinessIntegrationData,
-  type TCreateBusinessSubscriptionData,
   type TUpdateBusinessData,
 } from "@payback-billing/contracts";
 import {
   invalidateQueriesKey,
+  pickOps,
   refetchOp,
   type OpConfig,
   type OpsBag,
@@ -17,22 +17,21 @@ import { businessKeys } from "../query-keys";
 import { apiKeysAdminService, apiKeyKeys } from "~/features/api-key";
 import { businessIntegrationsService } from "~/features/business-integration";
 import { businessIntegrationKeys } from "~/features/business-integration/query-keys";
-import { businessSubscriptionsService } from "~/features/business-subscription/api";
+import { businessSubscriptionOpsCore } from "~/features/business-subscription";
 import { businessSubscriptionKeys } from "~/features/business-subscription/query-keys";
-import { ActivateSubscriptionModal } from "../form/activate-subscription-modal";
-import { EditBusinessFieldsModal } from "../form/edit-business-fields-modal";
-import { EditCompanyModal } from "../form/edit-company-modal";
-import { EditOwnerModal } from "../form/edit-owner-modal";
+import { companyInformationOpsCore } from "~/features/company-information";
+import { BusinessFormModal } from "../form/business-form-modal";
 import { IntegrateModal } from "../form/integrate-modal";
 import { CreateApiKeyModal } from "~/features/api-key/form/create-api-key-modal";
 import { BusinessDetail } from "../view/business-detail";
 
 const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "getBusiness");
-  refetchOp(ops, "listBusinessSubscriptionsForBusiness");
   refetchOp(ops, "listBusinessIntegrationsForBusiness");
+  refetchOp(ops, "getBusinessBillingSummary");
+  refetchOp(ops, "getCompanyInformationForUser");
   invalidateQueriesKey(businessKeys.all);
-  invalidateQueriesKey(businessSubscriptionKeys.lists());
+  invalidateQueriesKey(businessSubscriptionKeys.all);
   invalidateQueriesKey(businessIntegrationKeys.lists());
 };
 
@@ -60,36 +59,6 @@ export const businessDetailOpsCore = {
       });
     },
     component: BusinessDetail,
-    auto: false,
-  },
-  listBusinessSubscriptionsForBusiness: {
-    kind: "query" as const,
-    permission: {
-      resource: EResource.BUSINESS_SUBSCRIPTIONS,
-      action: EPermissionAction.READ,
-    },
-    initialParams: { businessId: "", page: 1, limit: 50 },
-    queryKey: businessSubscriptionKeys.list,
-    invalidateKey: businessSubscriptionKeys.lists(),
-    fetch: (params: Record<string, unknown>) => {
-      const businessId =
-        typeof params.businessId === "string" ? params.businessId : "";
-      if (!businessId) {
-        return Promise.resolve({
-          data: [],
-          page: 1,
-          limit: 50,
-          total: 0,
-          lastPage: 1,
-          hasNextPage: false,
-        });
-      }
-      return businessSubscriptionsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 50),
-        businessId,
-      });
-    },
     auto: false,
   },
   listBusinessIntegrationsForBusiness: {
@@ -122,6 +91,26 @@ export const businessDetailOpsCore = {
     },
     auto: false,
   },
+  /** `GET /businesses/:id/billing-summary` — independent of `getBusiness`. */
+  getBusinessBillingSummary: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { businessId: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      businessKeys.billingSummary(String(params.businessId ?? "")),
+    invalidateKey: businessKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const businessId =
+        typeof params.businessId === "string" ? params.businessId : "";
+      if (!businessId) return Promise.resolve(null);
+      return businessesService.getBillingSummary(businessId);
+    },
+    auto: false,
+  },
+  ...pickOps(companyInformationOpsCore, ["getCompanyInformationForUser"]),
   updateBusinessFields: {
     kind: "mutation" as const,
     permission: {
@@ -132,7 +121,7 @@ export const businessDetailOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateBusinessData;
       return businessesService.update(id, body);
     },
-    component: EditBusinessFieldsModal,
+    component: BusinessFormModal,
     auto: true,
     onSuccess: refreshDetail,
   },
@@ -146,7 +135,7 @@ export const businessDetailOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateBusinessData;
       return businessesService.update(id, body);
     },
-    component: EditOwnerModal,
+    component: BusinessFormModal,
     auto: true,
     onSuccess: refreshDetail,
   },
@@ -160,21 +149,7 @@ export const businessDetailOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateBusinessData;
       return businessesService.update(id, body);
     },
-    component: EditCompanyModal,
-    auto: true,
-    onSuccess: refreshDetail,
-  },
-  activateBusinessSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.BUSINESS_SUBSCRIPTIONS,
-      action: EPermissionAction.CREATE,
-    },
-    mutate: (body: unknown) =>
-      businessSubscriptionsService.create(
-        body as TCreateBusinessSubscriptionData,
-      ),
-    component: ActivateSubscriptionModal,
+    component: BusinessFormModal,
     auto: true,
     onSuccess: refreshDetail,
   },
@@ -244,4 +219,7 @@ export const businessDetailOpsCore = {
     auto: false,
     onSuccess: refreshApiKeys,
   },
+  ...pickOps(businessSubscriptionOpsCore, {
+    activateBusinessSubscription: { onSuccess: refreshDetail },
+  }),
 } satisfies Record<string, OpConfig>;

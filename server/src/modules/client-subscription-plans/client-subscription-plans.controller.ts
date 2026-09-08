@@ -15,6 +15,7 @@ import {
   clientSubscriptionPlanListQuerySchema,
   createClientSubscriptionPlanSchema,
   updateClientSubscriptionPlanSchema,
+  type IClientSubscriptionPlan,
   type IPaginatedResponse,
   type TClientSubscriptionPlanListQuery,
   type TCreateClientSubscriptionPlanData,
@@ -24,7 +25,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionPlansService } from "./client-subscription-plans.service";
-import { ClientSubscriptionPlanEntity } from "./entities";
 
 @ApiTags("Client Subscription Plans")
 @ApiBearerAuth("access-token")
@@ -40,7 +40,7 @@ export class ClientSubscriptionPlansController {
   list(
     @Query(new ZodValidationPipe(clientSubscriptionPlanListQuerySchema))
     query: TClientSubscriptionPlanListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionPlanEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscriptionPlan>> {
     return this.plans.list(query);
   }
 
@@ -51,7 +51,7 @@ export class ClientSubscriptionPlansController {
   })
   get(
     @Param("id", ParseUUIDPipe) id: string,
-  ): Promise<ClientSubscriptionPlanEntity> {
+  ): Promise<IClientSubscriptionPlan> {
     return this.plans.get(id);
   }
 

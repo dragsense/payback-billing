@@ -1,8 +1,8 @@
 import type { IStaffDashboardStats } from "@payback-billing/contracts";
-import { CreditCard, Package, Receipt, Users } from "lucide-react";
+import { CreditCard, Package, Receipt, Users, Wallet } from "lucide-react";
 import { CardPanel } from "~/components/layout-ui";
+import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import type { QueryOpComponentProps } from "~/ops";
 
 export function StaffDashboardView({
@@ -11,7 +11,8 @@ export function StaffDashboardView({
   isError,
   error,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatDate } = useDateFormat();
   const stats = data as IStaffDashboardStats | undefined;
   const upcomingRenewals = stats?.upcomingRenewals ?? [];
   const errorMessage =
@@ -46,13 +47,16 @@ export function StaffDashboardView({
       icon: Package,
       tone: "from-amber-500/15 to-transparent",
     },
+    {
+      label: t("dashboard.staff.kpis.collectedAmount"),
+      value: stats?.collectedAmount ?? 0,
+      icon: Wallet,
+      tone: "from-emerald-500/15 to-transparent",
+    },
   ];
 
   return (
-    <Page
-      title={t("dashboard.staff.title")}
-      description={t("dashboard.staff.description")}
-    >
+    <>
       {isPending && !stats ? (
         <p className="text-sm text-muted-foreground">
           {t("dashboard.loading")}
@@ -64,7 +68,7 @@ export function StaffDashboardView({
 
       {stats ? (
         <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
@@ -107,7 +111,7 @@ export function StaffDashboardView({
                   <span className="shrink-0 text-muted-foreground">
                     {renewal.planTitle}
                     {renewal.accessUntil
-                      ? ` · ${new Date(renewal.accessUntil).toLocaleDateString(intlLocale)}`
+                      ? ` · ${formatDate(renewal.accessUntil)}`
                       : ""}
                   </span>
                 </div>
@@ -118,6 +122,6 @@ export function StaffDashboardView({
       </div>
         </>
       ) : null}
-    </Page>
+    </>
   );
 }

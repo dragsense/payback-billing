@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import type { IAuthUser, TUpdateMeData } from "@payback-billing/contracts";
+import {
+  updateMeSchema,
+  type IAuthUser,
+  type TUpdateMeData,
+} from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 
@@ -22,17 +24,6 @@ export function AccountForm({
       : undefined;
   const loading = myProfile.kind === "query" && myProfile.isPending && !profile;
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
-
-  useEffect(() => {
-    if (!profile) return;
-    setFirstName(profile.firstName);
-    setLastName(profile.lastName);
-    setEmail(profile.email);
-  }, [profile?.id, profile?.firstName, profile?.lastName, profile?.email]);
-
   return (
     <CardPanel
       title={t("account.profile.title")}
@@ -42,64 +33,56 @@ export function AccountForm({
         <p className="text-sm text-muted-foreground">{t("account.loading")}</p>
       ) : null}
       {profile ? (
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit({
-              firstName: firstName.trim(),
-              lastName: lastName.trim(),
-              email: email.trim(),
-            } satisfies TUpdateMeData);
+        <SchemaForm
+          key={`${profile.id}:${profile.firstName}:${profile.lastName}:${profile.email}`}
+          schema={updateMeSchema}
+          defaultValues={{
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            email: profile.email,
           }}
+          fieldConfig={{
+            firstName: {
+              label: t("account.profile.firstName"),
+            },
+            lastName: {
+              label: t("account.profile.lastName"),
+            },
+            email: {
+              label: t("account.profile.email"),
+            },
+          }}
+          onSubmit={async (values) => {
+            await submit(values as TUpdateMeData);
+          }}
+          className="grid gap-4"
         >
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="account-first">
-                {t("account.profile.firstName")}
-              </Label>
-              <Input
-                id="account-first"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="account-last">
-                {t("account.profile.lastName")}
-              </Label>
-              <Input
-                id="account-last"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="account-email">{t("account.profile.email")}</Label>
-            <Input
-              id="account-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          {isError ? (
-            <p className="text-sm text-destructive">
-              {error instanceof Error
-                ? error.message
-                : t("account.profile.failed")}
-            </p>
-          ) : null}
-          <Button type="submit" disabled={isPending} className="w-fit">
-            {isPending
-              ? t("account.profile.submitting")
-              : t("account.profile.submit")}
-          </Button>
-        </form>
+          {({ fields, isSubmitting }) => (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {fields.firstName}
+                {fields.lastName}
+              </div>
+              {fields.email}
+              {isError ? (
+                <p className="text-sm text-destructive">
+                  {error instanceof Error
+                    ? error.message
+                    : t("account.profile.failed")}
+                </p>
+              ) : null}
+              <Button
+                type="submit"
+                disabled={isPending || isSubmitting}
+                className="w-fit"
+              >
+                {isPending || isSubmitting
+                  ? t("account.profile.submitting")
+                  : t("account.profile.submit")}
+              </Button>
+            </>
+          )}
+        </SchemaForm>
       ) : null}
     </CardPanel>
   );

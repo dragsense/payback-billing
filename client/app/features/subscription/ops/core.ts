@@ -12,8 +12,7 @@ import {
 } from "~/ops";
 import { subscriptionsService } from "../api";
 import { subscriptionKeys } from "../query-keys";
-import { CreateSubscriptionModal } from "../form/create-subscription-modal";
-import { EditSubscriptionModal } from "../form/edit-subscription-modal";
+import { SubscriptionFormModal } from "../form/subscription-form-modal";
 import { SubscriptionList } from "../list/subscription-list";
 
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
@@ -49,7 +48,7 @@ export const subscriptionOpsCore = {
     },
     mutate: (body: unknown) =>
       subscriptionsService.create(body as TCreateSubscriptionData),
-    component: CreateSubscriptionModal,
+    component: SubscriptionFormModal,
     auto: true,
     onSuccess,
   },
@@ -63,7 +62,7 @@ export const subscriptionOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateSubscriptionData;
       return subscriptionsService.update(id, body);
     },
-    component: EditSubscriptionModal,
+    component: SubscriptionFormModal,
     auto: true,
     onSuccess,
   },

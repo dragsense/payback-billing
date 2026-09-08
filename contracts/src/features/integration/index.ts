@@ -6,16 +6,20 @@ export {
   businessIntegrationSchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
+  createBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
   billingIntegrationStatusSchema,
   billingIntegrationStatusListQuerySchema,
 } from "./schema.js";
 export type {
   IBusinessIntegration,
+  IBillingIntegrationStatus,
+} from "./interface.js";
+export type {
   TCreateBusinessIntegrationData,
   TUpdateBusinessIntegrationData,
+  TCreateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
-  IBillingIntegrationStatus,
   TBillingIntegrationStatusListQuery,
 } from "./types.js";

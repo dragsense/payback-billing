@@ -1,4 +1,5 @@
 export { BaseUsersModule, BaseUsersService, UserEntity } from "./users";
+export type { TUserAccountFlags, TUserCreateInput } from "./users";
 export {
   BaseBusinessModule,
   BaseBusinessService,

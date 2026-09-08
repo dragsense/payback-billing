@@ -1,32 +1,28 @@
 import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
 import {
   EBillingStatus,
   EResource,
   type IBusinessDashboardStats,
 } from "@payback-billing/contracts";
-import { IsNull, Repository } from "typeorm";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
+import { EntityService } from "../../../common/database";
+import { buildEntityQuery } from "../../../common/query";
+import { BILLING_QUERY } from "../../billings/billings.service";
 import { BillingEntity } from "../../billings/entities/billing.entity";
-import { ClientEntity } from "../../clients/entities";
+import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
 import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
+import { CLIENT_QUERY } from "../../clients/clients.service";
+import { ClientEntity } from "../../clients/entities";
+import { PRODUCT_QUERY } from "../../products/products.service";
 import { ProductEntity } from "../../products/entities";
+import { STAFF_QUERY } from "../../staff/staff.service";
 import { StaffEntity } from "../../staff/entities";
 
 @Injectable()
 export class BusinessDashboardService implements OnModuleInit {
   constructor(
-    @InjectRepository(ClientEntity)
-    private readonly clients: Repository<ClientEntity>,
-    @InjectRepository(ClientSubscriptionEntity)
-    private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
-    @InjectRepository(StaffEntity)
-    private readonly staff: Repository<StaffEntity>,
-    @InjectRepository(ProductEntity)
-    private readonly products: Repository<ProductEntity>,
-    @InjectRepository(BillingEntity)
-    private readonly billings: Repository<BillingEntity>,
+    private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
   ) {}
 
@@ -55,44 +51,71 @@ export class BusinessDashboardService implements OnModuleInit {
       recentBillingsRaw,
       upcomingRenewalsRaw,
     ] = await Promise.all([
-      this.clients.count({ where: { tenantId, deletedAt: IsNull() } }),
-      this.clientSubscriptions.count({
-        where: { tenantId, deletedAt: IsNull(), isActive: true },
-      }),
-      this.staff.count({ where: { tenantId, deletedAt: IsNull() } }),
-      this.products
-        .createQueryBuilder("product")
-        .where("product.tenantId = :tenantId", { tenantId })
-        .andWhere("product.deletedAt IS NULL")
-        .andWhere("product.reorderLevel IS NOT NULL")
-        .andWhere("product.quantityOnHand <= product.reorderLevel")
-        .getCount(),
-      this.billings.count({
-        where: {
-          tenantId,
-          deletedAt: IsNull(),
-          status: EBillingStatus.PENDING,
+      buildEntityQuery(
+        this.entityService.getRepository(ClientEntity),
+        CLIENT_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionEntity),
+        CLIENT_SUBSCRIPTION_QUERY,
+        { page: 1, limit: 1, isActive: true },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(StaffEntity),
+        STAFF_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(ProductEntity),
+        PRODUCT_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      ).then((qb) =>
+        qb
+          .andWhere("product.reorderLevel IS NOT NULL")
+          .andWhere("product.quantityOnHand <= product.reorderLevel")
+          .getCount(),
+      ),
+      buildEntityQuery(
+        this.entityService.getRepository(BillingEntity),
+        BILLING_QUERY,
+        { page: 1, limit: 1, status: EBillingStatus.PENDING },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(BillingEntity),
+        BILLING_QUERY,
+        { page: 1, limit: 1, status: EBillingStatus.PAID },
+        { access: [] },
+      ).then((qb) =>
+        qb
+          .andWhere('billing."createdAt" >= :monthStart', { monthStart })
+          .select("COALESCE(SUM(billing.amount), 0)", "total")
+          .getRawOne<{ total: string }>(),
+      ),
+      buildEntityQuery(
+        this.entityService.getRepository(BillingEntity),
+        BILLING_QUERY,
+        { page: 1, limit: 5 },
+        { access: [] },
+      ).then((qb) => qb.take(5).getMany()),
+      buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionEntity),
+        CLIENT_SUBSCRIPTION_QUERY,
+        {
+          page: 1,
+          limit: 5,
+          isActive: true,
+          _relations: ["client", "client.user", "clientSubscription"],
         },
-      }),
-      this.billings
-        .createQueryBuilder("billing")
-        .where("billing.tenantId = :tenantId", { tenantId })
-        .andWhere("billing.deletedAt IS NULL")
-        .andWhere("billing.status = :status", { status: EBillingStatus.PAID })
-        .andWhere('billing."createdAt" >= :monthStart', { monthStart })
-        .select("COALESCE(SUM(billing.amount), 0)", "total")
-        .getRawOne<{ total: string }>(),
-      this.billings.find({
-        where: { tenantId, deletedAt: IsNull() },
-        order: { createdAt: "DESC" },
-        take: 5,
-      }),
-      this.clientSubscriptions.find({
-        where: { tenantId, deletedAt: IsNull(), isActive: true },
-        order: { accessUntil: "ASC" },
-        take: 5,
-        relations: ["client", "client.user", "clientSubscription"],
-      }),
+        { access: [] },
+      ).then((qb) =>
+        qb.orderBy("clientSubscription.accessUntil", "ASC").take(5).getMany(),
+      ),
     ]);
 
     return {

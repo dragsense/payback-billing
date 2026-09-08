@@ -1,8 +1,15 @@
 import type { IPaginatedResponse, ISubscription } from "@payback-billing/contracts";
-import { CardRow } from "~/components/layout-ui";
+import { ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { STATUS_LABEL_KEYS } from "../form/options";
 
@@ -16,10 +23,9 @@ export function SubscriptionList({
   setParams,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const createOp = useOp(store, "createSubscription");
   const updateOp = useOp(store, "updateSubscription");
 
-  if (createOp.kind !== "mutation" || updateOp.kind !== "mutation") {
+  if (updateOp.kind !== "mutation") {
     return null;
   }
 
@@ -33,17 +39,7 @@ export function SubscriptionList({
         : null;
 
   return (
-    <Page
-      title={t("subscriptions.title")}
-      description={t("subscriptions.description")}
-      actions={
-        createOp.allowed ? (
-          <Button type="button" onClick={() => createOp.open()}>
-            {t("subscriptions.new")}
-          </Button>
-        ) : null
-      }
-    >
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("subscriptions.loading")}</p>
       ) : null}
@@ -51,70 +47,71 @@ export function SubscriptionList({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
-        {rows.map((row) => (
-          <CardRow
-            key={row.id}
-            title={row.title}
-            actions={
-              updateOp.allowed ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => updateOp.open(row)}
-                >
-                  {t("common.actions.edit")}
-                </Button>
-              ) : null
-            }
-          >
-            <p className="text-sm text-muted-foreground">
-              {t(STATUS_LABEL_KEYS[row.status])} · ${Number(row.price).toFixed(2)} ·{" "}
-              {(row.features ?? []).join(", ") || t("subscriptions.noFeatures")}
-            </p>
-          </CardRow>
-        ))}
-        {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("subscriptions.empty")}</p>
-        ) : null}
-      </div>
-
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", { page: page.page, last: page.lastPage })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Number(params.page ?? 1) + 1,
-              })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
+      {!isPending && !errorMessage && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("subscriptions.empty")}</p>
+      ) : rows.length > 0 ? (
+        <div className="rounded-xl border border-border/70">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("subscriptions.fields.title")}</TableHead>
+                <TableHead>{t("subscriptions.fields.status")}</TableHead>
+                <TableHead>{t("subscriptions.fields.price")}</TableHead>
+                <TableHead>{t("subscriptions.fields.features")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.fields.actions")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="font-medium">{row.title}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {t(STATUS_LABEL_KEYS[row.status])}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {Number(row.price).toFixed(2)} {row.billingCurrency}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {(row.features ?? []).join(", ") ||
+                      t("subscriptions.noFeatures")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {updateOp.allowed ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateOp.open(row)}
+                      >
+                        {t("common.actions.edit")}
+                      </Button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </Page>
+
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({ ...params, page: Number(params.page ?? 1) + 1 })
+          }
+        />
+      ) : null}
+    </>
   );
 }

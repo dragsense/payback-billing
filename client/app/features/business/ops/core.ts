@@ -12,8 +12,7 @@ import {
 } from "~/ops";
 import { businessesService } from "../api";
 import { businessKeys } from "../query-keys";
-import { CreateBusinessModal } from "../form/create-business-modal";
-import { EditBusinessModal } from "../form/edit-business-modal";
+import { BusinessFormModal } from "../form/business-form-modal";
 import { BusinessList } from "../list/business-list";
 
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
@@ -49,7 +48,7 @@ export const businessOpsCore = {
     },
     mutate: (body: unknown) =>
       businessesService.create(body as TCreateBusinessWithUserData),
-    component: CreateBusinessModal,
+    component: BusinessFormModal,
     auto: true,
     onSuccess,
   },
@@ -63,7 +62,7 @@ export const businessOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateBusinessData;
       return businessesService.update(id, body);
     },
-    component: EditBusinessModal,
+    component: BusinessFormModal,
     auto: true,
     onSuccess,
   },

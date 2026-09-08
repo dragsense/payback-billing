@@ -1,11 +1,13 @@
-export { EUserLevels } from "./enum.js";
+export { EUserGender, EUserLevels } from "./enum.js";
 export {
-  createPlatformOwnerSchema,
-  updateMeSchema,
+  createUserSchema,
+  updateUserSchema,
+  userSchema,
   changePasswordSchema,
 } from "./schema.js";
 export type {
-  TCreatePlatformOwnerData,
-  TUpdateMeData,
+  TCreateUserData,
+  TUpdateUserData,
   TChangePasswordData,
 } from "./types.js";
+export type { IUser } from "./interface.js";

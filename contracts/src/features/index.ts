@@ -1,14 +1,17 @@
 export type { IHealth } from "./health/index";
 export {
+  EUserGender,
   EUserLevels,
-  createPlatformOwnerSchema,
-  updateMeSchema,
+  createUserSchema,
+  updateUserSchema,
+  userSchema,
   changePasswordSchema,
 } from "./user/index";
 export type {
-  TCreatePlatformOwnerData,
-  TUpdateMeData,
+  TCreateUserData,
+  TUpdateUserData,
   TChangePasswordData,
+  IUser,
 } from "./user/index";
 export {
   EOtpPurpose,
@@ -68,6 +71,7 @@ export {
   settingWriteSchema,
   settingRowSchema,
   userPreferencesSchema,
+  currencySettingsSchema,
 } from "./settings/index";
 export type {
   IEntitySettingsResponse,
@@ -77,6 +81,7 @@ export type {
   TSaveEntitySettingsData,
   TSaveEntitySettingsResponse,
   TSettingWriteData,
+  TCurrencySettings,
 } from "./settings/index";
 export {
   EFileType,
@@ -140,6 +145,8 @@ export {
   clientDashboardSubscriptionSchema,
   clientDashboardInvoiceSchema,
   clientDashboardStatsSchema,
+  ownerDashboardBusinessSchema,
+  ownerDashboardStatsSchema,
 } from "./dashboard/index";
 export type {
   TPlatformOwnerDashboardQuery,
@@ -149,29 +156,22 @@ export type {
   IClientDashboardStats,
   IClientDashboardSubscription,
   IClientDashboardInvoice,
+  IOwnerDashboardBusiness,
+  IOwnerDashboardStats,
 } from "./dashboard/index";
 
 export {
   businessSchema,
-  createBusinessOwnerUserSchema,
   createBusinessSchema,
-  createBusinessRecordSchema,
-  createBusinessWithUserSchema,
-  updateBusinessFieldsSchema,
   updateBusinessSchema,
   businessListQuerySchema,
 } from "./business/index";
 export type {
   IBusiness,
-  TCreateBusinessOwnerUserData,
+  ICreateBusinessResponse,
   TCreateBusinessData,
-  TCreateBusinessRecordData,
-  TCreateBusinessWithUserData,
-  TUpdateBusinessFieldsData,
   TUpdateBusinessData,
   TBusinessListQuery,
-  TBusinessCredentials,
-  TCreateBusinessResponse,
 } from "./business/index";
 export {
   ESubscriptionStatus,
@@ -195,11 +195,17 @@ export {
   companyInformationSchema,
   createCompanyInformationSchema,
   updateCompanyInformationSchema,
+  companyInformationProfileSchema,
+  companyInformationProfilesSchema,
+  companyInformationFormSchema,
 } from "./company-information/index";
 export type {
   ICompanyInformation,
   TCreateCompanyInformationData,
   TUpdateCompanyInformationData,
+  TCompanyInformationProfileData,
+  TCompanyInformationProfilesData,
+  TCompanyInformationFormData,
 } from "./company-information/index";
 
 export {
@@ -231,10 +237,15 @@ export type {
   TNotificationPreferences,
 } from "./notification/index";
 export {
+  ESaleTypeRule,
   lookupValueSchema,
   createLookupValueSchema,
   createRateSchema,
+  lookupKindSchema,
+  createLookupFormSchema,
   lookupListQuerySchema,
+  saleTypeSchema,
+  createSaleTypeSchema,
 } from "./lookups/index";
 export type {
   ILookupValue,
@@ -243,8 +254,11 @@ export type {
   IItemNo,
   ISro,
   IUom,
+  ISaleType,
   TCreateLookupValueData,
   TCreateRateData,
+  TCreateSaleTypeData,
+  TCreateLookupFormData,
   TLookupListQuery,
   TCreateLookupValueResponse,
 } from "./lookups/index";
@@ -264,6 +278,7 @@ export type {
   TCreateBusinessSubscriptionResponse,
 } from "./business-subscription/index";
 export {
+  EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
   ETaxAuthority,
@@ -271,16 +286,55 @@ export {
   billingLineItemSchema,
   billingTotalsSchema,
   billingListQuerySchema,
+  billingHistorySchema,
+  billingHistoryListQuerySchema,
+  billingStatusChangeSchema,
+  invoiceNumberPreviewSchema,
+  billingOutstandingBillingSchema,
+  billingOutstandingTotalSchema,
+  billingOutstandingSummarySchema,
+  billingOutstandingQuerySchema,
+  billingCollectedQuerySchema,
+  billingCollectedCurrencySchema,
+  billingCollectedSummarySchema,
+  billingImportSchema,
+  billingImportResultSchema,
+  billingBackupSchema,
+  billingBackupListQuerySchema,
+  createBillingBackupSchema,
   createBillingSchema,
+  createBillingFormSchema,
   createBillingLineItemSchema,
+  updateBillingSchema,
+  payBillingSchema,
+  updateBillingNotesSchema,
+  sendBillingIntegrationSchema,
 } from "./billing/index";
 export type {
   IBilling,
   IBillingLineItem,
   IBillingTotals,
+  IBillingHistory,
+  IBillingBackup,
+  IBillingCollectedSummary,
+  IBillingImportResult,
+  IBillingOutstandingSummary,
+  IInvoiceNumberPreview,
   TCreateBillingData,
+  TCreateBillingFormData,
   TCreateBillingLineItemData,
+  TCreateBillingBackupData,
+  TUpdateBillingData,
+  TPayBillingData,
+  TUpdateBillingNotesData,
+  TBillingStatusChangeData,
+  TSendBillingIntegrationData,
+  TBillingOutstandingQuery,
+  TBillingCollectedQuery,
+  TBillingImportData,
+  TBillingBackupListQuery,
   TBillingListQuery,
+  TBillingHistoryListQuery,
   TCreateBillingResponse,
 } from "./billing/index";
 export {
@@ -289,6 +343,7 @@ export {
   businessIntegrationSchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
+  createBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
   billingIntegrationStatusSchema,
   billingIntegrationStatusListQuerySchema,
@@ -297,6 +352,7 @@ export type {
   IBusinessIntegration,
   TCreateBusinessIntegrationData,
   TUpdateBusinessIntegrationData,
+  TCreateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
   IBillingIntegrationStatus,
@@ -317,16 +373,15 @@ export type {
 export {
   clientSchema,
   createClientSchema,
-  createClientUserSchema,
   updateClientSchema,
   clientListQuerySchema,
 } from "./client/index";
 export type {
   IClient,
+  ICreateClientResponse,
   TCreateClientData,
   TUpdateClientData,
   TClientListQuery,
-  TCreateClientUserData,
   TClientCredentials,
   TCreateClientResponse,
 } from "./client/index";
@@ -406,16 +461,15 @@ export type {
 export {
   staffSchema,
   createStaffSchema,
-  createStaffUserSchema,
   updateStaffSchema,
   staffListQuerySchema,
 } from "./staff/index";
 export type {
   IStaff,
+  ICreateStaffResponse,
   TCreateStaffData,
   TUpdateStaffData,
   TStaffListQuery,
-  TCreateStaffUserData,
   TStaffCredentials,
   TCreateStaffResponse,
 } from "./staff/index";

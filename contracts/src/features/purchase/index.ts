@@ -6,9 +6,8 @@ export {
   createPurchaseItemSchema,
   purchaseListQuerySchema,
 } from "./schema.js";
+export type { IPurchase, IPurchaseItem } from "./interface.js";
 export type {
-  IPurchase,
-  IPurchaseItem,
   TCreatePurchaseData,
   TCreatePurchaseItemData,
   TPurchaseListQuery,

@@ -32,3 +32,12 @@ export type {
   IClientDashboardSubscription,
   IClientDashboardInvoice,
 } from "./client/index.js";
+
+export {
+  ownerDashboardBusinessSchema,
+  ownerDashboardStatsSchema,
+} from "./owner/index.js";
+export type {
+  IOwnerDashboardBusiness,
+  IOwnerDashboardStats,
+} from "./owner/index.js";

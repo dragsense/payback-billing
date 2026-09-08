@@ -15,6 +15,7 @@ import {
   EResource,
   clientSubscriptionBillingListQuerySchema,
   createClientSubscriptionBillingSchema,
+  type IClientSubscriptionBilling,
   type IMessageResponse,
   type IPaginatedResponse,
   type TClientSubscriptionBillingListQuery,
@@ -24,7 +25,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionBillingsService } from "./client-subscription-billings.service";
-import { ClientSubscriptionBillingEntity } from "./entities";
 
 @ApiTags("Client Subscription Billings")
 @ApiBearerAuth("access-token")
@@ -42,7 +42,7 @@ export class ClientSubscriptionBillingsController {
   list(
     @Query(new ZodValidationPipe(clientSubscriptionBillingListQuerySchema))
     query: TClientSubscriptionBillingListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionBillingEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscriptionBilling>> {
     return this.billings.list(query);
   }
 

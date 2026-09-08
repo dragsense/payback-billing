@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
 import {
   EClientSubscriptionBillingFrequency,
@@ -41,8 +41,8 @@ export const clientSubscriptionPlanSchema = z.object({
   accessFeatures: jsonArraySchema.nullable(),
   termsAndConditions: z.string().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 export const createClientSubscriptionPlanSchema = z.object({
@@ -109,6 +109,6 @@ export const createClientSubscriptionPlanSchema = z.object({
 export const updateClientSubscriptionPlanSchema =
   createClientSubscriptionPlanSchema.partial();
 
-export const clientSubscriptionPlanListQuerySchema = listQuerySchema.extend({
+export const clientSubscriptionPlanListQuerySchema = querySchema.extend({
   enabled: z.coerce.boolean().optional(),
 });

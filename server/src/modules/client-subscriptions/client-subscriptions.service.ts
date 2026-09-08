@@ -9,6 +9,8 @@ import {
   EClientSubscriptionExpiry,
   EClientSubscriptionStatus,
   EResource,
+  type IClientSubscription,
+  type IClientSubscriptionPlan,
   type IMessageResponse,
   type IPaginatedResponse,
   type TActivateClientSubscriptionData,
@@ -27,7 +29,6 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { ClientSubscriptionPlansService } from "../client-subscription-plans";
-import type { ClientSubscriptionPlanEntity } from "../client-subscription-plans/entities";
 import { ClientSubscriptionHistoryService } from "./client-subscription-history.service";
 import { ClientSubscriptionEntity } from "./entities";
 
@@ -106,7 +107,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
 
   list(
     query: TClientSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscription>> {
     return this.entity.list(
       {
         ...query,
@@ -141,12 +142,13 @@ export class ClientSubscriptionsService implements OnModuleInit {
     const isScheduled = startDate.getTime() > Date.now();
     const includeSignupFee = input.includeSignupFee ?? false;
 
-    let row = await this.entity.getRepository().findOne({
-      where: {
+    let row = await this.entity.get(
+      {
         clientId: input.clientId,
         clientSubscriptionId: input.clientSubscriptionId,
       },
-    });
+      { access: [] },
+    );
 
     if (row) {
       row = await this.entity.update(row.id, {
@@ -203,7 +205,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
    */
   async activate(
     id: string,
-    input: TActivateClientSubscriptionData = {},
+    input: TActivateClientSubscriptionData = { includeSignupFee: false },
     source = "CLIENT_SUBSCRIPTION_ACTIVATION",
   ): Promise<IMessageResponse> {
     const includeSignupFee = input.includeSignupFee ?? false;
@@ -419,7 +421,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
 
   private async requireEnabledPlan(
     clientSubscriptionId: string,
-  ): Promise<ClientSubscriptionPlanEntity> {
+  ): Promise<IClientSubscriptionPlan> {
     const plan = await this.plans.get(clientSubscriptionId);
     if (!plan.enabled) {
       throw new BadRequestException("Client subscription plan is not enabled");
@@ -428,7 +430,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
   }
 
   private endDateFromPlan(
-    plan: ClientSubscriptionPlanEntity,
+    plan: IClientSubscriptionPlan,
     startDate: Date,
   ): Date | null {
     if (!plan.expiry) return null;
@@ -437,7 +439,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
   }
 
   private trialEndsAtFromPlan(
-    plan: Pick<ClientSubscriptionPlanEntity, "trialPeriod">,
+    plan: Pick<IClientSubscriptionPlan, "trialPeriod">,
   ): Date | null {
     const days = plan.trialPeriod;
     if (days == null || days <= 0) return null;

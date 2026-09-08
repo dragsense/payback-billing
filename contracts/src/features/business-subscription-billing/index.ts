@@ -3,8 +3,8 @@ export {
   createBusinessSubscriptionBillingSchema,
   businessSubscriptionBillingListQuerySchema,
 } from "./schema.js";
+export type { IBusinessSubscriptionBilling } from "./interface.js";
 export type {
-  IBusinessSubscriptionBilling,
   TCreateBusinessSubscriptionBillingData,
   TBusinessSubscriptionBillingListQuery,
   TCreateBusinessSubscriptionBillingResponse,

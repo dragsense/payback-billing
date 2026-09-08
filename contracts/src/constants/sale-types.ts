@@ -191,3 +191,14 @@ export const SALE_TYPE_SCENARIO_MAP: Record<
     unregistered: "SN028",
   },
 };
+
+/** Scenario serial for an FBR invoice line — falls back to the default
+ * standard-rate scenario when the sale type isn't mapped. */
+export const getScenarioId = (
+  saleType: string,
+  isRegistered: boolean,
+): string => {
+  const mapping = SALE_TYPE_SCENARIO_MAP[saleType];
+  if (!mapping) return isRegistered ? "SN001" : "SN002";
+  return isRegistered ? mapping.registered : mapping.unregistered;
+};

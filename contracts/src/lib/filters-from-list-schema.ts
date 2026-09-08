@@ -1,12 +1,2 @@
-import type { z } from "zod";
-import type { TListFilterSpec } from "./field-meta.types";
-
-/**
- * Build `EntityQueryConfig.filters` from a list-query Zod object.
- * Stub: returns empty map until full field-meta helpers are ported.
- */
-export function filtersFromListSchema(
-  _schema: z.ZodTypeAny,
-): Record<string, TListFilterSpec> {
-  return {};
-}
+/** @deprecated Import `filtersFromListSchema` from `./field-meta` or contracts root. */
+export { filtersFromListSchema } from "./field-meta.js";

@@ -1,6 +1,6 @@
 import { Column, Entity, OneToMany } from "typeorm";
 import { EPurchaseStatus } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { PurchaseItemEntity } from "./purchase-item.entity";
 
 /** New for payback-billing — purchase order (stock IN). */
@@ -23,8 +23,8 @@ export class PurchaseEntity extends GeneralBaseEntity {
   })
   status!: EPurchaseStatus;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0 })
-  totalAmount!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  totalAmount!: number;
 
   @Column({ type: "text", nullable: true })
   notes!: string | null;

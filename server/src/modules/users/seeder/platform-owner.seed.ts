@@ -1,6 +1,5 @@
-import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit, ConflictException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { EUserLevels } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import type { AppConfig, PlatformOwnerConfig } from "../../../config";
 import { UsersService } from "../users.service";
@@ -17,7 +16,7 @@ export class PlatformOwnerSeed implements OnModuleInit {
     private readonly users: UsersService,
     private readonly permissions: PermissionsService,
     private readonly config: ConfigService,
-  ) {}
+  ) { }
 
   async onModuleInit() {
     await this.run();
@@ -32,24 +31,27 @@ export class PlatformOwnerSeed implements OnModuleInit {
 
     await this.permissions.ensureAllResources();
 
-    const existing = await this.users.findByLevel(EUserLevels.PLATFORM_OWNER);
-    if (existing) {
-      this.logger.log(
-        `Platform owner already exists: ${existing.email}`,
-      );
-      return;
-    }
-
     const cfg = this.config.getOrThrow<PlatformOwnerConfig>("platformOwner");
     this.logger.log(`Creating platform owner user: ${cfg.email}`);
 
-    const user = await this.users.createPlatformOwner({
-      email: cfg.email,
-      password: cfg.password,
-      firstName: cfg.firstName || "Platform Owner",
-      lastName: cfg.lastName || "User",
-    });
+    try {
+      const user = await this.users.createPlatformOwner({
+        email: cfg.email,
+        password: cfg.password,
+        firstName: cfg.firstName || "Platform Owner",
+        lastName: cfg.lastName || "User",
+      });
 
-    this.logger.log(`Platform owner seeded: ${user.email} (${user.id})`);
+      this.logger.log(`Platform owner seeded: ${user.email} (${user.id})`);
+    } catch (err) {
+      if (err instanceof ConflictException) {
+        this.logger.warn("Platform owner already exists");
+      } else {
+        this.logger.error(
+          "Failed to seed platform owner",
+          err instanceof Error ? err.stack : String(err),
+        );
+      }
+    }
   }
 }

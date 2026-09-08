@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router";
 import { LogOutIcon } from "lucide-react";
-import type { IAuthUser } from "@payback-billing/contracts";
+import type { EUserLevels, IAuthUser } from "@payback-billing/contracts";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,7 +16,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "~/components/ui/sidebar";
-import { APP_ROUTES, getAppConfig, getNavItems } from "~/config";
+import { APP_ROUTES, buildLevelRoute, getAppConfig, getNavItems } from "~/config";
 import { useLogout } from "~/features/auth/hooks";
 import { useI18n } from "~/hooks";
 
@@ -39,7 +39,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
     <Sidebar collapsible="icon" side={sidebarSide}>
       <SidebarHeader className="px-3 py-3">
         <Link
-          to={APP_ROUTES.DASHBOARD}
+          to={buildLevelRoute(user.level as EUserLevels, APP_ROUTES.DASHBOARD)}
           className="flex items-center gap-3 rounded-lg outline-none ring-sidebar-ring focus-visible:ring-2 group-data-[collapsible=icon]:justify-center"
         >
           <img

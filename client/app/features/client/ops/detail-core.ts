@@ -1,20 +1,31 @@
-import { EPermissionAction, EResource } from "@payback-billing/contracts";
+import {
+  EPermissionAction,
+  EResource,
+  type TUpdateClientData,
+} from "@payback-billing/contracts";
 import {
   invalidateQueriesKey,
+  pickOps,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
 import { clientsService } from "../api";
+import { clientOpsCore } from "./core";
 import { clientKeys } from "../query-keys";
-import { clientSubscriptionsService } from "~/features/client-subscription/api";
+import { clientSubscriptionOpsCore } from "~/features/client-subscription";
 import { clientSubscriptionKeys } from "~/features/client-subscription/query-keys";
+import { companyInformationOpsCore } from "~/features/company-information";
 import { AssignSubscriptionModal } from "../form/assign-subscription-modal";
+import { EditClientCompanyModal } from "../form/edit-client-modal";
 import { ClientDetail } from "../view/client-detail";
 
 const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "getClient");
   refetchOp(ops, "listClientSubscriptionsForClient");
+  refetchOp(ops, "getClientBillingSummary");
+  refetchOp(ops, "getCompanyInformationForUser");
+  refetchOp(ops, "getCompanyProfilesForUser");
   invalidateQueriesKey(clientKeys.all);
   invalidateQueriesKey(clientSubscriptionKeys.lists());
 };
@@ -38,96 +49,53 @@ export const clientDetailOpsCore = {
     component: ClientDetail,
     auto: false,
   },
-  listClientSubscriptionsForClient: {
+  /** `GET /clients/:id/billing-summary` — independent of `getClient`. */
+  getClientBillingSummary: {
     kind: "query" as const,
     permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
+      resource: EResource.CLIENTS,
       action: EPermissionAction.READ,
     },
-    initialParams: { clientId: "", page: 1, limit: 50 },
-    queryKey: clientSubscriptionKeys.list,
-    invalidateKey: clientSubscriptionKeys.lists(),
+    initialParams: { clientId: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      clientKeys.billingSummary(String(params.clientId ?? "")),
+    invalidateKey: clientKeys.all,
     fetch: (params: Record<string, unknown>) => {
       const clientId =
         typeof params.clientId === "string" ? params.clientId : "";
-      if (!clientId) {
-        return Promise.resolve({
-          data: [],
-          page: 1,
-          limit: 50,
-          total: 0,
-          lastPage: 1,
-          hasNextPage: false,
-        });
-      }
-      return clientSubscriptionsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 50),
-        clientId,
-      });
+      if (!clientId) return Promise.resolve(null);
+      return clientsService.getBillingSummary(clientId);
     },
     auto: false,
   },
-  assignClientSubscription: {
+  ...pickOps(clientOpsCore, ["listClientCompanyProfileOptions"]),
+  ...pickOps(companyInformationOpsCore, [
+    "getCompanyInformationForUser",
+    "getCompanyProfilesForUser",
+  ]),
+  /** `PATCH /clients/:id` — currently only the company profile tabs. */
+  updateClientCompany: {
     kind: "mutation" as const,
     permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.CREATE,
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
     },
-    mutate: (body: unknown) =>
-      clientSubscriptionsService.assignAndActivate(
-        body as Parameters<typeof clientSubscriptionsService.assignAndActivate>[0],
-      ),
-    component: AssignSubscriptionModal,
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & TUpdateClientData;
+      return clientsService.update(id, rest);
+    },
+    component: EditClientCompanyModal,
     auto: true,
     onSuccess: refreshDetail,
   },
-  cancelClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
+  ...pickOps(clientSubscriptionOpsCore, {
+    listClientSubscriptionsForClient: true,
+    assignClientSubscription: {
+      component: AssignSubscriptionModal,
+      onSuccess: refreshDetail,
     },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.cancel(id);
-    },
-    confirm: {
-      tone: "destructive" as const,
-    },
-    auto: false,
-    onSuccess: refreshDetail,
-  },
-  suspendClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.suspend(id);
-    },
-    confirm: {
-      tone: "destructive" as const,
-    },
-    auto: false,
-    onSuccess: refreshDetail,
-  },
-  expireClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.expire(id);
-    },
-    confirm: {
-      tone: "destructive" as const,
-    },
-    auto: false,
-    onSuccess: refreshDetail,
-  },
+    cancelClientSubscription: { onSuccess: refreshDetail },
+    suspendClientSubscription: { onSuccess: refreshDetail },
+    expireClientSubscription: { onSuccess: refreshDetail },
+  }),
 } satisfies Record<string, OpConfig>;

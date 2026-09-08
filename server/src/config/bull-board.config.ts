@@ -5,7 +5,7 @@ export type BullBoardConfig = {
   enabled: boolean;
   /** Mount path (under Nest global prefix). Env: BULL_BOARD_ROUTE. */
   route: string;
-  /** Optional HTTP basic auth. Env: BULL_BOARD_USER / BULL_BOARD_PASSWORD. */
+  /** HTTP basic auth. Env: BULL_BOARD_USER / BULL_BOARD_PASSWORD (default admin/admin). */
   user?: string;
   password?: string;
 };
@@ -25,7 +25,7 @@ export function isBullBoardEnabled(): boolean {
 
 export default registerAs("bullBoard", (): BullBoardConfig => ({
   enabled: isBullBoardEnabled(),
-  route: process.env.BULL_BOARD_ROUTE ?? "queues",
-  user: process.env.BULL_BOARD_USER || undefined,
-  password: process.env.BULL_BOARD_PASSWORD || undefined,
+  route: process.env.BULL_BOARD_ROUTE ?? "/queues",
+  user: process.env.BULL_BOARD_USER || "admin",
+  password: process.env.BULL_BOARD_PASSWORD || "admin",
 }));

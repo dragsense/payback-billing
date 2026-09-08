@@ -10,6 +10,31 @@ import type {
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
+/**
+ * Shape of `GET /businesses/:id/billing-summary` — fetched as its own op
+ * (see `getBusinessBillingSummary` in `ops/detail-core.ts`), not bundled
+ * onto the business entity.
+ */
+export type IBusinessBillingSummary = {
+  subscription: {
+    id: string;
+    planTitle: string;
+    isActive: boolean;
+    trialEndsAt: string | null;
+    accessUntil: string | null;
+    price: number | null;
+  } | null;
+  outstandingBalance: number;
+  recentBillings: Array<{
+    id: string;
+    title: string;
+    amount: number;
+    status: string;
+    issueDate: string;
+    dueDate: string;
+  }>;
+};
+
 class BusinessesService extends BaseService<
   IBusiness,
   TCreateBusinessWithUserData,
@@ -24,12 +49,23 @@ class BusinessesService extends BaseService<
     return this.get<IBusiness>({
       page,
       limit,
+      _relations: ["user"],
       ...rest,
-    }) as Promise<IPaginatedResponse<IBusiness>>;
+    }) as Promise<
+      IPaginatedResponse<
+        IBusiness & {
+          user?: { firstName?: string; lastName?: string; email?: string } | null;
+        }
+      >
+    >;
   }
 
   getOne(id: string, query: TGetQuery = {}) {
     return this.getSingle<IBusiness & Record<string, unknown>>(query, `/${id}`);
+  }
+
+  getBillingSummary(id: string) {
+    return this.getSingle<IBusinessBillingSummary>(undefined, `/${id}/billing-summary`);
   }
 
   create(body: TCreateBusinessWithUserData) {

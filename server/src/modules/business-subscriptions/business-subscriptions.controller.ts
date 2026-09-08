@@ -18,6 +18,7 @@ import {
   businessSubscriptionListQuerySchema,
   createBusinessSubscriptionSchema,
   upgradeBusinessSubscriptionSchema,
+  type IBusinessSubscription,
   type IMessageResponse,
   type IPaginatedResponse,
   type TActivateBusinessSubscriptionData,
@@ -28,7 +29,6 @@ import {
 } from "@payback-billing/contracts";
 import { RequirePermissions, SkipBusinessAccess } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
-import { BusinessSubscriptionEntity } from "./entities";
 import { BusinessSubscriptionsService } from "./business-subscriptions.service";
 
 @ApiTags("Business Subscriptions")
@@ -48,8 +48,19 @@ export class BusinessSubscriptionsController {
   list(
     @Query(new ZodValidationPipe(businessSubscriptionListQuerySchema))
     query: TBusinessSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<BusinessSubscriptionEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessSubscription>> {
     return this.businessSubscriptions.list(query);
+  }
+
+  @Get("active")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_SUBSCRIPTIONS,
+    action: EPermissionAction.READ,
+  })
+  getActive(
+    @Query("businessId", ParseUUIDPipe) businessId: string,
+  ): Promise<IBusinessSubscription | null> {
+    return this.businessSubscriptions.getActive(businessId);
   }
 
   @Post()
@@ -72,7 +83,7 @@ export class BusinessSubscriptionsController {
   activate(
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(activateBusinessSubscriptionSchema))
-    body: TActivateBusinessSubscriptionData = {},
+    body: TActivateBusinessSubscriptionData = { includeIntegrationFee: false },
   ): Promise<IMessageResponse> {
     return this.businessSubscriptions.activate(id, body);
   }

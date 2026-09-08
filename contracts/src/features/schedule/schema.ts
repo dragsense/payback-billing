@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema } from "../../common/schema.js";
 import {
   EIntervalUnit,
   EScheduleFrequency,
   EScheduleStatus,
 } from "./enum.js";
 
-export const scheduleListQuerySchema = listQuerySchema.extend({
+export const scheduleListQuerySchema = querySchema.extend({
   status: z.nativeEnum(EScheduleStatus).optional(),
   frequency: z.nativeEnum(EScheduleFrequency).optional(),
 });

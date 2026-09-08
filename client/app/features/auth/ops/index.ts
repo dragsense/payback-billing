@@ -19,6 +19,7 @@ export {
   clearAuthCache,
   fetchSessionUser,
   applyLoginSession,
+  applyImpersonationSession,
   invalidateAuthSession,
   type AppSession,
   type AuthOpsCore,

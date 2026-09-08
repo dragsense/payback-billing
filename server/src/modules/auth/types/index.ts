@@ -1,4 +1,8 @@
-import type { IAuthUser, ILoginResponse } from "@payback-billing/contracts";
+import type {
+  ESubscriptionFeatures,
+  IAuthUser,
+  ILoginResponse,
+} from "@payback-billing/contracts";
 import type { UserEntity } from "../../../common/base";
 
 /** Issued session: cookies carry tokens; JSON is moon-shaped. */
@@ -8,7 +12,10 @@ export type AuthSession = {
   response: ILoginResponse;
 };
 
-export function toAuthUser(user: UserEntity): IAuthUser {
+export function toAuthUser(
+  user: UserEntity,
+  subscriptionFeatures: ESubscriptionFeatures[] = [],
+): IAuthUser {
   return {
     id: user.id,
     email: user.email,
@@ -16,5 +23,6 @@ export function toAuthUser(user: UserEntity): IAuthUser {
     lastName: user.lastName,
     level: user.level,
     isActive: user.isActive,
+    subscriptionFeatures,
   };
 }

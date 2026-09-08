@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
+  type IClientSubscriptionBilling,
   type IMessageResponse,
   type IPaginatedResponse,
   type TClientSubscriptionBillingListQuery,
@@ -22,9 +23,9 @@ export const CLIENT_SUBSCRIPTION_BILLING_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "initiatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: {
-    clientClientSubscriptionId: {
+    clientSubscriptionId: {
       type: "eq",
-      column: "clientClientSubscriptionId",
+      column: "clientSubscriptionId",
     },
     billingId: { type: "eq", column: "billingId" },
   },
@@ -58,7 +59,7 @@ export class ClientSubscriptionBillingsService implements OnModuleInit {
 
   list(
     query: TClientSubscriptionBillingListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionBillingEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscriptionBilling>> {
     return this.entity.list(
       {
         ...query,
@@ -72,7 +73,7 @@ export class ClientSubscriptionBillingsService implements OnModuleInit {
     input: TCreateClientSubscriptionBillingData,
   ): Promise<TCreateClientSubscriptionBillingResponse> {
     const row = await this.entity.create({
-      clientClientSubscriptionId: input.clientSubscriptionId,
+      clientSubscriptionId: input.clientSubscriptionId,
       billingId: input.billingId,
       timezone: input.timezone ?? null,
       initiatedAt: input.initiatedAt ? new Date(input.initiatedAt) : new Date(),
@@ -90,7 +91,7 @@ export class ClientSubscriptionBillingsService implements OnModuleInit {
     timezone?: string | null;
   }): Promise<ClientSubscriptionBillingEntity> {
     return this.entity.create({
-      clientClientSubscriptionId: input.clientSubscriptionId,
+      clientSubscriptionId: input.clientSubscriptionId,
       billingId: input.billingId,
       timezone: input.timezone ?? null,
       initiatedAt: new Date(),

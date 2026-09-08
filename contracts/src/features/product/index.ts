@@ -5,8 +5,8 @@ export {
   productListQuerySchema,
   adjustProductStockSchema,
 } from "./schema.js";
+export type { IProduct } from "./interface.js";
 export type {
-  IProduct,
   TCreateProductData,
   TUpdateProductData,
   TProductListQuery,

@@ -1,10 +1,16 @@
 import type { z } from "zod";
 import type {
   changePasswordSchema,
-  createPlatformOwnerSchema,
-  updateMeSchema,
+  createUserSchema,
+  updateUserSchema,
 } from "./schema.js";
 
-export type TCreatePlatformOwnerData = z.infer<typeof createPlatformOwnerSchema>;
-export type TUpdateMeData = z.infer<typeof updateMeSchema>;
+export type TCreateUserData = z.infer<typeof createUserSchema>;
+export type TUpdateUserData = z.infer<typeof updateUserSchema>;
 export type TChangePasswordData = z.infer<typeof changePasswordSchema>;
+
+
+export type TUserCredentials = {
+  email: string;
+  password: string;
+};

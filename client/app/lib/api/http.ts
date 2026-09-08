@@ -17,6 +17,8 @@ const REQUEST_TIMEOUT_MS = 20_000;
 
 /** In-memory CSRF token (pairs with HttpOnly `csrf_token` cookie). */
 let csrfToken: string | null = null;
+/** Shared in-flight fetch so concurrent requests don't double-hit `/auth/csrf`. */
+let csrfPromise: Promise<string | null> | null = null;
 
 export function getCsrfToken(): string | null {
   return csrfToken;
@@ -24,6 +26,7 @@ export function getCsrfToken(): string | null {
 
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
+  if (token === null) csrfPromise = null;
 }
 
 type RetryConfig = InternalAxiosRequestConfig & {
@@ -103,16 +106,24 @@ refreshApi.interceptors.request.use((config) => {
 export async function ensureCsrfToken(): Promise<string | null> {
   const existing = getCsrfToken();
   if (existing) return existing;
-  try {
-    const { data } = await refreshApi.get<{ csrfToken?: string }>("/auth/csrf");
-    if (typeof data?.csrfToken === "string") {
-      setCsrfToken(data.csrfToken);
-      return data.csrfToken;
+  if (csrfPromise) return csrfPromise;
+
+  csrfPromise = (async () => {
+    try {
+      const { data } = await refreshApi.get<{ csrfToken?: string }>("/auth/csrf");
+      if (typeof data?.csrfToken === "string") {
+        setCsrfToken(data.csrfToken);
+        return data.csrfToken;
+      }
+    } catch {
+      /* CSRF optional when CSRF_ENABLED=false */
     }
-  } catch {
-    /* CSRF optional when CSRF_ENABLED=false */
-  }
-  return getCsrfToken();
+    return getCsrfToken();
+  })().finally(() => {
+    csrfPromise = null;
+  });
+
+  return csrfPromise;
 }
 
 function processQueue(error: unknown): void {

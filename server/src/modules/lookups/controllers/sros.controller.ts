@@ -15,6 +15,7 @@ import {
   createLookupValueSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type ISro,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -22,7 +23,6 @@ import {
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
-import { SroEntity } from "../entities";
 import { SrosService } from "../services";
 
 @ApiTags("Lookups — SROs")
@@ -35,7 +35,7 @@ export class SrosController {
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
-  ): Promise<IPaginatedResponse<SroEntity>> {
+  ): Promise<IPaginatedResponse<ISro>> {
     return this.sros.list(query);
   }
 

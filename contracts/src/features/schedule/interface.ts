@@ -1,3 +1,4 @@
+import { timestampSchema } from "../../common/schema.js";
 import { z } from "zod";
 import {
   EIntervalUnit,
@@ -22,6 +23,6 @@ export const scheduleSchema = z.object({
   executionCount: z.number().int().optional(),
   successCount: z.number().int().optional(),
   failureCount: z.number().int().optional(),
-  createdAt: z.string().datetime().or(z.string()).optional(),
-  updatedAt: z.string().datetime().or(z.string()).optional(),
+  createdAt: timestampSchema.or(z.string()).optional(),
+  updatedAt: timestampSchema.or(z.string()).optional(),
 });

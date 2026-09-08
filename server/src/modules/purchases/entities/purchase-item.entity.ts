@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { ProductEntity } from "../../products/entities";
 import { PurchaseEntity } from "./purchase.entity";
 
@@ -23,12 +23,12 @@ export class PurchaseItemEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "productId" })
   product?: ProductEntity;
 
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  quantity!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  quantity!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  unitCost!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  unitCost!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  totalCost!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  totalCost!: number;
 }

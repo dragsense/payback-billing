@@ -1,29 +1,26 @@
 import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
 import {
   EBillingStatus,
   EResource,
   type IStaffDashboardStats,
 } from "@payback-billing/contracts";
-import { IsNull, Repository } from "typeorm";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
+import { EntityService } from "../../../common/database";
+import { buildEntityQuery } from "../../../common/query";
+import { BILLING_QUERY } from "../../billings/billings.service";
 import { BillingEntity } from "../../billings/entities/billing.entity";
-import { ClientEntity } from "../../clients/entities";
+import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
 import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
+import { CLIENT_QUERY } from "../../clients/clients.service";
+import { ClientEntity } from "../../clients/entities";
+import { PRODUCT_QUERY } from "../../products/products.service";
 import { ProductEntity } from "../../products/entities";
 
 @Injectable()
 export class StaffDashboardService implements OnModuleInit {
   constructor(
-    @InjectRepository(ClientEntity)
-    private readonly clients: Repository<ClientEntity>,
-    @InjectRepository(ClientSubscriptionEntity)
-    private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
-    @InjectRepository(ProductEntity)
-    private readonly products: Repository<ProductEntity>,
-    @InjectRepository(BillingEntity)
-    private readonly billings: Repository<BillingEntity>,
+    private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
   ) {}
 
@@ -33,6 +30,7 @@ export class StaffDashboardService implements OnModuleInit {
 
   async getStats(): Promise<IStaffDashboardStats> {
     const tenantId = RequestContext.get("tenantId");
+    const userId = RequestContext.get("userId");
     if (!tenantId) {
       throw new ForbiddenException("Tenant context is required");
     }
@@ -43,31 +41,62 @@ export class StaffDashboardService implements OnModuleInit {
       pendingBillings,
       lowStockProducts,
       upcomingRenewalsRaw,
+      collectedRow,
     ] = await Promise.all([
-      this.clients.count({ where: { tenantId, deletedAt: IsNull() } }),
-      this.clientSubscriptions.count({
-        where: { tenantId, deletedAt: IsNull(), isActive: true },
-      }),
-      this.billings.count({
-        where: {
-          tenantId,
-          deletedAt: IsNull(),
-          status: EBillingStatus.PENDING,
+      buildEntityQuery(
+        this.entityService.getRepository(ClientEntity),
+        CLIENT_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionEntity),
+        CLIENT_SUBSCRIPTION_QUERY,
+        { page: 1, limit: 1, isActive: true },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(BillingEntity),
+        BILLING_QUERY,
+        { page: 1, limit: 1, status: EBillingStatus.PENDING },
+        { access: [] },
+      ).then((qb) => qb.getCount()),
+      buildEntityQuery(
+        this.entityService.getRepository(ProductEntity),
+        PRODUCT_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      ).then((qb) =>
+        qb
+          .andWhere("product.reorderLevel IS NOT NULL")
+          .andWhere("product.quantityOnHand <= product.reorderLevel")
+          .getCount(),
+      ),
+      buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionEntity),
+        CLIENT_SUBSCRIPTION_QUERY,
+        {
+          page: 1,
+          limit: 5,
+          isActive: true,
+          _relations: ["client", "client.user", "clientSubscription"],
         },
-      }),
-      this.products
-        .createQueryBuilder("product")
-        .where("product.tenantId = :tenantId", { tenantId })
-        .andWhere("product.deletedAt IS NULL")
-        .andWhere("product.reorderLevel IS NOT NULL")
-        .andWhere("product.quantityOnHand <= product.reorderLevel")
-        .getCount(),
-      this.clientSubscriptions.find({
-        where: { tenantId, deletedAt: IsNull(), isActive: true },
-        order: { accessUntil: "ASC" },
-        take: 5,
-        relations: ["client", "client.user", "clientSubscription"],
-      }),
+        { access: [] },
+      ).then((qb) =>
+        qb.orderBy("clientSubscription.accessUntil", "ASC").take(5).getMany(),
+      ),
+      userId
+        ? buildEntityQuery(
+            this.entityService.getRepository(BillingEntity),
+            BILLING_QUERY,
+            { page: 1, limit: 1, collectedByUserId: userId },
+            { access: [] },
+          ).then((qb) =>
+            qb
+              .select("COALESCE(SUM(billing.paidAmount), 0)", "total")
+              .getRawOne<{ total: string }>(),
+          )
+        : Promise.resolve(undefined),
     ]);
 
     return {
@@ -75,6 +104,7 @@ export class StaffDashboardService implements OnModuleInit {
       activeClientSubscriptions,
       pendingBillings,
       lowStockProducts,
+      collectedAmount: Number(collectedRow?.total ?? 0),
       upcomingRenewals: upcomingRenewalsRaw.map((row) => ({
         id: row.id,
         clientName: row.client?.user?.fullName ?? "—",

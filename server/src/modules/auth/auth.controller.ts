@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -10,6 +12,7 @@ import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import {
   emailLoginSchema,
+  EUserLevels,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordWithOtpSchema,
@@ -24,7 +27,12 @@ import {
 } from "@payback-billing/contracts";
 import type { CookieOptions, Request, Response } from "express";
 import type { AuthConfig } from "../../config";
-import { CurrentUser, Public, SkipBusinessAccess } from "../../common/auth";
+import {
+  CurrentUser,
+  Public,
+  RequireUserLevels,
+  SkipBusinessAccess,
+} from "../../common/auth";
 import type { UserEntity } from "../../common/base";
 import {
   clearCsrfCookie,
@@ -132,6 +140,34 @@ export class AuthController {
   @Get("me")
   me(@CurrentUser() user: UserEntity) {
     return this.authService.me(user.id);
+  }
+
+  /** Platform owner "open business" — impersonate that business's ADMIN. */
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Post("impersonate/:businessId")
+  async impersonate(
+    @Param("businessId", new ParseUUIDPipe()) businessId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.authService.impersonateBusiness(businessId);
+    this.setSessionCookies(res, session);
+    const csrfToken = createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...session.response, csrfToken };
+  }
+
+  /** Business owner "open business" — impersonate their own business's ADMIN. */
+  @RequireUserLevels(EUserLevels.SUPER_ADMIN)
+  @Post("impersonate-my-business")
+  async impersonateMyBusiness(
+    @CurrentUser() user: UserEntity,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.authService.impersonateOwnBusiness(user);
+    this.setSessionCookies(res, session);
+    const csrfToken = createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...session.response, csrfToken };
   }
 
   @Public()

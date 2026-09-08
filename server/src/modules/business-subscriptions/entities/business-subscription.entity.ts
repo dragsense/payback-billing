@@ -13,9 +13,13 @@ import { BusinessIntegrationEntity } from "../../business-integrations/entities"
 import { SubscriptionEntity } from "../../subscriptions/entities";
 import { BusinessSubscriptionHistoryEntity } from "./business-subscription-history.entity";
 
-/** Production `business_subscriptions` (Payback). */
+/**
+ * Production `business_subscriptions` (Payback). A business may only ever
+ * have one non-deleted row — enforced by a partial unique index on
+ * `businessId` (see migration `BusinessSubscriptionsUniquePerBusiness`).
+ */
 @Entity("business_subscriptions")
-@Index(["businessId", "subscriptionId"])
+@Index(["businessId"], { unique: true, where: '"deletedAt" IS NULL' })
 export class BusinessSubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "uuid" })
   businessId!: string;

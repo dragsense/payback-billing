@@ -1,11 +1,19 @@
 import type { IClient, IPaginatedResponse } from "@payback-billing/contracts";
 import { Link } from "react-router";
-import { CardRow } from "~/components/layout-ui";
+import { ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
-import { useOp, type QueryOpComponentProps } from "~/ops";
+import { useLevelRoute } from "~/lib/level-route";
+import type { QueryOpComponentProps } from "~/ops";
 
 type ClientRow = IClient & {
   user?: {
@@ -20,16 +28,11 @@ export function ClientList({
   isPending,
   isError,
   error,
-  store,
   params,
   setParams,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const createOp = useOp(store, "createClient");
-
-  if (createOp.kind !== "mutation") {
-    return null;
-  }
+  const toRoute = useLevelRoute();
 
   const page = data as IPaginatedResponse<ClientRow> | undefined;
   const rows = page?.data ?? [];
@@ -41,17 +44,7 @@ export function ClientList({
         : null;
 
   return (
-    <Page
-      title={t("clients.title")}
-      description={t("clients.description")}
-      actions={
-        createOp.allowed ? (
-          <Button type="button" onClick={() => createOp.open()}>
-            {t("clients.new")}
-          </Button>
-        ) : null
-      }
-    >
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("clients.loading")}</p>
       ) : null}
@@ -59,72 +52,74 @@ export function ClientList({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
-        {rows.map((row) => {
-          const name = row.user
-            ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
-            : "";
-          return (
-            <CardRow
-              key={row.id}
-              title={name || row.user?.email || t("common.status.dash")}
-              actions={
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <Link to={APP_ROUTES.CLIENT_DETAIL.replace(":id", row.id)}>
-                    {t("common.actions.open")}
-                  </Link>
-                </Button>
-              }
-            >
-              <p className="text-sm text-muted-foreground">
-                {row.user?.email ?? t("common.status.dash")}
-              </p>
-            </CardRow>
-          );
-        })}
-        {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("clients.empty")}</p>
-        ) : null}
-      </div>
-
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", {
-              page: page.page,
-              last: page.lastPage,
-            })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Number(params.page ?? 1) + 1,
-              })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
+      {!isPending && !errorMessage && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("clients.empty")}</p>
+      ) : rows.length > 0 ? (
+        <div className="rounded-xl border border-border/70">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("common.fields.name")}</TableHead>
+                <TableHead>{t("common.fields.email")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.fields.actions")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const name = row.user
+                  ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
+                  : "";
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">
+                      {name || t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.user?.email ?? t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        asChild
+                      >
+                        <Link
+                          to={toRoute(APP_ROUTES.CLIENT_DETAIL).replace(":id", row.id)}
+                        >
+                          {t("common.actions.open")}
+                        </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </Page>
+
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({
+              ...params,
+              page: Number(params.page ?? 1) + 1,
+            })
+          }
+        />
+      ) : null}
+    </>
   );
 }

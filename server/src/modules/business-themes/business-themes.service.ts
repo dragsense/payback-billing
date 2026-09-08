@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import type { TUpdateCustomizationData } from "@payback-billing/contracts";
-import { IsNull } from "typeorm";
 import {
   EntityService,
   type IBoundEntityService,
@@ -24,19 +23,17 @@ export class BusinessThemesService {
   }
 
   getByBusinessId(businessId: string): Promise<BusinessThemeEntity | null> {
-    return this.entity.getRepository().findOne({
-      where: { businessId, deletedAt: IsNull() },
-      relations: ["logoLight", "logoDark", "favicon"],
-    });
+    return this.entity.get(
+      { businessId },
+      { access: [], _relations: ["logoLight", "logoDark", "favicon"] },
+    );
   }
 
   async upsertForBusiness(
     businessId: string,
     input: NonNullable<TUpdateCustomizationData["presentation"]>,
   ): Promise<BusinessThemeEntity> {
-    const existing = await this.entity.getRepository().findOne({
-      where: { businessId, deletedAt: IsNull() },
-    });
+    const existing = await this.entity.get({ businessId }, { access: [] });
 
     if (existing) {
       return this.entity.update(existing.id, input);
@@ -45,9 +42,7 @@ export class BusinessThemesService {
   }
 
   async resetForBusiness(businessId: string): Promise<void> {
-    const existing = await this.entity.getRepository().findOne({
-      where: { businessId, deletedAt: IsNull() },
-    });
+    const existing = await this.entity.get({ businessId }, { access: [] });
     if (!existing) return;
     await this.entity.update(existing.id, {
       title: null,

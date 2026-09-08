@@ -3,8 +3,8 @@ import {
   type IClientDashboardStats,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
+import { useCurrencyFormat, useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import type { TranslationKey } from "~/locales";
 import type { QueryOpComponentProps } from "~/ops";
 
@@ -18,21 +18,15 @@ const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.FAILED]: "billings.status.failed",
 };
 
-function formatMoney(value: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function ClientDashboardView({
   data,
   isPending,
   isError,
   error,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatDate } = useDateFormat();
+  const { formatCurrency: formatMoney } = useCurrencyFormat();
   const stats = data as IClientDashboardStats | undefined;
   const subscription = stats?.subscription ?? null;
   const invoices = stats?.recentInvoices ?? [];
@@ -44,10 +38,7 @@ export function ClientDashboardView({
         : null;
 
   return (
-    <Page
-      title={t("dashboard.client.title")}
-      description={t("dashboard.client.description")}
-    >
+    <>
       {isPending && !stats ? (
         <p className="text-sm text-muted-foreground">
           {t("dashboard.loading")}
@@ -93,9 +84,7 @@ export function ClientDashboardView({
             </p>
             <p className="mt-1 font-heading text-xl font-semibold tracking-tight">
               {subscription.accessUntil
-                ? new Date(subscription.accessUntil).toLocaleDateString(
-                    intlLocale,
-                  )
+                ? formatDate(subscription.accessUntil)
                 : t("common.status.none")}
             </p>
           </div>
@@ -104,7 +93,7 @@ export function ClientDashboardView({
               {t("dashboard.client.kpis.outstandingBalance")}
             </p>
             <p className="mt-1 font-heading text-xl font-semibold tracking-tight">
-              {formatMoney(stats?.outstandingBalance ?? 0, intlLocale)}
+              {formatMoney(stats?.outstandingBalance ?? 0)}
             </p>
           </div>
         </div>
@@ -127,7 +116,7 @@ export function ClientDashboardView({
                     {invoice.title}
                   </span>
                   <span className="shrink-0 text-muted-foreground">
-                    {formatMoney(invoice.amount, intlLocale)} ·{" "}
+                    {formatMoney(invoice.amount)} ·{" "}
                     {BILLING_STATUS_KEYS[invoice.status as EBillingStatus]
                       ? t(BILLING_STATUS_KEYS[invoice.status as EBillingStatus])
                       : invoice.status}
@@ -138,6 +127,6 @@ export function ClientDashboardView({
           )}
         </CardPanel>
       </div>
-    </Page>
+    </>
   );
 }

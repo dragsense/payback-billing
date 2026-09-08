@@ -8,6 +8,7 @@ import {
 import { EIntegrationType } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
+import { FileUploadEntity } from "../../../common/file-upload/entities";
 
 @Entity("business_integrations")
 @Index(["businessId", "type"], { unique: true })
@@ -51,8 +52,21 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "text", nullable: true })
   companyCountry!: string | null;
 
+  @Column({ type: "uuid", nullable: true })
+  companyLogoId!: string | null;
+
+  @ManyToOne(() => FileUploadEntity, {
+    nullable: true,
+    onDelete: "SET NULL",
+  })
+  @JoinColumn({ name: "companyLogoId" })
+  companyLogo?: FileUploadEntity | null;
+
   @Column({ type: "boolean", default: false })
   isRegistered!: boolean;
+
+  @Column({ type: "text", nullable: true })
+  bankNotes!: string | null;
 
   @ManyToOne(() => BusinessEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "businessId" })

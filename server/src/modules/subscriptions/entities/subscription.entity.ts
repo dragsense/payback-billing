@@ -5,7 +5,7 @@ import {
   ESubscriptionFrequency,
   ESubscriptionStatus,
 } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 
 @Entity("subscriptions")
 export class SubscriptionEntity extends GeneralBaseEntity {
@@ -29,14 +29,14 @@ export class SubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 7, nullable: true })
   color!: string | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2 })
-  price!: string;
+  @Column({ type: "decimal", precision: 10, scale: 2, transformer: numericTransformer })
+  price!: number;
 
   @Column({ type: "int", nullable: true })
   discountPercentage!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true })
-  integrationFee!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  integrationFee!: number | null;
 
   @Column({ type: "int", nullable: true })
   yearlyDiscount!: number | null;
@@ -94,8 +94,9 @@ export class SubscriptionEntity extends GeneralBaseEntity {
     scale: 2,
     nullable: true,
     default: 5,
+    transformer: numericTransformer,
   })
-  taxRate!: string | null;
+  taxRate!: number | null;
 
   @Column({
     type: "enum",

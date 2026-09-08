@@ -4,11 +4,8 @@ import {
 } from "@payback-billing/contracts";
 import { Building2, CreditCard, Plug, Receipt } from "lucide-react";
 import { CardPanel } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { useCurrencyFormat, useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import { cn } from "~/lib/utils";
 import type { TranslationKey } from "~/locales";
 import type { QueryOpComponentProps } from "~/ops";
@@ -23,23 +20,15 @@ const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.FAILED]: "billings.status.failed",
 };
 
-function formatMoney(value: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function PlatformOwnerDashboardView({
   data,
   isPending,
   isError,
   error,
-  params,
-  setParams,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatCurrency: formatMoney } = useCurrencyFormat();
+  const { formatDate } = useDateFormat();
   const stats = data as IPlatformOwnerDashboardStats | undefined;
   const overview = stats?.overview;
   const growth = stats?.businessGrowth ?? [];
@@ -63,7 +52,7 @@ export function PlatformOwnerDashboardView({
     },
     {
       label: t("dashboard.kpis.paidRevenue"),
-      value: formatMoney(overview?.paidRevenue ?? 0, intlLocale),
+      value: formatMoney(overview?.paidRevenue ?? 0),
       hint: t("dashboard.kpis.paidRevenueHint"),
       icon: CreditCard,
       tone: "from-amber-500/15 to-transparent",
@@ -85,65 +74,7 @@ export function PlatformOwnerDashboardView({
   ];
 
   return (
-    <Page
-      title={t("dashboard.title")}
-      description={t("dashboard.description")}
-      actions={
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const from = (
-              form.elements.namedItem("from") as HTMLInputElement
-            ).value;
-            const to = (form.elements.namedItem("to") as HTMLInputElement)
-              .value;
-            setParams({
-              ...params,
-              from: from || undefined,
-              to: to || undefined,
-            });
-          }}
-        >
-          <div className="grid gap-1">
-            <Label htmlFor="dash-from" className="text-xs">
-              {t("dashboard.range.from")}
-            </Label>
-            <Input
-              id="dash-from"
-              name="from"
-              type="date"
-              className="h-9 w-[140px]"
-              defaultValue={
-                typeof params.from === "string"
-                  ? params.from
-                  : (stats?.dateRange.from ?? "")
-              }
-            />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="dash-to" className="text-xs">
-              {t("dashboard.range.to")}
-            </Label>
-            <Input
-              id="dash-to"
-              name="to"
-              type="date"
-              className="h-9 w-[140px]"
-              defaultValue={
-                typeof params.to === "string"
-                  ? params.to
-                  : (stats?.dateRange.to ?? "")
-              }
-            />
-          </div>
-          <Button type="submit" size="sm" className="h-9">
-            {t("dashboard.range.apply")}
-          </Button>
-        </form>
-      }
-    >
+    <>
       {isPending && !stats ? (
         <p className="text-sm text-muted-foreground">
           {t("dashboard.loading")}
@@ -155,7 +86,7 @@ export function PlatformOwnerDashboardView({
 
       <div className="mb-2 text-xs text-muted-foreground">
         {stats?.dateRange
-          ? `${stats.dateRange.from} → ${stats.dateRange.to}${
+          ? `${formatDate(stats.dateRange.from)} → ${formatDate(stats.dateRange.to)}${
               stats.dateRange.isDefault ? t("dashboard.range.lastDays") : ""
             }`
           : null}
@@ -243,7 +174,7 @@ export function PlatformOwnerDashboardView({
                       {row.subscriptionTitle}
                     </span>
                     <span className="shrink-0 text-muted-foreground">
-                      {row.count} · {formatMoney(row.revenue, intlLocale)}
+                      {row.count} · {formatMoney(row.revenue)}
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -292,7 +223,7 @@ export function PlatformOwnerDashboardView({
                   </p>
                   <p className="mt-1 text-lg font-semibold">{row.count}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatMoney(row.amount, intlLocale)}
+                    {formatMoney(row.amount)}
                   </p>
                 </div>
               ))}
@@ -300,6 +231,6 @@ export function PlatformOwnerDashboardView({
           )}
         </CardPanel>
       </div>
-    </Page>
+    </>
   );
 }

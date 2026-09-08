@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import type { getQuerySchema, listQuerySchema } from "./schema";
+import type { querySchema } from "./schema";
 
-export type TListQuery = z.infer<typeof listQuerySchema>;
-export type TGetQuery = z.infer<typeof getQuerySchema>;
+export type TQuery = z.infer<typeof querySchema>;

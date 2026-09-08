@@ -10,8 +10,10 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EIntegrationType,
   EPermissionAction,
   EResource,
+  querySchema,
   clientListQuerySchema,
   createClientSchema,
   updateClientSchema,
@@ -19,13 +21,15 @@ import {
   type IPaginatedResponse,
   type TClientListQuery,
   type TCreateClientData,
-  type TCreateClientResponse,
+  type ICreateClientResponse,
   type TUpdateClientData,
+  type IClient,
+  type TQuery
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientsService } from "./clients.service";
-import { ClientEntity } from "./entities";
+import type { IClientBillingSummary } from "./services/client-billing-summary.service";
 
 @ApiTags("Clients")
 @ApiBearerAuth("access-token")
@@ -41,8 +45,22 @@ export class ClientsController {
   list(
     @Query(new ZodValidationPipe(clientListQuerySchema))
     query: TClientListQuery,
-  ): Promise<IPaginatedResponse<ClientEntity>> {
+  ): Promise<IPaginatedResponse<IClient>> {
     return this.clients.list(query);
+  }
+
+  /**
+   * Integration types a client of this business may hold a company profile
+   * for — one tab per entry in the client form, beside the default profile.
+   * Declared before `:id` so it is not swallowed by the uuid route.
+   */
+  @Get("company-profile-options")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.READ,
+  })
+  listCompanyProfileOptions(): Promise<EIntegrationType[]> {
+    return this.clients.listCompanyProfileOptions();
   }
 
   @Get(":id")
@@ -50,8 +68,20 @@ export class ClientsController {
     resource: EResource.CLIENTS,
     action: EPermissionAction.READ,
   })
-  get(@Param("id", ParseUUIDPipe) id: string) {
-    return this.clients.get(id);
+  get(@Param("id", ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(querySchema)) query: TQuery): Promise<IClient> {
+    return this.clients.get(id, query);
+  }
+
+  @Get(":id/billing-summary")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.READ,
+  })
+  getBillingSummary(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IClientBillingSummary> {
+    return this.clients.getBillingSummary(id);
   }
 
   @Post()
@@ -62,7 +92,7 @@ export class ClientsController {
   create(
     @Body(new ZodValidationPipe(createClientSchema))
     body: TCreateClientData,
-  ): Promise<TCreateClientResponse> {
+  ): Promise<ICreateClientResponse> {
     return this.clients.create(body);
   }
 

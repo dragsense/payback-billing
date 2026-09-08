@@ -6,11 +6,6 @@ import {
 
 const ALL_ACTIONS = Object.values(EPermissionAction);
 
-function allResourcePermissions(): string[] {
-  return Object.values(EResource).flatMap((resource) =>
-    ALL_ACTIONS.map((action) => `${resource}:${action}`),
-  );
-}
 
 function permsFor(...resources: EResource[]): string[] {
   return resources.flatMap((resource) =>
@@ -18,14 +13,30 @@ function permsFor(...resources: EResource[]): string[] {
   );
 }
 
+const ADMIN_PERMS = [
+  `${EResource.SETTINGS}:${EPermissionAction.READ}`,
+  `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
+  `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
+  `${EResource.CLIENTS}:${EPermissionAction.MANAGE}`,
+  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.MANAGE}`,
+  `${EResource.CLIENT_SUBSCRIPTION_BILLINGS}:${EPermissionAction.MANAGE}`,
+  `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
+]
+
+const SUPER_ADMIN_PREM = [
+  `${EResource.SETTINGS}:${EPermissionAction.READ}`,
+  `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
+  `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
+  `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
+  `${EResource.BILLINGS}:${EPermissionAction.READ}`,
+  `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.MANAGE}`,
+  `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
+] as const;
+
 const STAFF_PERMS = [
-  ...permsFor(
-    EResource.SETTINGS,
-    EResource.NOTIFICATIONS,
-    EResource.FILES,
-  ),
-  `${EResource.BUSINESS}:${EPermissionAction.READ}`,
-  `${EResource.SUBSCRIPTIONS}:${EPermissionAction.READ}`,
+  `${EResource.SETTINGS}:${EPermissionAction.READ}`,
+  `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
+  `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
   `${EResource.CLIENTS}:${EPermissionAction.READ}`,
   `${EResource.CLIENTS}:${EPermissionAction.UPDATE}`,
@@ -42,6 +53,7 @@ const CLIENT_PERMS = [
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.NOTIFICATIONS}:${EPermissionAction.UPDATE}`,
   `${EResource.FILES}:${EPermissionAction.READ}`,
+  `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
 ] as const;
 
@@ -57,8 +69,9 @@ export function defaultPrivilegePermissionsForLevel(
     case EUserLevels.PLATFORM_OWNER:
       return ["*:*"];
     case EUserLevels.SUPER_ADMIN:
+      return [...SUPER_ADMIN_PREM];
     case EUserLevels.ADMIN:
-      return allResourcePermissions();
+      return [...ADMIN_PERMS]
     case EUserLevels.STAFF:
       return [...STAFF_PERMS];
     case EUserLevels.CLIENT:

@@ -1,17 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import {
+  Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException
+} from "@nestjs/common";
 import type { EntityManager } from "typeorm";
 import {
-  DEFAULT_USER_PREFERENCES,
   EResource,
   EUserLevels,
-  type TCreateBusinessOwnerUserData,
-  type TCreateClientUserData,
-  type TCreatePlatformOwnerData,
-  type TCreateStaffUserData,
+  getDefaultUserPreferences,
+  type TCreateUserData,
+  type TUpdateUserData,
 } from "@payback-billing/contracts";
 import {
   BaseSettingsService,
   BaseUsersService,
+  type TUserAccountFlags,
   PermissionsService,
   UserEntity,
 } from "../../common/base";
@@ -26,147 +27,86 @@ export class UsersService implements OnModuleInit {
     private readonly baseUsers: BaseUsersService,
     private readonly permissions: PermissionsService,
     private readonly settings: BaseSettingsService,
-  ) {}
+  ) { }
 
   async onModuleInit() {
     await this.permissions.ensureResource(EResource.USERS);
   }
 
-  findById(id: string): Promise<UserEntity | null> {
-    return this.baseUsers.findById(id);
-  }
 
-  findByEmail(
-    email: string,
-    opts?: { withPassword?: boolean },
-  ): Promise<UserEntity | null> {
-    return this.baseUsers.findByEmail(email, opts);
-  }
-
-  findByLevel(level: number): Promise<UserEntity | null> {
-    return this.baseUsers.findByLevel(level);
-  }
-
-  attachToTenant(id: string, tenantId: string): Promise<UserEntity | null> {
-    return this.baseUsers.attachToTenant(id, tenantId);
-  }
 
   async createPlatformOwner(
-    input: TCreatePlatformOwnerData,
+    input: TCreateUserData & { password: string },
   ): Promise<UserEntity> {
-    const user = await this.baseUsers.createPlatformOwner(input, {
-      afterCreate: (created, manager) => this.afterCreateUser(created, manager),
-    });
+
+    const existing = await this.baseUsers.findByLevel(EUserLevels.PLATFORM_OWNER);
+    if (existing) {
+      this.logger.log(
+        `Platform owner already exists: ${existing.email}`,
+      );
+      throw new ConflictException("Platform owner already exists");
+    }
+
+    const user = await this.baseUsers.createUser({
+      ...input,
+      isPlatformOwner: true,
+      isAdministrative: true,
+    },
+      EUserLevels.PLATFORM_OWNER,
+      {
+        afterCreate: (created, manager) => this.afterCreateUser(created, manager),
+      });
     this.logger.log(`Platform owner created: ${user.email}`);
     return user;
   }
 
   /**
-   * Creates business owner with a generated password (Payback-style).
-   * Returns plain password once for email / credential modal.
-   */
-  async createBusinessOwner(
-    input: TCreateBusinessOwnerUserData,
-    tenantId: string,
+   * Creates a portal/tenant user (SUPER_ADMIN / CLIENT / STAFF) */
+  async createUser(
+    input: TCreateUserData & TUserAccountFlags & { password?: string },
+    level: EUserLevels,
     manager?: EntityManager,
   ): Promise<{ user: UserEntity; password: string }> {
-    const password = generateStrongPassword(12);
-    const user = await this.baseUsers.createBusinessOwner(
+
+    if (level === EUserLevels.PLATFORM_OWNER) {
+      this.logger.log(
+        `Platform owner already exists`,
+      );
+      throw new ConflictException("Cannot create platform owner: a platform owner already exists");
+    }
+
+    const password = input.password ?? generateStrongPassword(12);
+
+    const user = await this.baseUsers.createUser(
       { ...input, password },
-      tenantId,
-      {
-        afterCreate: (created, mgr) => this.afterCreateUser(created, mgr),
-      },
+      level,
+      { afterCreate: (created, mgr) => this.afterCreateUser(created, mgr) },
       manager,
     );
-    this.logger.log(`Business owner created: ${user.email}`);
+    this.logger.log(`User created: ${user.email}`);
     return { user, password };
   }
 
-  async updateBusinessOwner(
+  async updateUser(
     userId: string,
-    input: Partial<TCreateBusinessOwnerUserData>,
+    input: TUpdateUserData,
   ): Promise<UserEntity> {
-    const user = await this.baseUsers.updateBusinessOwner(userId, input);
-    this.logger.log(`Business owner updated: ${user.email}`);
+    const user = await this.baseUsers.updateUser(userId, input);
+    this.logger.log(`User updated: ${user.email}`);
     return user;
   }
 
-  /**
-   * Creates client portal account with a generated password (Payback-style).
-   * Attaches to the calling business's existing tenant.
-   */
-  async createClientUser(
-    input: TCreateClientUserData,
-    tenantId: string,
-    manager?: EntityManager,
-  ): Promise<{ user: UserEntity; password: string }> {
-    const password = generateStrongPassword(12);
-    const user = await this.baseUsers.createClientUser(
-      { ...input, password },
-      tenantId,
-      {
-        afterCreate: (created, mgr) => this.afterCreateUser(created, mgr),
-      },
-      manager,
-    );
-    this.logger.log(`Client created: ${user.email}`);
-    return { user, password };
-  }
 
-  async updateClientUser(
-    userId: string,
-    input: Partial<TCreateClientUserData>,
-  ): Promise<UserEntity> {
-    const user = await this.baseUsers.updateClientUser(userId, input);
-    this.logger.log(`Client updated: ${user.email}`);
-    return user;
-  }
+  async changePassword(user: UserEntity, currentPassword: string, newPassword: string): Promise<UserEntity> {
 
-  /**
-   * Creates staff portal account with a generated password (Payback-style).
-   * Attaches to the calling business's existing tenant.
-   */
-  async createStaffUser(
-    input: TCreateStaffUserData,
-    tenantId: string,
-    manager?: EntityManager,
-  ): Promise<{ user: UserEntity; password: string }> {
-    const password = generateStrongPassword(12);
-    const user = await this.baseUsers.createStaffUser(
-      { ...input, password },
-      tenantId,
-      {
-        afterCreate: (created, mgr) => this.afterCreateUser(created, mgr),
-      },
-      manager,
-    );
-    this.logger.log(`Staff created: ${user.email}`);
-    return { user, password };
-  }
+    const full = await this.baseUsers.findByEmail(user.email, {
+      withPassword: true,
+    });
+    if (!full || !(await full.comparePassword(currentPassword))) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
 
-  async updateStaffUser(
-    userId: string,
-    input: Partial<TCreateStaffUserData>,
-  ): Promise<UserEntity> {
-    const user = await this.baseUsers.updateStaffUser(userId, input);
-    this.logger.log(`Staff updated: ${user.email}`);
-    return user;
-  }
-
-  updateMe(
-    userId: string,
-    input: Partial<TCreateBusinessOwnerUserData>,
-  ): Promise<UserEntity> {
-    return this.updateBusinessOwner(userId, input);
-  }
-
-  changePassword(userId: string, password: string): Promise<UserEntity> {
-    return this.baseUsers.updatePassword(userId, password);
-  }
-
-  findPlatformOwner(): Promise<UserEntity | null> {
-    return this.findByLevel(EUserLevels.PLATFORM_OWNER);
+    return this.baseUsers.updatePassword(user.id, newPassword);
   }
 
   /**
@@ -186,7 +126,7 @@ export class UsersService implements OnModuleInit {
     );
     await this.settings.saveSettings(
       user.id,
-      { ...DEFAULT_USER_PREFERENCES },
+      getDefaultUserPreferences(level),
       "",
       manager,
     );

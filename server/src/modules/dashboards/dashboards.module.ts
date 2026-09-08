@@ -21,6 +21,7 @@ import {
 } from "./business";
 import { StaffDashboardController, StaffDashboardService } from "./staff";
 import { ClientDashboardController, ClientDashboardService } from "./client";
+import { OwnerDashboardController, OwnerDashboardService } from "./owner";
 
 @Module({
   imports: [
@@ -43,12 +44,14 @@ import { ClientDashboardController, ClientDashboardService } from "./client";
     BusinessDashboardController,
     StaffDashboardController,
     ClientDashboardController,
+    OwnerDashboardController,
   ],
   providers: [
     PlatformOwnerDashboardService,
     BusinessDashboardService,
     StaffDashboardService,
     ClientDashboardService,
+    OwnerDashboardService,
   ],
   exports: [PlatformOwnerDashboardService],
 })

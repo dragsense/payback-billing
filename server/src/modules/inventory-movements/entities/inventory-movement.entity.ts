@@ -1,6 +1,6 @@
 import { Column, Entity, Index } from "typeorm";
 import { EInventoryMovementType } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 
 /** New for payback-billing — audit trail for every stock change. */
 @Entity("inventory_movements")
@@ -17,8 +17,8 @@ export class InventoryMovementEntity extends GeneralBaseEntity {
   type!: EInventoryMovementType;
 
   /** Always positive — direction is implied by `type`. */
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  quantity!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  quantity!: number;
 
   @Column({ type: "varchar", length: 50, nullable: true })
   referenceType!: string | null;

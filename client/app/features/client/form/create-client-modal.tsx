@@ -1,14 +1,20 @@
 import { useState } from "react";
-import type { TCreateClientData, TCreateClientResponse } from "@payback-billing/contracts";
+import {
+  createClientFormSchema,
+  type EIntegrationType,
+  type TCreateClientData,
+  type TCreateClientResponse,
+} from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import type { MutationOpComponentProps } from "~/ops";
+import { useOp, type MutationOpComponentProps } from "~/ops";
 import { ClientCredentialModal } from "./client-credential-modal";
+import { CompanyProfileTabs, useCompanyProfiles } from "./company-profile-tabs";
 
 export function CreateClientModal({
+  store,
   isOpen,
   isError,
   error,
@@ -17,40 +23,20 @@ export function CreateClientModal({
   isPending,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const [email, setEmail] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [credentials, setCredentials] = useState<{
     email: string;
     password: string;
   } | null>(null);
 
-  const resetForm = () => {
-    setEmail("");
-    setFirstName("");
-    setLastName("");
-  };
+  // Which company profile tabs to offer — the business's enabled integrations.
+  const options = useOp(store, "listClientCompanyProfileOptions");
+  const integrationTypes =
+    options.kind === "query" && Array.isArray(options.data)
+      ? (options.data as EIntegrationType[])
+      : [];
+  const profiles = useCompanyProfiles(integrationTypes);
 
   if (!isOpen && !credentials) return null;
-
-  const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const body: TCreateClientData = {
-      user: {
-        email: email.trim(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-      },
-    };
-
-    const result = (await submit(body)) as TCreateClientResponse;
-    close();
-    setCredentials({
-      email: result.credentials.email,
-      password: result.credentials.password,
-    });
-    resetForm();
-  };
 
   return (
     <>
@@ -84,46 +70,48 @@ export function CreateClientModal({
             </>
           }
         >
-          <form
+          <SchemaForm
             id="create-client-form"
+            schema={createClientFormSchema}
+            fieldConfig={{
+              firstName: { label: t("clients.fields.firstName") },
+              lastName: { label: t("clients.fields.lastName") },
+              email: { label: t("clients.fields.email") },
+            }}
             className="grid gap-4"
-            onSubmit={(e) => void onSubmit(e)}
+            onSubmit={async (values) => {
+              const body: TCreateClientData = {
+                user: values,
+                companyProfiles: profiles.toPayload(),
+              };
+              const result = (await submit(body)) as TCreateClientResponse;
+              close();
+              setCredentials({
+                email: result.credentials.email,
+                password: result.credentials.password,
+              });
+            }}
           >
-            <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-              <div className="grid gap-2">
-                <Label htmlFor="client-first">
-                  {t("clients.fields.firstName")}
-                </Label>
-                <Input
-                  id="client-first"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="client-last">
-                  {t("clients.fields.lastName")}
-                </Label>
-                <Input
-                  id="client-last"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="client-email">{t("clients.fields.email")}</Label>
-              <Input
-                id="client-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-          </form>
+            {({ fields }) => (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                  {fields.firstName}
+                  {fields.lastName}
+                </div>
+                {fields.email}
+
+                <div className="space-y-2 border-t border-border/70 pt-4">
+                  <h3 className="text-sm font-semibold">
+                    {t("clients.company.heading")}
+                  </h3>
+                  <CompanyProfileTabs
+                    integrationTypes={integrationTypes}
+                    state={profiles}
+                  />
+                </div>
+              </>
+            )}
+          </SchemaForm>
         </Modal>
       ) : null}
 

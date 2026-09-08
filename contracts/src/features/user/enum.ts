@@ -5,3 +5,10 @@ export enum EUserLevels {
   STAFF = 3,
   CLIENT = 4,
 }
+
+
+export enum EUserGender {
+  MALE = "male",
+  FEMALE = "female", 
+  OTHER = "other"
+}

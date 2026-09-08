@@ -11,8 +11,8 @@ import {
   UserSquare2,
 } from "lucide-react";
 import { CardPanel } from "~/components/layout-ui";
+import { useCurrencyFormat, useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import type { TranslationKey } from "~/locales";
 import type { QueryOpComponentProps } from "~/ops";
 
@@ -26,21 +26,15 @@ const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.FAILED]: "billings.status.failed",
 };
 
-function formatMoney(value: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function BusinessDashboardView({
   data,
   isPending,
   isError,
   error,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatDate } = useDateFormat();
+  const { formatCurrency: formatMoney } = useCurrencyFormat();
   const stats = data as IBusinessDashboardStats | undefined;
   const overview = stats?.overview;
   const recentBillings = stats?.recentBillings ?? [];
@@ -85,17 +79,14 @@ export function BusinessDashboardView({
     },
     {
       label: t("dashboard.business.kpis.paidRevenueThisMonth"),
-      value: formatMoney(overview?.paidRevenueThisMonth ?? 0, intlLocale),
+      value: formatMoney(overview?.paidRevenueThisMonth ?? 0),
       icon: AlertTriangle,
       tone: "from-emerald-500/15 to-transparent",
     },
   ];
 
   return (
-    <Page
-      title={t("dashboard.business.title")}
-      description={t("dashboard.business.description")}
-    >
+    <>
       {isPending && !stats ? (
         <p className="text-sm text-muted-foreground">
           {t("dashboard.loading")}
@@ -148,7 +139,7 @@ export function BusinessDashboardView({
                     {billing.title}
                   </span>
                   <span className="shrink-0 text-muted-foreground">
-                    {formatMoney(billing.amount, intlLocale)} ·{" "}
+                    {formatMoney(billing.amount)} ·{" "}
                     {BILLING_STATUS_KEYS[billing.status as EBillingStatus]
                       ? t(
                           BILLING_STATUS_KEYS[billing.status as EBillingStatus],
@@ -179,7 +170,7 @@ export function BusinessDashboardView({
                   <span className="shrink-0 text-muted-foreground">
                     {renewal.planTitle}
                     {renewal.accessUntil
-                      ? ` · ${new Date(renewal.accessUntil).toLocaleDateString(intlLocale)}`
+                      ? ` · ${formatDate(renewal.accessUntil)}`
                       : ""}
                   </span>
                 </div>
@@ -190,6 +181,6 @@ export function BusinessDashboardView({
       </div>
         </>
       ) : null}
-    </Page>
+    </>
   );
 }

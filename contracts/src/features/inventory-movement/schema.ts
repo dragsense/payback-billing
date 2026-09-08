@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
 import { EInventoryMovementType } from "./enum.js";
 
 export const inventoryMovementSchema = z.object({
@@ -10,11 +10,11 @@ export const inventoryMovementSchema = z.object({
   referenceType: z.string().nullable(),
   referenceId: z.string().uuid().nullable(),
   notes: z.string().nullable(),
-  occurredAt: z.string().datetime(),
-  createdAt: z.string().datetime(),
+  occurredAt: timestampSchema,
+  createdAt: timestampSchema,
 });
 
-export const inventoryMovementListQuerySchema = listQuerySchema.extend({
+export const inventoryMovementListQuerySchema = querySchema.extend({
   productId: z.string().uuid().optional(),
   type: z.nativeEnum(EInventoryMovementType).optional(),
 });

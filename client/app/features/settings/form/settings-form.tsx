@@ -4,23 +4,22 @@ import {
   ELanguage,
   ETheme,
   ETimeFormat,
+  userPreferencesSchema,
   type IUserPreferences,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
-import { Label } from "~/components/ui/label";
-import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
-import { LOCALE_CATALOG } from "~/locales";
+import { Button } from "~/components/ui/button";
+import { SchemaForm } from "~/components/form-ui";
+import { useI18n, useTheme, type Theme } from "~/hooks";
+import type { FieldConfigMap } from "~/lib/form";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-import { mergePreferences, resolvePreferences } from "../lib/preferences";
-
-const selectClass =
-  "flex h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50";
+import { resolvePreferences } from "../lib/preferences";
 
 export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) {
   const { t, setLanguage } = useI18n();
+  const { setTheme } = useTheme();
   const update = useOp(store, "updateSettings");
-  const preferences = resolvePreferences(data);
+  const serverPrefs = resolvePreferences(data);
   const [error, setError] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
 
@@ -33,240 +32,176 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   if (update.kind !== "mutation") return null;
   const busy = update.isPending;
 
-  const save = async (patch: Partial<IUserPreferences>) => {
+  const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
-      await update.run(mergePreferences(preferences, patch));
-      if (patch.language) setLanguage(patch.language);
+      await update.run(values);
+      setTheme(values.theme.theme as Theme);
+      setLanguage(values.language);
       setSavedFlash(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("settings.saveFailed"));
     }
   };
 
-  const saveNotification = (
-    key: keyof IUserPreferences["notifications"],
-    value: boolean,
-  ) => {
-    void save({
-      notifications: {
-        ...preferences.notifications,
-        [key]: value,
-      },
-    });
+  /** Labels/options are translated here; the schema only knows enum values. */
+  const fieldConfig: FieldConfigMap<IUserPreferences> = {
+    language: {
+      type: "select",
+      label: t("settings.appearance.language"),
+      disabled: busy,
+      options: [
+        {
+          label: t("settings.appearance.languageOptions.en"),
+          value: ELanguage.EN,
+        },
+        {
+          label: t("settings.appearance.languageOptions.ur"),
+          value: ELanguage.UR,
+        },
+      ],
+    },
+    "theme.theme": {
+      label: t("settings.appearance.theme"),
+      disabled: busy,
+      options: [
+        { label: t("settings.appearance.themeOptions.light"), value: ETheme.LIGHT },
+        { label: t("settings.appearance.themeOptions.dark"), value: ETheme.DARK },
+        {
+          label: t("settings.appearance.themeOptions.system"),
+          value: ETheme.SYSTEM,
+        },
+      ],
+    },
+    "time.dateFormat": {
+      label: t("settings.time.dateFormat"),
+      disabled: busy,
+      options: Object.values(EDateFormat).map((fmt) => ({
+        label: fmt,
+        value: fmt,
+      })),
+    },
+    "time.timeFormat": {
+      label: t("settings.time.timeFormat"),
+      disabled: busy,
+      options: [
+        { label: t("settings.time.timeOptions.12h"), value: ETimeFormat.TWELVE_HOUR },
+        {
+          label: t("settings.time.timeOptions.24h"),
+          value: ETimeFormat.TWENTY_FOUR_HOUR,
+        },
+      ],
+    },
+    /** Resolved from the browser, not edited here — still submitted. */
+    "time.timezone": { type: "hidden" },
+    "currency.defaultCurrency": {
+      label: t("settings.currency.defaultCurrency"),
+      disabled: busy,
+    },
+    "currency.currencySymbol": {
+      label: t("settings.currency.currencySymbol"),
+      disabled: busy,
+    },
+    "notifications.inAppEnabled": {
+      label: t("settings.notifications.inApp"),
+      placeholder: t("settings.notifications.inAppHint"),
+      disabled: busy,
+    },
+    "notifications.bellEnabled": {
+      label: t("settings.notifications.bell"),
+      placeholder: t("settings.notifications.bellHint"),
+      disabled: busy,
+    },
+    "notifications.pushEnabled": {
+      label: t("settings.notifications.push"),
+      placeholder: t("settings.notifications.pushHint"),
+      disabled: busy,
+    },
   };
 
   return (
-    <Page title={t("settings.title")} description={t("settings.description")}>
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("settings.loading")}</p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="grid gap-6">
-          <CardPanel
-            title={t("settings.appearance.title")}
-            description={t("settings.appearance.description")}
-          >
-            <div className="grid gap-4">
-              <Field label={t("settings.appearance.theme")}>
-                <select
-                  className={selectClass}
-                  value={preferences.theme.theme}
-                  disabled={busy}
-                  onChange={(e) => {
-                    const value = e.target.value as ETheme;
-                    if (
-                      value === ETheme.LIGHT ||
-                      value === ETheme.DARK ||
-                      value === ETheme.SYSTEM
-                    ) {
-                      void save({ theme: { theme: value } });
-                    }
-                  }}
-                >
-                  <option value={ETheme.LIGHT}>
-                    {t("settings.appearance.themeOptions.light")}
-                  </option>
-                  <option value={ETheme.DARK}>
-                    {t("settings.appearance.themeOptions.dark")}
-                  </option>
-                  <option value={ETheme.SYSTEM}>
-                    {t("settings.appearance.themeOptions.system")}
-                  </option>
-                </select>
-              </Field>
-              <Field label={t("settings.appearance.language")}>
-                <select
-                  className={selectClass}
-                  value={preferences.language}
-                  disabled={busy}
-                  onChange={(e) => {
-                    const value = e.target.value as ELanguage;
-                    if (value in LOCALE_CATALOG) {
-                      void save({ language: value });
-                    }
-                  }}
-                >
-                  <option value={ELanguage.EN}>
-                    {t("settings.appearance.languageOptions.en")}
-                  </option>
-                  <option value={ELanguage.UR}>
-                    {t("settings.appearance.languageOptions.ur")}
-                  </option>
-                </select>
-              </Field>
+      <SchemaForm
+        // Remount on a server change so the form shows freshly saved values.
+        key={JSON.stringify(serverPrefs)}
+        schema={userPreferencesSchema}
+        nested
+        defaultValues={serverPrefs}
+        fieldConfig={fieldConfig}
+        onSubmit={onSubmit}
+        className="grid gap-6"
+        footer={({ form }) => (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="submit"
+              disabled={!form.formState.isDirty || busy}
+              className="w-fit"
+            >
+              {busy ? t("settings.submitting") : t("settings.submit")}
+            </Button>
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {savedFlash ? (
+              <p className="text-sm text-muted-foreground">
+                {t("settings.saved")}
+              </p>
+            ) : null}
+          </div>
+        )}
+      >
+        {({ fields }) => (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-6">
+              <CardPanel
+                title={t("settings.appearance.title")}
+                description={t("settings.appearance.description")}
+              >
+                <div className="grid gap-4">
+                  {fields["theme.theme"]}
+                  {fields.language}
+                </div>
+              </CardPanel>
+
+              <CardPanel
+                title={t("settings.time.title")}
+                description={t("settings.time.description")}
+              >
+                <div className="grid gap-4">
+                  {fields["time.dateFormat"]}
+                  {fields["time.timeFormat"]}
+                  {fields["time.timezone"]}
+                </div>
+              </CardPanel>
             </div>
-          </CardPanel>
 
-          <CardPanel
-            title={t("settings.time.title")}
-            description={t("settings.time.description")}
-          >
-            <div className="grid gap-4">
-              <Field label={t("settings.time.dateFormat")}>
-                <select
-                  className={selectClass}
-                  value={preferences.time.dateFormat}
-                  disabled={busy}
-                  onChange={(e) => {
-                    void save({
-                      time: {
-                        ...preferences.time,
-                        dateFormat: e.target.value as EDateFormat,
-                      },
-                    });
-                  }}
-                >
-                  {Object.values(EDateFormat).map((fmt) => (
-                    <option key={fmt} value={fmt}>
-                      {fmt}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t("settings.time.timeFormat")}>
-                <select
-                  className={selectClass}
-                  value={preferences.time.timeFormat}
-                  disabled={busy}
-                  onChange={(e) => {
-                    void save({
-                      time: {
-                        ...preferences.time,
-                        timeFormat: e.target.value as ETimeFormat,
-                      },
-                    });
-                  }}
-                >
-                  <option value={ETimeFormat.TWELVE_HOUR}>
-                    {t("settings.time.timeOptions.12h")}
-                  </option>
-                  <option value={ETimeFormat.TWENTY_FOUR_HOUR}>
-                    {t("settings.time.timeOptions.24h")}
-                  </option>
-                </select>
-              </Field>
+            <div className="grid gap-6">
+              <CardPanel
+                title={t("settings.currency.title")}
+                description={t("settings.currency.description")}
+              >
+                <div className="grid gap-4">
+                  {fields["currency.defaultCurrency"]}
+                  {fields["currency.currencySymbol"]}
+                </div>
+              </CardPanel>
+
+              <CardPanel
+                title={t("settings.notifications.title")}
+                description={t("settings.notifications.description")}
+              >
+                <div className="grid gap-3">
+                  {fields["notifications.inAppEnabled"]}
+                  {fields["notifications.bellEnabled"]}
+                  {fields["notifications.pushEnabled"]}
+                </div>
+              </CardPanel>
             </div>
-          </CardPanel>
-        </div>
-
-        <div className="grid gap-6">
-          <CardPanel
-            title={t("settings.notifications.title")}
-            description={t("settings.notifications.description")}
-          >
-            <div className="grid gap-3">
-              <ToggleRow
-                id="notif-in-app"
-                label={t("settings.notifications.inApp")}
-                hint={t("settings.notifications.inAppHint")}
-                checked={preferences.notifications.inAppEnabled}
-                disabled={busy}
-                onChange={(checked) =>
-                  saveNotification("inAppEnabled", checked)
-                }
-              />
-              <ToggleRow
-                id="notif-bell"
-                label={t("settings.notifications.bell")}
-                hint={t("settings.notifications.bellHint")}
-                checked={preferences.notifications.bellEnabled}
-                disabled={busy}
-                onChange={(checked) => saveNotification("bellEnabled", checked)}
-              />
-              <ToggleRow
-                id="notif-push"
-                label={t("settings.notifications.push")}
-                hint={t("settings.notifications.pushHint")}
-                checked={preferences.notifications.pushEnabled}
-                disabled={busy}
-                onChange={(checked) => saveNotification("pushEnabled", checked)}
-              />
-            </div>
-          </CardPanel>
-        </div>
-      </div>
-
-      {error ? (
-        <p className="mt-4 text-sm text-destructive">{error}</p>
-      ) : null}
-      {savedFlash ? (
-        <p className="mt-4 text-sm text-muted-foreground">{t("settings.saved")}</p>
-      ) : null}
-    </Page>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-function ToggleRow({
-  id,
-  label,
-  hint,
-  checked,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label
-      htmlFor={id}
-      className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 px-3 py-3 transition-colors hover:bg-muted/40"
-    >
-      <input
-        id={id}
-        type="checkbox"
-        className="mt-1 size-4 accent-primary"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium leading-tight">{label}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {hint}
-        </span>
-      </span>
-    </label>
+          </div>
+        )}
+      </SchemaForm>
+    </>
   );
 }

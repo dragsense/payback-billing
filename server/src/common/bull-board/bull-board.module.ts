@@ -6,8 +6,8 @@ import basicAuth from "express-basic-auth";
 import type { BullBoardConfig } from "../../config/bull-board.config";
 
 /**
- * Bull Board UI for Bull queues (`@nestjs/bull`).
- * Toggle with BULL_BOARD_ENABLED; protect with BULL_BOARD_USER/PASSWORD.
+ * Bull Board UI — `/api/queues` (gateway `/server/api/queues`).
+ * Toggle: BULL_BOARD_ENABLED. Optional auth: BULL_BOARD_USER / BULL_BOARD_PASSWORD.
  */
 @Module({})
 export class AppBullBoardModule {
@@ -20,7 +20,7 @@ export class AppBullBoardModule {
           inject: [ConfigService],
           useFactory: (config: ConfigService) => {
             const board = config.getOrThrow<BullBoardConfig>("bullBoard");
-            const route = board.route.replace(/^\//, "");
+            const route = `/${board.route.replace(/^\/+/, "")}`;
             const middleware =
               board.user && board.password
                 ? basicAuth({
@@ -35,7 +35,7 @@ export class AppBullBoardModule {
               middleware,
               boardOptions: {
                 uiConfig: {
-                  boardTitle: "Template queues",
+                  boardTitle: "Payback Billing queues",
                 },
               },
             };

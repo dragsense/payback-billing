@@ -22,7 +22,7 @@ export interface IPushSubscription {
   keys: IPushSubscriptionKeys;
   userAgent?: string | null;
   deviceId?: string | null;
-  createdAt: string;
+  createdAt: string | Date;
 }
 
 export interface IFcmDevice extends z.infer<typeof fcmDeviceSchema> {}

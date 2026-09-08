@@ -3,7 +3,7 @@ import { useTheme, type Theme } from "~/hooks/use-theme";
 import { useI18n } from "~/hooks/use-i18n";
 import { useSettingsState } from "../hooks/use-settings";
 
-/** Applies theme + language from settings RQ cache (once per distinct value). */
+/** Applies theme + language from settings RQ cache after session (AppShell only). */
 export function SettingsPrefsSync() {
   const { preferences, data } = useSettingsState();
   const { setTheme } = useTheme();

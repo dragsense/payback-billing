@@ -3,7 +3,5 @@ export {
   inventoryMovementSchema,
   inventoryMovementListQuerySchema,
 } from "./schema.js";
-export type {
-  IInventoryMovement,
-  TInventoryMovementListQuery,
-} from "./types.js";
+export type { IInventoryMovement } from "./interface.js";
+export type { TInventoryMovementListQuery } from "./types.js";

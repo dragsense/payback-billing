@@ -1,6 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
 import { ETaxAuthority } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { BillingEntity } from "./billing.entity";
 
 /**
@@ -21,12 +21,12 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 500 })
   description!: string;
 
-  /** `bigint` per production (via 1782228732489) — TypeORM returns it as a string. */
-  @Column({ type: "bigint" })
-  quantity!: string;
+  /** `bigint` per production (via 1782228732489) — pg returns it as a string. */
+  @Column({ type: "bigint", transformer: numericTransformer })
+  quantity!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  unitPrice!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  unitPrice!: number;
 
   @Column({ type: "text", nullable: true })
   notes!: string | null;

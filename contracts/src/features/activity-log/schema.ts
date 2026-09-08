@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
 import { EActivityStatus, EActivityType } from "./enum.js";
 
 export const createActivityLogSchema = z.object({
@@ -28,11 +28,11 @@ export const activityLogSchema = z.object({
   statusCode: z.number().int().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   errorMessage: z.string().nullable().optional(),
-  createdAt: z.string().datetime().or(z.string()),
-  updatedAt: z.string().datetime().or(z.string()).optional(),
+  createdAt: timestampSchema.or(z.string()),
+  updatedAt: timestampSchema.or(z.string()).optional(),
 });
 
-export const activityLogListQuerySchema = listQuerySchema.extend({
+export const activityLogListQuerySchema = querySchema.extend({
   type: z.nativeEnum(EActivityType).optional(),
   status: z.nativeEnum(EActivityStatus).optional(),
 });

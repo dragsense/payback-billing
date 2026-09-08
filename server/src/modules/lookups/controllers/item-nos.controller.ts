@@ -15,6 +15,7 @@ import {
   createLookupValueSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type IItemNo,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -22,7 +23,6 @@ import {
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
-import { ItemNoEntity } from "../entities";
 import { ItemNosService } from "../services";
 
 @ApiTags("Lookups — Item Nos")
@@ -35,7 +35,7 @@ export class ItemNosController {
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
-  ): Promise<IPaginatedResponse<ItemNoEntity>> {
+  ): Promise<IPaginatedResponse<IItemNo>> {
     return this.itemNos.list(query);
   }
 

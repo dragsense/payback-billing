@@ -18,6 +18,7 @@ import {
   clientSubscriptionListQuerySchema,
   createClientSubscriptionSchema,
   upgradeClientSubscriptionSchema,
+  type IClientSubscription,
   type IMessageResponse,
   type IPaginatedResponse,
   type TActivateClientSubscriptionData,
@@ -29,7 +30,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionsService } from "./client-subscriptions.service";
-import { ClientSubscriptionEntity } from "./entities";
 
 @ApiTags("Client Subscriptions")
 @ApiBearerAuth("access-token")
@@ -45,7 +45,7 @@ export class ClientSubscriptionsController {
   list(
     @Query(new ZodValidationPipe(clientSubscriptionListQuerySchema))
     query: TClientSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscription>> {
     return this.clientSubscriptions.list(query);
   }
 
@@ -69,7 +69,7 @@ export class ClientSubscriptionsController {
   activate(
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(activateClientSubscriptionSchema))
-    body: TActivateClientSubscriptionData = {},
+    body: TActivateClientSubscriptionData = { includeSignupFee: false },
   ): Promise<IMessageResponse> {
     return this.clientSubscriptions.activate(id, body);
   }

@@ -1,17 +1,13 @@
-import { useState } from "react";
-import { EIntegrationType } from "@payback-billing/contracts";
+import { createBusinessIntegrationFormSchema } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
 type IntegratePayload = {
   businessId: string;
 };
-
-const TYPE_OPTIONS = Object.values(EIntegrationType);
 
 export function IntegrateModal({
   isOpen,
@@ -24,8 +20,6 @@ export function IntegrateModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = (payload ?? {}) as IntegratePayload;
-  const [type, setType] = useState<EIntegrationType>(EIntegrationType.FBR);
-  const [token, setToken] = useState("");
 
   if (!isOpen || !row.businessId) return null;
 
@@ -48,11 +42,7 @@ export function IntegrateModal({
           <Button type="button" variant="outline" onClick={close}>
             {t("common.actions.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form="integrate-form"
-            disabled={isPending || !token.trim()}
-          >
+          <Button type="submit" form="integrate-form" disabled={isPending}>
             {isPending
               ? t("businesses.integrate.submitting")
               : t("businesses.integrate.submit")}
@@ -60,49 +50,28 @@ export function IntegrateModal({
         </>
       }
     >
-      <form
+      <SchemaForm
         id="integrate-form"
+        schema={createBusinessIntegrationFormSchema}
+        defaultValues={{ businessId: row.businessId, token: "" }}
+        fieldConfig={{
+          type: { label: t("businesses.integrate.provider") },
+          token: { label: t("businesses.integrate.token") },
+        }}
         className="grid gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit({
-            businessId: row.businessId,
-            type,
-            token: token.trim(),
-            isEnabled: true,
-          }).then(() => {
-            setToken("");
-            close();
-          });
+        onSubmit={async (values) => {
+          await submit(values);
+          close();
         }}
       >
-        <div className="grid gap-2">
-          <Label htmlFor="int-type">{t("businesses.integrate.provider")}</Label>
-          <select
-            id="int-type"
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            value={type}
-            onChange={(e) => setType(e.target.value as EIntegrationType)}
-          >
-            {TYPE_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="int-token">{t("businesses.integrate.token")}</Label>
-          <Input
-            id="int-token"
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            required
-          />
-        </div>
-      </form>
+        {({ fields }) => (
+          <>
+            {fields.businessId}
+            {fields.type}
+            {fields.token}
+          </>
+        )}
+      </SchemaForm>
     </Modal>
   );
 }

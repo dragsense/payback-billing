@@ -1,6 +1,9 @@
 import { useParams } from "react-router";
-import { OpsProvider } from "~/ops";
+import type { IBusiness } from "@payback-billing/contracts";
 import { businessDetailOps } from "~/features/business";
+import { useI18n } from "~/hooks";
+import { Page } from "~/layouts/page";
+import { OpsProvider, useOp } from "~/ops";
 
 export function meta() {
   return [{ title: "Business" }];
@@ -8,25 +11,34 @@ export function meta() {
 
 export default function BusinessDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
+  const { t } = useI18n();
+  const getBusiness = useOp(businessDetailOps, "getBusiness");
+  const business =
+    getBusiness.kind === "query"
+      ? (getBusiness.data as IBusiness | null | undefined)
+      : undefined;
+
+  const title = business?.name ?? t("businesses.detail.title");
+  const description = business
+    ? (business.subdomain ?? t("businesses.noSubdomain"))
+    : undefined;
 
   return (
-    <OpsProvider
-      store={businessDetailOps}
-      initialParams={{
-        getBusiness: { id },
-        listBusinessSubscriptionsForBusiness: {
-          businessId: id,
-          page: 1,
-          limit: 50,
-        },
-        listBusinessIntegrationsForBusiness: {
-          businessId: id,
-          page: 1,
-          limit: 50,
-        },
-      }}
-    >
-      {({ components }) => components.getBusiness}
-    </OpsProvider>
+    <Page title={title} description={description}>
+      <OpsProvider
+        store={businessDetailOps}
+        initialParams={{
+          getBusiness: { id },
+          listBusinessIntegrationsForBusiness: {
+            businessId: id,
+            page: 1,
+            limit: 50,
+          },
+          getBusinessBillingSummary: { businessId: id },
+        }}
+      >
+        {({ components }) => components.getBusiness}
+      </OpsProvider>
+    </Page>
   );
 }

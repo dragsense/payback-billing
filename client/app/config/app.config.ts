@@ -14,7 +14,7 @@ export type AppConfig = {
   logo: string;
   /** API origin (gateway `/server/api`). */
   apiUrl: string;
-  /** Bull Board UI (gateway `/server/queues`). */
+  /** Bull Board UI (gateway `/server/api/queues`). */
   queuesUrl: string;
 };
 
@@ -24,8 +24,7 @@ export function getAppConfig(): AppConfig {
     "",
   );
   const queuesUrl = (
-    import.meta.env.VITE_QUEUES_URL ??
-    apiUrl.replace(/\/api$/, "/queues")
+    import.meta.env.VITE_QUEUES_URL ?? `${apiUrl}/queues`
   ).replace(/\/$/, "");
 
   return {

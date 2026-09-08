@@ -1,10 +1,18 @@
 import type { IBusiness, IPaginatedResponse } from "@payback-billing/contracts";
-import { Link } from "react-router";
-import { CardRow } from "~/components/layout-ui";
+import { Link, useNavigate } from "react-router";
+import { ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
+import { useLevelRoute } from "~/lib/level-route";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
 export function BusinessList({
@@ -12,18 +20,21 @@ export function BusinessList({
   isPending,
   isError,
   error,
-  store,
   params,
   setParams,
+  store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const createOp = useOp(store, "createBusiness");
+  const navigate = useNavigate();
+  const toRoute = useLevelRoute();
+  const impersonate = useOp(store, "impersonateBusiness");
 
-  if (createOp.kind !== "mutation") {
-    return null;
-  }
+  if (impersonate.kind !== "mutation") return null;
 
-  const page = data as IPaginatedResponse<IBusiness> | undefined;
+  type BusinessRow = IBusiness & {
+    user?: { firstName?: string; lastName?: string; email?: string } | null;
+  };
+  const page = data as IPaginatedResponse<BusinessRow> | undefined;
   const rows = page?.data ?? [];
   const errorMessage =
     isError && error instanceof Error
@@ -33,17 +44,7 @@ export function BusinessList({
         : null;
 
   return (
-    <Page
-      title={t("businesses.title")}
-      description={t("businesses.description")}
-      actions={
-        createOp.allowed ? (
-          <Button type="button" onClick={() => createOp.open()}>
-            {t("businesses.new")}
-          </Button>
-        ) : null
-      }
-    >
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">
           {t("businesses.loading")}
@@ -53,77 +54,106 @@ export function BusinessList({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
-        {rows.map((row) => (
-          <CardRow
-            key={row.id}
-            title={row.name}
-            actions={
-              <Button type="button" variant="outline" size="sm" asChild>
-                <Link
-                  to={APP_ROUTES.BUSINESS_DETAIL.replace(":id", row.id)}
-                >
-                  {t("common.actions.open")}
-                </Link>
-              </Button>
-            }
-          >
-            <p className="text-sm text-muted-foreground">
-              {row.subdomain ?? t("businesses.noSubdomain")}
-              {row.includeFeatures?.length
-                ? ` · ${t("businesses.fields.includeFeatures")}: ${row.includeFeatures.join(", ")}`
-                : ""}
-              {row.excludeFeatures?.length
-                ? ` · ${t("businesses.fields.excludeFeatures")}: ${row.excludeFeatures.join(", ")}`
-                : ""}
-            </p>
-          </CardRow>
-        ))}
-        {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("businesses.empty")}
-          </p>
-        ) : null}
-      </div>
-
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", {
-              page: page.page,
-              last: page.lastPage,
-            })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Number(params.page ?? 1) + 1,
-              })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
+      {!isPending && !errorMessage && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t("businesses.empty")}
+        </p>
+      ) : rows.length > 0 ? (
+        <div className="rounded-xl border border-border/70">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("common.fields.name")}</TableHead>
+                <TableHead>{t("businesses.fields.owner")}</TableHead>
+                <TableHead>{t("businesses.fields.subdomain")}</TableHead>
+                <TableHead>{t("businesses.fields.includeFeatures")}</TableHead>
+                <TableHead>{t("businesses.fields.excludeFeatures")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.fields.actions")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {row.user ? (
+                      <div className="flex flex-col">
+                        <span>
+                          {[row.user.firstName, row.user.lastName]
+                            .filter(Boolean)
+                            .join(" ") || t("common.status.dash")}
+                        </span>
+                        <span className="text-xs">{row.user.email}</span>
+                      </div>
+                    ) : (
+                      t("common.status.dash")
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {row.subdomain ?? t("businesses.noSubdomain")}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {row.includeFeatures?.length
+                      ? row.includeFeatures.join(", ")
+                      : t("common.status.dash")}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {row.excludeFeatures?.length
+                      ? row.excludeFeatures.join(", ")
+                      : t("common.status.dash")}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="outline" size="sm" asChild>
+                        <Link
+                          to={toRoute(APP_ROUTES.BUSINESS_DETAIL).replace(":id", row.id)}
+                        >
+                          {t("common.actions.open")}
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={impersonate.isPending}
+                        onClick={() =>
+                          impersonate
+                            .run({ businessId: row.id })
+                            .then(() => navigate(APP_ROUTES.DASHBOARD))
+                        }
+                      >
+                        {t("businesses.impersonate.action")}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </Page>
+
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({
+              ...params,
+              page: Number(params.page ?? 1) + 1,
+            })
+          }
+        />
+      ) : null}
+    </>
   );
 }

@@ -12,10 +12,14 @@ import {
 import { ApiTags } from "@nestjs/swagger";
 import type {
   IMessageResponse,
+  INotification,
   IPaginatedResponse,
+  IPushSubscription,
   TCreatePushSubscriptionData,
+  TFcmDevicesListResponse,
   TNotificationListQuery,
   TRegisterFcmDeviceData,
+  TRegisterFcmDeviceResponse,
   TUnregisterFcmDeviceResponse,
   TUnreadCountResponse,
 } from "@payback-billing/contracts";
@@ -27,12 +31,7 @@ import {
   registerFcmDeviceSchema,
 } from "@payback-billing/contracts";
 import type { Request } from "express";
-import type {
-  FcmDeviceTokenEntity,
-  NotificationEntity,
-  PushSubscriptionEntity,
-  UserEntity,
-} from "../../common/base";
+import type { UserEntity } from "../../common/base";
 import { CurrentUser, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { NotificationsService } from "./notifications.service";
@@ -51,7 +50,7 @@ export class NotificationsController {
     @CurrentUser() user: UserEntity,
     @Query(new ZodValidationPipe(notificationListQuerySchema))
     query: TNotificationListQuery,
-  ): Promise<IPaginatedResponse<NotificationEntity>> {
+  ): Promise<IPaginatedResponse<INotification>> {
     return this.notifications.list(user.id, query);
   }
 
@@ -76,7 +75,7 @@ export class NotificationsController {
   })
   listPushSubscriptions(
     @CurrentUser() user: UserEntity,
-  ): Promise<PushSubscriptionEntity[]> {
+  ): Promise<IPushSubscription[]> {
     return this.notifications.listPushSubscriptions(user.id);
   }
 
@@ -90,7 +89,7 @@ export class NotificationsController {
     @Body(new ZodValidationPipe(createPushSubscriptionSchema))
     body: TCreatePushSubscriptionData,
     @Req() req: Request,
-  ): Promise<PushSubscriptionEntity> {
+  ): Promise<IPushSubscription> {
     return this.notifications.subscribePush(
       user.id,
       body,
@@ -119,7 +118,7 @@ export class NotificationsController {
     @CurrentUser() user: UserEntity,
     @Body(new ZodValidationPipe(registerFcmDeviceSchema))
     body: TRegisterFcmDeviceData,
-  ): Promise<IMessageResponse & { device: FcmDeviceTokenEntity }> {
+  ): Promise<TRegisterFcmDeviceResponse> {
     return this.notifications.registerFcmDevice(user.id, body);
   }
 
@@ -142,7 +141,7 @@ export class NotificationsController {
   })
   listFcmDevices(
     @CurrentUser() user: UserEntity,
-  ): Promise<{ devices: FcmDeviceTokenEntity[]; count: number }> {
+  ): Promise<TFcmDevicesListResponse> {
     return this.notifications.listFcmDevices(user.id);
   }
 

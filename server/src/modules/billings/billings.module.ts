@@ -1,23 +1,77 @@
+import { BullModule } from "@nestjs/bull";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { BullBoardModule } from "@bull-board/nestjs";
+import { BullAdapter } from "@bull-board/api/bullAdapter";
+import { isBullBoardEnabled } from "../../config/bull-board.config";
 import { BaseBusinessModule, RolesModule } from "../../common/base";
+import { EventsModule } from "../../common/events";
+import { FileUploadModule } from "../../common/file-upload";
+import { ClientsModule } from "../clients";
+import { BusinessIntegrationsModule } from "../business-integrations";
 import { CompanyInformationModule } from "../company-information";
 import { ProductsModule } from "../products";
-import { BillingEntity, BillingLineItemEntity } from "./entities";
+import {
+  BillingBackupEntity,
+  BillingEntity,
+  BillingHistoryEntity,
+  BillingLineItemEntity,
+} from "./entities";
 import { BillingsController } from "./billings.controller";
 import { BillingsService } from "./billings.service";
 import { InvoiceService } from "./invoice.service";
+import { BillingBackupController } from "./controllers/billing-backup.controller";
+import { BillingImportController } from "./controllers/billing-import.controller";
+import {
+  BILLING_QUEUE,
+  BillingBackupProcessor,
+  BillingBackupService,
+  BillingEmailService,
+  BillingEventListenerService,
+  BillingExportService,
+  BillingHistoryService,
+  BillingImportService,
+} from "./services";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([BillingEntity, BillingLineItemEntity]),
+    TypeOrmModule.forFeature([
+      BillingEntity,
+      BillingLineItemEntity,
+      BillingHistoryEntity,
+      BillingBackupEntity,
+    ]),
+    BullModule.registerQueue({ name: BILLING_QUEUE }),
+    ...(isBullBoardEnabled()
+      ? [BullBoardModule.forFeature({ name: BILLING_QUEUE, adapter: BullAdapter })]
+      : []),
     RolesModule,
     ProductsModule,
     BaseBusinessModule,
     CompanyInformationModule,
+    BusinessIntegrationsModule,
+    ClientsModule,
+    FileUploadModule,
+    EventsModule,
   ],
-  controllers: [BillingsController],
-  providers: [BillingsService, InvoiceService],
-  exports: [BillingsService, TypeOrmModule],
+  // `billings/import` and `billings-backups` are declared before
+  // `BillingsController` so their static paths win over its `:id` route.
+  controllers: [
+    BillingImportController,
+    BillingBackupController,
+    BillingsController,
+  ],
+  providers: [
+    BillingsService,
+    InvoiceService,
+    BillingHistoryService,
+    BillingEmailService,
+    BillingEventListenerService,
+    BillingExportService,
+    BillingImportService,
+    BillingBackupService,
+    BillingBackupProcessor,
+  ],
+  exports: [BillingsService, BillingHistoryService, TypeOrmModule],
 })
 export class BillingsModule {}

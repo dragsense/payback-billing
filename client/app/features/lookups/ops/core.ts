@@ -46,8 +46,22 @@ export const lookupsOpsCore = {
   createLookup: {
     kind: "mutation" as const,
     mutate: (vars: unknown) => {
-      const body = vars as { kind: LookupKind; value: string };
+      const body = vars as {
+        kind: LookupKind;
+        value: string;
+        registeredSerialNo?: string | null;
+        unregisteredSerialNo?: string | null;
+        rule?: string | null;
+      };
       const kind = isLookupKind(body.kind) ? body.kind : "hs-codes";
+      if (kind === "sale-types") {
+        return lookupsService(kind).create({
+          value: body.value,
+          registeredSerialNo: body.registeredSerialNo ?? null,
+          unregisteredSerialNo: body.unregisteredSerialNo ?? null,
+          rule: (body.rule ?? null) as never,
+        });
+      }
       return lookupsService(kind).create({ value: body.value });
     },
     component: CreateLookupModal,

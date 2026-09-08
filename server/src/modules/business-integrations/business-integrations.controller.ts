@@ -17,6 +17,7 @@ import {
   businessIntegrationListQuerySchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
+  type IBusinessIntegration,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessIntegrationListQuery,
@@ -26,7 +27,6 @@ import {
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
-import { BusinessIntegrationEntity } from "./entities";
 import { BusinessIntegrationsService } from "./business-integrations.service";
 
 @ApiTags("Business Integrations")
@@ -45,7 +45,7 @@ export class BusinessIntegrationsController {
   list(
     @Query(new ZodValidationPipe(businessIntegrationListQuerySchema))
     query: TBusinessIntegrationListQuery,
-  ): Promise<IPaginatedResponse<BusinessIntegrationEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessIntegration>> {
     return this.businessIntegrations.list(query);
   }
 

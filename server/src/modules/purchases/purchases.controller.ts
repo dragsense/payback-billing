@@ -16,6 +16,7 @@ import {
   purchaseListQuerySchema,
   type IMessageResponse,
   type IPaginatedResponse,
+  type IPurchase,
   type TCreatePurchaseData,
   type TCreatePurchaseResponse,
   type TPurchaseListQuery,
@@ -23,7 +24,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { PurchasesService } from "./purchases.service";
-import { PurchaseEntity } from "./entities";
 
 @ApiTags("Purchases")
 @ApiBearerAuth("access-token")
@@ -39,7 +39,7 @@ export class PurchasesController {
   list(
     @Query(new ZodValidationPipe(purchaseListQuerySchema))
     query: TPurchaseListQuery,
-  ): Promise<IPaginatedResponse<PurchaseEntity>> {
+  ): Promise<IPaginatedResponse<IPurchase>> {
     return this.purchases.list(query);
   }
 
@@ -48,7 +48,7 @@ export class PurchasesController {
     resource: EResource.PURCHASES,
     action: EPermissionAction.READ,
   })
-  get(@Param("id", ParseUUIDPipe) id: string): Promise<PurchaseEntity> {
+  get(@Param("id", ParseUUIDPipe) id: string): Promise<IPurchase> {
     return this.purchases.get(id);
   }
 

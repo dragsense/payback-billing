@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
+  type IClientSubscriptionPlan,
   type IPaginatedResponse,
   type TClientSubscriptionPlanListQuery,
   type TCreateClientSubscriptionPlanData,
@@ -36,15 +37,15 @@ const DECIMAL_FIELDS = [
 
 type TDecimalField = (typeof DECIMAL_FIELDS)[number];
 
-/** Decimal columns are strings on the entity. */
+/** Keeps only the decimal fields present on the input, mapping cleared ones to `null`. */
 function decimalPatch(
   input: Partial<Record<TDecimalField, number | null>>,
-): Partial<Record<TDecimalField, string | null>> {
-  const patch: Partial<Record<TDecimalField, string | null>> = {};
+): Partial<Record<TDecimalField, number | null>> {
+  const patch: Partial<Record<TDecimalField, number | null>> = {};
   for (const field of DECIMAL_FIELDS) {
     if (!(field in input)) continue;
     const value = input[field];
-    patch[field] = value == null ? null : String(value);
+    patch[field] = value ?? null;
   }
   return patch;
 }
@@ -75,11 +76,11 @@ export class ClientSubscriptionPlansService implements OnModuleInit {
 
   list(
     query: TClientSubscriptionPlanListQuery,
-  ): Promise<IPaginatedResponse<ClientSubscriptionPlanEntity>> {
+  ): Promise<IPaginatedResponse<IClientSubscriptionPlan>> {
     return this.entity.list(query, { access: [] });
   }
 
-  async get(id: string): Promise<ClientSubscriptionPlanEntity> {
+  async get(id: string): Promise<IClientSubscriptionPlan> {
     const row = await this.entity.get(id, { access: [] });
     if (!row) throw new NotFoundException("Client subscription plan not found");
     return row;

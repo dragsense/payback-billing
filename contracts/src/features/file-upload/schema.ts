@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
-  listQuerySchema,
+  querySchema,
+  timestampSchema,
 } from "../../common/schema.js";
 import { EFileType } from "./enum.js";
 
@@ -27,11 +28,11 @@ export const fileUploadSchema = z.object({
   folder: z.string(),
   path: z.string().nullable(),
   url: z.string(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
-export const fileListQuerySchema = listQuerySchema.extend({
+export const fileListQuerySchema = querySchema.extend({
   type: z.nativeEnum(EFileType).optional(),
   folder: z.string().optional(),
 });

@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import type {
-  IMessageResponse,
-  IOtpChallenge,
-  TEmailLoginData,
+import {
+  emailLoginSchema,
+  type IMessageResponse,
+  type IOtpChallenge,
+  type TEmailLoginData,
 } from "@payback-billing/contracts";
 import { SurfaceCard } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
@@ -32,26 +32,7 @@ export function EmailLoginForm({
 }: MutationOpComponentProps) {
   const navigate = useNavigate();
   const { t } = useI18n();
-  const [email, setEmail] = useState("");
   const [ack, setAck] = useState<string | null>(null);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setAck(null);
-    const values: TEmailLoginData = { email };
-    await submit(values, undefined, {
-      onSuccess: (res) => {
-        if (isOtpChallenge(res)) {
-          saveOtpChallenge(res, email);
-          void navigate(PUBLIC_ROUTES.VERIFY_OTP, { replace: true });
-          return;
-        }
-        setAck(
-          (res as IMessageResponse).message ?? t("auth.emailLogin.sent"),
-        );
-      },
-    });
-  }
 
   return (
     <SurfaceCard
@@ -70,32 +51,57 @@ export function EmailLoginForm({
         </p>
       }
     >
-      <form className="flex flex-col gap-4" onSubmit={(e) => void onSubmit(e)}>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email">{t("auth.emailLogin.email")}</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-        {ack ? <p className="text-sm text-muted-foreground">{ack}</p> : null}
-        {isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error instanceof Error
-              ? error.message
-              : t("auth.emailLogin.failed")}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={isPending} className="w-full">
-          {isPending
-            ? t("auth.emailLogin.submitting")
-            : t("auth.emailLogin.submit")}
-        </Button>
-      </form>
+      <SchemaForm
+        schema={emailLoginSchema}
+        fieldConfig={{
+          email: {
+            label: t("auth.emailLogin.email"),
+            placeholder: t("auth.emailLogin.email"),
+          },
+        }}
+        onSubmit={async (values) => {
+          setAck(null);
+          const data = values as TEmailLoginData;
+          await submit(data, undefined, {
+            onSuccess: (res) => {
+              if (isOtpChallenge(res)) {
+                saveOtpChallenge(res, data.email);
+                void navigate(PUBLIC_ROUTES.VERIFY_OTP, { replace: true });
+                return;
+              }
+              setAck(
+                (res as IMessageResponse).message ?? t("auth.emailLogin.sent"),
+              );
+            },
+          });
+        }}
+        className="flex flex-col gap-4"
+      >
+        {({ fields, isSubmitting }) => (
+          <>
+            {fields.email}
+            {ack ? (
+              <p className="text-sm text-muted-foreground">{ack}</p>
+            ) : null}
+            {isError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error instanceof Error
+                  ? error.message
+                  : t("auth.emailLogin.failed")}
+              </p>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={isPending || isSubmitting}
+              className="w-full"
+            >
+              {isPending || isSubmitting
+                ? t("auth.emailLogin.submitting")
+                : t("auth.emailLogin.submit")}
+            </Button>
+          </>
+        )}
+      </SchemaForm>
     </SurfaceCard>
   );
 }

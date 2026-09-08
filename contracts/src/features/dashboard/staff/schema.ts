@@ -12,5 +12,7 @@ export const staffDashboardStatsSchema = z.object({
   activeClientSubscriptions: z.number().int().nonnegative(),
   pendingBillings: z.number().int().nonnegative(),
   lowStockProducts: z.number().int().nonnegative(),
+  /** Sum of `paidAmount` on billings this staff member recorded via `pay()`. */
+  collectedAmount: z.number().nonnegative(),
   upcomingRenewals: z.array(staffDashboardRenewalSchema),
 });

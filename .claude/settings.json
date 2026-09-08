@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -100\")",
+      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -60\")"
+    ],
+    "additionalDirectories": [
+      "\\home\\linux_admin\\projects\\payback-billing\\server\\src\\migrations",
+      "\\\\wsl.localhost\\Ubuntu\\home\\linux_admin\\projects\\payback-billing\\server\\src\\migrations"
+    ]
+  }
+}

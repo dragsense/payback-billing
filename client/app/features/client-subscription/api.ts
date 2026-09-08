@@ -31,7 +31,10 @@ class ClientSubscriptionsService extends BaseService<
     return this.post(body) as Promise<TCreateClientSubscriptionResponse>;
   }
 
-  activate(id: string, body: TActivateClientSubscriptionData = {}) {
+  activate(
+    id: string,
+    body: TActivateClientSubscriptionData = { includeSignupFee: false },
+  ) {
     return this.patch(body, undefined, `/${id}/activate`) as Promise<IMessageResponse>;
   }
 

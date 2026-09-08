@@ -4,13 +4,13 @@ import {
   EPermissionAction,
   EResource,
   inventoryMovementListQuerySchema,
+  type IInventoryMovement,
   type IPaginatedResponse,
   type TInventoryMovementListQuery,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { InventoryMovementsService } from "./inventory-movements.service";
-import { InventoryMovementEntity } from "./entities";
 
 @ApiTags("Inventory Movements")
 @ApiBearerAuth("access-token")
@@ -26,7 +26,7 @@ export class InventoryMovementsController {
   list(
     @Query(new ZodValidationPipe(inventoryMovementListQuerySchema))
     query: TInventoryMovementListQuery,
-  ): Promise<IPaginatedResponse<InventoryMovementEntity>> {
+  ): Promise<IPaginatedResponse<IInventoryMovement>> {
     return this.movements.list(query);
   }
 }

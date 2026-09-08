@@ -79,3 +79,29 @@ export {
 } from "./sheet";
 export { Skeleton } from "./skeleton";
 export { Avatar, AvatarFallback, AvatarImage } from "./avatar";
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./select";
+export { Switch } from "./switch";
+export { Textarea } from "./textarea";
+export { Checkbox } from "./checkbox";
+export {
+  Table,
+  TableHeader,
+  TableBody,
+  TableFooter,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableCaption,
+} from "./table";
+export { Calendar, CalendarDayButton } from "./calendar";

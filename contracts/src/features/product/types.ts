@@ -4,16 +4,13 @@ import {
   adjustProductStockSchema,
   createProductSchema,
   productListQuerySchema,
-  productSchema,
   updateProductSchema,
 } from "./schema.js";
 
-export interface IProduct extends z.infer<typeof productSchema> {}
-
-export type TCreateProductData = z.input<typeof createProductSchema>;
-export type TUpdateProductData = z.input<typeof updateProductSchema>;
+export type TCreateProductData = z.infer<typeof createProductSchema>;
+export type TUpdateProductData = z.infer<typeof updateProductSchema>;
 export type TProductListQuery = z.infer<typeof productListQuerySchema>;
-export type TAdjustProductStockData = z.input<typeof adjustProductStockSchema>;
+export type TAdjustProductStockData = z.infer<typeof adjustProductStockSchema>;
 
 export type TCreateProductResponse = IMessageResponse & {
   id: string;

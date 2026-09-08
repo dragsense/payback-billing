@@ -7,7 +7,7 @@ import {
   BusinessAccessGuard,
   PermissionGuard,
 } from "../../common/auth";
-import { BaseUsersModule, RolesModule } from "../../common/base";
+import { BaseBusinessModule, BaseUsersModule, RolesModule } from "../../common/base";
 import type { AuthConfig } from "../../config";
 import { ApiKeysModule } from "../../common/api-keys";
 import { BusinessSubscriptionsModule } from "../business-subscriptions";
@@ -20,6 +20,7 @@ import { TokenService } from "./services/tokens.service";
 @Module({
   imports: [
     BaseUsersModule,
+    BaseBusinessModule,
     RolesModule,
     ApiKeysModule,
     BusinessSubscriptionsModule,

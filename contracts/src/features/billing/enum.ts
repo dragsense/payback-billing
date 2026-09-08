@@ -28,3 +28,11 @@ export enum ETaxAuthority {
   PRA = "PRA",
   NONE = "NONE",
 }
+
+/** Lifecycle of an async billing backup bundle (`billing_backups.status`). */
+export enum EBillingBackupStatus {
+  PENDING = "PENDING",
+  PROCESSING = "PROCESSING",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
+}

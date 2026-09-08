@@ -4,6 +4,7 @@ export {
   clearAuthCache,
   fetchSessionUser,
   applyLoginSession,
+  applyImpersonationSession,
   invalidateAuthSession,
   loginPageOps,
   emailLoginPageOps,

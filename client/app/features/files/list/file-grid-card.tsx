@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { useDateFormat } from "~/features/settings";
 import { cn } from "~/lib/utils";
 
 function formatFileSize(size: number): string {
@@ -48,6 +49,7 @@ export function FileGridCard({
   deletePending,
 }: FileGridCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const { formatDate } = useDateFormat();
   const canDelete = !isSystemFileFolder(item.folder) && Boolean(onDelete);
   const isImage =
     item.type === EFileType.IMAGE || item.mimeType?.startsWith("image/");
@@ -96,9 +98,7 @@ export function FileGridCard({
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>{formatFileSize(item.size)}</span>
-          <span className="truncate">
-            {new Date(item.createdAt).toLocaleDateString()}
-          </span>
+          <span className="truncate">{formatDate(item.createdAt)}</span>
         </div>
         <div className="flex items-center gap-1 border-t pt-2">
           <Button

@@ -44,6 +44,15 @@ export const STATUS_LABEL_KEYS: Record<ESubscriptionStatus, TranslationKey> = {
 
 export const CURRENCY_OPTIONS = Object.values(ESubscriptionBillingCurrency);
 
+export const CURRENCY_LABEL_KEYS: Record<
+  ESubscriptionBillingCurrency,
+  TranslationKey
+> = {
+  [ESubscriptionBillingCurrency.USD]: "subscriptions.currency.usd",
+  [ESubscriptionBillingCurrency.AED]: "subscriptions.currency.aed",
+  [ESubscriptionBillingCurrency.PKR]: "subscriptions.currency.pkr",
+};
+
 export function toggleInList<T extends string>(
   list: T[],
   value: T,

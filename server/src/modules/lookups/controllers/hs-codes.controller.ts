@@ -15,6 +15,7 @@ import {
   createLookupValueSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type IHsCode,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -22,7 +23,6 @@ import {
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
-import { HsCodeEntity } from "../entities";
 import { HsCodesService } from "../services";
 
 @ApiTags("Lookups — HS Codes")
@@ -35,7 +35,7 @@ export class HsCodesController {
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
-  ): Promise<IPaginatedResponse<HsCodeEntity>> {
+  ): Promise<IPaginatedResponse<IHsCode>> {
     return this.hsCodes.list(query);
   }
 

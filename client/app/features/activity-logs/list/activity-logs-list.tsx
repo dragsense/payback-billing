@@ -30,6 +30,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { ListPagination } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -39,10 +40,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { Input } from "~/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import { cn } from "~/lib/utils";
 import type { QueryOpComponentProps } from "~/ops";
 
@@ -147,6 +147,7 @@ export function ActivityLogsList({
   setParams,
 }: QueryOpComponentProps) {
   const { t, intlLocale } = useI18n();
+  const { formatDateTime } = useDateFormat();
   const page = data as IPaginatedResponse<IActivityLog> | undefined;
   const rows = page?.data ?? [];
   const errorMessage =
@@ -161,27 +162,7 @@ export function ActivityLogsList({
   const activeType = typeof params.type === "string" ? params.type : "all";
 
   return (
-    <Page
-      title={t("activityLogs.title")}
-      description={t("activityLogs.description")}
-      actions={
-        <Input
-          className="w-48"
-          placeholder={t("activityLogs.searchPlaceholder")}
-          defaultValue={
-            typeof params.search === "string" ? params.search : ""
-          }
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            setParams({
-              ...params,
-              page: 1,
-              search: (e.target as HTMLInputElement).value.trim() || undefined,
-            });
-          }}
-        />
-      }
-    >
+    <>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3">
           <Tabs
@@ -302,7 +283,7 @@ export function ActivityLogsList({
 
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {createdAt ? (
-                      <span title={createdAt.toLocaleString(intlLocale)}>
+                      <span title={formatDateTime(createdAt)}>
                         {formatRelativeTime(createdAt, intlLocale)}
                       </span>
                     ) : null}
@@ -337,45 +318,27 @@ export function ActivityLogsList({
           ) : null}
         </div>
 
-        {page && page.lastPage > 1 ? (
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={Number(params.page ?? 1) <= 1}
-              onClick={() =>
-                setParams({
-                  ...params,
-                  page: Math.max(1, Number(params.page ?? 1) - 1),
-                })
-              }
-            >
-              {t("common.actions.previous")}
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              {t("common.pagination.page", {
-                page: page.page,
-                last: page.lastPage,
-              })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!page.hasNextPage}
-              onClick={() =>
-                setParams({
-                  ...params,
-                  page: Number(params.page ?? 1) + 1,
-                })
-              }
-            >
-              {t("common.actions.next")}
-            </Button>
-          </div>
+        {page ? (
+          <ListPagination
+            className="flex items-center gap-2"
+            page={page.page}
+            lastPage={page.lastPage}
+            hasNextPage={page.hasNextPage}
+            onPrevious={() =>
+              setParams({
+                ...params,
+                page: Math.max(1, Number(params.page ?? 1) - 1),
+              })
+            }
+            onNext={() =>
+              setParams({
+                ...params,
+                page: Number(params.page ?? 1) + 1,
+              })
+            }
+          />
         ) : null}
       </div>
-    </Page>
+    </>
   );
 }

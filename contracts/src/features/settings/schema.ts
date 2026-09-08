@@ -1,4 +1,6 @@
+import { timestampSchema } from "../../common/schema.js";
 import { z } from "zod";
+import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
 import {
   EDateFormat,
   ELanguage,
@@ -16,8 +18,8 @@ export const settingRowSchema = z.object({
   description: z.string().nullable().optional(),
   isPublic: z.boolean().default(false),
   isEditable: z.boolean().default(true),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 /** Internal write batch entry for BaseSettingsService.saveSettings. */
@@ -55,6 +57,14 @@ export const notificationSettingsSchema = z.object({
   bellEnabled: z.boolean().default(true),
 });
 
+/** Old Payback `CurrencySettingsDto` — write restricted to business owners. */
+export const currencySettingsSchema = z.object({
+  defaultCurrency: z
+    .nativeEnum(ESubscriptionBillingCurrency)
+    .default(ESubscriptionBillingCurrency.USD),
+  currencySymbol: z.string().max(10).default("$"),
+});
+
 /** User preferences persisted via entity-settings/me. */
 export const userPreferencesSchema = z.object({
   language: z.preprocess(
@@ -66,6 +76,10 @@ export const userPreferencesSchema = z.object({
     dateFormat: EDateFormat.MMM_DD_YYYY,
     timeFormat: ETimeFormat.TWELVE_HOUR,
     timezone: null,
+  }),
+  currency: currencySettingsSchema.default({
+    defaultCurrency: ESubscriptionBillingCurrency.USD,
+    currencySymbol: "$",
   }),
   notifications: notificationSettingsSchema.default({
     pushEnabled: true,

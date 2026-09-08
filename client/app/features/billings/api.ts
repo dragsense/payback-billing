@@ -1,9 +1,34 @@
 import type {
   IBilling,
+  IBillingBackup,
+  IBillingCollectedSummary,
+  IBillingHistory,
+  IBillingImportResult,
+  IBillingOutstandingSummary,
+  IInvoiceNumberPreview,
+  IMessageResponse,
   IPaginatedResponse,
+  TBillingBackupListQuery,
+  TBillingCollectedQuery,
+  TBillingHistoryListQuery,
   TBillingListQuery,
+  TBillingStatusChangeData,
+  TCreateBillingBackupData,
+  TCreateBillingData,
+  TCreateBillingResponse,
+  TPayBillingData,
+  TUpdateBillingData,
+  TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
-import { BaseService } from "~/lib/api";
+import { API_BASE_URL, apiRequest, BaseService } from "~/lib/api";
+
+/**
+ * `GET /billings/:id` — row + line items + computed totals + recipientUser.
+ * `notes` isn't on `billingSchema`/`IBilling` (contract gap — the entity
+ * column exists and the raw response includes it, `updateBillingNotesSchema`
+ * writes it) so it's added here rather than widening the shared contract.
+ */
+export type IBillingWithDetails = IBilling & { notes?: string | null };
 
 class BillingsService extends BaseService<IBilling> {
   constructor() {
@@ -17,6 +42,147 @@ class BillingsService extends BaseService<IBilling> {
       ...query,
     }) as Promise<IPaginatedResponse<IBilling>>;
   }
+
+  getOne(id: string) {
+    return this.getSingle<IBillingWithDetails>(undefined, `/${id}`);
+  }
+
+  create(body: TCreateBillingData) {
+    return this.post(body) as Promise<TCreateBillingResponse>;
+  }
+
+  update(id: string, body: TUpdateBillingData) {
+    return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  updateNotes(id: string, body: TUpdateBillingNotesData) {
+    return this.patch(body, undefined, `/${id}/notes`) as Promise<IMessageResponse>;
+  }
+
+  pay(id: string, body: TPayBillingData) {
+    return this.patch(body, undefined, `/${id}/pay`) as Promise<IMessageResponse>;
+  }
+
+  duplicate(id: string) {
+    return this.post({}, undefined, `/${id}/duplicate`) as Promise<TCreateBillingResponse>;
+  }
+
+  sendEmail(id: string) {
+    return this.post({}, undefined, `/${id}/send-email`) as Promise<IMessageResponse>;
+  }
+
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  getHistory(id: string, query: Partial<TBillingHistoryListQuery> = {}) {
+    return this.get<IBillingHistory>(
+      { page: query.page ?? 1, limit: query.limit ?? 20, ...query },
+      `/${id}/history`,
+    ) as Promise<IPaginatedResponse<IBillingHistory>>;
+  }
+
+  previewInvoiceNumber() {
+    return this.getSingle<IInvoiceNumberPreview>(
+      undefined,
+      "/preview-invoice-number",
+    );
+  }
+
+  cancel(id: string, body: TBillingStatusChangeData) {
+    return this.patch(body, undefined, `/${id}/cancel`) as Promise<IMessageResponse>;
+  }
+
+  refund(id: string, body: TBillingStatusChangeData) {
+    return this.patch(body, undefined, `/${id}/refund`) as Promise<IMessageResponse>;
+  }
+
+  markFailed(id: string, body: TBillingStatusChangeData) {
+    return this.patch(body, undefined, `/${id}/fail`) as Promise<IMessageResponse>;
+  }
+
+  restore(id: string) {
+    return this.patch({}, undefined, `/${id}/restore`) as Promise<IMessageResponse>;
+  }
+
+  /** `userId` omitted → the caller's own outstanding summary. */
+  outstanding(userId?: string, limit = 5) {
+    return this.getSingle<IBillingOutstandingSummary>(
+      { limit },
+      userId ? `/user/${userId}/outstanding` : "/me/outstanding",
+    );
+  }
+
+  /** `userId` omitted → what the caller collected. */
+  collected(userId?: string, query: TBillingCollectedQuery = {}) {
+    return this.getSingle<IBillingCollectedSummary>(
+      query,
+      userId ? `/collected/user/${userId}` : "/collected/me",
+    );
+  }
+
+  importExcel(
+    file: File,
+    body: {
+      recipientUserId?: string;
+      createClient?: boolean;
+      /** Company profile the sheet's NTNs match; omitted = the default one. */
+      integrationType?: string;
+    },
+  ) {
+    const form = new FormData();
+    form.append("file", file);
+    if (body.recipientUserId) form.append("recipientUserId", body.recipientUserId);
+    if (body.integrationType) form.append("integrationType", body.integrationType);
+    form.append("createClient", String(Boolean(body.createClient)));
+    return apiRequest<IBillingImportResult>("/billings/import/excel", {
+      method: "POST",
+      data: form,
+    });
+  }
+}
+
+/**
+ * Downloads go through plain links rather than XHR — the API is
+ * cookie-authenticated, so the browser sends credentials on a normal
+ * navigation and these endpoints skip response encryption.
+ */
+export const billingDownloadUrls = {
+  invoice: (id: string) => `${API_BASE_URL}/billings/${id}/invoice`,
+  importTemplate: () => `${API_BASE_URL}/billings/import/template`,
+  receivableAging: (userId: string) =>
+    `${API_BASE_URL}/billings/user/${userId}/export/receivable-aging`,
+  backup: (id: string) => `${API_BASE_URL}/billings-backups/${id}/download`,
+};
+
+class BillingBackupsService extends BaseService<IBillingBackup> {
+  constructor() {
+    super("/billings-backups");
+  }
+
+  list(query: Partial<TBillingBackupListQuery> = {}) {
+    return this.get<IBillingBackup>({
+      page: query.page ?? 1,
+      limit: query.limit ?? 10,
+      ...query,
+    }) as Promise<IPaginatedResponse<IBillingBackup>>;
+  }
+
+  listForUser(userId: string, query: Partial<TBillingBackupListQuery> = {}) {
+    return this.get<IBillingBackup>(
+      { page: query.page ?? 1, limit: query.limit ?? 10, ...query },
+      `/user/${userId}`,
+    ) as Promise<IPaginatedResponse<IBillingBackup>>;
+  }
+
+  create(body: TCreateBillingBackupData) {
+    return this.post(body) as Promise<IMessageResponse & { id: string }>;
+  }
+
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
 }
 
 export const billingsService = new BillingsService();
+export const billingBackupsService = new BillingBackupsService();

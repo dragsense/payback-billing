@@ -13,21 +13,22 @@ import {
   EPermissionAction,
   EResource,
   businessListQuerySchema,
-  createBusinessWithUserSchema,
-  getQuerySchema,
+  querySchema,
+  createBusinessSchema,
   updateBusinessSchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessListQuery,
-  type TCreateBusinessResponse,
-  type TCreateBusinessWithUserData,
-  type TGetQuery,
+  type ICreateBusinessResponse,
+  type TCreateBusinessData,
+  type TQuery,
   type TUpdateBusinessData,
+  type IBusiness
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
-import { BusinessEntity } from "../../common/base";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessService } from "./business.service";
+import type { IBusinessBillingSummary } from "./services/business-billing-summary.service";
 
 @ApiTags("Businesses")
 @ApiBearerAuth("access-token")
@@ -43,7 +44,7 @@ export class BusinessController {
   list(
     @Query(new ZodValidationPipe(businessListQuerySchema))
     query: TBusinessListQuery,
-  ): Promise<IPaginatedResponse<BusinessEntity>> {
+  ): Promise<IPaginatedResponse<IBusiness>> {
     return this.businesses.list(query);
   }
 
@@ -54,9 +55,20 @@ export class BusinessController {
   })
   get(
     @Param("id", ParseUUIDPipe) id: string,
-    @Query(new ZodValidationPipe(getQuerySchema)) query: TGetQuery,
-  ): Promise<BusinessEntity> {
+    @Query(new ZodValidationPipe(querySchema)) query: TQuery,
+  ): Promise<IBusiness> {
     return this.businesses.get(id, query);
+  }
+
+  @Get(":id/billing-summary")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.READ,
+  })
+  getBillingSummary(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IBusinessBillingSummary> {
+    return this.businesses.getBillingSummary(id);
   }
 
   @Post()
@@ -65,9 +77,9 @@ export class BusinessController {
     action: EPermissionAction.CREATE,
   })
   create(
-    @Body(new ZodValidationPipe(createBusinessWithUserSchema))
-    body: TCreateBusinessWithUserData,
-  ): Promise<TCreateBusinessResponse> {
+    @Body(new ZodValidationPipe(createBusinessSchema))
+    body: TCreateBusinessData,
+  ): Promise<ICreateBusinessResponse> {
     return this.businesses.create(body);
   }
 

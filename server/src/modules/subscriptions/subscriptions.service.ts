@@ -1,7 +1,8 @@
-import { Injectable, Logger, NotFoundException, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
   type IMessageResponse,
+  type IPaginatedResponse,
   type ISubscription,
   type TCreateSubscriptionData,
   type TCreateSubscriptionResponse,
@@ -25,14 +26,13 @@ export const SUBSCRIPTION_QUERY: EntityQueryConfig = {
   defaultSort: { field: "sortOrder", order: "ASC" },
 };
 
-/** Decimal columns are strings on the entity. */
+/** Normalizes the optional decimal fields for an entity write. */
 function asDecimalRow(
   input: Pick<TCreateSubscriptionData, "price" | "integrationFee">,
 ): Pick<SubscriptionEntity, "price" | "integrationFee"> {
   return {
-    price: String(input.price),
-    integrationFee:
-      input.integrationFee != null ? String(input.integrationFee) : null,
+    price: input.price,
+    integrationFee: input.integrationFee ?? null,
   };
 }
 
@@ -64,14 +64,14 @@ export class SubscriptionsService implements OnModuleInit {
     });
   }
 
-  list(query: TSubscriptionListQuery) {
+  list(
+    query: TSubscriptionListQuery,
+  ): Promise<IPaginatedResponse<ISubscription>> {
     return this.entity.list(query, { access: [] });
   }
 
-  async get(id: string): Promise<SubscriptionEntity> {
-    const row = await this.entity.get(id, { access: [] });
-    if (!row) throw new NotFoundException("Subscription not found");
-    return row;
+  get(id: string): Promise<ISubscription> {
+    return this.entity.require(id, { access: [] });
   }
 
   async create(
@@ -85,7 +85,7 @@ export class SubscriptionsService implements OnModuleInit {
     this.logger.log(`Subscription created: ${row.id}`);
     return {
       message: "Subscription created successfully",
-      subscription: this.toDto(row),
+      subscription: row,
     };
   }
 
@@ -98,36 +98,12 @@ export class SubscriptionsService implements OnModuleInit {
     const decimals: Partial<
       Pick<SubscriptionEntity, "price" | "integrationFee">
     > = {};
-    if (price !== undefined) decimals.price = String(price);
+    if (price !== undefined) decimals.price = price;
     if (integrationFee !== undefined) {
-      decimals.integrationFee =
-        integrationFee != null ? String(integrationFee) : null;
+      decimals.integrationFee = integrationFee ?? null;
     }
     const row = await this.entity.update(id, { ...rest, ...decimals });
     this.logger.log(`Subscription updated: ${row.id}`);
     return { message: "Subscription updated successfully" };
-  }
-
-  private toDto(row: SubscriptionEntity): ISubscription {
-    return {
-      id: row.id,
-      title: row.title,
-      description: row.description,
-      status: row.status,
-      sortOrder: row.sortOrder,
-      color: row.color,
-      price: Number(row.price),
-      discountPercentage: row.discountPercentage,
-      integrationFee:
-        row.integrationFee != null ? Number(row.integrationFee) : null,
-      yearlyDiscount: row.yearlyDiscount,
-      frequency: row.frequency,
-      features: row.features,
-      autoRenewal: row.autoRenewal,
-      trialPeriod: row.trialPeriod,
-      billingCurrency: row.billingCurrency,
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-    };
   }
 }

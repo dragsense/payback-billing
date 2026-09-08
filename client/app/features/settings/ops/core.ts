@@ -19,13 +19,13 @@ export async function fetchPreferences(): Promise<IUserPreferences> {
 }
 
 export const settingsOpsCore = {
-  getSettings: {
+  settings: {
     kind: "query" as const,
     fetch: fetchPreferences,
     queryKey: () => settingsKeys.me(),
     invalidateKey: settingsKeys.me(),
     component: SettingsForm,
-    auto: false,
+    auto: true,
     queryOptions: { staleTime: 5 * 60_000, retry: false },
   },
   updateSettings: {

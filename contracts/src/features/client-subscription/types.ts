@@ -3,21 +3,17 @@ import type { IMessageResponse } from "../../common/interface.js";
 import {
   activateClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
-  clientSubscriptionSchema,
   createClientSubscriptionSchema,
   upgradeClientSubscriptionSchema,
 } from "./schema.js";
 
-export interface IClientSubscription
-  extends z.infer<typeof clientSubscriptionSchema> {}
-
-export type TCreateClientSubscriptionData = z.input<
+export type TCreateClientSubscriptionData = z.infer<
   typeof createClientSubscriptionSchema
 >;
-export type TActivateClientSubscriptionData = z.input<
+export type TActivateClientSubscriptionData = z.infer<
   typeof activateClientSubscriptionSchema
 >;
-export type TUpgradeClientSubscriptionData = z.input<
+export type TUpgradeClientSubscriptionData = z.infer<
   typeof upgradeClientSubscriptionSchema
 >;
 export type TClientSubscriptionListQuery = z.infer<

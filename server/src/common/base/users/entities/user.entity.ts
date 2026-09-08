@@ -3,6 +3,7 @@ import {
   BeforeUpdate,
   Column,
   Entity,
+  Index,
   OneToMany,
 } from "typeorm";
 import * as bcrypt from "bcrypt";
@@ -10,11 +11,20 @@ import { UserPermission } from "../../../roles/entities/user-permission.entity";
 import { UserPrivilege } from "../../../roles/entities/user-privilege.entity";
 import { UserRole } from "../../../roles/entities/user-role.entity";
 import { GeneralBaseEntity } from "../../../entities";
+import { EUserGender } from "@payback-billing/contracts";
 
-/** Production `users` table — match Payback `User` columns / relations. */
+/**
+ * Production `users` table — match Payback `User` columns / relations.
+ *
+ * Email is unique per `(email, level)`, not globally: a business's
+ * SUPER_ADMIN and its paired ADMIN row (see `refUserId`) intentionally share
+ * one email/password so the owner can log in as either role depending on
+ * which host they hit (main domain vs. the business's own subdomain).
+ */
 @Entity("users")
+@Index(["email", "level"], { unique: true })
 export class UserEntity extends GeneralBaseEntity {
-  @Column({ type: "varchar", length: 255, unique: true })
+  @Column({ type: "varchar", length: 255 })
   email!: string;
 
   @Column({ type: "varchar", length: 100 })
@@ -30,7 +40,7 @@ export class UserEntity extends GeneralBaseEntity {
   dateOfBirth!: string | null;
 
   @Column({ type: "varchar", length: 50, nullable: true })
-  gender!: string | null;
+  gender!: EUserGender | null;
 
   @Column({ type: "varchar", length: 100, select: false })
   password!: string;
@@ -50,6 +60,13 @@ export class UserEntity extends GeneralBaseEntity {
   @Column({ type: "text", array: true, default: [], select: false })
   passwordHistory!: string[];
 
+  /**
+   * Set on a business's paired ADMIN row to point at its SUPER_ADMIN owner
+   * row (same email, same tenantId). The pair shares one bcrypt hash — see
+   * `hashPassword` — so the owner logs in with one set of credentials and
+   * lands on the SUPER_ADMIN view via the main domain or the ADMIN view via
+   * the business's subdomain.
+   */
   @Column({ type: "uuid", nullable: true, select: false })
   refUserId!: string | null;
 
@@ -78,7 +95,10 @@ export class UserEntity extends GeneralBaseEntity {
 
   /**
    * Hash only when password is newly set as plain text (not already bcrypt).
-   * Keeps existing production hashes login-compatible.
+   * Keeps existing production hashes login-compatible. Skipped entirely when
+   * `refUserId` is set — that row's `password` is assigned the owner row's
+   * already-hashed value directly (see `createBusinessAdmin`), so re-hashing
+   * here would hash an already-hashed string and break the shared login.
    */
   @BeforeInsert()
   @BeforeUpdate()

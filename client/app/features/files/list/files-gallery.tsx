@@ -6,10 +6,9 @@ import {
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { Folder, FolderLock } from "lucide-react";
-import { CardPanel } from "~/components/layout-ui";
+import { CardPanel, ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import { cn } from "~/lib/utils";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { FileGridCard } from "./file-grid-card";
@@ -51,8 +50,7 @@ export function FilesGallery({
         : null;
 
   return (
-    <Page title={t("files.title")} description={t("files.description")}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <CardPanel
           title={t("files.folders")}
           description={t("files.selectFolder")}
@@ -153,43 +151,27 @@ export function FilesGallery({
             <p className="text-sm text-muted-foreground">{t("files.empty")}</p>
           ) : null}
 
-          {page && page.lastPage > 1 ? (
-            <div className="flex items-center gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={Number(params.page ?? 1) <= 1}
-                onClick={() =>
-                  setParams({
-                    ...params,
-                    page: Math.max(1, Number(params.page ?? 1) - 1),
-                  })
-                }
-              >
-                {t("common.actions.previous")}
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {t("common.pagination.page", { page: page.page, last: page.lastPage })}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!page.hasNextPage}
-                onClick={() =>
-                  setParams({
-                    ...params,
-                    page: Number(params.page ?? 1) + 1,
-                  })
-                }
-              >
-                {t("common.actions.next")}
-              </Button>
-            </div>
+          {page ? (
+            <ListPagination
+              className="flex items-center gap-2 pt-2"
+              page={page.page}
+              lastPage={page.lastPage}
+              hasNextPage={page.hasNextPage}
+              onPrevious={() =>
+                setParams({
+                  ...params,
+                  page: Math.max(1, Number(params.page ?? 1) - 1),
+                })
+              }
+              onNext={() =>
+                setParams({
+                  ...params,
+                  page: Number(params.page ?? 1) + 1,
+                })
+              }
+            />
           ) : null}
         </div>
       </div>
-    </Page>
   );
 }

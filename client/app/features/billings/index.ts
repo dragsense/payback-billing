@@ -1,3 +1,10 @@
-export { billingsService } from "./api";
+export { billingsService, billingBackupsService, billingDownloadUrls } from "./api";
+export type { IBillingWithDetails } from "./api";
 export { billingKeys } from "./query-keys";
-export { billingsOpsCore, billingsPageOps } from "./ops";
+export { formatMoney } from "./format";
+export {
+  billingsOpsCore,
+  billingsPageOps,
+  billingDetailOpsCore,
+  billingDetailOps,
+} from "./ops";

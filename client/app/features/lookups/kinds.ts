@@ -5,7 +5,8 @@ export type LookupKind =
   | "rates"
   | "item-nos"
   | "sros"
-  | "uoms";
+  | "uoms"
+  | "sale-types";
 
 export const LOOKUP_TABS: {
   kind: LookupKind;
@@ -17,6 +18,7 @@ export const LOOKUP_TABS: {
   { kind: "item-nos", labelKey: "lookups.kinds.itemNos", valueLabelKey: "lookups.kindValues.itemNo" },
   { kind: "sros", labelKey: "lookups.kinds.sros", valueLabelKey: "lookups.kindValues.sro" },
   { kind: "uoms", labelKey: "lookups.kinds.uoms", valueLabelKey: "lookups.kindValues.uom" },
+  { kind: "sale-types", labelKey: "lookups.kinds.saleTypes", valueLabelKey: "lookups.kindValues.saleType" },
 ];
 
 export function lookupTabMeta(kind: string) {

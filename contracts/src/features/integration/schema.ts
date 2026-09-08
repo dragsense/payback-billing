@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
@@ -21,9 +22,11 @@ export const businessIntegrationSchema = z.object({
   companyPhoneNumber: z.string().nullable().optional(),
   companyProvince: z.string().nullable().optional(),
   companyCountry: z.string().nullable().optional(),
+  companyLogoId: z.string().uuid().nullable().optional(),
   isRegistered: z.boolean().optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  bankNotes: z.string().nullable().optional(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 const integrationCompanyFieldsSchema = z.object({
@@ -33,7 +36,9 @@ const integrationCompanyFieldsSchema = z.object({
   companyPhoneNumber: z.string().max(20).nullable().optional(),
   companyProvince: z.string().nullable().optional(),
   companyCountry: z.string().nullable().optional(),
+  companyLogoId: z.string().uuid().nullable().optional(),
   isRegistered: z.boolean().optional(),
+  bankNotes: z.string().nullable().optional(),
 });
 
 export const createBusinessIntegrationSchema = z
@@ -52,7 +57,35 @@ export const updateBusinessIntegrationSchema = z
   })
   .and(integrationCompanyFieldsSchema);
 
-export const businessIntegrationListQuerySchema = listQuerySchema.extend({
+/** Flat connect-integration UI (provider + token only). */
+export const createBusinessIntegrationFormSchema = z.object({
+  businessId: field(z.string().uuid(), {
+    type: "hidden",
+    order: 1,
+  }),
+  type: field(z.nativeEnum(EIntegrationType), {
+    type: "select",
+    label: "Provider",
+    required: true,
+    order: 2,
+    options: Object.values(EIntegrationType).map((value) => ({
+      label: value,
+      value,
+    })),
+  }),
+  token: field(z.string().min(1).max(512), {
+    type: "password",
+    label: "Token",
+    required: true,
+    order: 3,
+  }),
+  isEnabled: field(z.boolean().optional().default(true), {
+    type: "hidden",
+    order: 4,
+  }),
+});
+
+export const businessIntegrationListQuerySchema = querySchema.extend({
   businessId: z.string().uuid().optional(),
   type: z.nativeEnum(EIntegrationType).optional(),
 });
@@ -62,13 +95,13 @@ export const billingIntegrationStatusSchema = z.object({
   billingId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
   status: z.nativeEnum(EIntegrationSubmissionStatus),
-  submittedAt: z.string().datetime().nullable(),
+  submittedAt: timestampSchema.nullable(),
   invoices: z.array(z.string()).nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
-export const billingIntegrationStatusListQuerySchema = listQuerySchema.extend({
+export const billingIntegrationStatusListQuerySchema = querySchema.extend({
   billingId: z.string().uuid().optional(),
   type: z.nativeEnum(EIntegrationType).optional(),
   status: z.nativeEnum(EIntegrationSubmissionStatus).optional(),

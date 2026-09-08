@@ -62,6 +62,7 @@ export class EntityService implements IEntityService {
         this.update(entity, config, key, data, callbacks, options),
       softDelete: (key, callbacks, options) =>
         this.softDelete(entity, config, key, callbacks, options),
+      restore: (key, options) => this.restore(entity, config, key, options),
       hardDelete: (key, callbacks, options) =>
         this.hardDelete(entity, config, key, callbacks, options),
       softDeleteMany: (keys, options) =>
@@ -243,6 +244,29 @@ export class EntityService implements IEntityService {
       }
 
       return saved;
+    });
+  }
+
+  /** Inverse of {@link softDelete} — clears `deletedAt`/`deletedByUserId`. */
+  restore<T extends ObjectLiteral>(
+    entity: EntityTarget<T>,
+    config: EntityQueryConfig,
+    key: EntityKey,
+    options?: IEntityMutationOptions,
+  ): Promise<T> {
+    return this.getManager(entity).transaction(async (manager) => {
+      const existingEntity = await this.require(
+        entity,
+        config,
+        key,
+        { ...options, includeDeleted: true },
+        manager,
+      );
+
+      (existingEntity as { deletedAt?: Date | null }).deletedAt = null;
+      (existingEntity as { deletedByUserId?: string | null }).deletedByUserId =
+        null;
+      return manager.save(existingEntity);
     });
   }
 

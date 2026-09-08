@@ -11,6 +11,7 @@ import {
   EResource,
   type IMessageResponse,
   type IPaginatedResponse,
+  type IPurchase,
   type TCreatePurchaseData,
   type TCreatePurchaseResponse,
   type TPurchaseListQuery,
@@ -72,14 +73,14 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  list(query: TPurchaseListQuery): Promise<IPaginatedResponse<PurchaseEntity>> {
+  list(query: TPurchaseListQuery): Promise<IPaginatedResponse<IPurchase>> {
     return this.entity.list(
       { ...query, _relations: query._relations ?? ["items", "items.product"] },
       { access: [] },
     );
   }
 
-  async get(id: string): Promise<PurchaseEntity> {
+  async get(id: string): Promise<IPurchase> {
     const row = await this.entity.get(id, {
       access: [],
       _relations: ["items", "items.product"],
@@ -104,7 +105,7 @@ export class PurchasesService implements OnModuleInit {
       reference: input.reference ?? null,
       purchaseDate: input.purchaseDate ? new Date(input.purchaseDate) : new Date(),
       status: EPurchaseStatus.PENDING,
-      totalAmount: String(totalAmount),
+      totalAmount,
       notes: input.notes ?? null,
     });
 
@@ -112,9 +113,9 @@ export class PurchasesService implements OnModuleInit {
       await this.itemEntity.create({
         purchaseId: purchase.id,
         productId: item.productId,
-        quantity: String(item.quantity),
-        unitCost: String(item.unitCost),
-        totalCost: String(item.quantity * item.unitCost),
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+        totalCost: item.quantity * item.unitCost,
       });
     }
 

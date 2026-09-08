@@ -1,16 +1,18 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
+  EUserLevels,
   type IMessageResponse,
   type IPaginatedResponse,
   type TCreateStaffData,
-  type TCreateStaffResponse,
+  type ICreateStaffResponse,
   type TStaffListQuery,
   type TUpdateStaffData,
+  type TQuery,
+  type IStaff
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService, UserEntity } from "../../common/base";
-import { RequestContext } from "../../common/context";
 import {
   EntityService,
   type IBoundEntityService,
@@ -49,33 +51,33 @@ export class StaffService implements OnModuleInit {
     });
   }
 
-  list(query: TStaffListQuery): Promise<IPaginatedResponse<StaffEntity>> {
+  list(query: TStaffListQuery): Promise<IPaginatedResponse<IStaff>> {
     return this.entity.list(
       { ...query, _relations: query._relations ?? ["user"] },
       { access: [] },
     );
   }
 
-  async get(id: string): Promise<StaffEntity> {
-    return this.entity.require(id, { access: [], _relations: ["user"] });
+  async get(id: string, query: Partial<TQuery> = {}): Promise<IStaff> {
+    return this.entity.require(id, {
+      access: [],
+      _relations: query._relations ?? ["user"]
+    });
   }
 
   /** Creates the portal user (`EUserLevels.STAFF`) via `beforeCreate`. */
-  async create(input: TCreateStaffData): Promise<TCreateStaffResponse> {
-    const tenantId = RequestContext.get("tenantId");
+  async create(input: TCreateStaffData): Promise<ICreateStaffResponse> {
     let staffUser!: UserEntity;
     let password!: string;
 
-    const staff = await this.entity.create(
-      {
-        specialization: input.specialization ?? null,
-        experience: input.experience ?? null,
-      },
+    const { user: _user, ...staffFields } = input;
+
+    const staff = await this.entity.create(staffFields,
       {
         beforeCreate: async (data, manager) => {
-          const created = await this.users.createStaffUser(
+          const created = await this.users.createUser(
             input.user,
-            tenantId!,
+            EUserLevels.STAFF,
             manager,
           );
           staffUser = created.user;
@@ -99,15 +101,14 @@ export class StaffService implements OnModuleInit {
       _relations: ["user"],
     });
 
-    const patch: Partial<StaffEntity> = {};
-    if (specialization !== undefined) patch.specialization = specialization;
-    if (experience !== undefined) patch.experience = experience;
-    if (Object.keys(patch).length > 0) {
-      await this.entity.update(id, patch);
-    }
+
+    await this.entity.update(id, {
+      specialization, experience
+    });
+
 
     if (user && existing.userId) {
-      await this.users.updateStaffUser(existing.userId, user);
+      await this.users.updateUser(existing.userId, user);
     }
 
     this.logger.log(`Staff updated: ${existing.id}`);

@@ -1,5 +1,4 @@
 import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
 import {
   EBillingStatus,
   EResource,
@@ -7,22 +6,21 @@ import {
   type IClientDashboardStats,
   type IClientDashboardSubscription,
 } from "@payback-billing/contracts";
-import { In, IsNull, Repository } from "typeorm";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
-import { ClientEntity } from "../../clients/entities";
-import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
+import { EntityService } from "../../../common/database";
+import { buildEntityQuery } from "../../../common/query";
+import { CLIENT_SUBSCRIPTION_BILLING_QUERY } from "../../client-subscription-billings/client-subscription-billings.service";
 import { ClientSubscriptionBillingEntity } from "../../client-subscription-billings/entities";
+import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
+import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
+import { CLIENT_QUERY } from "../../clients/clients.service";
+import { ClientEntity } from "../../clients/entities";
 
 @Injectable()
 export class ClientDashboardService implements OnModuleInit {
   constructor(
-    @InjectRepository(ClientEntity)
-    private readonly clients: Repository<ClientEntity>,
-    @InjectRepository(ClientSubscriptionEntity)
-    private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
-    @InjectRepository(ClientSubscriptionBillingEntity)
-    private readonly subscriptionBillings: Repository<ClientSubscriptionBillingEntity>,
+    private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
   ) {}
 
@@ -37,18 +35,33 @@ export class ClientDashboardService implements OnModuleInit {
       throw new ForbiddenException("Tenant context is required");
     }
 
-    const client = await this.clients.findOne({
-      where: { tenantId, userId, deletedAt: IsNull() },
-    });
+    const clientQb = await buildEntityQuery(
+      this.entityService.getRepository(ClientEntity),
+      CLIENT_QUERY,
+      { page: 1, limit: 1 },
+      { access: [] },
+    );
+    const client = await clientQb
+      .andWhere("client.userId = :userId", { userId })
+      .getOne();
     if (!client) {
       return { subscription: null, outstandingBalance: 0, recentInvoices: [] };
     }
 
-    const subscriptionRows = await this.clientSubscriptions.find({
-      where: { tenantId, clientId: client.id, deletedAt: IsNull() },
-      order: { updatedAt: "DESC" },
-      relations: ["clientSubscription"],
-    });
+    const subscriptionsQb = await buildEntityQuery(
+      this.entityService.getRepository(ClientSubscriptionEntity),
+      CLIENT_SUBSCRIPTION_QUERY,
+      {
+        page: 1,
+        limit: 1,
+        clientId: client.id,
+        _relations: ["clientSubscription"],
+      },
+      { access: [] },
+    );
+    const subscriptionRows = await subscriptionsQb
+      .orderBy("clientSubscription.updatedAt", "DESC")
+      .getMany();
     const current = subscriptionRows.find((row) => row.isActive) ?? subscriptionRows[0] ?? null;
 
     const now = Date.now();
@@ -80,15 +93,19 @@ export class ClientDashboardService implements OnModuleInit {
 
     const subscriptionIds = subscriptionRows.map((row) => row.id);
     if (subscriptionIds.length > 0) {
-      const links = await this.subscriptionBillings.find({
-        where: {
-          clientClientSubscriptionId: In(subscriptionIds),
-          deletedAt: IsNull(),
-        },
-        relations: ["billing"],
-        order: { createdAt: "DESC" },
-        take: 5,
-      });
+      const linksQb = await buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionBillingEntity),
+        CLIENT_SUBSCRIPTION_BILLING_QUERY,
+        { page: 1, limit: 5, _relations: ["billing"] },
+        { access: [] },
+      );
+      const links = await linksQb
+        .andWhere(
+          "clientSubscriptionBilling.clientSubscriptionId IN (:...ids)",
+          { ids: subscriptionIds },
+        )
+        .take(5)
+        .getMany();
       recentInvoices = links
         .filter((link) => link.billing)
         .map((link) => ({
@@ -100,13 +117,18 @@ export class ClientDashboardService implements OnModuleInit {
           dueDate: link.billing.dueDate.toISOString(),
         }));
 
-      const pendingRow = await this.subscriptionBillings
-        .createQueryBuilder("link")
-        .innerJoin("link.billing", "billing")
-        .where("link.clientClientSubscriptionId IN (:...ids)", {
-          ids: subscriptionIds,
-        })
-        .andWhere("link.deletedAt IS NULL")
+      const pendingQb = await buildEntityQuery(
+        this.entityService.getRepository(ClientSubscriptionBillingEntity),
+        CLIENT_SUBSCRIPTION_BILLING_QUERY,
+        { page: 1, limit: 1 },
+        { access: [] },
+      );
+      const pendingRow = await pendingQb
+        .innerJoin("clientSubscriptionBilling.billing", "billing")
+        .andWhere(
+          "clientSubscriptionBilling.clientSubscriptionId IN (:...ids)",
+          { ids: subscriptionIds },
+        )
         .andWhere("billing.status IN (:...statuses)", {
           statuses: [
             EBillingStatus.PENDING,

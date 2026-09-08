@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import type {
   TCreateBusinessData,
-  TUpdateBusinessFieldsData,
+  TUpdateBusinessData,
 } from "@payback-billing/contracts";
 import { IsNull, type EntityManager } from "typeorm";
 import {
@@ -23,6 +23,10 @@ type CreateBusinessInput = TCreateBusinessData & {
   tenantId: string;
   userId?: string | null;
 };
+
+type UpdateBusinessFieldsInput = Partial<
+  Omit<TUpdateBusinessData, "user" | "companyInformation">
+>;
 
 @Injectable()
 export class BaseBusinessService {
@@ -51,9 +55,12 @@ export class BaseBusinessService {
       );
     }
 
+    // `user` / `companyInformation` are nested create payloads, not columns.
+    const { user: _user, companyInformation: _company, ...columns } = input;
+
     return this.entity.create(
       {
-        ...input,
+        ...columns,
         userId: input.userId ?? null,
       },
       {
@@ -84,7 +91,7 @@ export class BaseBusinessService {
 
   async update(
     id: string,
-    input: TUpdateBusinessFieldsData,
+    input: UpdateBusinessFieldsInput,
   ): Promise<BusinessEntity> {
     await this.get(id);
     if (input.subdomain) {
@@ -98,6 +105,13 @@ export class BaseBusinessService {
     return this.entity.update(id, input);
   }
 
+  /**
+   * Business root-resolution lookups, by explicit id / tenantId / subdomain /
+   * userId — used to establish tenant context (login, impersonation, session
+   * refresh) or to enforce cross-tenant invariants (subdomain uniqueness,
+   * one-business-per-user) that must see every tenant's rows. Deliberately
+   * unscoped, like `BaseUsersService.findByEmail`.
+   */
   findById(id: string): Promise<BusinessEntity | null> {
     return this.entity.getRepository().findOne({
       where: { id, deletedAt: IsNull() },

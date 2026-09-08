@@ -29,6 +29,13 @@ class BusinessSubscriptionsService extends BaseService<
     return this.post(body) as Promise<TCreateBusinessSubscriptionResponse>;
   }
 
+  getActive(businessId: string) {
+    return this.getSingle<IBusinessSubscription | null>(
+      { businessId },
+      "/active",
+    );
+  }
+
   activate(id: string, body: { includeIntegrationFee?: boolean } = {}) {
     return this.patch(
       body,

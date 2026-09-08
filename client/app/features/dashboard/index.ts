@@ -22,3 +22,9 @@ export {
   clientDashboardOpsCore,
   clientDashboardPageOps,
 } from "./client";
+export {
+  ownerDashboardService,
+  ownerDashboardKeys,
+  ownerDashboardOpsCore,
+  ownerDashboardPageOps,
+} from "./owner";

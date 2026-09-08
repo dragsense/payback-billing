@@ -5,8 +5,8 @@ export {
   upgradeBusinessSubscriptionSchema,
   businessSubscriptionListQuerySchema,
 } from "./schema.js";
+export type { IBusinessSubscription } from "./interface.js";
 export type {
-  IBusinessSubscription,
   TCreateBusinessSubscriptionData,
   TActivateBusinessSubscriptionData,
   TUpgradeBusinessSubscriptionData,

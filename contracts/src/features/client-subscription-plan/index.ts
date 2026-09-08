@@ -9,8 +9,8 @@ export {
   updateClientSubscriptionPlanSchema,
   clientSubscriptionPlanListQuerySchema,
 } from "./schema.js";
+export type { IClientSubscriptionPlan } from "./interface.js";
 export type {
-  IClientSubscriptionPlan,
   TCreateClientSubscriptionPlanData,
   TUpdateClientSubscriptionPlanData,
   TClientSubscriptionPlanListQuery,

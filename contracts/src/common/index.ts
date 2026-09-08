@@ -5,9 +5,9 @@ export type {
 } from "./interface";
 export {
   createPaginatedSchema,
-  getQuerySchema,
-  listQuerySchema,
+  querySchema,
   paginationMetaSchema,
   queryStringArraySchema,
+  timestampSchema,
 } from "./schema";
-export type { TGetQuery, TListQuery } from "./types";
+export type { TQuery } from "./types";

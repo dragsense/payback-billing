@@ -1,16 +1,18 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { billingSchema } from "../billing/schema.js";
 import { ESubscriptionFrequency } from "../subscription/enum.js";
 
 export const businessSubscriptionBillingSchema = z.object({
   id: z.string().uuid(),
   businessSubscriptionId: z.string().uuid(),
   billingId: z.string().uuid(),
-  initiatedAt: z.string().datetime(),
-  timezone: z.string().max(100).nullable(),
+  initiatedAt: timestampSchema,
+  timezone: z.string().max(100).nullish(),
   selectedFrequency: z.nativeEnum(ESubscriptionFrequency),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  billing: billingSchema.nullish(),
 });
 
 export const createBusinessSubscriptionBillingSchema = z.object({
@@ -21,7 +23,7 @@ export const createBusinessSubscriptionBillingSchema = z.object({
   initiatedAt: z.coerce.date().optional(),
 });
 
-export const businessSubscriptionBillingListQuerySchema = listQuerySchema.extend(
+export const businessSubscriptionBillingListQuerySchema = querySchema.extend(
   {
     businessSubscriptionId: z.string().uuid().optional(),
     billingId: z.string().uuid().optional(),

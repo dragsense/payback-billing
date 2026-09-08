@@ -1,14 +1,17 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
 } from "@nestjs/common";
-import { IsNull } from "typeorm";
 import {
   EResource,
+  ESubscriptionFeatures,
   ESubscriptionStatus,
+  type IBusinessSubscription,
+  type ISubscription,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessSubscriptionListQuery,
@@ -26,7 +29,6 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { SubscriptionsService } from "../subscriptions";
-import type { SubscriptionEntity } from "../subscriptions/entities";
 import { BusinessSubscriptionHistoryService } from "./business-subscription-history.service";
 import { BusinessSubscriptionEntity } from "./entities";
 
@@ -83,7 +85,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
 
   list(
     query: TBusinessSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<BusinessSubscriptionEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessSubscription>> {
     return this.entity.list(
       {
         ...query,
@@ -105,15 +107,37 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     return row;
   }
 
+  /**
+   * The single current assignment for a business (a business may have at
+   * most one non-deleted row — see `BusinessSubscriptionEntity`), or `null`
+   * if none is active.
+   */
+  async getActive(
+    businessId: string,
+  ): Promise<IBusinessSubscription | null> {
+    return this.entity.get(
+      { businessId, isActive: true },
+      { access: [], _relations: ["business", "business.user", "subscription"] },
+    );
+  }
+
+  /** A business may only ever have one non-deleted assignment row. */
   async create(
     input: TCreateBusinessSubscriptionData,
   ): Promise<TCreateBusinessSubscriptionResponse> {
+    const existing = await this.entity.get(
+      { businessId: input.businessId },
+      { access: [] },
+    );
+    if (existing) {
+      throw new ConflictException(
+        "This business already has a subscription. Use activate or upgrade instead.",
+      );
+    }
+
     const plan = await this.requireActiveSubscription(input.subscriptionId);
     const isActive = input.isActive ?? false;
     const includeIntegrationFee = input.includeIntegrationFee ?? false;
-    if (isActive) {
-      await this.deactivateSiblings(input.businessId);
-    }
 
     const trialEndsAt = isActive
       ? this.trialEndsAtFromSubscription(plan)
@@ -171,7 +195,6 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     const includeIntegrationFee = input.includeIntegrationFee ?? false;
     const row = await this.get(id);
     const plan = await this.requireActiveSubscription(row.subscriptionId);
-    await this.deactivateSiblings(row.businessId, row.id);
 
     const trialEndsAt = this.trialEndsAtFromSubscription(plan);
     const updated = await this.entity.update(
@@ -277,10 +300,11 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     accessUntil: Date | null;
     isTrialActive: boolean;
   }> {
-    const rows = await this.entity.getRepository().find({
-      where: { businessId, deletedAt: IsNull() },
-      order: { updatedAt: "DESC" },
-    });
+    const page = await this.entity.list(
+      { page: 1, limit: 1, businessId, sortBy: "updatedAt", sortOrder: "DESC" },
+      { access: [], skipPagination: true },
+    );
+    const rows = page.data;
     if (rows.length === 0) {
       return { hasAccess: false, accessUntil: null, isTrialActive: false };
     }
@@ -300,6 +324,37 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       isTrialActive || (accessUntil != null && accessUntil.getTime() >= now);
 
     return { hasAccess, accessUntil, isTrialActive };
+  }
+
+  /**
+   * Effective plan features for the business's current subscription — its
+   * plan's `features` plus `business.includeFeatures`, minus
+   * `business.excludeFeatures`. Empty when there's no active assignment.
+   */
+  async getSubscriptionFeatures(
+    businessId: string,
+  ): Promise<ESubscriptionFeatures[]> {
+    const page = await this.entity.list(
+      {
+        page: 1,
+        limit: 1,
+        businessId,
+        sortBy: "updatedAt",
+        sortOrder: "DESC",
+        _relations: ["business", "subscription"],
+      },
+      { access: [], skipPagination: true },
+    );
+    const current = page.data.find((row) => row.isActive);
+    if (!current) return [];
+
+    const exclude = new Set(current.business?.excludeFeatures ?? []);
+    const combined = new Set<ESubscriptionFeatures>([
+      ...(current.subscription?.features ?? []),
+      ...(current.business?.includeFeatures ?? []),
+    ]);
+    for (const feature of exclude) combined.delete(feature);
+    return Array.from(combined);
   }
 
   /**
@@ -436,28 +491,10 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     return { message: `${message} successfully` };
   }
 
-  private async deactivateSiblings(
-    businessId: string,
-    exceptId?: string,
-  ): Promise<void> {
-    const qb = this.entity
-      .getRepository()
-      .createQueryBuilder()
-      .update(BusinessSubscriptionEntity)
-      .set({ isActive: false })
-      .where("businessId = :businessId", { businessId })
-      .andWhere("isActive = true")
-      .andWhere("deletedAt IS NULL");
-    if (exceptId) {
-      qb.andWhere("id != :exceptId", { exceptId });
-    }
-    await qb.execute();
-  }
-
   /** Plan must exist and be active before assign / activate. */
   private async requireActiveSubscription(
     subscriptionId: string,
-  ): Promise<SubscriptionEntity> {
+  ): Promise<ISubscription> {
     const plan = await this.subscriptions.get(subscriptionId);
     if (plan.status !== ESubscriptionStatus.ACTIVE) {
       throw new BadRequestException("Subscription plan is not active");

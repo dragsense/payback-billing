@@ -1,5 +1,5 @@
 import { Column, Entity } from "typeorm";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 
 /** New for payback-billing — inventory catalog item. */
 @Entity("products")
@@ -16,17 +16,17 @@ export class ProductEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true })
   unit!: string | null;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0 })
-  costPrice!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  costPrice!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0 })
-  unitPrice!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  unitPrice!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0 })
-  quantityOnHand!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  quantityOnHand!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true })
-  reorderLevel!: string | null;
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
+  reorderLevel!: number | null;
 
   @Column({ type: "boolean", default: true })
   isActive!: boolean;

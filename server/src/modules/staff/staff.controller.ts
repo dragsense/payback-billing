@@ -14,6 +14,7 @@ import {
   EResource,
   createStaffSchema,
   staffListQuerySchema,
+  querySchema,
   updateStaffSchema,
   type IMessageResponse,
   type IPaginatedResponse,
@@ -21,11 +22,12 @@ import {
   type TCreateStaffResponse,
   type TStaffListQuery,
   type TUpdateStaffData,
+  type TQuery,
+  type IStaff
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { StaffService } from "./staff.service";
-import { StaffEntity } from "./entities";
 
 @ApiTags("Staff")
 @ApiBearerAuth("access-token")
@@ -41,7 +43,7 @@ export class StaffController {
   list(
     @Query(new ZodValidationPipe(staffListQuerySchema))
     query: TStaffListQuery,
-  ): Promise<IPaginatedResponse<StaffEntity>> {
+  ): Promise<IPaginatedResponse<IStaff>> {
     return this.staff.list(query);
   }
 
@@ -50,8 +52,9 @@ export class StaffController {
     resource: EResource.STAFF,
     action: EPermissionAction.READ,
   })
-  get(@Param("id", ParseUUIDPipe) id: string): Promise<StaffEntity> {
-    return this.staff.get(id);
+   get(@Param("id", ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(querySchema)) query: TQuery): Promise<IStaff> {
+    return this.staff.get(id, query);  
   }
 
   @Post()

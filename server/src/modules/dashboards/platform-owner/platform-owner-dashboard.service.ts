@@ -28,6 +28,12 @@ function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Platform-wide aggregates across every tenant — the whole point of the
+ * PLATFORM_OWNER-only dashboard (`@RequireUserLevels(EUserLevels.PLATFORM_OWNER)`
+ * on the controller). Deliberately unscoped, like the platform-owner/bootstrap
+ * lookups in `BaseUsersService` / `BaseBusinessService`.
+ */
 @Injectable()
 export class PlatformOwnerDashboardService implements OnModuleInit {
   constructor(

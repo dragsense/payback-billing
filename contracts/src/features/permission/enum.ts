@@ -7,6 +7,7 @@ export enum EResource {
   BUSINESS_SUBSCRIPTIONS = "business_subscriptions",
   BUSINESS_SUBSCRIPTION_BILLINGS = "business_subscription_billings",
   BUSINESS_INTEGRATIONS = "business_integrations",
+  COMPANY_INFORMATION = "company_information",
   CLIENTS = "clients",
   CLIENT_SUBSCRIPTION_PLANS = "clientSubscriptions",
   CLIENT_SUBSCRIPTIONS = "client_clientSubscriptions",

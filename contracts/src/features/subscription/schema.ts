@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
+import { EIntegrationType } from "../integration/enum.js";
 import {
   ESubscriptionBillingCurrency,
   ESubscriptionFeatures,
@@ -9,6 +11,10 @@ import {
 
 const featureSchema = z.nativeEnum(ESubscriptionFeatures);
 const frequencySchema = z.nativeEnum(ESubscriptionFrequency);
+const integrationTypeSchema = z.nativeEnum(EIntegrationType);
+
+const emptyToNull = (v: unknown) =>
+  v === "" || v === undefined || v === null ? null : v;
 
 export const subscriptionSchema = z.object({
   id: z.string().uuid(),
@@ -23,59 +29,191 @@ export const subscriptionSchema = z.object({
   yearlyDiscount: z.number().int().nullable(),
   frequency: z.array(frequencySchema).min(1),
   features: z.array(featureSchema),
+  /** Integration types (FBR/PRA) this plan grants access to — a business's
+   * allowed integrations = its active subscription's plan's list here.
+   * No per-business include/exclude exists for integrations. */
+  /** Not persisted yet — the `subscriptions` table has no column for it. */
+  integrationTypes: z.array(integrationTypeSchema).optional(),
   autoRenewal: z.boolean(),
   trialPeriod: z.number().int().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 /** Create body — defaults live here; service passes through. */
 export const createSubscriptionSchema = z.object({
-  title: z.string().min(1).max(255),
-  description: z.string().max(5000).nullable().optional().default(null),
-  status: z
-    .nativeEnum(ESubscriptionStatus)
-    .optional()
-    .default(ESubscriptionStatus.ACTIVE),
-  sortOrder: z.coerce.number().int().min(0).nullable().optional().default(null),
-  color: z
-    .string()
-    .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
-    .nullable()
-    .optional()
-    .default(null),
-  price: z.coerce.number().min(0),
-  discountPercentage: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(100)
-    .nullable()
-    .optional()
-    .default(null),
-  integrationFee: z.coerce.number().min(0).nullable().optional().default(null),
-  yearlyDiscount: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(100)
-    .nullable()
-    .optional()
-    .default(null),
-  frequency: z
-    .array(frequencySchema)
-    .min(1)
-    .default([ESubscriptionFrequency.MONTHLY]),
-  features: z.array(featureSchema).optional().default([]),
-  autoRenewal: z.boolean().optional().default(false),
-  trialPeriod: z.coerce.number().int().min(0).nullable().optional().default(null),
-  billingCurrency: z
-    .nativeEnum(ESubscriptionBillingCurrency)
-    .optional()
-    .default(ESubscriptionBillingCurrency.USD),
+  title: field(z.string().min(1).max(255), {
+    type: "text",
+    label: "Title",
+    required: true,
+    order: 1,
+  }),
+  description: field(
+    z.preprocess(
+      emptyToNull,
+      z.string().max(5000).nullable().optional().default(null),
+    ),
+    {
+      type: "textarea",
+      label: "Description",
+      order: 2,
+    },
+  ),
+  status: field(
+    z
+      .nativeEnum(ESubscriptionStatus)
+      .optional()
+      .default(ESubscriptionStatus.ACTIVE),
+    {
+      type: "select",
+      label: "Status",
+      required: true,
+      order: 3,
+      options: Object.values(ESubscriptionStatus).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
+  sortOrder: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().int().min(0).nullable().optional().default(null),
+    ),
+    {
+      type: "number",
+      label: "Sort order",
+      order: 4,
+    },
+  ),
+  color: field(
+    z.preprocess(
+      emptyToNull,
+      z
+        .string()
+        .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
+        .nullable()
+        .optional()
+        .default(null),
+    ),
+    {
+      type: "text",
+      label: "Color",
+      order: 5,
+    },
+  ),
+  price: field(z.coerce.number().min(0), {
+    type: "number",
+    label: "Price",
+    required: true,
+    order: 6,
+  }),
+  discountPercentage: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(100)
+        .nullable()
+        .optional()
+        .default(null),
+    ),
+    {
+      type: "number",
+      label: "Discount %",
+      order: 7,
+    },
+  ),
+  integrationFee: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).nullable().optional().default(null),
+    ),
+    {
+      type: "number",
+      label: "Integration fee",
+      order: 8,
+    },
+  ),
+  yearlyDiscount: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(100)
+        .nullable()
+        .optional()
+        .default(null),
+    ),
+    {
+      type: "number",
+      label: "Yearly discount %",
+      order: 9,
+    },
+  ),
+  frequency: field(
+    z
+      .array(frequencySchema)
+      .min(1)
+      .default([ESubscriptionFrequency.MONTHLY]),
+    {
+      type: "hidden",
+      label: "Frequency",
+      required: true,
+      order: 10,
+    },
+  ),
+  features: field(z.array(featureSchema).optional().default([]), {
+    type: "hidden",
+    label: "Features",
+    order: 11,
+  }),
+  integrationTypes: field(
+    z.array(integrationTypeSchema).optional().default([]),
+    {
+      type: "hidden",
+      label: "Integration types",
+      order: 11.5,
+    },
+  ),
+  autoRenewal: field(z.boolean().optional().default(false), {
+    type: "switch",
+    label: "Auto renewal",
+    order: 12,
+  }),
+  trialPeriod: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().int().min(0).nullable().optional().default(null),
+    ),
+    {
+      type: "number",
+      label: "Trial days",
+      order: 13,
+    },
+  ),
+  billingCurrency: field(
+    z
+      .nativeEnum(ESubscriptionBillingCurrency)
+      .optional()
+      .default(ESubscriptionBillingCurrency.USD),
+    {
+      type: "select",
+      label: "Billing currency",
+      order: 14,
+      options: Object.values(ESubscriptionBillingCurrency).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
 });
 
 export const updateSubscriptionSchema = createSubscriptionSchema.partial();
 
-export const subscriptionListQuerySchema = listQuerySchema;
+export const subscriptionListQuerySchema = querySchema;

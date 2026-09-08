@@ -1,9 +1,19 @@
 import { Pencil } from "lucide-react";
+import { Link } from "react-router";
 import type { IStaff, IPaginatedResponse } from "@payback-billing/contracts";
-import { CardRow } from "~/components/layout-ui";
+import { ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
+import { useLevelRoute } from "~/lib/level-route";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
 type StaffRow = IStaff & {
@@ -24,10 +34,10 @@ export function StaffList({
   setParams,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const createOp = useOp(store, "createStaff");
+  const toRoute = useLevelRoute();
   const editOp = useOp(store, "updateStaff");
 
-  if (createOp.kind !== "mutation" || editOp.kind !== "mutation") {
+  if (editOp.kind !== "mutation") {
     return null;
   }
 
@@ -41,17 +51,7 @@ export function StaffList({
         : null;
 
   return (
-    <Page
-      title={t("staff.title")}
-      description={t("staff.description")}
-      actions={
-        createOp.allowed ? (
-          <Button type="button" onClick={() => createOp.open()}>
-            {t("staff.new")}
-          </Button>
-        ) : null
-      }
-    >
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("staff.loading")}</p>
       ) : null}
@@ -59,76 +59,87 @@ export function StaffList({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
-        {rows.map((row) => {
-          const name = row.user
-            ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
-            : "";
-          return (
-            <CardRow
-              key={row.id}
-              title={name || row.user?.email || t("common.status.dash")}
-              actions={
-                editOp.allowed ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => editOp.open(row)}
-                  >
-                    <Pencil className="size-3.5" />
-                    {t("common.actions.edit")}
-                  </Button>
-                ) : null
-              }
-            >
-              <p className="text-sm text-muted-foreground">
-                {row.user?.email ?? t("common.status.dash")}
-                {row.specialization ? ` · ${row.specialization}` : ""}
-                {row.experience != null
-                  ? ` · ${t("staff.yearsExperience", { count: row.experience })}`
-                  : ""}
-              </p>
-            </CardRow>
-          );
-        })}
-        {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("staff.empty")}</p>
-        ) : null}
-      </div>
-
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", { page: page.page, last: page.lastPage })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({ ...params, page: Number(params.page ?? 1) + 1 })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
+      {!isPending && !errorMessage && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("staff.empty")}</p>
+      ) : rows.length > 0 ? (
+        <div className="rounded-xl border border-border/70">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("common.fields.name")}</TableHead>
+                <TableHead>{t("common.fields.email")}</TableHead>
+                <TableHead>{t("staff.fields.specialization")}</TableHead>
+                <TableHead>{t("staff.fields.experience")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.fields.actions")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const name = row.user
+                  ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
+                  : "";
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">
+                      {name || t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.user?.email ?? t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.specialization ?? t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.experience != null
+                        ? t("staff.yearsExperience", { count: row.experience })
+                        : t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" size="sm" asChild>
+                          <Link to={toRoute(APP_ROUTES.STAFF_DETAIL).replace(":id", row.id)}>
+                            {t("common.actions.open")}
+                          </Link>
+                        </Button>
+                        {editOp.allowed ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => editOp.open(row)}
+                          >
+                            <Pencil className="size-3.5" />
+                            {t("common.actions.edit")}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </Page>
+
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({ ...params, page: Number(params.page ?? 1) + 1 })
+          }
+        />
+      ) : null}
+    </>
   );
 }

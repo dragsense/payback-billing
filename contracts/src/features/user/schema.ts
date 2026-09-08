@@ -1,25 +1,75 @@
+import { timestampSchema } from "../../common/schema.js";
 import { z } from "zod";
+import { field } from "../../lib/field-meta";
+import { EUserGender } from "./enum";
 
-export const createPlatformOwnerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-  firstName: z.string().min(1).max(100),
-  lastName: z.string().min(1).max(100),
+export const createUserSchema = z.object({
+  firstName: field(z.string().trim().min(1).max(100), {
+    type: "text",
+    label: "First name",
+    required: true,
+    order: 1,
+  }),
+  lastName: field(z.string().trim().min(1).max(100), {
+    type: "text",
+    label: "Last name",
+    required: true,
+    order: 2,
+  }),
+  email: field(z.string().trim().email().max(255), {
+    type: "email",
+    label: "Email",
+    required: true,
+    order: 3,
+  }),
+  gender: field(z.nativeEnum(EUserGender).optional(), {
+    type: "select",
+    label: "Gender",
+    order: 4,
+  }),
+  dateOfBirth: field(z.coerce.date().optional(), {
+    type: "date",
+    label: "Date of birth",
+    order: 5,
+  }),
 });
 
-/** PATCH /users/me — logged-in profile (name + email). */
-export const updateMeSchema = z.object({
-  firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().min(1).max(100),
-  email: z.string().trim().email().max(255),
+export const updateUserSchema = createUserSchema.partial();
+
+export const userSchema = z.object({
+  id: z.string().uuid(),
+  firstName: z.string().min(1).max(255),
+  lastName: z.string().min(1).max(255),
+  fullName: z.string().nullable().optional(),
+  email: z.string().email(),
+  gender: z.nativeEnum(EUserGender).nullable(),
+  /** `date` column — `YYYY-MM-DD`. */
+  dateOfBirth: z.string().nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 /** PATCH /users/me/password */
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1),
-    newPassword: z.string().min(8),
-    confirmPassword: z.string().min(8),
+    currentPassword: field(z.string().min(1), {
+      type: "password",
+      label: "Current password",
+      required: true,
+      order: 1,
+    }),
+    newPassword: field(z.string().min(8), {
+      type: "password",
+      label: "New password",
+      required: true,
+      order: 2,
+    }),
+    confirmPassword: field(z.string().min(8), {
+      type: "password",
+      label: "Confirm password",
+      required: true,
+      order: 3,
+    }),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
     message: "Passwords do not match",

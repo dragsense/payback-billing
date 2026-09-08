@@ -17,6 +17,7 @@ import {
   updateSubscriptionSchema,
   type IMessageResponse,
   type IPaginatedResponse,
+  type ISubscription,
   type TCreateSubscriptionData,
   type TCreateSubscriptionResponse,
   type TSubscriptionListQuery,
@@ -24,7 +25,6 @@ import {
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
-import { SubscriptionEntity } from "./entities";
 import { SubscriptionsService } from "./subscriptions.service";
 
 @ApiTags("Subscriptions")
@@ -41,7 +41,7 @@ export class SubscriptionsController {
   list(
     @Query(new ZodValidationPipe(subscriptionListQuerySchema))
     query: TSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<SubscriptionEntity>> {
+  ): Promise<IPaginatedResponse<ISubscription>> {
     return this.subscriptions.list(query);
   }
 
@@ -52,7 +52,7 @@ export class SubscriptionsController {
   })
   get(
     @Param("id", ParseUUIDPipe) id: string,
-  ): Promise<SubscriptionEntity> {
+  ): Promise<ISubscription> {
     return this.subscriptions.get(id);
   }
 

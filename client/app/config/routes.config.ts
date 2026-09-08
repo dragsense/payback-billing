@@ -5,9 +5,20 @@
  * Relative import only: `routes.ts` is loaded by vite-node without the `~` alias.
  */
 
+import { ESubscriptionFeatures, EUserLevels } from "@payback-billing/contracts";
 import type { TranslationKey } from "../locales";
 
 export const ROOT_ROUTE = "/" as const;
+
+/** URL segment each role's routes live under, e.g. `/platform-owner/dashboard`. */
+export const LEVEL_SEGMENTS: Record<EUserLevels, string> = {
+  [EUserLevels.PLATFORM_OWNER]: "platform-owner",
+  [EUserLevels.SUPER_ADMIN]: "owner",
+  [EUserLevels.ADMIN]: "admin",
+  [EUserLevels.STAFF]: "staff",
+  [EUserLevels.CLIENT]: "client",
+};
+export const LEVEL_SEGMENT_VALUES: string[] = Object.values(LEVEL_SEGMENTS);
 
 /** Reachable without a session. Login lives at `/`. */
 export const PUBLIC_ROUTES = {
@@ -21,6 +32,7 @@ export type PublicRoute = (typeof PUBLIC_ROUTES)[keyof typeof PUBLIC_ROUTES];
 
 /** Behind the app shell (session required). */
 export const APP_ROUTES = {
+  /** Redirects to the signed-in user's own dashboard below — never rendered directly. */
   DASHBOARD: "/dashboard",
   /** @deprecated use DASHBOARD */
   HOME: "/dashboard",
@@ -29,9 +41,12 @@ export const APP_ROUTES = {
   CLIENTS: "/clients",
   CLIENT_DETAIL: "/clients/:id",
   STAFF: "/staff",
+  STAFF_DETAIL: "/staff/:id",
   SUBSCRIPTIONS: "/subscriptions",
+  PRODUCTS: "/products",
   LOOKUPS: "/lookups",
   BILLINGS: "/billings",
+  BILLING_DETAIL: "/billings/:id",
   SCHEDULES: "/schedules",
   ACTIVITY_LOGS: "/activity-logs",
   FILES: "/files",
@@ -58,6 +73,7 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.CLIENTS]: "routes.clients",
   [APP_ROUTES.STAFF]: "routes.staff",
   [APP_ROUTES.SUBSCRIPTIONS]: "routes.subscriptions",
+  [APP_ROUTES.PRODUCTS]: "routes.products",
   [APP_ROUTES.LOOKUPS]: "routes.lookups",
   [APP_ROUTES.BILLINGS]: "routes.billings",
   [APP_ROUTES.SCHEDULES]: "routes.schedules",
@@ -81,6 +97,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.CLIENTS]: "Clients",
   [APP_ROUTES.STAFF]: "Staff",
   [APP_ROUTES.SUBSCRIPTIONS]: "Subscriptions",
+  [APP_ROUTES.PRODUCTS]: "Products",
   [APP_ROUTES.LOOKUPS]: "Lookups",
   [APP_ROUTES.BILLINGS]: "Billings",
   [APP_ROUTES.SCHEDULES]: "Schedules",
@@ -95,14 +112,139 @@ export const ROUTE_TITLES: Record<string, string> = {
 /** Where signed-in users land after login / guest-guard bounce. */
 export const DEFAULT_HOME = APP_ROUTES.DASHBOARD;
 
+/**
+ * Single source of truth for which levels can see a route — mirrored into
+ * `nav.config.ts` sidebar filtering and used to compose each level's route
+ * tree in `level-routes.ts`. Omit a key to allow every signed-in user.
+ */
+export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]>> = {
+  BUSINESSES: [EUserLevels.PLATFORM_OWNER],
+  BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER],
+  CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
+  CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
+  STAFF: [EUserLevels.SUPER_ADMIN, EUserLevels.ADMIN],
+  STAFF_DETAIL: [EUserLevels.SUPER_ADMIN, EUserLevels.ADMIN],
+  SUBSCRIPTIONS: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+  ],
+  PRODUCTS: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+  ],
+  LOOKUPS: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+  ],
+  BILLINGS: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+  ],
+  BILLING_DETAIL: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+  ],
+  SCHEDULES: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+  ],
+  ACTIVITY_LOGS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+};
+
+/**
+ * Business-plan feature required for a route, beyond level access — checked
+ * against the signed-in user's `subscriptionFeatures` (empty for platform
+ * owner, who bypasses this check entirely, same as level access).
+ */
+export const ROUTE_FEATURE_ACCESS: Partial<
+  Record<keyof typeof APP_ROUTES, ESubscriptionFeatures>
+> = {
+  STAFF: ESubscriptionFeatures.STAFF,
+  STAFF_DETAIL: ESubscriptionFeatures.STAFF,
+};
+
+function routeKeyMatches(suffix: string, pattern: string): boolean {
+  const regex = new RegExp(
+    `^${pattern.replace(/:[^/]+/g, "[^/]+").replace(/\//g, "\\/")}$`,
+  );
+  return regex.test(suffix);
+}
+
+/** Which `APP_ROUTES` key a (segment-stripped) pathname belongs to, if any. */
+export function getRouteKeyForPath(
+  pathname: string,
+): keyof typeof APP_ROUTES | undefined {
+  const suffix = stripLevelSegment(pathname);
+  return (Object.keys(APP_ROUTES) as (keyof typeof APP_ROUTES)[]).find((key) =>
+    routeKeyMatches(suffix, APP_ROUTES[key]),
+  );
+}
+
+/**
+ * If `pathname` requires a plan feature the business doesn't have, returns
+ * the Unauthorized redirect target; otherwise `null`.
+ */
+export function getFeatureAccessRedirect(
+  pathname: string,
+  user: { level: EUserLevels; subscriptionFeatures?: ESubscriptionFeatures[] },
+): string | null {
+  if (user.level === EUserLevels.PLATFORM_OWNER) return null;
+  const key = getRouteKeyForPath(pathname);
+  const feature = key ? ROUTE_FEATURE_ACCESS[key] : undefined;
+  if (!feature) return null;
+  if (user.subscriptionFeatures?.includes(feature)) return null;
+  return COMMON_ROUTES.UNAUTHORIZED;
+}
+
+/** Build an absolute, role-prefixed URL, e.g. `buildLevelRoute(level, APP_ROUTES.BILLINGS)`. */
+export function buildLevelRoute(level: EUserLevels, suffix: string): string {
+  return `/${LEVEL_SEGMENTS[level]}${suffix}`;
+}
+
+/** Strip a leading role segment (`/platform-owner/billings` → `/billings`), else unchanged. */
+export function stripLevelSegment(pathname: string): string {
+  const [, first, ...rest] = pathname.split("/");
+  if (!first || !LEVEL_SEGMENT_VALUES.includes(first)) return pathname;
+  return `/${rest.join("/")}`;
+}
+
+/**
+ * If `pathname` is the bare `/dashboard` meta route, or sits under another
+ * role's segment, returns the path to redirect `level` back to their own
+ * dashboard; otherwise `null`.
+ */
+export function getLevelAccessRedirect(
+  pathname: string,
+  level: EUserLevels,
+): string | null {
+  if (pathname === APP_ROUTES.DASHBOARD) {
+    return buildLevelRoute(level, APP_ROUTES.DASHBOARD);
+  }
+  const first = pathname.split("/")[1];
+  if (!first || !LEVEL_SEGMENT_VALUES.includes(first)) return null;
+  if (first === LEVEL_SEGMENTS[level]) return null;
+  return buildLevelRoute(level, APP_ROUTES.DASHBOARD);
+}
+
 export function getRouteTitleKey(
   pathname: string,
 ): TranslationKey | undefined {
-  return ROUTE_TITLE_KEYS[pathname];
+  return ROUTE_TITLE_KEYS[stripLevelSegment(pathname)];
 }
 
 export function getRouteTitle(pathname: string): string | undefined {
-  return ROUTE_TITLES[pathname];
+  return ROUTE_TITLES[stripLevelSegment(pathname)];
 }
 
 /** Route-level access — omit a path to allow every signed-in user. */

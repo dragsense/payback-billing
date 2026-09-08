@@ -11,7 +11,11 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../../database";
-import type { EntityKey, EntityQueryConfig } from "../../../query";
+import {
+  buildEntityQuery,
+  type EntityKey,
+  type EntityQueryConfig,
+} from "../../../query";
 import { NotificationEntity } from "../entities";
 
 export const NOTIFICATION_QUERY: EntityQueryConfig = {
@@ -78,10 +82,14 @@ export class BaseNotificationsService {
     });
   }
 
-  getUnreadCount(recipientId: string): Promise<number> {
-    return this.entity.getRepository().count({
-      where: { entityId: recipientId, isRead: false },
-    });
+  async getUnreadCount(recipientId: string): Promise<number> {
+    const qb = await buildEntityQuery(
+      this.entity.getRepository(),
+      NOTIFICATION_QUERY,
+      { page: 1, limit: 1 },
+      { access: { type: "eq", column: "entityId", value: recipientId } },
+    );
+    return qb.andWhere("notification.isRead = false").getCount();
   }
 
   async markAsRead(
@@ -98,10 +106,17 @@ export class BaseNotificationsService {
   }
 
   async markAllAsRead(recipientId: string): Promise<number> {
-    const result = await this.entity.getRepository().update(
-      { entityId: recipientId, isRead: false },
-      { isRead: true },
+    const qb = await buildEntityQuery(
+      this.entity.getRepository(),
+      NOTIFICATION_QUERY,
+      { page: 1, limit: 1 },
+      { access: { type: "eq", column: "entityId", value: recipientId } },
     );
+    const result = await qb
+      .andWhere("notification.isRead = false")
+      .update(NotificationEntity)
+      .set({ isRead: true })
+      .execute();
     return result.affected ?? 0;
   }
 

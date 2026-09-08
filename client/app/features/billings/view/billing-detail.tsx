@@ -1,0 +1,110 @@
+import { useEffect } from "react";
+import { useI18n } from "~/hooks";
+import { useOp, type QueryOpComponentProps } from "~/ops";
+import { BillingDetailNav } from "./billing-detail-nav";
+import { BillingDetailSidebar } from "./billing-detail-sidebar";
+import { HistorySection } from "./sections/history-section";
+import { LineItemsSection } from "./sections/line-items-section";
+import { OverviewSection } from "./sections/overview-section";
+import { TotalsSection } from "./sections/totals-section";
+import type { BillingDetailRow } from "./types";
+
+export function BillingDetail({
+  data,
+  isPending,
+  isError,
+  error,
+  store,
+}: QueryOpComponentProps) {
+  const { t, intlLocale } = useI18n();
+  const editBilling = useOp(store, "updateBilling");
+  const editNotes = useOp(store, "updateBillingNotes");
+  const pay = useOp(store, "payBilling");
+  const duplicate = useOp(store, "duplicateBilling");
+  const sendEmail = useOp(store, "sendBillingEmail");
+  const deleteBilling = useOp(store, "deleteBilling");
+  const cancelBilling = useOp(store, "cancelBilling");
+  const refundBilling = useOp(store, "refundBilling");
+  const markFailed = useOp(store, "markBillingFailed");
+  const historyOp = useOp(store, "getBillingHistory");
+
+  const billing = data as BillingDetailRow | null | undefined;
+
+  useEffect(() => {
+    if (billing?.id && historyOp.kind === "query") {
+      historyOp.setParams({ billingId: billing.id });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [billing?.id]);
+
+  if (
+    editBilling.kind !== "mutation" ||
+    editNotes.kind !== "mutation" ||
+    pay.kind !== "mutation" ||
+    duplicate.kind !== "mutation" ||
+    sendEmail.kind !== "mutation" ||
+    deleteBilling.kind !== "mutation" ||
+    cancelBilling.kind !== "mutation" ||
+    refundBilling.kind !== "mutation" ||
+    markFailed.kind !== "mutation" ||
+    historyOp.kind !== "query"
+  ) {
+    return null;
+  }
+
+  const errorMessage =
+    isError && error instanceof Error
+      ? error.message
+      : isError
+        ? t("billings.detail.loadFailed")
+        : null;
+
+  if (isPending && !billing) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("billings.detail.loading")}
+      </p>
+    );
+  }
+
+  if (errorMessage || !billing) {
+    return (
+      <p className="text-sm text-destructive">
+        {errorMessage ?? t("billings.notFound")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+      <BillingDetailSidebar
+        billing={billing}
+        editBilling={editBilling}
+        editNotes={editNotes}
+        pay={pay}
+        duplicate={duplicate}
+        sendEmail={sendEmail}
+        deleteBilling={deleteBilling}
+        cancelBilling={cancelBilling}
+        refundBilling={refundBilling}
+        markFailed={markFailed}
+      />
+
+      <div className="min-w-0 space-y-6">
+        <BillingDetailNav />
+        <OverviewSection billing={billing} />
+        <LineItemsSection
+          lineItems={billing.lineItems ?? []}
+          currency={billing.billingCurrency}
+          locale={intlLocale}
+        />
+        <TotalsSection
+          totals={billing.totals}
+          currency={billing.billingCurrency}
+          locale={intlLocale}
+        />
+        <HistorySection historyOp={historyOp} />
+      </div>
+    </div>
+  );
+}

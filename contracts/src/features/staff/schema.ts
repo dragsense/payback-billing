@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
+import {
+  createUserSchema,
+  updateUserSchema,
+  userSchema,
+} from "../user/schema.js";
 
 export const staffSchema = z.object({
   id: z.string().uuid(),
@@ -7,28 +13,46 @@ export const staffSchema = z.object({
   tenantId: z.string().uuid().nullable(),
   specialization: z.string().nullable(),
   experience: z.number().int().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  user: userSchema.nullish(),
 });
 
-export const createStaffUserSchema = z.object({
-  email: z.string().email(),
-  firstName: z.string().min(1).max(100),
-  lastName: z.string().min(1).max(100),
-});
+
+const emptyToNull = (v: unknown) =>
+  v === "" || v === undefined || v === null ? null : v;
 
 /** POST /staff — portal user + optional specialization/experience (Payback). */
 export const createStaffSchema = z.object({
-  user: createStaffUserSchema,
-  specialization: z.string().max(255).nullable().optional(),
-  experience: z.coerce.number().int().min(0).max(80).nullable().optional(),
+  user: createUserSchema,
+  specialization: field(
+    z.preprocess(
+      emptyToNull,
+      z.string().max(255).nullable().optional(),
+    ),
+    {
+      type: "text",
+      label: "Specialization",
+      order: 4,
+    },
+  ),
+  experience: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().int().min(0).max(80).nullable().optional(),
+    ),
+    {
+      type: "number",
+      label: "Experience (years)",
+      order: 5,
+    },
+  ),
 });
 
 /** PATCH /staff/:id — same form as create, all optional. */
-export const updateStaffSchema = z.object({
-  user: createStaffUserSchema.partial().optional(),
-  specialization: z.string().max(255).nullable().optional(),
-  experience: z.coerce.number().int().min(0).max(80).nullable().optional(),
+export const updateStaffSchema = createStaffSchema.partial().extend({
+  user: updateUserSchema.optional(),
 });
 
-export const staffListQuerySchema = listQuerySchema;
+
+export const staffListQuerySchema = querySchema;

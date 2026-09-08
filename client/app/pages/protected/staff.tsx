@@ -1,6 +1,9 @@
 import { useSearchParams } from "react-router";
-import { OpsProvider } from "~/ops";
+import { Button } from "~/components/ui/button";
 import { staffListOps } from "~/features/staff";
+import { useI18n } from "~/hooks";
+import { Page } from "~/layouts/page";
+import { OpsProvider, useOp } from "~/ops";
 
 export function meta() {
   return [{ title: "Staff" }];
@@ -9,13 +12,27 @@ export function meta() {
 export default function StaffPage() {
   const [searchParams] = useSearchParams();
   const search = searchParams.get("search") ?? undefined;
+  const { t } = useI18n();
+  const createOp = useOp(staffListOps, "createStaff");
 
   return (
-    <OpsProvider
-      store={staffListOps}
-      initialParams={{ listStaff: { search, page: 1 } }}
+    <Page
+      title={t("staff.title")}
+      description={t("staff.description")}
+      actions={
+        createOp.allowed ? (
+          <Button type="button" onClick={() => createOp.open()}>
+            {t("staff.new")}
+          </Button>
+        ) : null
+      }
     >
-      {({ components }) => components.listStaff}
-    </OpsProvider>
+      <OpsProvider
+        store={staffListOps}
+        initialParams={{ listStaff: { search, page: 1 } }}
+      >
+        {({ components }) => components.listStaff}
+      </OpsProvider>
+    </Page>
   );
 }

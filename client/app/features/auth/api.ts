@@ -60,6 +60,16 @@ class AuthService extends BaseService<
     return this.post<IMessageResponse>({}, undefined, "/logout");
   }
 
+  /** Platform owner "open business" — mints a session as that business's admin. */
+  impersonate(businessId: string) {
+    return this.post<ILoginResponse>({}, undefined, `/impersonate/${businessId}`);
+  }
+
+  /** Business owner "open business" — mints a session as their own business's admin. */
+  impersonateMyBusiness() {
+    return this.post<ILoginResponse>({}, undefined, "/impersonate-my-business");
+  }
+
   fetchCsrfToken() {
     return this.getSingle<ICsrfTokenResponse>(undefined, "/csrf");
   }

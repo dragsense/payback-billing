@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
   ESubscriptionFrequency,
+  type IBusinessSubscriptionBilling,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessSubscriptionBillingListQuery,
@@ -61,7 +62,7 @@ export class BusinessSubscriptionBillingsService implements OnModuleInit {
 
   list(
     query: TBusinessSubscriptionBillingListQuery,
-  ): Promise<IPaginatedResponse<BusinessSubscriptionBillingEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessSubscriptionBilling>> {
     return this.entity.list(
       {
         ...query,

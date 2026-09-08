@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException, OnModuleInit } from "@nestjs/common";
 import type {
   IMessageResponse,
+  INotification,
   IPaginatedResponse,
+  IPushSubscription,
   TCreatePushSubscriptionData,
+  TFcmDevicesListResponse,
   TMarkAllReadResponse,
   TNotificationListQuery,
   TRegisterFcmDeviceData,
+  TRegisterFcmDeviceResponse,
   TUnregisterFcmDeviceResponse,
   TUnreadCountResponse,
 } from "@payback-billing/contracts";
@@ -17,12 +21,10 @@ import {
 import {
   BaseNotificationsService,
   FcmPushService,
-  FcmDeviceTokenEntity,
   NotificationEntity,
   NotificationSenderService,
   PermissionsService,
   PushNotificationService,
-  PushSubscriptionEntity,
 } from "../../common/base";
 import type { EntityKey } from "../../common/query";
 
@@ -43,7 +45,7 @@ export class NotificationsService implements OnModuleInit {
   list(
     userId: string,
     query: TNotificationListQuery,
-  ): Promise<IPaginatedResponse<NotificationEntity>> {
+  ): Promise<IPaginatedResponse<INotification>> {
     return this.store.list(userId, query);
   }
 
@@ -74,7 +76,7 @@ export class NotificationsService implements OnModuleInit {
     userId: string,
     body: TCreatePushSubscriptionData,
     userAgent?: string,
-  ): Promise<PushSubscriptionEntity> {
+  ): Promise<IPushSubscription> {
     return this.push.saveSubscription(userId, body, userAgent);
   }
 
@@ -85,7 +87,7 @@ export class NotificationsService implements OnModuleInit {
     }));
   }
 
-  listPushSubscriptions(userId: string): Promise<PushSubscriptionEntity[]> {
+  listPushSubscriptions(userId: string): Promise<IPushSubscription[]> {
     return this.push.listSubscriptions(userId);
   }
 
@@ -96,7 +98,7 @@ export class NotificationsService implements OnModuleInit {
   async registerFcmDevice(
     userId: string,
     body: TRegisterFcmDeviceData,
-  ): Promise<IMessageResponse & { device: FcmDeviceTokenEntity }> {
+  ): Promise<TRegisterFcmDeviceResponse> {
     const device = await this.fcm.saveDevice(userId, body);
     return { message: "FCM device registered", device };
   }
@@ -113,9 +115,7 @@ export class NotificationsService implements OnModuleInit {
     };
   }
 
-  async listFcmDevices(
-    userId: string,
-  ): Promise<{ devices: FcmDeviceTokenEntity[]; count: number }> {
+  async listFcmDevices(userId: string): Promise<TFcmDevicesListResponse> {
     const devices = await this.fcm.listDevices(userId);
     return { devices, count: devices.length };
   }

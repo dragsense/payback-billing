@@ -1,7 +1,8 @@
 import { z } from "zod";
 import {
   createPaginatedSchema,
-  listQuerySchema,
+  querySchema,
+  timestampSchema,
 } from "../../common/schema.js";
 import {
   EFcmPlatform,
@@ -19,8 +20,8 @@ export const notificationSchema = z.object({
   entityType: z.string().nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   isRead: z.boolean(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 export const createNotificationSchema = z.object({
@@ -59,11 +60,11 @@ export const fcmDeviceSchema = z.object({
   token: z.string(),
   platform: z.nativeEnum(EFcmPlatform),
   deviceId: z.string().nullable().optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
-export const notificationListQuerySchema = listQuerySchema.extend({
+export const notificationListQuerySchema = querySchema.extend({
   unreadOnly: z.coerce.boolean().optional(),
 });
 

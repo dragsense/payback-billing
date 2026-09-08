@@ -25,6 +25,15 @@ import { BusinessIntegrationCompanyFields1784300000000 } from "./1784300000000-b
 import { DropSubscriptionSendBillingsToFbr1784400000000 } from "./1784400000000-drop-subscription-send-billings-to-fbr";
 import { ClientSubscriptionBusinessIntegration1784500000000 } from "./1784500000000-client-subscription-business-integration";
 import { BusinessSubscriptionBusinessIntegration1784600000000 } from "./1784600000000-business-subscription-business-integration";
+import { BusinessIntegrationLogoAndNotes1784700000000 } from "./1784700000000-business-integration-logo-and-notes";
+import { UsersEmailUniquePerLevel1784800000000 } from "./1784800000000-users-email-unique-per-level";
+import { BillingHistory1784900000000 } from "./1784900000000-billing-history";
+import { BillingCollectedBy1785000000000 } from "./1785000000000-billing-collected-by";
+import { AuthApiKeys1785100000000 } from "./1785100000000-auth-api-keys";
+import { BusinessSubscriptionsUniquePerBusiness1785200000000 } from "./1785200000000-business-subscriptions-unique-per-business";
+import { BillingBackups1785300000000 } from "./1785300000000-billing-backups";
+import { SaleTypesTable1785400000000 } from "./1785400000000-sale-types-table";
+import { CompanyInformationIntegrationProfiles1785500000000 } from "./1785500000000-company-information-integration-profiles";
 
 /**
  * Explicit list (not a filesystem glob) so webpack bundles these into
@@ -58,4 +67,13 @@ export const migrations: Array<new () => MigrationInterface> = [
   DropSubscriptionSendBillingsToFbr1784400000000,
   ClientSubscriptionBusinessIntegration1784500000000,
   BusinessSubscriptionBusinessIntegration1784600000000,
+  BusinessIntegrationLogoAndNotes1784700000000,
+  UsersEmailUniquePerLevel1784800000000,
+  BillingHistory1784900000000,
+  BillingCollectedBy1785000000000,
+  AuthApiKeys1785100000000,
+  BusinessSubscriptionsUniquePerBusiness1785200000000,
+  BillingBackups1785300000000,
+  SaleTypesTable1785400000000,
+  CompanyInformationIntegrationProfiles1785500000000,
 ];

@@ -17,7 +17,7 @@ import { PlatformOwnerDashboardService } from "./platform-owner-dashboard.servic
 
 @ApiTags("Dashboards")
 @Controller("dashboards/platform-owner")
-@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER)
 export class PlatformOwnerDashboardController {
   constructor(private readonly dashboard: PlatformOwnerDashboardService) {}
 

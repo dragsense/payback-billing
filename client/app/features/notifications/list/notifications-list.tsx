@@ -2,10 +2,10 @@ import type {
   INotification,
   IPaginatedNotifications,
 } from "@payback-billing/contracts";
-import { CardRow } from "~/components/layout-ui";
+import { CardRow, ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
 export function NotificationsList({
@@ -17,13 +17,12 @@ export function NotificationsList({
   setParams,
   store,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatDateTime } = useDateFormat();
   const markReadOp = useOp(store, "markRead");
-  const markAllReadOp = useOp(store, "markAllRead");
   const deleteOp = useOp(store, "deleteNotification");
   const page = data as IPaginatedNotifications | undefined;
   const rows = page?.data ?? [];
-  const unreadOnly = Boolean(params.unreadOnly);
   const errorMessage =
     isError && error instanceof Error
       ? error.message
@@ -32,41 +31,7 @@ export function NotificationsList({
         : null;
 
   return (
-    <Page
-      title={t("notifications.title")}
-      description={t("notifications.description")}
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={unreadOnly ? "default" : "outline"}
-            size="sm"
-            onClick={() =>
-              setParams({
-                ...params,
-                page: 1,
-                unreadOnly: unreadOnly ? undefined : true,
-              })
-            }
-          >
-            {unreadOnly
-              ? t("notifications.showAll")
-              : t("notifications.unreadOnly")}
-          </Button>
-          {markAllReadOp.kind === "mutation" && markAllReadOp.allowed ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={markAllReadOp.isPending}
-              onClick={() => void markAllReadOp.run({})}
-            >
-              {t("notifications.markAllRead")}
-            </Button>
-          ) : null}
-        </div>
-      }
-    >
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">
           {t("notifications.loading")}
@@ -113,9 +78,7 @@ export function NotificationsList({
             <p className="text-sm text-muted-foreground">{row.message}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {row.isRead ? t("notifications.read") : t("notifications.unread")}
-              {row.createdAt
-                ? ` · ${new Date(row.createdAt).toLocaleString(intlLocale)}`
-                : ""}
+              {row.createdAt ? ` · ${formatDateTime(row.createdAt)}` : ""}
             </p>
           </CardRow>
         ))}
@@ -126,44 +89,25 @@ export function NotificationsList({
         ) : null}
       </div>
 
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", {
-              page: page.page,
-              last: page.lastPage,
-            })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Number(params.page ?? 1) + 1,
-              })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
-        </div>
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({
+              ...params,
+              page: Number(params.page ?? 1) + 1,
+            })
+          }
+        />
       ) : null}
-    </Page>
+    </>
   );
 }

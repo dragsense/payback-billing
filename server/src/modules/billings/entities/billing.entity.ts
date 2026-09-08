@@ -5,7 +5,7 @@ import {
   EScheduleFrequency,
   ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
 import type { BillingIntegrationStatusEntity } from "../../business-integrations/entities/billing-integration-status.entity";
 
@@ -35,14 +35,14 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "timestamptz", nullable: true })
   attemptedAt!: Date | null;
 
-  @Column({ type: "decimal", precision: 20, scale: 2 })
-  amount!: string;
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
+  amount!: number;
 
-  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true })
-  paidAmount!: string | null;
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
+  paidAmount!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, default: 0 })
-  taxRate!: string;
+  @Column({ type: "decimal", precision: 10, scale: 2, default: 0, transformer: numericTransformer })
+  taxRate!: number;
 
   @Column({ type: "timestamptz" })
   issueDate!: Date;
@@ -76,8 +76,8 @@ export class BillingEntity extends GeneralBaseEntity {
   })
   billingCurrency!: ESubscriptionBillingCurrency;
 
-  @Column({ type: "decimal", precision: 18, scale: 6, nullable: true })
-  conversionRate!: string | null;
+  @Column({ type: "decimal", precision: 18, scale: 6, nullable: true, transformer: numericTransformer })
+  conversionRate!: number | null;
 
   @Column({ type: "text", nullable: true })
   notes!: string | null;
@@ -121,8 +121,8 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true })
   stWithheldAtSource!: string | null;
 
-  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true })
-  bedTax!: string | null;
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, transformer: numericTransformer })
+  bedTax!: number | null;
 
   @Column({ type: "uuid", nullable: true })
   recipientUserId!: string | null;
@@ -130,6 +130,10 @@ export class BillingEntity extends GeneralBaseEntity {
   @ManyToOne(() => UserEntity, { eager: true, nullable: true })
   @JoinColumn({ name: "recipientUserId" })
   recipientUser?: UserEntity | null;
+
+  /** Staff user who recorded the payment (`pay()`) — for "collected amount" reporting. */
+  @Column({ type: "uuid", nullable: true })
+  collectedByUserId!: string | null;
 
   @OneToMany(
     "BillingIntegrationStatusEntity",

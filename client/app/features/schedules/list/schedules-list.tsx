@@ -3,10 +3,18 @@ import {
   type IPaginatedResponse,
   type ISchedule,
 } from "@payback-billing/contracts";
-import { CardRow } from "~/components/layout-ui";
+import { ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { Page } from "~/layouts/page";
 import type { TranslationKey } from "~/locales";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
@@ -27,7 +35,8 @@ export function SchedulesList({
   setParams,
   store,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
+  const { t } = useI18n();
+  const { formatDateTime } = useDateFormat();
   const cancelOp = useOp(store, "cancelSchedule");
   const page = data as IPaginatedResponse<ISchedule> | undefined;
   const rows = page?.data ?? [];
@@ -39,7 +48,7 @@ export function SchedulesList({
         : null;
 
   return (
-    <Page title={t("schedules.title")} description={t("schedules.description")}>
+    <>
       {isPending ? (
         <p className="text-sm text-muted-foreground">{t("schedules.loading")}</p>
       ) : null}
@@ -47,88 +56,91 @@ export function SchedulesList({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        {rows.map((row) => {
-          const canCancel =
-            cancelOp.kind === "mutation" &&
-            cancelOp.allowed &&
-            row.status === ("active" as EScheduleStatus);
-          const statusKey = SCHEDULE_STATUS_KEYS[row.status as EScheduleStatus];
-          return (
-            <CardRow
-              key={row.id}
-              title={row.title || row.action}
-              actions={
-                canCancel ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={cancelOp.isPending}
-                    onClick={() => void cancelOp.run(row.id)}
-                  >
-                    {t("common.actions.cancel")}
-                  </Button>
-                ) : (
-                  <span className="text-xs capitalize text-muted-foreground">
-                    {statusKey ? t(statusKey) : row.status}
-                  </span>
-                )
-              }
-            >
-              <p className="text-sm text-muted-foreground">
-                {row.frequency} · {t("schedules.fields.nextRun")}{" "}
-                {row.nextRunDate
-                  ? new Date(row.nextRunDate).toLocaleString(intlLocale)
-                  : t("common.status.dash")}
-                {row.entityId ? ` · ${row.entityId.slice(0, 8)}…` : ""}
-              </p>
-            </CardRow>
-          );
-        })}
-        {!isPending && !errorMessage && rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("schedules.empty")}</p>
-        ) : null}
-      </div>
-
-      {page && page.lastPage > 1 ? (
-        <div className="mt-4 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={Number(params.page ?? 1) <= 1}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Math.max(1, Number(params.page ?? 1) - 1),
-              })
-            }
-          >
-            {t("common.actions.previous")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {t("common.pagination.page", {
-              page: page.page,
-              last: page.lastPage,
-            })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!page.hasNextPage}
-            onClick={() =>
-              setParams({
-                ...params,
-                page: Number(params.page ?? 1) + 1,
-              })
-            }
-          >
-            {t("common.actions.next")}
-          </Button>
+      {!isPending && !errorMessage && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("schedules.empty")}</p>
+      ) : rows.length > 0 ? (
+        <div className="rounded-xl border border-border/70">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("common.fields.title")}</TableHead>
+                <TableHead>{t("schedules.fields.frequency")}</TableHead>
+                <TableHead>{t("schedules.fields.nextRun")}</TableHead>
+                <TableHead>{t("common.fields.status")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.fields.actions")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const canCancel =
+                  cancelOp.kind === "mutation" &&
+                  cancelOp.allowed &&
+                  row.status === ("active" as EScheduleStatus);
+                const statusKey =
+                  SCHEDULE_STATUS_KEYS[row.status as EScheduleStatus];
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">
+                      {row.title || row.action}
+                      {row.entityId ? (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          {row.entityId.slice(0, 8)}…
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.frequency}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {row.nextRunDate
+                        ? formatDateTime(row.nextRunDate)
+                        : t("common.status.dash")}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground capitalize">
+                      {statusKey ? t(statusKey) : row.status}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canCancel ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={cancelOp.isPending}
+                          onClick={() => void cancelOp.run(row.id)}
+                        >
+                          {t("common.actions.cancel")}
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </Page>
+
+      {page ? (
+        <ListPagination
+          page={page.page}
+          lastPage={page.lastPage}
+          hasNextPage={page.hasNextPage}
+          onPrevious={() =>
+            setParams({
+              ...params,
+              page: Math.max(1, Number(params.page ?? 1) - 1),
+            })
+          }
+          onNext={() =>
+            setParams({
+              ...params,
+              page: Number(params.page ?? 1) + 1,
+            })
+          }
+        />
+      ) : null}
+    </>
   );
 }

@@ -1,9 +1,15 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import {
   createCompanyInformationSchema,
   updateCompanyInformationSchema,
 } from "../company-information/schema.js";
+import {
+  createUserSchema,
+  updateUserSchema,
+  userSchema,
+} from '../user/schema.js';
 import { ESubscriptionFeatures } from "../subscription/enum.js";
 
 const featureListSchema = z.array(z.nativeEnum(ESubscriptionFeatures));
@@ -16,8 +22,9 @@ export const businessSchema = z.object({
   userId: z.string().uuid().nullable(),
   includeFeatures: featureListSchema,
   excludeFeatures: featureListSchema,
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  user: userSchema.nullish(),
 });
 
 const subdomainSchema = z
@@ -33,44 +40,40 @@ const subdomainSchema = z
     "Subdomain is reserved",
   );
 
-export const createBusinessOwnerUserSchema = z.object({
-  email: z.string().email(),
-  firstName: z.string().min(1).max(100),
-  lastName: z.string().min(1).max(100),
-});
-
 /** Business row fields only (no nested user / company). */
 export const createBusinessSchema = z.object({
-  name: z.string().min(1).max(255),
-  subdomain: subdomainSchema,
-  includeFeatures: featureListSchema.optional().default([]),
-  excludeFeatures: featureListSchema.optional().default([]),
+  name: field(z.string().min(1).max(255), {
+    type: "text",
+    label: "Business name",
+    required: true,
+    order: 1,
+  }),
+  subdomain: field(subdomainSchema, {
+    type: "text",
+    label: "Subdomain",
+    required: true,
+    order: 2,
+  }),
+  includeFeatures: field(featureListSchema.optional().default([]), {
+    type: "hidden",
+    label: "Include features",
+    order: 3,
+  }),
+  excludeFeatures: field(featureListSchema.optional().default([]), {
+    type: "hidden",
+    label: "Exclude features",
+    order: 4,
+  }),
+  user: createUserSchema,
+  companyInformation: createCompanyInformationSchema,
 });
 
-/** Persist payload for `businesses` row (owner + tenant already resolved). */
-export const createBusinessRecordSchema = createBusinessSchema.extend({
-  userId: z.string().uuid(),
-  tenantId: z.string().uuid(),
-});
 
-/** POST /businesses — business fields + owner user (+ optional company). */
-export const createBusinessWithUserSchema = createBusinessSchema.extend({
-  user: createBusinessOwnerUserSchema,
-  companyInformation: createCompanyInformationSchema.optional(),
-});
-
-/** Business row fields only (PATCH entity). */
-export const updateBusinessFieldsSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  subdomain: subdomainSchema.nullable().optional(),
-  includeFeatures: featureListSchema.optional(),
-  excludeFeatures: featureListSchema.optional(),
-});
 
 /** PATCH /businesses/:id — same form as create (owner + optional company). */
-export const updateBusinessSchema = updateBusinessFieldsSchema.extend({
-  user: createBusinessOwnerUserSchema.partial().optional(),
+export const updateBusinessSchema = createBusinessSchema.partial().extend({
+  user: updateUserSchema.optional(),
   companyInformation: updateCompanyInformationSchema.optional(),
 });
 
-export const businessListQuerySchema = listQuerySchema;
+export const businessListQuerySchema = querySchema;

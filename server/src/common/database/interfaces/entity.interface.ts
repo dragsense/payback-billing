@@ -117,6 +117,9 @@ export interface IBoundEntityService<T extends ObjectLiteral> {
     options?: IEntityMutationOptions,
   ): Promise<T>;
 
+  /** Inverse of `softDelete` — clears `deletedAt`/`deletedByUserId`. */
+  restore(key: EntityKey, options?: IEntityMutationOptions): Promise<T>;
+
   hardDelete(
     key: EntityKey,
     callbacks?: IDeleteEntityCallbacks<T>,
@@ -196,6 +199,13 @@ export interface IEntityService {
     config: EntityQueryConfig,
     key: EntityKey,
     callbacks?: IDeleteEntityCallbacks<T>,
+    options?: IEntityMutationOptions,
+  ): Promise<T>;
+
+  restore<T extends ObjectLiteral>(
+    entity: EntityTarget<T>,
+    config: EntityQueryConfig,
+    key: EntityKey,
     options?: IEntityMutationOptions,
   ): Promise<T>;
 

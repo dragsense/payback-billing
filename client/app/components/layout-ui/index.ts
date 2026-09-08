@@ -42,4 +42,8 @@ export {
 
 export { AppLoader, type AppLoaderProps } from "./loader";
 
+export { ListPagination, type ListPaginationProps } from "./list-pagination";
+
 export { AppErrorScreen, type AppErrorScreenProps } from "./error";
+
+export { DetailStat, type DetailStatProps } from "./detail-stat";

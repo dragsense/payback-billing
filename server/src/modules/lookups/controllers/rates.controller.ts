@@ -15,6 +15,7 @@ import {
   createRateSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type IRate,
   type IPaginatedResponse,
   type TCreateLookupValueResponse,
   type TCreateRateData,
@@ -22,7 +23,6 @@ import {
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
-import { RateEntity } from "../entities";
 import { RatesService } from "../services";
 
 @ApiTags("Lookups — Rates")
@@ -35,7 +35,7 @@ export class RatesController {
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
-  ): Promise<IPaginatedResponse<RateEntity>> {
+  ): Promise<IPaginatedResponse<IRate>> {
     return this.rates.list(query);
   }
 

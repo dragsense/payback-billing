@@ -2,18 +2,19 @@ import {
   BadRequestException,
   Injectable,
   Logger,
-  NotFoundException,
   OnModuleInit,
 } from "@nestjs/common";
 import {
   EInventoryMovementType,
   EResource,
   type IPaginatedResponse,
+  type IProduct,
   type TAdjustProductStockData,
   type TCreateProductData,
   type TCreateProductResponse,
   type TProductListQuery,
   type TUpdateProductData,
+  type TQuery,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
@@ -57,31 +58,27 @@ export class ProductsService implements OnModuleInit {
     });
   }
 
-  async list(
-    query: TProductListQuery,
-  ): Promise<IPaginatedResponse<ProductEntity>> {
+  list(query: TProductListQuery): Promise<IPaginatedResponse<IProduct>> {
     const { lowStock, ...rest } = query;
-    if (!lowStock) {
-      return this.entity.list(rest, { access: [] });
-    }
-    // Low-stock is a computed comparison (quantityOnHand <= reorderLevel) —
-    // filtered here rather than in the generic query builder.
-    const page = await this.entity.list(
-      { ...rest, limit: 1000 },
-      { access: [] },
-    );
-    const filtered = page.data.filter(
-      (p) =>
-        p.reorderLevel != null &&
-        Number(p.quantityOnHand) <= Number(p.reorderLevel),
-    );
-    return { ...page, data: filtered, total: filtered.length };
+    return this.entity.list(rest, {
+      // Low-stock compares two columns, so it goes in as a scope rather than
+      // a declared filter.
+      access: lowStock
+        ? [
+            {
+              type: "custom",
+              apply: (qb, alias) =>
+                qb.andWhere(
+                  `${alias}.reorderLevel IS NOT NULL AND ${alias}.quantityOnHand <= ${alias}.reorderLevel`,
+                ),
+            },
+          ]
+        : [],
+    });
   }
 
-  async get(id: string): Promise<ProductEntity> {
-    const row = await this.entity.get(id, { access: [] });
-    if (!row) throw new NotFoundException("Product not found");
-    return row;
+  get(id: string, query: Partial<TQuery> = {}): Promise<IProduct> {
+    return this.entity.require(id, { access: [], ...query });
   }
 
   async create(input: TCreateProductData): Promise<TCreateProductResponse> {
@@ -90,10 +87,10 @@ export class ProductsService implements OnModuleInit {
       sku: input.sku ?? null,
       description: input.description ?? null,
       unit: input.unit ?? null,
-      costPrice: String(input.costPrice ?? 0),
-      unitPrice: String(input.unitPrice ?? 0),
-      quantityOnHand: "0",
-      reorderLevel: input.reorderLevel != null ? String(input.reorderLevel) : null,
+      costPrice: input.costPrice ?? 0,
+      unitPrice: input.unitPrice ?? 0,
+      quantityOnHand: 0,
+      reorderLevel: input.reorderLevel ?? null,
       isActive: input.isActive ?? true,
     });
     this.logger.log(`Product created: ${row.id}`);
@@ -103,10 +100,8 @@ export class ProductsService implements OnModuleInit {
   async update(id: string, input: TUpdateProductData): Promise<TCreateProductResponse> {
     await this.get(id);
     const patch: Record<string, unknown> = { ...input };
-    if (input.costPrice !== undefined) patch.costPrice = String(input.costPrice);
-    if (input.unitPrice !== undefined) patch.unitPrice = String(input.unitPrice);
     if (input.reorderLevel !== undefined) {
-      patch.reorderLevel = input.reorderLevel != null ? String(input.reorderLevel) : null;
+      patch.reorderLevel = input.reorderLevel ?? null;
     }
     const row = await this.entity.update(id, patch);
     this.logger.log(`Product updated: ${row.id}`);
@@ -145,7 +140,7 @@ export class ProductsService implements OnModuleInit {
         `Insufficient stock for "${product.name}" (have ${product.quantityOnHand}, need ${-delta})`,
       );
     }
-    await this.entity.update(productId, { quantityOnHand: String(next) });
+    await this.entity.update(productId, { quantityOnHand: next });
     await this.movements.record({
       productId,
       type,

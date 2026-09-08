@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useWatch, type Control } from "react-hook-form";
+import {
+  createLookupFormSchema,
+  type TCreateLookupFormData,
+} from "@payback-billing/contracts";
 import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
+import { FieldShell } from "~/lib/form";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { isLookupKind } from "../api";
 import { LOOKUP_TABS, lookupTabMeta, type LookupKind } from "../kinds";
-
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50";
 
 function kindFromPayload(payload: unknown): LookupKind {
   if (
@@ -23,6 +26,62 @@ function kindFromPayload(payload: unknown): LookupKind {
   return "hs-codes";
 }
 
+/** Serial-no columns only apply to the sale-types catalog. */
+function SaleTypeSerialFields({
+  control,
+  fields,
+}: {
+  control: Control<TCreateLookupFormData>;
+  fields: Record<string, ReactNode>;
+}) {
+  const kind = useWatch({ control, name: "kind" }) as LookupKind;
+  if (kind !== "sale-types") return null;
+  return (
+    <>
+      {fields.registeredSerialNo}
+      {fields.unregisteredSerialNo}
+      {fields.rule}
+    </>
+  );
+}
+
+/** Label + placeholder depend on the selected `kind`, so this stays a custom render. */
+function LookupValueField({
+  control,
+  name,
+  value,
+  onChange,
+  onBlur,
+  error,
+  disabled,
+}: {
+  control: Control<TCreateLookupFormData>;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  error?: string;
+  disabled: boolean;
+}) {
+  const { t } = useI18n();
+  const kind = useWatch({ control, name: "kind" }) as LookupKind;
+  const meta = lookupTabMeta(kind);
+
+  return (
+    <FieldShell name={name} label={t(meta.valueLabelKey)} error={error}>
+      <Input
+        id={name}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        placeholder={kind === "rates" ? t("lookups.create.ratePlaceholder") : undefined}
+        disabled={disabled}
+        autoFocus
+      />
+    </FieldShell>
+  );
+}
+
 export function CreateLookupModal({
   isOpen,
   payload,
@@ -34,15 +93,6 @@ export function CreateLookupModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const defaultKind = kindFromPayload(payload);
-  const [kind, setKind] = useState<LookupKind>(defaultKind);
-  const [value, setValue] = useState("");
-  const meta = lookupTabMeta(kind);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setKind(kindFromPayload(payload));
-    setValue("");
-  }, [isOpen, payload]);
 
   if (!isOpen) return null;
 
@@ -51,10 +101,7 @@ export function CreateLookupModal({
       open={isOpen}
       title={t("lookups.create.title")}
       description={t("lookups.create.description")}
-      onClose={() => {
-        setValue("");
-        close();
-      }}
+      onClose={close}
       error={
         isError
           ? error instanceof Error
@@ -64,66 +111,62 @@ export function CreateLookupModal({
       }
       footer={
         <>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setValue("");
-              close();
-            }}
-          >
+          <Button type="button" variant="outline" onClick={close}>
             {t("common.actions.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form="create-lookup-form"
-            disabled={isPending || !value.trim()}
-          >
+          <Button type="submit" form="create-lookup-form" disabled={isPending}>
             {isPending ? t("lookups.create.submitting") : t("lookups.create.submit")}
           </Button>
         </>
       }
     >
-      <form
+      <SchemaForm
+        key={defaultKind}
         id="create-lookup-form"
+        schema={createLookupFormSchema}
+        defaultValues={{
+          kind: defaultKind,
+          value: "",
+          registeredSerialNo: "",
+          unregisteredSerialNo: "",
+          rule: null,
+        }}
+        fieldConfig={{
+          kind: {
+            label: t("lookups.create.type"),
+            options: LOOKUP_TABS.map((tab) => ({
+              label: t(tab.labelKey),
+              value: tab.kind,
+            })),
+          },
+          value: {
+            render: ({ control, name, field, error: fieldError, disabled }) => (
+              <LookupValueField
+                control={control}
+                name={name}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldError}
+                disabled={disabled}
+              />
+            ),
+          },
+        }}
         className="grid gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit({ kind, value: value.trim() }).then(() => {
-            setValue("");
-            close();
-          });
+        onSubmit={async (values) => {
+          await submit(values);
+          close();
         }}
       >
-        <div className="grid gap-2">
-          <Label htmlFor="lookup-kind">{t("lookups.create.type")}</Label>
-          <select
-            id="lookup-kind"
-            className={selectClass}
-            value={kind}
-            onChange={(e) => {
-              if (isLookupKind(e.target.value)) setKind(e.target.value);
-            }}
-          >
-            {LOOKUP_TABS.map((tab) => (
-              <option key={tab.kind} value={tab.kind}>
-                {t(tab.labelKey)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="lookup-value">{t(meta.valueLabelKey)}</Label>
-          <Input
-            id="lookup-value"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder={kind === "rates" ? t("lookups.create.ratePlaceholder") : undefined}
-            required
-            autoFocus
-          />
-        </div>
-      </form>
+        {({ fields, form }) => (
+          <>
+            {fields.kind}
+            {fields.value}
+            <SaleTypeSerialFields control={form.control} fields={fields} />
+          </>
+        )}
+      </SchemaForm>
     </Modal>
   );
 }

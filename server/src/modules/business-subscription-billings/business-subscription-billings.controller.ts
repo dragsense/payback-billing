@@ -15,6 +15,7 @@ import {
   EResource,
   businessSubscriptionBillingListQuerySchema,
   createBusinessSubscriptionBillingSchema,
+  type IBusinessSubscriptionBilling,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessSubscriptionBillingListQuery,
@@ -23,7 +24,6 @@ import {
 } from "@payback-billing/contracts";
 import { RequirePermissions, SkipBusinessAccess } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
-import { BusinessSubscriptionBillingEntity } from "./entities";
 import { BusinessSubscriptionBillingsService } from "./business-subscription-billings.service";
 
 @ApiTags("Business Subscription Billings")
@@ -43,7 +43,7 @@ export class BusinessSubscriptionBillingsController {
   list(
     @Query(new ZodValidationPipe(businessSubscriptionBillingListQuerySchema))
     query: TBusinessSubscriptionBillingListQuery,
-  ): Promise<IPaginatedResponse<BusinessSubscriptionBillingEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessSubscriptionBilling>> {
     return this.billings.list(query);
   }
 

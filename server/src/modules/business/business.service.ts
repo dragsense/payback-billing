@@ -7,12 +7,14 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   EResource,
+  EUserLevels,
   type IMessageResponse,
   type TBusinessListQuery,
-  type TCreateBusinessResponse,
-  type TCreateBusinessWithUserData,
-  type TGetQuery,
+  type ICreateBusinessResponse,
+  type TCreateBusinessData,
+  type TQuery,
   type TUpdateBusinessData,
+  type IBusiness
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
@@ -24,6 +26,10 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import { CompanyInformationService } from "../company-information";
 import { UsersService } from "../users/users.service";
+import {
+  BusinessBillingSummaryService,
+  type IBusinessBillingSummary,
+} from "./services/business-billing-summary.service";
 
 @Injectable()
 export class BusinessService implements OnModuleInit {
@@ -35,7 +41,8 @@ export class BusinessService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly permissions: PermissionsService,
     private readonly events: EventService,
-  ) {}
+    private readonly billingSummary: BusinessBillingSummaryService,
+  ) { }
 
   async onModuleInit() {
     await this.permissions.ensureResource(EResource.BUSINESS);
@@ -55,17 +62,21 @@ export class BusinessService implements OnModuleInit {
   }
 
   list(query: TBusinessListQuery) {
-    return this.businesses.list(query);
+    return this.businesses.list(
+      { ...query, _relations: query._relations ?? ["user"] }
+    );
   }
 
-  async get(id: string, query: TGetQuery = {}): Promise<BusinessEntity> {
-    const business = await this.businesses.get(id, query);
-    // Payback getBusinessById: company is by userId, not a businesses relation.
-    if (!business.userId) return business;
-    const companyInformation = await this.companyInformation.findByUserId(
-      business.userId,
-    );
-    return Object.assign(business, { companyInformation });
+  async get(id: string, query: Partial<TQuery> = {}): Promise<IBusiness> {
+    return this.businesses.get(id, {
+      ...query,
+      _relations: query._relations ?? ["user"]
+    });
+
+  }
+
+  getBillingSummary(id: string): Promise<IBusinessBillingSummary> {
+    return this.billingSummary.getSummary(id);
   }
 
   findById(id: string): Promise<BusinessEntity | null> {
@@ -85,35 +96,43 @@ export class BusinessService implements OnModuleInit {
    * `business.credentials.created` emit.
    */
   async create(
-    input: TCreateBusinessWithUserData,
-  ): Promise<TCreateBusinessResponse> {
+    input: TCreateBusinessData,
+  ): Promise<ICreateBusinessResponse> {
     const tenantId = randomUUID();
     let owner!: UserEntity;
     let password!: string;
 
     const business = await this.businesses.create(
       {
-        name: input.name,
-        subdomain: input.subdomain,
-        includeFeatures: input.includeFeatures,
-        excludeFeatures: input.excludeFeatures,
+        ...input,
         tenantId,
       },
       {
         beforeCreate: async (data, manager) => {
-          const created = await this.users.createBusinessOwner(
+          const created = await this.users.createUser(
             input.user,
-            tenantId,
+            EUserLevels.SUPER_ADMIN,
             manager,
           );
           owner = created.user;
           password = created.password;
+          // Paired ADMIN account (same email/password, same tenant) — logs
+          // in on this business's subdomain to manage clients/billing, while
+          // the SUPER_ADMIN owner stays on the main domain.
+          await this.users.createUser({
+            ...input.user,
+            password,
+            refUserId: owner.id,
+            isPlatformOwner: false,
+            isAdministrative: true,
+            tenantId
+          }, EUserLevels.ADMIN, manager);
           return { ...data, userId: owner.id };
         },
       },
     );
 
-    if (input.companyInformation) {
+    if (input.companyInformation && owner) {
       try {
         await this.companyInformation.upsertForUser(
           owner.id,
@@ -122,8 +141,7 @@ export class BusinessService implements OnModuleInit {
         );
       } catch (error) {
         this.logger.error(
-          `Company information failed for business ${business.id}: ${
-            error instanceof Error ? error.message : String(error)
+          `Company information failed for business ${business.id}: ${error instanceof Error ? error.message : String(error)
           }`,
         );
       }
@@ -155,7 +173,7 @@ export class BusinessService implements OnModuleInit {
 
     try {
       if (user && existing.userId) {
-        await this.users.updateBusinessOwner(existing.userId, user);
+        await this.users.updateUser(existing.userId, user);
       }
       if (companyInformation && existing.userId) {
         const { removeCompanyLogo: _remove, ...company } = companyInformation;
@@ -167,8 +185,7 @@ export class BusinessService implements OnModuleInit {
       }
     } catch (error) {
       throw new BadRequestException(
-        `Failed to update user/company: ${
-          error instanceof Error ? error.message : "Unknown error"
+        `Failed to update user/company: ${error instanceof Error ? error.message : "Unknown error"
         }`,
       );
     }

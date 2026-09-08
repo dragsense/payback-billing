@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import type {
-  IBusinessIntegration,
-  IClientSubscriptionPlan,
+import {
+  createClientSubscriptionSchema,
+  type IBusinessIntegration,
+  type IClientSubscriptionPlan,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { Switch } from "~/components/ui/switch";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { businessIntegrationsService } from "~/features/business-integration";
 import { clientSubscriptionPlansService } from "~/features/client-subscription-plan/api";
@@ -31,10 +32,6 @@ export function AssignSubscriptionModal({
   const [integrations, setIntegrations] = useState<IBusinessIntegration[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [clientSubscriptionId, setClientSubscriptionId] = useState("");
-  const [businessIntegrationId, setBusinessIntegrationId] = useState("");
-  const [timezone, setTimezone] = useState("UTC");
-  const [includeSignupFee, setIncludeSignupFee] = useState(true);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -66,8 +63,6 @@ export function AssignSubscriptionModal({
 
   if (!isOpen || !row.clientId) return null;
 
-  const selected = plans.find((p) => p.id === clientSubscriptionId);
-
   return (
     <Modal
       open={isOpen}
@@ -87,11 +82,7 @@ export function AssignSubscriptionModal({
           <Button type="button" variant="outline" onClick={close}>
             {t("common.actions.cancel")}
           </Button>
-          <Button
-            type="submit"
-            form="assign-sub-form"
-            disabled={isPending || loading || !clientSubscriptionId}
-          >
+          <Button type="submit" form="assign-sub-form" disabled={isPending || loading}>
             {isPending ? t("clients.assign.submitting") : t("clients.assign.submit")}
           </Button>
         </>
@@ -104,78 +95,81 @@ export function AssignSubscriptionModal({
       ) : null}
       {loadError ? <p className="text-sm text-destructive">{loadError}</p> : null}
       {!loading && !loadError ? (
-        <form
+        <SchemaForm
           id="assign-sub-form"
+          schema={createClientSubscriptionSchema}
+          defaultValues={{
+            clientId: row.clientId,
+            clientSubscriptionId: "",
+            timezone: "UTC",
+            includeSignupFee: false,
+            businessIntegrationId: null,
+          }}
+          fieldConfig={{
+            clientSubscriptionId: {
+              label: t("clients.assign.plan"),
+              placeholder: t("clients.assign.selectPlan"),
+              options: plans.map((plan) => ({
+                label:
+                  plan.title +
+                  (plan.price != null
+                    ? ` · ${Number(plan.price).toFixed(2)} ${plan.billingCurrency}`
+                    : ""),
+                value: plan.id,
+              })),
+            },
+            timezone: { label: t("clients.assign.timezone") },
+            businessIntegrationId: {
+              label: t("clients.assign.integration"),
+              placeholder: t("clients.assign.noIntegration"),
+              options: [
+                { label: t("clients.assign.noIntegration"), value: "" },
+                ...integrations.map((integration) => ({
+                  label:
+                    integration.type +
+                    (integration.companyName ? ` — ${integration.companyName}` : ""),
+                  value: integration.id,
+                })),
+              ],
+            },
+            includeSignupFee: { hidden: true },
+          }}
           className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit({
-              clientId: row.clientId,
-              clientSubscriptionId,
-              timezone: timezone.trim() || "UTC",
-              includeSignupFee,
-              businessIntegrationId: businessIntegrationId || null,
-            }).then(() => close());
+          onSubmit={async (values) => {
+            await submit(values);
+            close();
           }}
         >
-          <div className="grid gap-2">
-            <Label htmlFor="assign-plan">{t("clients.assign.plan")}</Label>
-            <select
-              id="assign-plan"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={clientSubscriptionId}
-              onChange={(e) => setClientSubscriptionId(e.target.value)}
-              required
-            >
-              <option value="">{t("clients.assign.selectPlan")}</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.title}
-                  {plan.price != null ? ` · $${Number(plan.price).toFixed(2)}` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="assign-integration">
-              {t("clients.assign.integration")}
-            </Label>
-            <select
-              id="assign-integration"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={businessIntegrationId}
-              onChange={(e) => setBusinessIntegrationId(e.target.value)}
-            >
-              <option value="">{t("clients.assign.noIntegration")}</option>
-              {integrations.map((integration) => (
-                <option key={integration.id} value={integration.id}>
-                  {integration.type}
-                  {integration.companyName ? ` — ${integration.companyName}` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="assign-tz">{t("clients.assign.timezone")}</Label>
-            <Input
-              id="assign-tz"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={includeSignupFee}
-              onChange={(e) => setIncludeSignupFee(e.target.checked)}
-              disabled={!selected?.signupFee}
-            />
-            {t("clients.assign.includeSignupFee")}
-            {selected?.signupFee != null
-              ? ` ($${Number(selected.signupFee).toFixed(2)})`
-              : ` (${t("clients.assign.noFeeOnPlan")})`}
-          </label>
-        </form>
+          {({ fields, form }) => {
+            const selected = plans.find(
+              (p) => p.id === form.watch("clientSubscriptionId"),
+            );
+            const includeSignupFee = form.watch("includeSignupFee");
+
+            return (
+              <>
+                {fields.clientSubscriptionId}
+                {fields.businessIntegrationId}
+                {fields.timezone}
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch
+                    checked={Boolean(includeSignupFee)}
+                    disabled={!selected?.signupFee}
+                    onCheckedChange={(checked) =>
+                      form.setValue("includeSignupFee", checked, {
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  {t("clients.assign.includeSignupFee")}
+                  {selected?.signupFee != null
+                    ? ` (${Number(selected.signupFee).toFixed(2)} ${selected.billingCurrency})`
+                    : ` (${t("clients.assign.noFeeOnPlan")})`}
+                </label>
+              </>
+            );
+          }}
+        </SchemaForm>
       ) : null}
     </Modal>
   );

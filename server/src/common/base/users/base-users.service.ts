@@ -4,12 +4,11 @@ import {
 } from "@nestjs/common";
 import {
   EUserLevels,
-  type TCreateBusinessOwnerUserData,
-  type TCreateClientUserData,
-  type TCreatePlatformOwnerData,
-  type TCreateStaffUserData,
+  type TCreateUserData,
+  type TUpdateUserData,
 } from "@payback-billing/contracts";
 import { type EntityManager } from "typeorm";
+import { RequestContext } from "../../context";
 import {
   EntityService,
   type IBoundEntityService,
@@ -35,6 +34,40 @@ export const USER_QUERY: EntityQueryConfig = {
   defaultSort: { field: "firstName", order: "ASC" },
 };
 
+
+/** Extra account flags a caller may set alongside the contract profile fields. */
+export type TUserAccountFlags = {
+  tenantId?: string | null;
+  refUserId?: string | null;
+  isActive?: boolean;
+  isVerified?: boolean;
+  isPlatformOwner?: boolean;
+  isAdministrative?: boolean;
+};
+
+export type TUserCreateInput = TCreateUserData &
+  TUserAccountFlags & { password: string };
+
+/**
+ * Contract profile fields → entity columns. `dateOfBirth` is a `date` column
+ * (stored/returned as `YYYY-MM-DD`), while the contract coerces it to a `Date`.
+ */
+export function toUserColumns(
+  input: Partial<TUpdateUserData> & TUserAccountFlags,
+): Partial<UserEntity> {
+  const { dateOfBirth, email, firstName, lastName, ...rest } = input;
+  const patch: Partial<UserEntity> = { ...rest } as Partial<UserEntity>;
+  if (email != null) patch.email = email.toLowerCase().trim();
+  if (firstName != null) patch.firstName = firstName.trim();
+  if (lastName != null) patch.lastName = lastName.trim();
+  if (dateOfBirth != null) {
+    patch.dateOfBirth =
+      dateOfBirth instanceof Date
+        ? dateOfBirth.toISOString().slice(0, 10)
+        : dateOfBirth;
+  }
+  return patch;
+}
 @Injectable()
 export class BaseUsersService {
   private readonly entity: IBoundEntityService<UserEntity>;
@@ -42,15 +75,9 @@ export class BaseUsersService {
   constructor(private readonly entityService: EntityService) {
     this.entity = this.entityService.bind(UserEntity, USER_QUERY);
   }
-
-  /**
-   * Auth lookup — `password` is `select: false` + restricted from client
-   * `_select`; load it only when `withPassword` is true.
-   */
-  findByEmail(
-    email: string,
-    opts?: { withPassword?: boolean },
-  ): Promise<UserEntity | null> {
+ 
+  /** Shared unscoped email query — `findByEmail` and its level-filtered variants. */
+  private emailQuery(email: string, opts?: { withPassword?: boolean }) {
     const qb = this.entity
       .getRepository()
       .createQueryBuilder("user")
@@ -61,7 +88,58 @@ export class BaseUsersService {
     if (opts?.withPassword) {
       qb.addSelect("user.password");
     }
-    return qb.getOne();
+    return qb;
+  }
+
+  /**
+   * Auth lookup — login happens before tenant context exists, so this must
+   * search across every tenant; deliberately unscoped (no tenant/ACL filter).
+   * `password` is `select: false` + restricted from client `_select`; load
+   * it only when `withPassword` is true.
+   */
+  findByEmail(
+    email: string,
+    opts?: { withPassword?: boolean },
+  ): Promise<UserEntity | null> {
+    return this.emailQuery(email, opts).getOne();
+  }
+
+
+  /**
+   * Same unscoped email lookup as `findByEmail`, restricted to a single level.
+   * Used in subdomain-tenant mode where a business's SUPER_ADMIN and its
+   * paired ADMIN row share one email (see `UserEntity.refUserId`).
+   */
+  findByEmailAndLevel(
+    email: string,
+    level: EUserLevels,
+    opts?: { withPassword?: boolean },
+  ): Promise<UserEntity | null> {
+    return this.emailQuery(email, opts)
+      .andWhere("user.level = :level", { level })
+      .getOne();
+  }
+
+  /** Email lookup that skips one level — the main-domain counterpart. */
+  findByEmailExcludingLevel(
+    email: string,
+    level: EUserLevels,
+    opts?: { withPassword?: boolean },
+  ): Promise<UserEntity | null> {
+    return this.emailQuery(email, opts)
+      .andWhere("user.level != :level", { level })
+      .getOne();
+  }
+
+  /** The ADMIN row a business's subdomain resolves to. */
+  findAdminForTenant(tenantId: string): Promise<UserEntity | null> {
+    return this.entity
+      .getRepository()
+      .createQueryBuilder("user")
+      .where("user.tenantId = :tenantId", { tenantId })
+      .andWhere("user.level = :level", { level: EUserLevels.ADMIN })
+      .andWhere("user.deletedAt IS NULL")
+      .getOne();
   }
 
   findById(id: string): Promise<UserEntity | null> {
@@ -80,18 +158,6 @@ export class BaseUsersService {
       .getOne();
   }
 
-  /** Bind a user to a business tenant (platform-owner seed). */
-  async attachToTenant(
-    id: string,
-    tenantId: string,
-  ): Promise<UserEntity | null> {
-    const user = await this.findByIdForAuth(id);
-    if (!user) return null;
-    if (user.tenantId === tenantId) return user;
-    user.tenantId = tenantId;
-    return this.entity.getRepository().save(user);
-  }
-
   requireById(id: EntityKey): Promise<UserEntity> {
     return this.entity.require(id, { access: [] });
   }
@@ -108,9 +174,6 @@ export class BaseUsersService {
     return this.entity.get({ level }, { access: [] });
   }
 
-  verifyPassword(user: UserEntity, password: string): Promise<boolean> {
-    return user.comparePassword(password);
-  }
 
   /** Plain password — `UserEntity.hashPassword` runs on save. */
   async updatePassword(
@@ -121,41 +184,27 @@ export class BaseUsersService {
     return this.entity.update(userId, { password });
   }
 
-  /** Patch business owner profile (email / name). */
-  async updateBusinessOwner(
+  /** Patch a user's profile (email / name / gender / dateOfBirth). */
+  async updateUser(
     userId: string,
-    input: Partial<TCreateBusinessOwnerUserData>,
+    input: Partial<TUpdateUserData>,
   ): Promise<UserEntity> {
     await this.entity.require(userId, { access: [] });
-    const patch: Partial<UserEntity> = {};
     if (input.email != null) {
       const email = input.email.toLowerCase().trim();
       const existingEmail = await this.findByEmail(email);
       if (existingEmail && existingEmail.id !== userId) {
         throw new ConflictException("Email already registered");
       }
-      patch.email = email;
     }
-    if (input.firstName != null) {
-      patch.firstName = input.firstName.trim();
-    }
-    if (input.lastName != null) {
-      patch.lastName = input.lastName.trim();
-    }
-    if (Object.keys(patch).length === 0) {
-      return this.entity.require(userId, { access: [] });
-    }
-    return this.entity.update(userId, patch);
+
+    return this.entity.update(userId, toUserColumns(input));
   }
 
-  /**
-   * Business owner account (SUPER_ADMIN) for create-business-with-user.
-   * Pass `manager` to join an outer transaction.
-   * Caller must supply a generated `password` (plain — hashed on save).
-   */
-  async createBusinessOwner(
-    input: TCreateBusinessOwnerUserData & { password: string },
-    tenantId: string,
+  /** Create a new user account. */
+  async createUser(
+    input: TUserCreateInput,
+    level: EUserLevels,
     callbacks?: ICreateEntityCallbacks<UserEntity>,
     manager?: EntityManager,
   ): Promise<UserEntity> {
@@ -165,155 +214,19 @@ export class BaseUsersService {
       throw new ConflictException("Email already registered");
     }
 
+    const { password, ...profile } = input;
+
     return this.entity.create(
       {
-        email,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        password: input.password,
-        level: EUserLevels.SUPER_ADMIN,
-        tenantId,
-        isActive: true,
-        isVerified: true,
-        isPlatformOwner: false,
-        isAdministrative: true,
+        ...toUserColumns(profile),
+        password,
+        level,
       },
       {
         beforeCreate: callbacks?.beforeCreate,
         afterCreate: callbacks?.afterCreate,
       },
       manager,
-    );
-  }
-
-  /**
-   * Client portal account (`EUserLevels.CLIENT`) — attaches to the calling
-   * business's existing tenant (no new tenant, unlike `createBusinessOwner`).
-   */
-  async createClientUser(
-    input: TCreateClientUserData & { password: string },
-    tenantId: string,
-    callbacks?: ICreateEntityCallbacks<UserEntity>,
-    manager?: EntityManager,
-  ): Promise<UserEntity> {
-    const email = input.email.toLowerCase().trim();
-    const existingEmail = await this.findByEmail(email);
-    if (existingEmail) {
-      throw new ConflictException("Email already registered");
-    }
-
-    return this.entity.create(
-      {
-        email,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        password: input.password,
-        level: EUserLevels.CLIENT,
-        tenantId,
-        isActive: true,
-        isVerified: true,
-        isPlatformOwner: false,
-        isAdministrative: false,
-      },
-      {
-        beforeCreate: callbacks?.beforeCreate,
-        afterCreate: callbacks?.afterCreate,
-      },
-      manager,
-    );
-  }
-
-  /** Patch client profile (email / name) — same fields as a business owner. */
-  async updateClientUser(
-    userId: string,
-    input: Partial<TCreateClientUserData>,
-  ): Promise<UserEntity> {
-    return this.updateBusinessOwner(userId, input as TCreateBusinessOwnerUserData);
-  }
-
-  /**
-   * Staff portal account (`EUserLevels.STAFF`) — attaches to the calling
-   * business's existing tenant (no new tenant, unlike `createBusinessOwner`).
-   */
-  async createStaffUser(
-    input: TCreateStaffUserData & { password: string },
-    tenantId: string,
-    callbacks?: ICreateEntityCallbacks<UserEntity>,
-    manager?: EntityManager,
-  ): Promise<UserEntity> {
-    const email = input.email.toLowerCase().trim();
-    const existingEmail = await this.findByEmail(email);
-    if (existingEmail) {
-      throw new ConflictException("Email already registered");
-    }
-
-    return this.entity.create(
-      {
-        email,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        password: input.password,
-        level: EUserLevels.STAFF,
-        tenantId,
-        isActive: true,
-        isVerified: true,
-        isPlatformOwner: false,
-        isAdministrative: false,
-      },
-      {
-        beforeCreate: callbacks?.beforeCreate,
-        afterCreate: callbacks?.afterCreate,
-      },
-      manager,
-    );
-  }
-
-  /** Patch staff profile (email / name) — same fields as a business owner. */
-  async updateStaffUser(
-    userId: string,
-    input: Partial<TCreateStaffUserData>,
-  ): Promise<UserEntity> {
-    return this.updateBusinessOwner(userId, input as TCreateBusinessOwnerUserData);
-  }
-
-  /**
-   * Idempotent bootstrap account — used by PlatformOwnerSeed in UsersModule.
-   * Password hashing is handled by `UserEntity` hooks.
-   */
-  async createPlatformOwner(
-    input: TCreatePlatformOwnerData,
-    callbacks?: ICreateEntityCallbacks<UserEntity>,
-  ): Promise<UserEntity> {
-    const existingLevel = await this.findByLevel(EUserLevels.PLATFORM_OWNER);
-    if (existingLevel) return existingLevel;
-
-    return this.entity.create(
-      {
-        email: input.email.toLowerCase().trim(),
-        firstName: input.firstName,
-        lastName: input.lastName,
-        password: input.password,
-        level: EUserLevels.PLATFORM_OWNER,
-        isActive: true,
-        isVerified: true,
-        isPlatformOwner: true,
-        isAdministrative: true,
-      },
-      {
-        beforeCreate: async (data, manager) => {
-          const existingEmail = await this.findByEmail(String(data.email));
-          if (existingEmail) {
-            throw new ConflictException(
-              "Platform owner email already registered at a different level",
-            );
-          }
-          if (callbacks?.beforeCreate) {
-            return callbacks.beforeCreate(data, manager);
-          }
-          return data;
-        },
-        afterCreate: callbacks?.afterCreate,
-      } as ICreateEntityCallbacks<UserEntity>,
     );
   }
 }

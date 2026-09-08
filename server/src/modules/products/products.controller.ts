@@ -17,6 +17,8 @@ import {
   productListQuerySchema,
   updateProductSchema,
   type IPaginatedResponse,
+  type TQuery,
+  type IProduct,
   type TAdjustProductStockData,
   type TCreateProductData,
   type TCreateProductResponse,
@@ -26,7 +28,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ProductsService } from "./products.service";
-import { ProductEntity } from "./entities";
 
 @ApiTags("Products")
 @ApiBearerAuth("access-token")
@@ -42,7 +43,7 @@ export class ProductsController {
   list(
     @Query(new ZodValidationPipe(productListQuerySchema))
     query: TProductListQuery,
-  ): Promise<IPaginatedResponse<ProductEntity>> {
+  ): Promise<IPaginatedResponse<IProduct>> {
     return this.products.list(query);
   }
 
@@ -51,8 +52,8 @@ export class ProductsController {
     resource: EResource.PRODUCTS,
     action: EPermissionAction.READ,
   })
-  get(@Param("id", ParseUUIDPipe) id: string): Promise<ProductEntity> {
-    return this.products.get(id);
+  get(@Param("id", ParseUUIDPipe) id: string, query: TQuery): Promise<IProduct> {
+    return this.products.get(id, query);
   }
 
   @Post()

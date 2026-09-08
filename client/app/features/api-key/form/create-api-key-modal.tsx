@@ -1,12 +1,12 @@
 import { useState } from "react";
-import type {
-  ICreateApiKeyResponse,
-  TCreateApiKeyForUserData,
+import {
+  createApiKeyForUserSchema,
+  type ICreateApiKeyResponse,
+  type TCreateApiKeyForUserData,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { ApiKeySecretModal } from "./api-key-secret-modal";
@@ -26,27 +26,11 @@ export function CreateApiKeyModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = (payload ?? {}) as CreateApiKeyPayload;
-  const [name, setName] = useState("");
-  const [expiresInDays, setExpiresInDays] = useState("");
   const [secret, setSecret] = useState<{ key: string; name: string } | null>(
     null,
   );
 
   if (!isOpen && !secret) return null;
-
-  const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const body: TCreateApiKeyForUserData = {
-      userId: row.userId,
-      name: name.trim(),
-      expiresInDays: expiresInDays ? Number(expiresInDays) : undefined,
-    };
-    const result = (await submit(body)) as ICreateApiKeyResponse;
-    close();
-    setSecret({ key: result.key, name: result.apiKey.name });
-    setName("");
-    setExpiresInDays("");
-  };
 
   return (
     <>
@@ -81,35 +65,34 @@ export function CreateApiKeyModal({
             </>
           }
         >
-          <form
+          <SchemaForm
             id="create-api-key-form"
+            schema={createApiKeyForUserSchema}
+            defaultValues={{ userId: row.userId, name: "" }}
+            fieldConfig={{
+              name: { label: t("apiKeys.fields.name") },
+              expiresInDays: {
+                label: t("apiKeys.fields.expiresInDays"),
+                placeholder: t("apiKeys.fields.neverExpires"),
+              },
+              scopes: { hidden: true },
+            }}
             className="grid gap-4"
-            onSubmit={(e) => void onSubmit(e)}
+            onSubmit={async (values) => {
+              const body = values as TCreateApiKeyForUserData;
+              const result = (await submit(body)) as ICreateApiKeyResponse;
+              close();
+              setSecret({ key: result.key, name: result.apiKey.name });
+            }}
           >
-            <div className="grid gap-2">
-              <Label htmlFor="apikey-name">{t("apiKeys.fields.name")}</Label>
-              <Input
-                id="apikey-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="apikey-expires">
-                {t("apiKeys.fields.expiresInDays")}
-              </Label>
-              <Input
-                id="apikey-expires"
-                type="number"
-                min={1}
-                max={3650}
-                placeholder={t("apiKeys.fields.neverExpires")}
-                value={expiresInDays}
-                onChange={(e) => setExpiresInDays(e.target.value)}
-              />
-            </div>
-          </form>
+            {({ fields }) => (
+              <>
+                {fields.userId}
+                {fields.name}
+                {fields.expiresInDays}
+              </>
+            )}
+          </SchemaForm>
         </Modal>
       ) : null}
 

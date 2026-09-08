@@ -6,8 +6,8 @@ export {
   upgradeClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
 } from "./schema.js";
+export type { IClientSubscription } from "./interface.js";
 export type {
-  IClientSubscription,
   TCreateClientSubscriptionData,
   TActivateClientSubscriptionData,
   TUpgradeClientSubscriptionData,

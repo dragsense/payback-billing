@@ -5,6 +5,7 @@ import type {
   TCreateLookupValueData,
   TCreateLookupValueResponse,
   TCreateRateData,
+  TCreateSaleTypeData,
   TLookupListQuery,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
@@ -12,7 +13,7 @@ import type { LookupKind } from "./kinds";
 
 class LookupCatalogService extends BaseService<
   ILookupValue,
-  TCreateLookupValueData | TCreateRateData
+  TCreateLookupValueData | TCreateRateData | TCreateSaleTypeData
 > {
   constructor(apiPath: string) {
     super(apiPath);
@@ -27,7 +28,9 @@ class LookupCatalogService extends BaseService<
     }) as Promise<IPaginatedResponse<ILookupValue>>;
   }
 
-  create(body: TCreateLookupValueData | TCreateRateData) {
+  create(
+    body: TCreateLookupValueData | TCreateRateData | TCreateSaleTypeData,
+  ) {
     return this.post(body) as Promise<TCreateLookupValueResponse>;
   }
 
@@ -42,6 +45,7 @@ const catalogs: Record<LookupKind, LookupCatalogService> = {
   "item-nos": new LookupCatalogService("/item-nos"),
   sros: new LookupCatalogService("/sros"),
   uoms: new LookupCatalogService("/uoms"),
+  "sale-types": new LookupCatalogService("/sale-types"),
 };
 
 export function lookupsService(kind: LookupKind) {

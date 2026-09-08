@@ -15,6 +15,7 @@ import {
   createLookupValueSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type IUom,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -22,7 +23,6 @@ import {
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
-import { UomEntity } from "../entities";
 import { UomsService } from "../services";
 
 @ApiTags("Lookups — UOMs")
@@ -35,7 +35,7 @@ export class UomsController {
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
-  ): Promise<IPaginatedResponse<UomEntity>> {
+  ): Promise<IPaginatedResponse<IUom>> {
     return this.uoms.list(query);
   }
 

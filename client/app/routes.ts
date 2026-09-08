@@ -5,7 +5,8 @@
  * blank-shell.tsx (all routes)
  *   guest-guard → auth-shell     / (login), email-login, verify-otp,
  *                                forgot-password, reset-password
- *   auth-guard → access-guard → app-shell   dashboard, businesses, …
+ *   auth-guard → level-guard → access-guard → app-shell   dashboard,
+ *     platform-owner/…, owner/…, [feature-guard] admin/…, staff/…, client/…
  * ```
  */
 import {
@@ -14,11 +15,13 @@ import {
   layout,
   route,
 } from "@react-router/dev/routes";
+import { EUserLevels } from "@payback-billing/contracts";
 import {
   APP_ROUTES,
   COMMON_ROUTES,
   PUBLIC_ROUTES,
 } from "./config/routes.config";
+import { buildLevelRoutes } from "./config/level-routes";
 
 /** Config stores absolute paths for links; route() wants them relative. */
 const path = (value: string) => value.replace(/^\//, "");
@@ -47,57 +50,23 @@ export default [
       ]),
     ]),
     layout("routes/guards/auth-guard.tsx", [
-      layout("routes/guards/access-guard.tsx", [
-        layout("layouts/global/app-shell.tsx", [
-          route(
-            path(APP_ROUTES.DASHBOARD),
-            "pages/protected/dashboard.tsx",
-          ),
-          route(
-            path(APP_ROUTES.BUSINESSES),
-            "pages/protected/businesses.tsx",
-          ),
-          route(
-            "businesses/:id",
-            "pages/protected/business-detail.tsx",
-          ),
-          route(
-            path(APP_ROUTES.CLIENTS),
-            "pages/protected/clients.tsx",
-          ),
-          route(
-            "clients/:id",
-            "pages/protected/client-detail.tsx",
-          ),
-          route(
-            path(APP_ROUTES.STAFF),
-            "pages/protected/staff.tsx",
-          ),
-          route(
-            path(APP_ROUTES.SUBSCRIPTIONS),
-            "pages/protected/subscriptions.tsx",
-          ),
-          route(path(APP_ROUTES.LOOKUPS), "pages/protected/lookups.tsx"),
-          route(path(APP_ROUTES.BILLINGS), "pages/protected/billings.tsx"),
-          route(
-            path(APP_ROUTES.SCHEDULES),
-            "pages/protected/schedules.tsx",
-          ),
-          route(
-            path(APP_ROUTES.ACTIVITY_LOGS),
-            "pages/protected/activity-logs.tsx",
-          ),
-          route(path(APP_ROUTES.FILES), "pages/protected/files.tsx"),
-          route(
-            path(APP_ROUTES.NOTIFICATIONS),
-            "pages/protected/notifications.tsx",
-          ),
-          route(path(APP_ROUTES.ACCOUNT), "pages/protected/account.tsx"),
-          route(path(APP_ROUTES.SETTINGS), "pages/protected/settings.tsx"),
-          route(
-            path(COMMON_ROUTES.UNAUTHORIZED),
-            "pages/protected/unauthorized.tsx",
-          ),
+      layout("routes/guards/level-gaurd.tsx", [
+        layout("routes/guards/access-guard.tsx", [
+          layout("layouts/global/app-shell.tsx", [
+              route(APP_ROUTES.DASHBOARD, "pages/protected/dashboard.tsx"),
+            ...buildLevelRoutes(EUserLevels.PLATFORM_OWNER),
+            ...buildLevelRoutes(EUserLevels.SUPER_ADMIN),
+            layout(
+              "routes/guards/feature-guard.tsx",
+              buildLevelRoutes(EUserLevels.ADMIN),
+            ),
+            ...buildLevelRoutes(EUserLevels.STAFF),
+            ...buildLevelRoutes(EUserLevels.CLIENT),
+            route(
+              path(COMMON_ROUTES.UNAUTHORIZED),
+              "pages/protected/unauthorized.tsx",
+            ),
+          ]),
         ]),
       ]),
     ]),

@@ -24,7 +24,7 @@ export const queryStringArraySchema = z.preprocess((value) => {
 /**
  * Shared list query base (page / limit / search / sort / FE-driven joins).
  */
-export const listQuerySchema = z.object({
+export const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   search: z.string().optional(),
@@ -39,10 +39,6 @@ export const listQuerySchema = z.object({
   sortFields: queryStringArraySchema,
 });
 
-export const getQuerySchema = listQuerySchema.pick({
-  _relations: true,
-  _select: true,
-});
 
 export const paginationMetaSchema = z.object({
   total: z.number().int().nonnegative(),
@@ -61,3 +57,9 @@ export function createPaginatedSchema<TItem extends z.ZodTypeAny>(
     data: z.array(itemSchema),
   });
 }
+
+/**
+ * Timestamp on a read model: an ISO string over the wire, but a `Date` when a
+ * server entity is returned directly from a handler (Nest serializes it).
+ */
+export const timestampSchema = z.union([z.string(), z.date()]);

@@ -5,7 +5,7 @@ import {
   EPaymentPreference,
   ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 
 /**
  * Production `clientSubscriptions` table (Payback) — plan catalog for
@@ -29,23 +29,23 @@ export class ClientSubscriptionPlanEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 7, nullable: true })
   color!: string | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true })
-  price!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  price!: number | null;
 
   @Column({ type: "int", nullable: true })
   pricePeriod!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true })
-  calculatedPrice!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  calculatedPrice!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0 })
-  signupFee!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  signupFee!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0 })
-  cancellationFee!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  cancellationFee!: number | null;
 
-  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0 })
-  discountPercentage!: string | null;
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  discountPercentage!: number | null;
 
   /** Trial days before the first invoice — new for payback-billing. */
   @Column({ type: "int", nullable: true })
@@ -111,8 +111,8 @@ export class ClientSubscriptionPlanEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true, default: "9807.0000" })
   hsCode!: string | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 5 })
-  taxRate!: string | null;
+  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 5, transformer: numericTransformer })
+  taxRate!: number | null;
 
   @Column({
     type: "enum",

@@ -12,8 +12,7 @@ import {
 } from "~/ops";
 import { staffService } from "../api";
 import { staffKeys } from "../query-keys";
-import { CreateStaffModal } from "../form/create-staff-modal";
-import { EditStaffModal } from "../form/edit-staff-modal";
+import { StaffFormModal } from "../form/staff-form-modal";
 import { StaffList } from "../list/staff-list";
 
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
@@ -48,7 +47,7 @@ export const staffOpsCore = {
       action: EPermissionAction.CREATE,
     },
     mutate: (body: unknown) => staffService.create(body as TCreateStaffData),
-    component: CreateStaffModal,
+    component: StaffFormModal,
     auto: true,
     onSuccess,
   },
@@ -62,7 +61,7 @@ export const staffOpsCore = {
       const { id, ...body } = vars as { id: string } & TUpdateStaffData;
       return staffService.update(id, body);
     },
-    component: EditStaffModal,
+    component: StaffFormModal,
     auto: true,
     onSuccess,
   },

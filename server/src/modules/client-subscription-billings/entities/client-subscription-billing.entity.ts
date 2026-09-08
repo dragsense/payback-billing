@@ -7,8 +7,9 @@ import { BillingEntity } from "../../billings/entities";
 @Entity("client_clientSubscription_billings")
 @Index(["billingId"], { unique: true })
 export class ClientSubscriptionBillingEntity extends GeneralBaseEntity {
-  @Column({ type: "uuid" })
-  clientClientSubscriptionId!: string;
+  /** Legacy Payback column name; the API exposes it as `clientSubscriptionId`. */
+  @Column({ name: "clientClientSubscriptionId", type: "uuid" })
+  clientSubscriptionId!: string;
 
   @ManyToOne(() => ClientSubscriptionEntity, {
     eager: true,

@@ -101,21 +101,18 @@ export class BaseSettingsService {
     manager: EntityManager | undefined,
   ): Promise<SettingEntity> {
     const stringValue = this.stringifyValue(value, type);
-    const existing = manager
-      ? await manager.getRepository(SettingEntity).findOne({
-          where: { entityId, key },
-        })
-      : await this.entity.get(
-          { entityId, key },
-          { access: { type: "eq", column: "entityId", value: entityId } },
-        );
+    const existing = await this.entity.get(
+      { entityId, key },
+      { access: { type: "eq", column: "entityId", value: entityId } },
+      manager,
+    );
 
     if (existing) {
       if (manager) {
         existing.value = stringValue;
         existing.type = type;
         if (description !== undefined) existing.description = description;
-        return manager.getRepository(SettingEntity).save(existing);
+        return manager.save(existing);
       }
       return this.entity.update(existing.id, {
         value: stringValue,
@@ -134,13 +131,7 @@ export class BaseSettingsService {
       isEditable: true,
     };
 
-    if (manager) {
-      return manager
-        .getRepository(SettingEntity)
-        .save(manager.getRepository(SettingEntity).create(row));
-    }
-
-    return this.entity.create(row);
+    return this.entity.create(row, undefined, manager);
   }
 
   private isDuplicateSettingError(error: unknown): boolean {
@@ -185,17 +176,14 @@ export class BaseSettingsService {
     key: string,
     manager?: EntityManager,
   ): Promise<boolean> {
-    const row = manager
-      ? await manager.getRepository(SettingEntity).findOne({
-          where: { entityId, key },
-        })
-      : await this.entity.get(
-          { entityId, key },
-          { access: { type: "eq", column: "entityId", value: entityId } },
-        );
+    const row = await this.entity.get(
+      { entityId, key },
+      { access: { type: "eq", column: "entityId", value: entityId } },
+      manager,
+    );
     if (!row) return false;
     if (manager) {
-      await manager.getRepository(SettingEntity).delete(row.id);
+      await manager.delete(SettingEntity, row.id);
     } else {
       await this.entity.hardDelete(row.id);
     }

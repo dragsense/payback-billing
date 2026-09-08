@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -8,6 +9,7 @@ import {
 import {
   EIntegrationType,
   EResource,
+  type IBusinessIntegration,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessIntegrationListQuery,
@@ -15,8 +17,9 @@ import {
   type TCreateBusinessIntegrationResponse,
   type TUpdateBusinessIntegrationData,
 } from "@payback-billing/contracts";
+import { IsNull } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
-import { PermissionsService } from "../../common/base";
+import { BaseBusinessService, PermissionsService } from "../../common/base";
 import {
   EntityService,
   type IBoundEntityService,
@@ -44,6 +47,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
+    private readonly businesses: BaseBusinessService,
   ) {
     this.entity = this.entityService.bind(
       BusinessIntegrationEntity,
@@ -66,7 +70,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
 
   list(
     query: TBusinessIntegrationListQuery,
-  ): Promise<IPaginatedResponse<BusinessIntegrationEntity>> {
+  ): Promise<IPaginatedResponse<IBusinessIntegration>> {
     return this.entity.list(
       {
         ...query,
@@ -76,7 +80,45 @@ export class BusinessIntegrationsService implements OnModuleInit {
     );
   }
 
-  async get(id: string): Promise<BusinessIntegrationEntity> {
+  /**
+   * Enabled integration types for the business owning `tenantId`.
+   *
+   * Clients hang off a business by `tenantId` (`businesses.tenantId` is
+   * unique), so this is the bridge from a client row to the integrations that
+   * may carry a company profile for it.
+   */
+  async listEnabledTypesForTenant(
+    tenantId: string | null,
+  ): Promise<EIntegrationType[]> {
+    if (!tenantId) return [];
+    const business = await this.businesses.findByTenantId(tenantId);
+    if (!business) return [];
+
+    const rows = await this.entity.getRepository().find({
+      where: { businessId: business.id, isEnabled: true, deletedAt: IsNull() },
+      select: ["type"],
+    });
+    return rows.map((row) => row.type);
+  }
+
+  /**
+   * Guards every write of an integration-scoped company profile — a client may
+   * only carry an FBR/PRA profile while its business actually has that
+   * integration enabled.
+   */
+  async assertEnabledForTenant(
+    tenantId: string | null,
+    type: EIntegrationType,
+  ): Promise<void> {
+    const enabled = await this.listEnabledTypesForTenant(tenantId);
+    if (!enabled.includes(type)) {
+      throw new BadRequestException(
+        `This business does not have an enabled ${type} integration`,
+      );
+    }
+  }
+
+  async get(id: string): Promise<IBusinessIntegration> {
     const row = await this.entity.get(id, {
       access: [],
       _relations: ["business"],
@@ -114,7 +156,9 @@ export class BusinessIntegrationsService implements OnModuleInit {
       companyPhoneNumber: input.companyPhoneNumber ?? null,
       companyProvince: input.companyProvince ?? null,
       companyCountry: input.companyCountry ?? null,
+      companyLogoId: input.companyLogoId ?? null,
       isRegistered: input.isRegistered ?? false,
+      bankNotes: input.bankNotes ?? null,
     });
 
     this.logger.log(`Business integration created: ${row.id} (${row.type})`);
@@ -129,22 +173,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     input: TUpdateBusinessIntegrationData,
   ): Promise<IMessageResponse> {
     await this.get(id);
-    const patch: Partial<BusinessIntegrationEntity> = {};
-    if (input.isEnabled !== undefined) patch.isEnabled = input.isEnabled;
-    if (input.token !== undefined) patch.token = input.token;
-    if (input.ntn !== undefined) patch.ntn = input.ntn;
-    if (input.companyName !== undefined) patch.companyName = input.companyName;
-    if (input.companyAddress !== undefined)
-      patch.companyAddress = input.companyAddress;
-    if (input.companyPhoneNumber !== undefined)
-      patch.companyPhoneNumber = input.companyPhoneNumber;
-    if (input.companyProvince !== undefined)
-      patch.companyProvince = input.companyProvince;
-    if (input.companyCountry !== undefined)
-      patch.companyCountry = input.companyCountry;
-    if (input.isRegistered !== undefined)
-      patch.isRegistered = input.isRegistered;
-    await this.entity.update(id, patch, undefined, { access: [] });
+    await this.entity.update(id, input, undefined, { access: [] });
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };
   }

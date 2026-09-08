@@ -1,10 +1,5 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  OneToOne,
-} from "typeorm";
+import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
+import { EIntegrationType } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
 import { FileUploadEntity } from "../../../common/file-upload/entities";
@@ -12,10 +7,25 @@ import { FileUploadEntity } from "../../../common/file-upload/entities";
 /**
  * Production `company_information` — linked to owner user only (Payback).
  * Not a relation on `businesses`.
+ *
+ * A user now has one row per profile: the default (`integrationType` null)
+ * plus one per integration its business has enabled. NTN is unique per user
+ * rather than globally — a client may carry the same NTN across its profiles,
+ * but no other user may claim it (enforced in `CompanyInformationService`,
+ * since "unique across users, repeatable within one" is not a DB constraint).
  */
 @Entity("company_information")
+@Index("idx_company_information_ntn", ["ntn"])
 export class CompanyInformationEntity extends GeneralBaseEntity {
-  @Column({ type: "varchar", length: 50, nullable: true, unique: true })
+  @Column({
+    type: "enum",
+    enum: EIntegrationType,
+    enumName: "company_information_integration_type_enum",
+    nullable: true,
+  })
+  integrationType!: EIntegrationType | null;
+
+  @Column({ type: "varchar", length: 50, nullable: true })
   ntn!: string | null;
 
   @Column({ type: "varchar", length: 255, nullable: true })
@@ -52,7 +62,7 @@ export class CompanyInformationEntity extends GeneralBaseEntity {
   @Column({ type: "uuid" })
   userId!: string;
 
-  @OneToOne(() => UserEntity, { onDelete: "CASCADE" })
+  @ManyToOne(() => UserEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "userId" })
   user?: UserEntity;
 }

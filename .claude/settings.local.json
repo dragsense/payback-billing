@@ -15,7 +15,11 @@
       "Bash(wsl.exe -e bash -lc \"cat '/home/linux_admin/projects/payback-billing/node_modules/.pnpm/@radix-ui+react-popover@1.1.23_@types+react-dom@19.2.5_@types+react@19.2.18__@types+react@19._5bzp4efdjrdxdwzmhpgyic3gjm/node_modules/@radix-ui/react-popover/dist/index.d.mts' | grep -E '^\\(export|declare\\) '\")",
       "PowerShell(wsl -e bash -lc 'cd /home/linux_admin/projects/payback-billing/client && pnpm typecheck 2>&1 | tail -200')",
       "PowerShell(wsl -e bash -lc 'ls -la /home/linux_admin/projects/payback-billing/client/.react-router/types/ 2>&1 | head -5; whoami')",
-      "PowerShell(wsl -e bash -lc 'cd /home/linux_admin/projects/payback-billing/client && npx tsc --noEmit 2>&1 | tail -200')"
+      "PowerShell(wsl -e bash -lc 'cd /home/linux_admin/projects/payback-billing/client && npx tsc --noEmit 2>&1 | tail -200')",
+      "Bash(pnpm --filter @payback-billing/client typecheck)",
+      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -150\")",
+      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing/client && ls -la .react-router/types/ 2>&1 | head -5; whoami; ls -la .react-router/types/+server-build.d.ts 2>&1\")",
+      "Bash(wsl.exe -d Ubuntu -u root -- bash -lc \"rm -rf /home/linux_admin/projects/payback-billing/client/.react-router && chown -R linux_admin:linux_admin /home/linux_admin/projects/payback-billing/client/.react-router 2>/dev/null; echo done\")"
     ]
   }
 }

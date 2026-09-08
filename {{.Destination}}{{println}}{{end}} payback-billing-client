@@ -1,0 +1,11 @@
+total 64
+drwxr-xr-x    1 root     root          4096 Sep  5 10:31 .
+drwxr-xr-x    1 root     root          4096 Sep  5 10:31 ..
+-rw-r--r--    1 node     node            55 Aug 23 10:20 .npmrc
+drwxr-xr-x    8 node     node          4096 Sep  7 17:04 client
+drwxr-xr-x    4 node     node          4096 Sep  5 11:57 contracts
+drwxr-xr-x    2 root     root          4096 Sep  5 10:31 env
+drwxr-xr-x   73 node     node         28672 Sep  8 09:41 node_modules
+-rw-r--r--    1 node     node           730 Sep  6 16:23 package.json
+-rw-r--r--    1 node     node            76 Aug 31 19:02 pnpm-workspace.yaml
+---MOUNTS

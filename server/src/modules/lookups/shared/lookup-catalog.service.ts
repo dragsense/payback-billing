@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
+  type ILookupValue,
   type IMessageResponse,
   type IPaginatedResponse,
   type TCreateLookupValueResponse,
@@ -20,7 +21,7 @@ import {
   type IBoundEntityService,
 } from "../../../common/database";
 import type { AppConfig } from "../../../config";
-import type { EntityQueryConfig } from "../../../common/query";
+import type { EntityKey, EntityQueryConfig } from "../../../common/query";
 import type { LookupValueEntity } from "../entities";
 import { seedLookupValues } from "../shared/lookup-seed";
 
@@ -43,7 +44,7 @@ export abstract class LookupCatalogService<
 {
   protected readonly logger: Logger;
   protected readonly entity: IBoundEntityService<TEntity>;
-  private readonly opts: LookupCatalogOptions;
+  protected readonly opts: LookupCatalogOptions;
 
   constructor(
     entityService: EntityService,
@@ -84,26 +85,41 @@ export abstract class LookupCatalogService<
     );
   }
 
-  list(query: TLookupListQuery): Promise<IPaginatedResponse<TEntity>> {
+  list(query: TLookupListQuery): Promise<IPaginatedResponse<ILookupValue>> {
     return this.entity.list(query, GLOBAL_CATALOG);
   }
 
-  async create(value: string): Promise<TCreateLookupValueResponse> {
+  /**
+   * `extra` carries catalog-specific columns (e.g. sale-type serial numbers);
+   * plain catalogs pass nothing and behave as before.
+   */
+  async create(
+    value: string,
+    extra: Record<string, unknown> = {},
+  ): Promise<TCreateLookupValueResponse> {
     const normalized = value.trim();
-    const taken = await this.entity.getRepository().findOne({
-      where: { value: normalized } as never,
-    });
+    const taken = await this.entity.get(
+      { value: normalized } as EntityKey,
+      { ...GLOBAL_CATALOG, includeDeleted: true },
+    );
 
     if (taken && !taken.deletedAt) {
       throw new ConflictException(`Value "${normalized}" already exists`);
     }
 
     if (taken?.deletedAt) {
-      taken.deletedAt = null;
-      taken.deletedByUserId = null;
-      taken.isSystem = false;
-      taken.tenantId = null;
-      const saved = await this.entity.getRepository().save(taken);
+      const saved = await this.entity.update(
+        taken.id,
+        {
+          deletedAt: null,
+          deletedByUserId: null,
+          isSystem: false,
+          tenantId: null,
+          ...extra,
+        } as never,
+        undefined,
+        { ...GLOBAL_CATALOG, includeDeleted: true },
+      );
       return {
         message: "Created successfully",
         id: saved.id,
@@ -115,6 +131,7 @@ export abstract class LookupCatalogService<
       value: normalized,
       isSystem: false,
       tenantId: null,
+      ...extra,
     } as never);
 
     return {

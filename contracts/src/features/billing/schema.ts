@@ -1,7 +1,18 @@
 import { z } from "zod";
-import { listQuerySchema } from "../../common/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
-import { EBillingStatus, EBillingType, ETaxAuthority } from "./enum.js";
+import { userSchema } from "../user/schema.js";
+import { EIntegrationType } from "../integration/enum.js";
+import {
+  EBillingBackupStatus,
+  EBillingStatus,
+  EBillingType,
+  ETaxAuthority,
+} from "./enum.js";
+
+const emptyToNull = (v: unknown) =>
+  v === "" || v === undefined || v === null ? null : v;
 
 /** Production `billing_line_items` (Payback) + `taxAuthority`/`productId` deltas. */
 export const billingLineItemSchema = z.object({
@@ -13,8 +24,8 @@ export const billingLineItemSchema = z.object({
   notes: z.string().nullable(),
   taxAuthority: z.nativeEnum(ETaxAuthority),
   productId: z.string().uuid().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 export const createBillingLineItemSchema = z.object({
@@ -41,36 +52,43 @@ export const billingTotalsSchema = z.object({
 
 export const billingSchema = z.object({
   id: z.string().uuid(),
+  /** Human-facing invoice number, assigned on issue. */
+  invoiceRef: z.string().nullable().optional(),
   title: z.string().min(1).max(255),
   description: z.string().nullable(),
   status: z.nativeEnum(EBillingStatus),
   amount: z.number(),
   paidAmount: z.number().nullable(),
   taxRate: z.number().nullable(),
-  issueDate: z.string().datetime(),
-  dueDate: z.string().datetime(),
+  issueDate: timestampSchema,
+  dueDate: timestampSchema,
   type: z.nativeEnum(EBillingType),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
   recipientUserId: z.string().uuid().nullable(),
+  collectedByUserId: z.string().uuid().nullable().optional(),
   extraTax: z.string().nullable().optional(),
   furtherTax: z.string().nullable().optional(),
   stWithheldAtSource: z.string().nullable().optional(),
   bedTax: z.number().nullable().optional(),
   lineItems: z.array(billingLineItemSchema).optional(),
   totals: billingTotalsSchema.optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  recipientUser: userSchema.nullable().optional(),
 });
 
-export const billingListQuerySchema = listQuerySchema.extend({
+export const billingListQuerySchema = querySchema.extend({
   status: z.nativeEnum(EBillingStatus).optional(),
   type: z.nativeEnum(EBillingType).optional(),
   recipientUserId: z.string().uuid().optional(),
+  collectedByUserId: z.string().uuid().optional(),
 });
 
 export const createBillingSchema = z.object({
   title: z.string().min(1).max(255),
   description: z.string().nullable().optional(),
+  /** Source-system document number (Excel import dedup key). */
+  externalRef: z.string().max(100).nullable().optional(),
   amount: z.number().nonnegative(),
   taxRate: z.number().nonnegative().optional().default(0),
   issueDate: z.coerce.date(),
@@ -95,4 +113,359 @@ export const createBillingSchema = z.object({
   sendToFBR: z.boolean().optional(),
   /** Optional — creating with line items deducts stock for any with a productId. */
   lineItems: z.array(createBillingLineItemSchema).optional(),
+});
+
+/**
+ * Flat create-billing UI schema (SchemaForm-ready). Excludes `lineItems`
+ * (built as its own repeatable sub-list in the form, not schema-generated)
+ * and `sendToFBR` (FBR submission is out of scope for now). The lookup
+ * catalog fields (hsCode/uoM/saleType/sroNo/itemNo) ARE included below as
+ * selects — they're fed from the lookup catalogs at the form layer via
+ * `fieldConfig` options.
+ */
+export const createBillingFormSchema = z.object({
+  title: field(z.string().min(1).max(255), {
+    type: "text",
+    label: "Title",
+    required: true,
+    order: 1,
+  }),
+  description: field(
+    z.preprocess(emptyToNull, z.string().max(5000).nullable().optional()),
+    {
+      type: "textarea",
+      label: "Description",
+      order: 2,
+    },
+  ),
+  recipientUserId: field(z.string().uuid(), {
+    type: "select",
+    label: "Recipient",
+    required: true,
+    order: 3,
+  }),
+  type: field(
+    z.nativeEnum(EBillingType).optional().default(EBillingType.SALE_INVOICE),
+    {
+      type: "select",
+      label: "Type",
+      required: true,
+      order: 4,
+      options: Object.values(EBillingType).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
+  billingCurrency: field(
+    z
+      .nativeEnum(ESubscriptionBillingCurrency)
+      .optional()
+      .default(ESubscriptionBillingCurrency.USD),
+    {
+      type: "select",
+      label: "Currency",
+      order: 5,
+      options: Object.values(ESubscriptionBillingCurrency).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
+  amount: field(z.coerce.number().nonnegative(), {
+    type: "number",
+    label: "Amount",
+    required: true,
+    order: 6,
+  }),
+  taxRate: field(z.coerce.number().nonnegative().optional().default(0), {
+    type: "number",
+    label: "Tax rate (%)",
+    order: 7,
+  }),
+  bedTax: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    {
+      type: "number",
+      label: "Bed tax (%)",
+      order: 8,
+    },
+  ),
+  extraTax: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    {
+      type: "text",
+      label: "Extra tax",
+      order: 9,
+    },
+  ),
+  furtherTax: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    {
+      type: "text",
+      label: "Further tax",
+      order: 10,
+    },
+  ),
+  stWithheldAtSource: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    {
+      type: "text",
+      label: "Withheld at source",
+      order: 11,
+    },
+  ),
+  hsCode: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    {
+      type: "select",
+      label: "HS code",
+      order: 111,
+    },
+  ),
+  uoM: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    {
+      type: "select",
+      label: "Unit of measurement",
+      order: 112,
+    },
+  ),
+  saleType: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    {
+      type: "select",
+      label: "Sale type",
+      order: 113,
+    },
+  ),
+  sroNo: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    {
+      type: "select",
+      label: "SRO no.",
+      order: 114,
+    },
+  ),
+  itemNo: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    {
+      type: "select",
+      label: "Item no.",
+      order: 115,
+    },
+  ),
+  issueDate: field(z.coerce.date(), {
+    type: "date",
+    label: "Issue date",
+    required: true,
+    order: 12,
+  }),
+  dueDate: field(z.coerce.date(), {
+    type: "date",
+    label: "Due date",
+    required: true,
+    order: 13,
+  }),
+  isCashable: field(z.boolean().optional().default(false), {
+    type: "switch",
+    label: "Cashable",
+    order: 14,
+  }),
+  notes: field(
+    z.preprocess(emptyToNull, z.string().max(5000).nullable().optional()),
+    {
+      type: "textarea",
+      label: "Notes",
+      order: 15,
+    },
+  ),
+});
+
+/** PATCH /billings/:id — same flat shape as create, all optional. Line items are not edited here. */
+export const updateBillingSchema = createBillingFormSchema.partial();
+
+/** PATCH /billings/:id/pay body. */
+export const payBillingSchema = z.object({
+  paidAmount: field(z.coerce.number().nonnegative(), {
+    type: "number",
+    label: "Paid amount",
+    required: true,
+    order: 1,
+  }),
+  method: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    {
+      type: "text",
+      label: "Payment method",
+      order: 2,
+    },
+  ),
+  note: field(
+    z.preprocess(emptyToNull, z.string().max(1000).nullable().optional()),
+    {
+      type: "textarea",
+      label: "Note",
+      order: 3,
+    },
+  ),
+});
+
+/** PATCH /billings/:id/notes body. */
+export const updateBillingNotesSchema = z.object({
+  notes: field(
+    z.preprocess(emptyToNull, z.string().max(5000).nullable().optional()),
+    {
+      type: "textarea",
+      label: "Notes",
+      order: 1,
+    },
+  ),
+});
+
+/** Append-only per-billing event log (status changes, payments, emails, …). */
+export const billingHistorySchema = z.object({
+  id: z.string().uuid(),
+  billingId: z.string().uuid(),
+  status: z.nativeEnum(EBillingStatus),
+  source: z.string(),
+  message: z.string().nullable().optional(),
+  metadata: z.record(z.unknown()).nullable().optional(),
+  occurredAt: timestampSchema.nullable().optional(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+export const billingHistoryListQuerySchema = querySchema.extend({
+  billingId: z.string().uuid().optional(),
+});
+
+/**
+ * Body for the non-payment status transitions (`cancel` / `refund` / `fail`).
+ * The old system's single `updateBillingStatus` also took `amount`; that path
+ * is `payBillingSchema` here, so only the audit fields remain.
+ */
+export const billingStatusChangeSchema = z.object({
+  message: field(
+    z.preprocess(emptyToNull, z.string().max(255).nullable().optional()),
+    {
+      type: "textarea",
+      label: "Reason",
+      order: 1,
+    },
+  ),
+  metadata: z.record(z.unknown()).nullable().optional(),
+});
+
+/** `POST /billings/:id/send-integration` body. */
+export const sendBillingIntegrationSchema = z.object({
+  type: z.nativeEnum(EIntegrationType),
+});
+
+/** `GET /billings/preview-invoice-number` — next number, nothing persisted. */
+export const invoiceNumberPreviewSchema = z.object({
+  invoiceNumber: z.string(),
+});
+
+/** One currency bucket of what a recipient still owes. */
+export const billingOutstandingTotalSchema = z.object({
+  billingCurrency: z.string(),
+  totalAmount: z.number(),
+  totalCount: z.number().int().nonnegative(),
+});
+
+export const billingOutstandingBillingSchema = z.object({
+  id: z.string().uuid(),
+  type: z.nativeEnum(EBillingType),
+  invoiceRef: z.string().nullable(),
+  title: z.string(),
+  status: z.nativeEnum(EBillingStatus),
+  billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
+  /** Remaining (total - paid), not the original amount. */
+  amount: z.number(),
+  dueDate: timestampSchema,
+});
+
+export const billingOutstandingSummarySchema = z.object({
+  recentBillings: z.array(billingOutstandingBillingSchema),
+  totalOutstanding: z.array(billingOutstandingTotalSchema),
+  totalOutstandingCount: z.number().int().nonnegative(),
+});
+
+export const billingOutstandingQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+});
+
+/** `?from=&to=` window for the collected-by-staff report (defaults to last 30 days). */
+export const billingCollectedQuerySchema = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+export const billingCollectedCurrencySchema = z.object({
+  currency: z.string(),
+  totalCollected: z.number(),
+  totalCount: z.number().int().nonnegative(),
+});
+
+export const billingCollectedSummarySchema = z.object({
+  collectedByCurrency: z.array(billingCollectedCurrencySchema),
+  totalCount: z.number().int().nonnegative(),
+});
+
+/** `POST /billings/import/excel` — multipart body beside the `file` part. */
+export const billingImportSchema = z.object({
+  recipientUserId: z.string().uuid().optional(),
+  /**
+   * Which client company profile the sheet's NTNs are matched against.
+   * Omitted means the default profile — the only choice for a business with
+   * no integrations. A value requires that integration on the business.
+   */
+  integrationType: z
+    .preprocess(
+      (v) => (v === "" || v === "DEFAULT" ? undefined : v),
+      z.nativeEnum(EIntegrationType).optional(),
+    ),
+  createClient: z
+    .preprocess((v) => (v === "true" ? true : v === "false" ? false : v),
+      z.boolean().optional().default(false),
+    ),
+});
+
+export const billingImportResultSchema = z.object({
+  success: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  notFoundNtns: z.array(z.string()),
+  errors: z.array(z.object({ ntn: z.string(), error: z.string() })),
+  message: z.string(),
+});
+
+export const billingBackupSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid().nullable(),
+  fileName: z.string(),
+  filePath: z.string(),
+  fileSize: z.number(),
+  startDate: z.string().nullable().optional(),
+  endDate: z.string().nullable().optional(),
+  status: z.nativeEnum(EBillingBackupStatus),
+  message: z.string().nullable().optional(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+export const createBillingBackupSchema = z.object({
+  userId: field(z.string().uuid().optional(), {
+    type: "select",
+    label: "Recipient (optional)",
+    order: 1,
+  }),
+});
+
+export const billingBackupListQuerySchema = querySchema.extend({
+  status: z.nativeEnum(EBillingBackupStatus).optional(),
+  userId: z.string().uuid().optional(),
 });
