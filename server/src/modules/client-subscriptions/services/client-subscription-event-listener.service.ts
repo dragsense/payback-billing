@@ -62,10 +62,7 @@ export class ClientSubscriptionEventListener {
       return fromPayload;
     }
     try {
-      return await this.clientSubscriptions.get(payload.entityId!, [
-        "client",
-        "clientSubscription",
-      ]);
+      return await this.clientSubscriptions.get(payload.entityId!);
     } catch {
       if (fromPayload?.client) return fromPayload;
       this.logger.warn(

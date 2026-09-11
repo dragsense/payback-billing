@@ -1,9 +1,8 @@
 import type {
   TChangePasswordData,
-  TUpdateMeData,
+  TUpdateUserData,
 } from "@payback-billing/contracts";
-import { invalidateQueriesKey, refetchOp, type OpConfig, type OpsBag } from "~/ops";
-import { authKeys } from "~/features/auth/query-keys";
+import { refetchOp, type OpConfig, type OpsBag } from "~/ops";
 import { accountService } from "../api";
 import { AccountForm } from "../form/account-form";
 import { ChangePasswordForm } from "../form/change-password-form";
@@ -20,12 +19,11 @@ export const accountOpsCore = {
   updateMe: {
     kind: "mutation" as const,
     mutate: (vars: unknown) =>
-      accountService.updateMe(vars as TUpdateMeData),
+      accountService.updateMe(vars as TUpdateUserData),
     component: AccountForm,
     auto: false,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "myProfile");
-      invalidateQueriesKey(authKeys.session());
     },
   },
   changePassword: {

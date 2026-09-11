@@ -1,4 +1,4 @@
-import { Building2, Cable, CreditCard, KeyRound, Pencil, UserRound } from "lucide-react";
+import { Building2, Cable, KeyRound, Pencil } from "lucide-react";
 import type { ICompanyInformation } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -7,22 +7,20 @@ import type { BusinessDetailRow } from "./types";
 
 type MutationOp = Extract<OpView, { kind: "mutation" }>;
 
+/**
+ * Business's own actions. Subscription actions live on the subscription card,
+ * next to the data they act on.
+ */
 export function BusinessDetailSidebar({
   business,
   companyInformation,
-  editBiz,
-  editOwner,
-  editCompany,
-  activate,
+  editBusiness,
   integrate,
   createApiKey,
 }: {
   business: BusinessDetailRow;
   companyInformation: ICompanyInformation | null | undefined;
-  editBiz: MutationOp;
-  editOwner: MutationOp;
-  editCompany: MutationOp;
-  activate: MutationOp;
+  editBusiness: MutationOp;
   integrate: MutationOp;
   createApiKey: MutationOp;
 }) {
@@ -43,54 +41,20 @@ export function BusinessDetailSidebar({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {editBiz.allowed ? (
+        {editBusiness.allowed ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => editBiz.open(business)}
+            onClick={() => editBusiness.open({ ...business, companyInformation })}
           >
             <Pencil className="size-3.5" />
             {t("businesses.detail.editBusiness")}
           </Button>
         ) : null}
-        {editOwner.allowed ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => editOwner.open(business)}
-          >
-            <UserRound className="size-3.5" />
-            {t("businesses.detail.editOwner")}
-          </Button>
-        ) : null}
-        {editCompany.allowed ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              editCompany.open({ id: business.id, companyInformation })
-            }
-          >
-            <Pencil className="size-3.5" />
-            {t("businesses.detail.editCompany")}
-          </Button>
-        ) : null}
       </div>
 
       <div className="space-y-2 border-t border-border/60 pt-4">
-        {activate.allowed ? (
-          <Button
-            type="button"
-            className="w-full"
-            onClick={() => activate.open({ businessId: business.id })}
-          >
-            <CreditCard className="size-4" />
-            {t("businesses.activate.title")}
-          </Button>
-        ) : null}
         {integrate.allowed ? (
           <Button
             type="button"

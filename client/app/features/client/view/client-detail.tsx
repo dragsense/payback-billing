@@ -1,17 +1,13 @@
 import { useEffect } from "react";
-import type {
-  IClientSubscription,
-  ICompanyInformation,
-  IPaginatedResponse,
-} from "@payback-billing/contracts";
+import type { ICompanyInformation } from "@payback-billing/contracts";
+import { ClientSubscriptionsCard } from "~/features/client-subscription";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-import type { IClientBillingSummary } from "../api";
+import type { IBillingOutstandingSummary } from "@payback-billing/contracts";
 import { ClientDetailNav } from "./client-detail-nav";
 import { ClientDetailSidebar } from "./client-detail-sidebar";
 import { BillingSection } from "./sections/billing-section";
 import { CompanyInformationSection } from "./sections/company-information-section";
-import { SubscriptionsSection } from "./sections/subscriptions-section";
 import type { ClientDetailRow } from "./types";
 
 export function ClientDetail({
@@ -22,12 +18,7 @@ export function ClientDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const assign = useOp(store, "assignClientSubscription");
-  const cancel = useOp(store, "cancelClientSubscription");
-  const suspend = useOp(store, "suspendClientSubscription");
-  const expire = useOp(store, "expireClientSubscription");
-  const subsOp = useOp(store, "listClientSubscriptionsForClient");
-  const billingSummaryOp = useOp(store, "getClientBillingSummary");
+  const billingSummaryOp = useOp(store, "getOutstandingBillings");
   const companyInfoOp = useOp(store, "getCompanyInformationForUser");
   const companyProfilesOp = useOp(store, "getCompanyProfilesForUser");
   const editCompany = useOp(store, "updateClientCompany");
@@ -35,6 +26,9 @@ export function ClientDetail({
   const client = data as ClientDetailRow | null | undefined;
 
   useEffect(() => {
+    if (client?.userId && billingSummaryOp.kind === "query") {
+      billingSummaryOp.setParams({ userId: client.userId });
+    }
     if (client?.userId && companyInfoOp.kind === "query") {
       companyInfoOp.setParams({ userId: client.userId });
     }
@@ -44,15 +38,6 @@ export function ClientDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client?.userId]);
 
-  if (
-    assign.kind !== "mutation" ||
-    cancel.kind !== "mutation" ||
-    suspend.kind !== "mutation" ||
-    expire.kind !== "mutation"
-  ) {
-    return null;
-  }
-
   const errorMessage =
     isError && error instanceof Error
       ? error.message
@@ -60,15 +45,9 @@ export function ClientDetail({
         ? t("clients.detail.loadFailed")
         : null;
 
-  const subsPage =
-    subsOp.kind === "query"
-      ? (subsOp.data as IPaginatedResponse<IClientSubscription> | undefined)
-      : undefined;
-  const subscriptions = subsPage?.data ?? [];
-
   const billingSummary =
     billingSummaryOp.kind === "query"
-      ? (billingSummaryOp.data as IClientBillingSummary | null | undefined)
+      ? (billingSummaryOp.data as IBillingOutstandingSummary | null | undefined)
       : undefined;
 
   const companyProfiles =
@@ -94,7 +73,7 @@ export function ClientDetail({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
-      <ClientDetailSidebar client={client} assign={assign} />
+      <ClientDetailSidebar client={client} />
 
       <div className="min-w-0 space-y-6">
         <ClientDetailNav />
@@ -111,12 +90,11 @@ export function ClientDetail({
               : undefined
           }
         />
-        <SubscriptionsSection
-          subscriptions={subscriptions}
-          suspend={suspend}
-          expire={expire}
-          cancel={cancel}
-        />
+        {/*
+          Owned by client-subscription — the card brings its own ops, actions
+          and history modals, so nothing about subscriptions is built here.
+        */}
+        <ClientSubscriptionsCard store={store} clientId={client.id} />
       </div>
     </div>
   );

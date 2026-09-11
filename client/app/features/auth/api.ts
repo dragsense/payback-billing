@@ -1,14 +1,17 @@
 import type {
   IAuthUser,
   ICsrfTokenResponse,
+  IImpersonationLink,
   ILoginResponse,
   IMessageResponse,
   IOtpChallenge,
   TEmailLoginData,
   TForgotPasswordData,
+  TImpersonationExchangeData,
   TLoginData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
+  TResendOtpData,
 } from "@payback-billing/contracts";
 import { BaseService } from "../../lib/api";
 
@@ -60,14 +63,37 @@ class AuthService extends BaseService<
     return this.post<IMessageResponse>({}, undefined, "/logout");
   }
 
-  /** Platform owner "open business" — mints a session as that business's admin. */
-  impersonate(businessId: string) {
-    return this.post<ILoginResponse>({}, undefined, `/impersonate/${businessId}`);
+  /** Revoke every session this user has, on every device. */
+  logoutAll() {
+    return this.post<IMessageResponse>({}, undefined, "/logout-all");
   }
 
-  /** Business owner "open business" — mints a session as their own business's admin. */
+  /** New code for an open OTP challenge (login or password reset). */
+  resendOtp(body: TResendOtpData) {
+    return this.post<IOtpChallenge>(body, undefined, "/resend-otp");
+  }
+
+  /** Platform owner "open business" — login link for that business's admin. */
+  impersonate(businessId: string) {
+    return this.post<IImpersonationLink>(
+      {},
+      undefined,
+      `/impersonate/${businessId}`,
+    );
+  }
+
+  /** Business owner "open business" — login link for their own business's admin. */
   impersonateMyBusiness() {
-    return this.post<ILoginResponse>({}, undefined, "/impersonate-my-business");
+    return this.post<IImpersonationLink>(
+      {},
+      undefined,
+      "/impersonate-my-business",
+    );
+  }
+
+  /** New-tab landing — trades the link token for an admin session on this host. */
+  exchangeImpersonation(body: TImpersonationExchangeData) {
+    return this.post<ILoginResponse>(body, undefined, "/impersonate/exchange");
   }
 
   fetchCsrfToken() {

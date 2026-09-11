@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "~/components/ui/card";
 import { cn } from "~/lib/utils";
+import { TextSkeleton } from "../skeleton";
 
 export type CardPanelProps = {
   title?: ReactNode;
@@ -21,6 +22,10 @@ export type CardPanelProps = {
   contentClassName?: string;
   footerClassName?: string;
   size?: "default" | "sm";
+  /** Render placeholder body content instead of `children`. */
+  loading?: boolean;
+  /** Placeholder lines while `loading`. Default 3. */
+  loadingLines?: number;
 };
 
 /**
@@ -37,8 +42,11 @@ export function CardPanel({
   contentClassName,
   footerClassName,
   size = "default",
+  loading = false,
+  loadingLines = 3,
 }: CardPanelProps) {
   const hasHeader = title != null || description != null || action != null;
+  const body = loading ? <TextSkeleton lines={loadingLines} /> : children;
 
   return (
     <Card size={size} className={className}>
@@ -51,8 +59,8 @@ export function CardPanel({
           {action != null ? <CardAction>{action}</CardAction> : null}
         </CardHeader>
       ) : null}
-      {children != null ? (
-        <CardContent className={cn(contentClassName)}>{children}</CardContent>
+      {body != null ? (
+        <CardContent className={cn(contentClassName)}>{body}</CardContent>
       ) : null}
       {footer != null ? (
         <CardFooter className={cn(footerClassName)}>{footer}</CardFooter>

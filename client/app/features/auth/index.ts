@@ -22,3 +22,4 @@ export {
   type OtpChallengeState,
 } from "./session";
 export { LoginForm, EmailLoginForm, VerifyOtpForm } from "./form";
+export { LogoutAllCard } from "./view/logout-all-card";

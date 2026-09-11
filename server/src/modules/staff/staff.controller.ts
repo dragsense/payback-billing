@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -25,7 +27,8 @@ import {
   type TQuery,
   type IStaff
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { CurrentUser, RequirePermissions } from "../../common/auth";
+import type { UserEntity } from "../../common/base";
 import { ZodValidationPipe } from "../../common/validation";
 import { StaffService } from "./staff.service";
 
@@ -63,10 +66,11 @@ export class StaffController {
     action: EPermissionAction.CREATE,
   })
   create(
+    @CurrentUser() user: UserEntity,
     @Body(new ZodValidationPipe(createStaffSchema))
     body: TCreateStaffData,
   ): Promise<TCreateStaffResponse> {
-    return this.staff.create(body);
+    return this.staff.create(user, body);
   }
 
   @Patch(":id")
@@ -75,10 +79,30 @@ export class StaffController {
     action: EPermissionAction.UPDATE,
   })
   update(
+    @CurrentUser() user: UserEntity,
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateStaffSchema))
     body: TUpdateStaffData,
   ): Promise<IMessageResponse> {
-    return this.staff.update(id, body);
+    return this.staff.update(user, id, body);
+  }
+
+  @Delete(":id")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionAction.DELETE,
+  })
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.staff.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.staff.restore(id);
   }
 }

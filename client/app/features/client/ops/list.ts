@@ -1,8 +1,14 @@
-import { createOps } from "~/ops";
+import { createOps, pickOps } from "~/ops";
 import { clientOpsCore } from "./core";
 
 export const clientsListOps = createOps({
   id: "clients-list",
   scope: "page",
-  ops: clientOpsCore,
+  ops: pickOps(clientOpsCore, [
+    "listClients",
+    "listClientCompanyProfileOptions",
+    "createClient",
+    "deleteClient",
+    "restoreClient",
+  ]),
 });

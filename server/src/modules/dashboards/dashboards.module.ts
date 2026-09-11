@@ -4,11 +4,11 @@ import { RolesModule } from "../../common/base";
 import { BusinessEntity } from "../../common/base/business/entities/business.entity";
 import { BillingEntity } from "../billings/entities/billing.entity";
 import { BusinessIntegrationEntity } from "../business-integrations/entities/business-integration.entity";
-import { BusinessSubscriptionBillingEntity } from "../business-subscription-billings/entities/business-subscription-billing.entity";
+import { BusinessSubscriptionBillingEntity } from "../business-subscriptions/entities";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
 import { ClientEntity } from "../clients/entities";
 import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
-import { ClientSubscriptionBillingEntity } from "../client-subscription-billings/entities";
+import { ClientSubscriptionBillingEntity } from "../client-subscriptions/entities";
 import { ProductEntity } from "../products/entities";
 import { StaffEntity } from "../staff/entities";
 import {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
+import { fileUploadSchema } from "../file-upload/schema.js";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
@@ -23,6 +24,7 @@ export const businessIntegrationSchema = z.object({
   companyProvince: z.string().nullable().optional(),
   companyCountry: z.string().nullable().optional(),
   companyLogoId: z.string().uuid().nullable().optional(),
+  companyLogo: fileUploadSchema.nullable().optional(),
   isRegistered: z.boolean().optional(),
   bankNotes: z.string().nullable().optional(),
   createdAt: timestampSchema,
@@ -57,12 +59,18 @@ export const updateBusinessIntegrationSchema = z
   })
   .and(integrationCompanyFieldsSchema);
 
-/** Flat connect-integration UI (provider + token only). */
+const optionalText = (max?: number) =>
+  z.preprocess(
+    (v) => (v === "" || v === undefined ? null : v),
+    (max ? z.string().max(max) : z.string()).nullable().optional(),
+  );
+
+/**
+ * Integrate / edit-integration form — provider, token and the integration's
+ * own company/tax profile. On edit, a blank token keeps the stored one.
+ */
 export const createBusinessIntegrationFormSchema = z.object({
-  businessId: field(z.string().uuid(), {
-    type: "hidden",
-    order: 1,
-  }),
+  businessId: field(z.string().uuid(), { type: "hidden", order: 1 }),
   type: field(z.nativeEnum(EIntegrationType), {
     type: "select",
     label: "Provider",
@@ -73,15 +81,55 @@ export const createBusinessIntegrationFormSchema = z.object({
       value,
     })),
   }),
-  token: field(z.string().min(1).max(512), {
+  token: field(z.string().max(512).optional(), {
     type: "password",
     label: "Token",
-    required: true,
     order: 3,
   }),
-  isEnabled: field(z.boolean().optional().default(true), {
+  ntn: field(optionalText(50), { type: "text", label: "NTN", order: 4 }),
+  companyName: field(optionalText(255), {
+    type: "text",
+    label: "Company name",
+    order: 5,
+  }),
+  companyPhoneNumber: field(optionalText(20), {
+    type: "text",
+    label: "Phone number",
+    order: 6,
+  }),
+  companyProvince: field(optionalText(), {
+    type: "text",
+    label: "Province",
+    order: 7,
+  }),
+  companyCountry: field(optionalText(), {
+    type: "text",
+    label: "Country",
+    order: 8,
+  }),
+  companyAddress: field(optionalText(), {
+    type: "textarea",
+    label: "Address",
+    order: 9,
+  }),
+  companyLogoId: field(z.string().uuid().nullable().optional(), {
     type: "hidden",
-    order: 4,
+    order: 10,
+  }),
+  bankNotes: field(optionalText(), {
+    type: "textarea",
+    label: "Bank notes",
+    order: 11,
+  }),
+  isRegistered: field(z.boolean().optional().default(false), {
+    type: "switch",
+    label: "Registered",
+    order: 12,
+  }),
+  isEnabled: field(z.boolean().optional().default(true), {
+    type: "switch",
+    label: "Enabled",
+    order: 13,
   }),
 });
 

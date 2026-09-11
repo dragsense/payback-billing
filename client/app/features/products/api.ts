@@ -47,6 +47,14 @@ class ProductsService extends BaseService<
       `/${id}/adjust-stock`,
     ) as Promise<IMessageResponse>;
   }
+
+  remove(id: string) {
+    return this.delete<IMessageResponse>(undefined, `/${id}`);
+  }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
 }
 
 export const productsService = new ProductsService();

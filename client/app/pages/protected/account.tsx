@@ -1,5 +1,6 @@
 import { OpsProvider } from "~/ops";
 import { accountPageOps } from "~/features/account";
+import { LogoutAllCard } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 
@@ -17,6 +18,7 @@ export default function AccountRoute() {
           <div className="grid gap-6 lg:grid-cols-2">
             {components.updateMe}
             {components.changePassword}
+            <LogoutAllCard store={accountPageOps} />
           </div>
         )}
       </OpsProvider>

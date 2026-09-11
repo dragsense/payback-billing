@@ -34,7 +34,6 @@ export default function BusinessDetailPage() {
             page: 1,
             limit: 50,
           },
-          getBusinessBillingSummary: { businessId: id },
         }}
       >
         {({ components }) => components.getBusiness}

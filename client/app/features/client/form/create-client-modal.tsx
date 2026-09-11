@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  createClientFormSchema,
+  createClientSchema,
   type EIntegrationType,
   type TCreateClientData,
   type TCreateClientResponse,
@@ -72,18 +72,26 @@ export function CreateClientModal({
         >
           <SchemaForm
             id="create-client-form"
-            schema={createClientFormSchema}
+            schema={createClientSchema}
+            /** `user` is nested one level down, so the form walks that far. */
+            depth={1}
             fieldConfig={{
-              firstName: { label: t("clients.fields.firstName") },
-              lastName: { label: t("clients.fields.lastName") },
-              email: { label: t("clients.fields.email") },
+              "user.firstName": { label: t("clients.fields.firstName") },
+              "user.lastName": { label: t("clients.fields.lastName") },
+              "user.email": { label: t("clients.fields.email") },
+              "user.gender": { hidden: true },
+              "user.dateOfBirth": { hidden: true },
+              // Driven by the tabs below, which key off the business's
+              // enabled integrations — not a flat schema field.
+              companyProfiles: { hidden: true },
+              companyInformation: { hidden: true },
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
-              const body: TCreateClientData = {
-                user: values,
+              const body = {
+                ...values,
                 companyProfiles: profiles.toPayload(),
-              };
+              } as TCreateClientData;
               const result = (await submit(body)) as TCreateClientResponse;
               close();
               setCredentials({
@@ -95,10 +103,10 @@ export function CreateClientModal({
             {({ fields }) => (
               <>
                 <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                  {fields.firstName}
-                  {fields.lastName}
+                  {fields["user.firstName"]}
+                  {fields["user.lastName"]}
                 </div>
-                {fields.email}
+                {fields["user.email"]}
 
                 <div className="space-y-2 border-t border-border/70 pt-4">
                   <h3 className="text-sm font-semibold">

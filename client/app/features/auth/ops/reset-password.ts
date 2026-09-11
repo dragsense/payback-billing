@@ -6,7 +6,8 @@ import { ResetPasswordForm } from "../form";
 export const resetPasswordPageOps = createOps({
   id: "auth-reset-password",
   scope: "page",
-  ops: pickOps(authOpsCore, { resetPassword: {
-    component: ResetPasswordForm
-  } }),
+  ops: {
+    ...pickOps(authOpsCore, { resetPassword: { component: ResetPasswordForm } }),
+    ...pickOps(authOpsCore, ["resendOtp"]),
+  },
 });

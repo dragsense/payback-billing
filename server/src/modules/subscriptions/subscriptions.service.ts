@@ -24,6 +24,9 @@ export const SUBSCRIPTION_QUERY: EntityQueryConfig = {
   searchable: ["title", "description"],
   sortable: ["createdAt", "updatedAt", "title", "price", "sortOrder", "status"],
   defaultSort: { field: "sortOrder", order: "ASC" },
+  filters: {
+    status: { type: "eq", column: "status" },
+  },
 };
 
 /** Normalizes the optional decimal fields for an entity write. */
@@ -105,5 +108,15 @@ export class SubscriptionsService implements OnModuleInit {
     const row = await this.entity.update(id, { ...rest, ...decimals });
     this.logger.log(`Subscription updated: ${row.id}`);
     return { message: "Subscription updated successfully" };
+  }
+
+  async remove(id: string): Promise<IMessageResponse> {
+    await this.entity.softDelete(id, undefined, { access: [] });
+    return { message: "Subscription plan deleted successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, { access: [] });
+    return { message: "Subscription plan restored successfully" };
   }
 }

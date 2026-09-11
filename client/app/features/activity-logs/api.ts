@@ -17,6 +17,10 @@ class ActivityLogsService extends BaseService<IActivityLog> {
       ...query,
     }) as Promise<IPaginatedResponse<IActivityLog>>;
   }
+
+  getOne(id: string) {
+    return this.getSingle<IActivityLog>(undefined, `/${id}`);
+  }
 }
 
 export const activityLogsService = new ActivityLogsService();

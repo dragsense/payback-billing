@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -24,6 +26,7 @@ import {
   type TCreateProductResponse,
   type TProductListQuery,
   type TUpdateProductData,
+  type IMessageResponse,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -92,5 +95,24 @@ export class ProductsController {
     body: TAdjustProductStockData,
   ) {
     return this.products.adjustStock(id, body);
+  }
+
+  @Delete(":id")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.products.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.products.restore(id);
   }
 }

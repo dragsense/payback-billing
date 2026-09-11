@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -21,6 +23,7 @@ import {
   type TCreateClientSubscriptionPlanData,
   type TCreateClientSubscriptionPlanResponse,
   type TUpdateClientSubscriptionPlanData,
+  type IMessageResponse,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -78,5 +81,24 @@ export class ClientSubscriptionPlansController {
     body: TUpdateClientSubscriptionPlanData,
   ): Promise<TCreateClientSubscriptionPlanResponse> {
     return this.plans.update(id, body);
+  }
+
+  @Delete(":id")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.CLIENT_SUBSCRIPTION_PLANS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.plans.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.CLIENT_SUBSCRIPTION_PLANS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.plans.restore(id);
   }
 }

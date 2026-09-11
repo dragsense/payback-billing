@@ -38,6 +38,10 @@ class BusinessIntegrationsService extends BaseService<
   remove(id: string) {
     return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
   }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
 }
 
 export const businessIntegrationsService = new BusinessIntegrationsService();

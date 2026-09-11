@@ -5,6 +5,7 @@
  */
 import type {
   IAuthUser,
+  IImpersonationLink,
   ILoginResponse,
   IMessageResponse,
   IOtpChallenge,
@@ -13,6 +14,7 @@ import type {
   TLoginData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
+  TResendOtpData,
 } from "@payback-billing/contracts";
 import { markRefreshUnavailable, setCsrfToken } from "~/lib/api";
 import { queryClient } from "~/lib/query";
@@ -50,11 +52,10 @@ export function applyLoginSession(response: ILoginResponse) {
 }
 
 /**
- * Impersonation swaps the session cookie to a *different* user while the
- * platform owner is already authenticated (unlike login, which always
- * follows a logout that already cleared the cache) — so the stale CSRF
- * token and every cached query from the old identity must be dropped too,
- * not just the session row.
+ * Impersonation landing (`/auth/impersonate`) can replace a session that
+ * already lived on the business host (e.g. a previous "open business"
+ * tab) — so the stale CSRF token and every cached query from the old
+ * identity must be dropped too, not just the session row.
  */
 export function applyImpersonationSession(response: ILoginResponse) {
   if (response.csrfToken) setCsrfToken(response.csrfToken);
@@ -62,6 +63,17 @@ export function applyImpersonationSession(response: ILoginResponse) {
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== authKeys.all[0],
   });
+}
+
+/**
+ * "Open business" link lives on the business's own host, so a new tab gets
+ * its own session and this tab stays signed in as the caller (old Payback
+ * behavior). Popup blocked → same-tab fallback (this tab's host cookies are
+ * still untouched, so Back returns to the caller's session).
+ */
+function openImpersonationLink({ redirectUrl }: IImpersonationLink) {
+  const tab = window.open(redirectUrl, "_blank", "noopener");
+  if (!tab) window.location.assign(redirectUrl);
 }
 
 export const authOpsCore = {
@@ -114,6 +126,20 @@ export const authOpsCore = {
       console.error("[auth.verifyOtp]", error.message);
     },
   },
+  /** New OTP for the open challenge — the caller stores the new challenge. */
+  resendOtp: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) => authService.resendOtp(vars as TResendOtpData),
+    auto: false,
+  },
+  /** Sign out everywhere, then drop this browser's session. */
+  logoutAll: {
+    kind: "mutation" as const,
+    mutate: () => authService.logoutAll(),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: () => clearAuthCache(),
+  },
   /** Platform owner "open business" — no form, confirm + direct action. */
   impersonateBusiness: {
     kind: "mutation" as const,
@@ -127,7 +153,7 @@ export const authOpsCore = {
     },
     auto: false,
     onSuccess: (result: unknown) => {
-      applyImpersonationSession(result as ILoginResponse);
+      openImpersonationLink(result as IImpersonationLink);
     },
     onError: (error: Error) => {
       console.error("[auth.impersonateBusiness]", error.message);
@@ -145,7 +171,7 @@ export const authOpsCore = {
     },
     auto: false,
     onSuccess: (result: unknown) => {
-      applyImpersonationSession(result as ILoginResponse);
+      openImpersonationLink(result as IImpersonationLink);
     },
     onError: (error: Error) => {
       console.error("[auth.impersonateMyBusiness]", error.message);

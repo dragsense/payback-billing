@@ -27,3 +27,10 @@ export enum ESubscriptionBillingCurrency {
   AED = "AED",
   PKR = "PKR",
 }
+
+/** State of a plan assigned to a business or client (replaces `isActive`). */
+export enum ESubscriptionAssignmentStatus {
+  ACTIVE = "ACTIVE",
+  CANCELLED = "CANCELLED",
+  SUSPENDED = "SUSPENDED",
+}

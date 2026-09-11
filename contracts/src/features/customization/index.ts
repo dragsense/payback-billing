@@ -15,9 +15,8 @@ export {
   resetCustomizationSectionSchema,
   portalBootstrapSchema,
 } from "./schema.js";
+export type { ICustomization, IPortalBootstrap } from "./interface.js";
 export type {
-  ICustomization,
-  IPortalBootstrap,
   TUpdateCustomizationData,
   TResetCustomizationSectionData,
 } from "./types.js";

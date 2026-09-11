@@ -37,6 +37,10 @@ export const querySchema = z.object({
     .transform((v) => v.toUpperCase() as "ASC" | "DESC")
     .optional(),
   sortFields: queryStringArraySchema,
+  /** `true` → only soft-deleted rows (the list's "deleted" view, for restore). */
+  deleted: z
+    .preprocess((v) => v === true || v === "true", z.boolean())
+    .optional(),
 });
 
 

@@ -1,7 +1,7 @@
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import type { ILookupValue, IPaginatedResponse } from "@payback-billing/contracts";
 import { EUserLevels } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
+import { ListPagination, TrashToggle } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -25,8 +25,10 @@ export function LookupsPage({
   const session = useSession();
   const canDelete = session?.user.level === EUserLevels.PLATFORM_OWNER;
   const deleteOp = useOp(store, "deleteLookup");
+  const restoreOp = useOp(store, "restoreLookup");
+  const showDeleted = params.deleted === true;
 
-  if (deleteOp.kind !== "mutation") {
+  if (deleteOp.kind !== "mutation" || restoreOp.kind !== "mutation") {
     return null;
   }
 
@@ -77,6 +79,7 @@ export function LookupsPage({
             })
           }
         />
+        {canDelete ? <TrashToggle params={params} setParams={setParams} /> : null}
       </div>
 
       {isPending ? (
@@ -122,7 +125,21 @@ export function LookupsPage({
                 Rule: {serialRow.rule}
               </p>
             ) : null}
-            {canDelete && deleteOp.allowed !== false ? (
+            {canDelete && showDeleted ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-1.5 right-1.5 size-6"
+                aria-label={t("common.actions.restore")}
+                disabled={restoreOp.isPending}
+                onClick={() =>
+                  void restoreOp.run({ id: row.id, kind }).catch(() => {})
+                }
+              >
+                <RotateCcw className="size-3.5" />
+              </Button>
+            ) : canDelete && deleteOp.allowed !== false ? (
               <Button
                 type="button"
                 variant="ghost"

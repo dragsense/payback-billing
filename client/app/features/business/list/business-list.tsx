@@ -1,19 +1,22 @@
 import type { IBusiness, IPaginatedResponse } from "@payback-billing/contracts";
-import { Link, useNavigate } from "react-router";
-import { ListPagination } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
+import { useMemo } from "react";
+import { Link } from "react-router";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  ListPagination,
+  RestoreRowButton,
+  TrashToggle,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
 import { useLevelRoute } from "~/lib/level-route";
 import { useOp, type QueryOpComponentProps } from "~/ops";
+
+type BusinessRow = IBusiness & {
+  user?: { firstName?: string; lastName?: string; email?: string } | null;
+};
 
 export function BusinessList({
   data,
@@ -25,15 +28,13 @@ export function BusinessList({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const navigate = useNavigate();
   const toRoute = useLevelRoute();
   const impersonate = useOp(store, "impersonateBusiness");
+  const remove = useOp(store, "deleteBusiness");
+  const restore = useOp(store, "restoreBusiness");
+  const showDeleted = params.deleted === true;
+  const isMutation = impersonate.kind === "mutation";
 
-  if (impersonate.kind !== "mutation") return null;
-
-  type BusinessRow = IBusiness & {
-    user?: { firstName?: string; lastName?: string; email?: string } | null;
-  };
   const page = data as IPaginatedResponse<BusinessRow> | undefined;
   const rows = page?.data ?? [];
   const errorMessage =
@@ -43,97 +44,120 @@ export function BusinessList({
         ? t("businesses.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<BusinessRow>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: t("common.fields.name"),
+        meta: { className: "font-medium" },
+      },
+      {
+        id: "owner",
+        header: t("businesses.fields.owner"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.user ? (
+            <div className="flex flex-col">
+              <span>
+                {[row.original.user.firstName, row.original.user.lastName]
+                  .filter(Boolean)
+                  .join(" ") || t("common.status.dash")}
+              </span>
+              <span className="text-xs">{row.original.user.email}</span>
+            </div>
+          ) : (
+            t("common.status.dash")
+          ),
+      },
+      {
+        id: "subdomain",
+        header: t("businesses.fields.subdomain"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.subdomain ?? t("businesses.noSubdomain"),
+      },
+      {
+        id: "includeFeatures",
+        header: t("businesses.fields.includeFeatures"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.includeFeatures?.length
+            ? row.original.includeFeatures.join(", ")
+            : t("common.status.dash"),
+      },
+      {
+        id: "excludeFeatures",
+        header: t("businesses.fields.excludeFeatures"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.excludeFeatures?.length
+            ? row.original.excludeFeatures.join(", ")
+            : t("common.status.dash"),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) =>
+          showDeleted ? (
+            <RestoreRowButton op={restore} id={row.original.id} />
+          ) : (
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link
+                to={toRoute(APP_ROUTES.BUSINESS_DETAIL).replace(
+                  ":id",
+                  row.original.id,
+                )}
+              >
+                {t("common.actions.open")}
+              </Link>
+            </Button>
+            {impersonate.kind === "mutation" ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={impersonate.isPending}
+                onClick={() =>
+                  impersonate.run({ businessId: row.original.id })
+                }
+              >
+                {t("businesses.impersonate.action")}
+              </Button>
+            ) : null}
+            {remove.kind === "mutation" && remove.allowed ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() => remove.run({ id: row.original.id })}
+              >
+                {t("common.actions.delete")}
+              </Button>
+            ) : null}
+          </div>
+          ),
+      },
+    ],
+    [t, toRoute, impersonate, remove, restore, showDeleted],
+  );
+
+  if (!isMutation) return null;
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">
-          {t("businesses.loading")}
-        </p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t("businesses.empty")}
-        </p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.name")}</TableHead>
-                <TableHead>{t("businesses.fields.owner")}</TableHead>
-                <TableHead>{t("businesses.fields.subdomain")}</TableHead>
-                <TableHead>{t("businesses.fields.includeFeatures")}</TableHead>
-                <TableHead>{t("businesses.fields.excludeFeatures")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.user ? (
-                      <div className="flex flex-col">
-                        <span>
-                          {[row.user.firstName, row.user.lastName]
-                            .filter(Boolean)
-                            .join(" ") || t("common.status.dash")}
-                        </span>
-                        <span className="text-xs">{row.user.email}</span>
-                      </div>
-                    ) : (
-                      t("common.status.dash")
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.subdomain ?? t("businesses.noSubdomain")}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.includeFeatures?.length
-                      ? row.includeFeatures.join(", ")
-                      : t("common.status.dash")}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.excludeFeatures?.length
-                      ? row.excludeFeatures.join(", ")
-                      : t("common.status.dash")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="outline" size="sm" asChild>
-                        <Link
-                          to={toRoute(APP_ROUTES.BUSINESS_DETAIL).replace(":id", row.id)}
-                        >
-                          {t("common.actions.open")}
-                        </Link>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={impersonate.isPending}
-                        onClick={() =>
-                          impersonate
-                            .run({ businessId: row.id })
-                            .then(() => navigate(APP_ROUTES.DASHBOARD))
-                        }
-                      >
-                        {t("businesses.impersonate.action")}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <div className="mb-4 flex justify-end">
+        <TrashToggle params={params} setParams={setParams} />
+      </div>
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("businesses.empty")}
+      />
 
       {page ? (
         <ListPagination

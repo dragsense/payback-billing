@@ -1,16 +1,16 @@
 import { Pencil } from "lucide-react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import type { IStaff, IPaginatedResponse } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  DeleteRowButton,
+  ListPagination,
+  RestoreRowButton,
+  TrashToggle,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
 import { useLevelRoute } from "~/lib/level-route";
@@ -36,10 +36,9 @@ export function StaffList({
   const { t } = useI18n();
   const toRoute = useLevelRoute();
   const editOp = useOp(store, "updateStaff");
-
-  if (editOp.kind !== "mutation") {
-    return null;
-  }
+  const remove = useOp(store, "deleteStaff");
+  const restore = useOp(store, "restoreStaff");
+  const showDeleted = params.deleted === true;
 
   const page = data as IPaginatedResponse<StaffRow> | undefined;
   const rows = page?.data ?? [];
@@ -50,79 +49,95 @@ export function StaffList({
         ? t("staff.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<StaffRow>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("common.fields.name"),
+        meta: { className: "font-medium" },
+        cell: ({ row }) => {
+          const first = row.original.user?.firstName ?? "";
+          const last = row.original.user?.lastName ?? "";
+          const name = [first, last].filter(Boolean).join(" ");
+          return name || t("common.status.dash");
+        },
+      },
+      {
+        id: "email",
+        header: t("common.fields.email"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => row.original.user?.email ?? t("common.status.dash"),
+      },
+      {
+        id: "specialization",
+        header: t("staff.fields.specialization"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.specialization ?? t("common.status.dash"),
+      },
+      {
+        id: "experience",
+        header: t("staff.fields.experience"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.experience != null
+            ? t("staff.yearsExperience", { count: row.original.experience })
+            : t("common.status.dash"),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) =>
+          showDeleted ? (
+            <RestoreRowButton op={restore} id={row.original.id} />
+          ) : (
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link
+                to={toRoute(APP_ROUTES.STAFF_DETAIL).replace(
+                  ":id",
+                  row.original.id,
+                )}
+              >
+                {t("common.actions.open")}
+              </Link>
+            </Button>
+            {editOp.allowed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => editOp.open(row.original)}
+              >
+                <Pencil className="size-3.5" />
+                {t("common.actions.edit")}
+              </Button>
+            ) : null}
+            <DeleteRowButton op={remove} id={row.original.id} />
+          </div>
+          ),
+      },
+    ],
+    [t, toRoute, editOp, remove, restore, showDeleted],
+  );
+
+  if (editOp.kind !== "mutation") {
+    return null;
+  }
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("staff.loading")}</p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("staff.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.name")}</TableHead>
-                <TableHead>{t("common.fields.email")}</TableHead>
-                <TableHead>{t("staff.fields.specialization")}</TableHead>
-                <TableHead>{t("staff.fields.experience")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const name = row.user
-                  ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
-                  : "";
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">
-                      {name || t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.user?.email ?? t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.specialization ?? t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.experience != null
-                        ? t("staff.yearsExperience", { count: row.experience })
-                        : t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" size="sm" asChild>
-                          <Link to={toRoute(APP_ROUTES.STAFF_DETAIL).replace(":id", row.id)}>
-                            {t("common.actions.open")}
-                          </Link>
-                        </Button>
-                        {editOp.allowed ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => editOp.open(row)}
-                          >
-                            <Pencil className="size-3.5" />
-                            {t("common.actions.edit")}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <div className="mb-4 flex justify-end">
+        <TrashToggle params={params} setParams={setParams} />
+      </div>
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("staff.empty")}
+      />
 
       {page ? (
         <ListPagination

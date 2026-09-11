@@ -1,23 +1,24 @@
 import type {
   IClientSubscription,
+  IClientSubscriptionHistory,
   IMessageResponse,
   IPaginatedResponse,
   TActivateClientSubscriptionData,
+  TActivateClientSubscriptionResponse,
+  TClientSubscriptionHistoryListQuery,
   TClientSubscriptionListQuery,
-  TCreateClientSubscriptionData,
-  TCreateClientSubscriptionResponse,
-  TUpgradeClientSubscriptionData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
 class ClientSubscriptionsService extends BaseService<
   IClientSubscription,
-  TCreateClientSubscriptionData
+  TActivateClientSubscriptionData
 > {
   constructor() {
     super("/client-subscriptions");
   }
 
+  /** A client may hold several subscriptions — filter by `clientId` / `status`. */
   list(query: Partial<TClientSubscriptionListQuery> = {}) {
     const { page = 1, limit = 20, ...rest } = query;
     return this.get<IClientSubscription>({
@@ -27,19 +28,13 @@ class ClientSubscriptionsService extends BaseService<
     }) as Promise<IPaginatedResponse<IClientSubscription>>;
   }
 
-  create(body: TCreateClientSubscriptionData) {
-    return this.post(body) as Promise<TCreateClientSubscriptionResponse>;
-  }
-
-  activate(
-    id: string,
-    body: TActivateClientSubscriptionData = { includeSignupFee: false },
-  ) {
-    return this.patch(body, undefined, `/${id}/activate`) as Promise<IMessageResponse>;
-  }
-
-  upgrade(id: string, body: TUpgradeClientSubscriptionData) {
-    return this.patch(body, undefined, `/${id}/upgrade`) as Promise<IMessageResponse>;
+  /** Re-activates the (client, plan) subscription, or creates it active. */
+  activate(body: TActivateClientSubscriptionData) {
+    return this.post<TActivateClientSubscriptionResponse>(
+      body,
+      undefined,
+      "/activate",
+    );
   }
 
   cancel(id: string) {
@@ -49,24 +44,24 @@ class ClientSubscriptionsService extends BaseService<
   suspend(id: string) {
     return this.patch({}, undefined, `/${id}/suspend`) as Promise<IMessageResponse>;
   }
+}
 
-  expire(id: string) {
-    return this.patch({}, undefined, `/${id}/expire`) as Promise<IMessageResponse>;
+class ClientSubscriptionHistoryService extends BaseService<IClientSubscriptionHistory> {
+  constructor() {
+    super("/client-subscription-history");
   }
 
-  remove(id: string) {
-    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
-  }
-
-  /** Assign then activate in one admin action (create never auto-activates). */
-  async assignAndActivate(
-    body: TCreateClientSubscriptionData,
-  ): Promise<IMessageResponse> {
-    const created = await this.create(body);
-    return this.activate(created.id, {
-      includeSignupFee: body.includeSignupFee,
-    });
+  /** `clientId` spans every subscription; `clientClientSubscriptionId` narrows to one. */
+  list(query: Partial<TClientSubscriptionHistoryListQuery> = {}) {
+    const { page = 1, limit = 20, ...rest } = query;
+    return this.get<IClientSubscriptionHistory>({
+      page,
+      limit,
+      ...rest,
+    }) as Promise<IPaginatedResponse<IClientSubscriptionHistory>>;
   }
 }
 
 export const clientSubscriptionsService = new ClientSubscriptionsService();
+export const clientSubscriptionHistoryService =
+  new ClientSubscriptionHistoryService();

@@ -129,7 +129,7 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
         // Remount on a server change so the form shows freshly saved values.
         key={JSON.stringify(serverPrefs)}
         schema={userPreferencesSchema}
-        nested
+        depth={1}
         defaultValues={serverPrefs}
         fieldConfig={fieldConfig}
         onSubmit={onSubmit}

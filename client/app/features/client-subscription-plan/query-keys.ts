@@ -3,4 +3,6 @@ export const clientSubscriptionPlanKeys = {
   list: (params: Record<string, unknown> = {}) =>
     [...clientSubscriptionPlanKeys.all, "list", params] as const,
   lists: () => [...clientSubscriptionPlanKeys.all, "list"] as const,
+  options: (params: Record<string, unknown> = {}) =>
+    [...clientSubscriptionPlanKeys.lists(), "options", params] as const,
 };

@@ -1,14 +1,14 @@
 import type { IPaginatedResponse, ISubscription } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
+import { useMemo } from "react";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  DeleteRowButton,
+  ListPagination,
+  RestoreRowButton,
+  TrashToggle,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { STATUS_LABEL_KEYS } from "../form/options";
@@ -24,10 +24,9 @@ export function SubscriptionList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const updateOp = useOp(store, "updateSubscription");
-
-  if (updateOp.kind !== "mutation") {
-    return null;
-  }
+  const remove = useOp(store, "deleteSubscription");
+  const restore = useOp(store, "restoreSubscription");
+  const showDeleted = params.deleted === true;
 
   const page = data as IPaginatedResponse<ISubscription> | undefined;
   const rows = page?.data ?? [];
@@ -38,63 +37,98 @@ export function SubscriptionList({
         ? t("subscriptions.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<ISubscription>[]>(
+    () => [
+      {
+        accessorKey: "title",
+        header: t("subscriptions.fields.title"),
+        meta: { className: "font-medium" },
+      },
+      {
+        id: "status",
+        header: t("subscriptions.fields.status"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => t(STATUS_LABEL_KEYS[row.original.status]),
+      },
+      {
+        id: "price",
+        header: t("subscriptions.fields.price"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          `${Number(row.original.price).toFixed(2)} ${row.original.billingCurrency}`,
+      },
+        {
+        id: "discountPercentage",
+        header: t("subscriptions.fields.discount"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          `${Number(row.original.discountPercentage).toFixed(2)} ${row.original.billingCurrency}`,
+      },
+         {
+        id: "integrationFee",
+        header: t("subscriptions.fields.integrationFee"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          `${Number(row.original.integrationFee).toFixed(2)} ${row.original.billingCurrency}`,
+      },
+         {
+        id: "yearlyDiscount",
+        header: t("subscriptions.fields.yearlyDiscount"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          `${Number(row.original.yearlyDiscount).toFixed(2)} ${row.original.billingCurrency}`,
+      },
+      {
+        id: "features",
+        header: t("subscriptions.fields.features"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          (row.original.features ?? []).join(", ") ||
+          t("subscriptions.noFeatures"),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) =>
+          showDeleted ? (
+            <RestoreRowButton op={restore} id={row.original.id} />
+          ) : (
+            <div className="flex justify-end gap-2">
+              {updateOp.allowed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => updateOp.open(row.original)}
+                >
+                  {t("common.actions.edit")}
+                </Button>
+              ) : null}
+              <DeleteRowButton op={remove} id={row.original.id} />
+            </div>
+          ),
+      },
+    ],
+    [t, updateOp, remove, restore, showDeleted],
+  );
+
+  if (updateOp.kind !== "mutation") {
+    return null;
+  }
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("subscriptions.loading")}</p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("subscriptions.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("subscriptions.fields.title")}</TableHead>
-                <TableHead>{t("subscriptions.fields.status")}</TableHead>
-                <TableHead>{t("subscriptions.fields.price")}</TableHead>
-                <TableHead>{t("subscriptions.fields.features")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.title}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {t(STATUS_LABEL_KEYS[row.status])}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {Number(row.price).toFixed(2)} {row.billingCurrency}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {(row.features ?? []).join(", ") ||
-                      t("subscriptions.noFeatures")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {updateOp.allowed ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => updateOp.open(row)}
-                      >
-                        {t("common.actions.edit")}
-                      </Button>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <div className="mb-4 flex justify-end">
+        <TrashToggle params={params} setParams={setParams} />
+      </div>
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("subscriptions.empty")}
+      />
 
       {page ? (
         <ListPagination

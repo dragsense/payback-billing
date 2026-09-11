@@ -4,6 +4,8 @@ export const billingKeys = {
   list: (params: Record<string, unknown>) =>
     [...billingKeys.lists(), params] as const,
   detail: (id: string) => [...billingKeys.all, "detail", id] as const,
+  integrations: (id: string) =>
+    [...billingKeys.all, "integrations", id] as const,
   history: (id: string, params: Record<string, unknown> = {}) =>
     [...billingKeys.all, "history", id, params] as const,
   outstanding: (params: Record<string, unknown> = {}) =>

@@ -1,15 +1,18 @@
 export {
   businessSubscriptionSchema,
-  createBusinessSubscriptionSchema,
   activateBusinessSubscriptionSchema,
-  upgradeBusinessSubscriptionSchema,
-  businessSubscriptionListQuerySchema,
+  portalAccessStatusSchema,
+  EPortalAccessReason,
+  businessSubscriptionHistoryListQuerySchema,
+  businessSubscriptionHistorySchema,
 } from "./schema.js";
-export type { IBusinessSubscription } from "./interface.js";
 export type {
-  TCreateBusinessSubscriptionData,
+  IBusinessSubscription,
+  IBusinessSubscriptionHistory,
+  IPortalAccessStatus,
+} from "./interface.js";
+export type {
   TActivateBusinessSubscriptionData,
-  TUpgradeBusinessSubscriptionData,
-  TBusinessSubscriptionListQuery,
-  TCreateBusinessSubscriptionResponse,
+  TBusinessSubscriptionHistoryListQuery,
+  TActivateBusinessSubscriptionResponse,
 } from "./types.js";

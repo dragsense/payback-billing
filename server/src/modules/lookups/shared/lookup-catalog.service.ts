@@ -147,4 +147,9 @@ export abstract class LookupCatalogService<
     await this.entity.softDelete(id, undefined, GLOBAL_CATALOG);
     return { message: "Deleted successfully" };
   }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, GLOBAL_CATALOG);
+    return { message: "Restored successfully" };
+  }
 }

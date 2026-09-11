@@ -3,6 +3,7 @@ export {
   ESubscriptionFrequency,
   ESubscriptionFeatures,
   ESubscriptionBillingCurrency,
+  ESubscriptionAssignmentStatus,
 } from "./enum.js";
 export {
   subscriptionSchema,
@@ -10,8 +11,8 @@ export {
   updateSubscriptionSchema,
   subscriptionListQuerySchema,
 } from "./schema.js";
+export type { ISubscription } from "./interface.js";
 export type {
-  ISubscription,
   TCreateSubscriptionData,
   TUpdateSubscriptionData,
   TSubscriptionListQuery,

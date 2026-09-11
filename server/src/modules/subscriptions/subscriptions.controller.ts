@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -79,5 +81,24 @@ export class SubscriptionsController {
     body: TUpdateSubscriptionData,
   ): Promise<IMessageResponse> {
     return this.subscriptions.update(id, body);
+  }
+
+  @Delete(":id")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.SUBSCRIPTIONS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.subscriptions.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.SUBSCRIPTIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.subscriptions.restore(id);
   }
 }

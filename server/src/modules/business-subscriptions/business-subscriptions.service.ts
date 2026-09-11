@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,19 +7,23 @@ import {
 } from "@nestjs/common";
 import {
   EResource,
+  ESubscriptionAssignmentStatus,
   ESubscriptionFeatures,
   ESubscriptionStatus,
+  EPortalAccessReason,
   type IBusinessSubscription,
+  type IPortalAccessStatus,
   type ISubscription,
   type IMessageResponse,
-  type IPaginatedResponse,
-  type TBusinessSubscriptionListQuery,
-  type TCreateBusinessSubscriptionData,
-  type TCreateBusinessSubscriptionResponse,
-  type TUpgradeBusinessSubscriptionData,
+  type TActivateBusinessSubscriptionData,
+  type TActivateBusinessSubscriptionResponse,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
-import { PermissionsService } from "../../common/base";
+import {
+  BaseBusinessService,
+  BaseUsersService,
+  PermissionsService,
+} from "../../common/base";
 import { RequestContext } from "../../common/context";
 import {
   EntityService,
@@ -29,18 +32,22 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { SubscriptionsService } from "../subscriptions";
-import { BusinessSubscriptionHistoryService } from "./business-subscription-history.service";
+// Direct file import, not the `./services` barrel — the barrel re-exports the
+// event listener, which injects this service (circular → DI sees `Object`).
+import { BusinessSubscriptionHistoryService } from "./services/business-subscription-history.service";
 import { BusinessSubscriptionEntity } from "./entities";
 
 export const BUSINESS_SUBSCRIPTION_QUERY: EntityQueryConfig = {
   alias: "businessSubscription",
   searchable: [],
-  sortable: ["createdAt", "updatedAt", "isActive"],
+  sortable: ["createdAt", "updatedAt", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: {
     businessId: { type: "eq", column: "businessId" },
   },
 };
+
+const RELATIONS = ["business", "business.user", "subscription"];
 
 @Injectable()
 export class BusinessSubscriptionsService implements OnModuleInit {
@@ -53,6 +60,8 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     private readonly history: BusinessSubscriptionHistoryService,
     private readonly events: EventService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly businesses: BaseBusinessService,
+    private readonly users: BaseUsersService,
   ) {
     this.entity = this.entityService.bind(
       BusinessSubscriptionEntity,
@@ -72,215 +81,113 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       events: {
         endpoint: "/api/business-subscriptions",
         source: "businesssubscription",
-        operations: [
-          "activated",
-          "upgraded",
-          "cancelled",
-          "suspended",
-          "expired",
-        ],
+        operations: ["activated", "upgraded", "cancelled", "suspended"],
       },
     });
   }
 
-  list(
-    query: TBusinessSubscriptionListQuery,
-  ): Promise<IPaginatedResponse<IBusinessSubscription>> {
-    return this.entity.list(
-      {
-        ...query,
-        _relations: query._relations ?? ["business", "subscription"],
-      },
-      { access: [] },
-    );
-  }
-
-  async get(
-    id: string,
-    relations: string[] = ["business", "business.user", "subscription"],
-  ): Promise<BusinessSubscriptionEntity> {
-    const row = await this.entity.get(id, {
-      access: [],
-      _relations: relations,
-    });
+  async get(id: string): Promise<BusinessSubscriptionEntity> {
+    const row = await this.entity.get(id, { access: [], _relations: RELATIONS });
     if (!row) throw new NotFoundException("Business subscription not found");
     return row;
   }
 
-  /**
-   * The single current assignment for a business (a business may have at
-   * most one non-deleted row — see `BusinessSubscriptionEntity`), or `null`
-   * if none is active.
-   */
-  async getActive(
-    businessId: string,
-  ): Promise<IBusinessSubscription | null> {
+  /** The business's single subscription row (any status), or `null`. */
+  getCurrent(businessId: string): Promise<IBusinessSubscription | null> {
     return this.entity.get(
-      { businessId, isActive: true },
-      { access: [], _relations: ["business", "business.user", "subscription"] },
+      { businessId },
+      { access: [], _relations: RELATIONS },
     );
   }
 
-  /** A business may only ever have one non-deleted assignment row. */
-  async create(
-    input: TCreateBusinessSubscriptionData,
-  ): Promise<TCreateBusinessSubscriptionResponse> {
+  /**
+   * A business has one subscription row. If it exists, switch it to the
+   * given plan and activate it; otherwise create it active. Switching plans
+   * on an already active row emits `upgraded` so billing credits unused time.
+   */
+  async activate(
+    input: TActivateBusinessSubscriptionData,
+  ): Promise<TActivateBusinessSubscriptionResponse> {
+    const plan = await this.requireActivePlan(input.subscriptionId);
     const existing = await this.entity.get(
       { businessId: input.businessId },
-      { access: [] },
+      { access: [], _relations: ["subscription"] },
     );
-    if (existing) {
-      throw new ConflictException(
-        "This business already has a subscription. Use activate or upgrade instead.",
-      );
-    }
-
-    const plan = await this.requireActiveSubscription(input.subscriptionId);
-    const isActive = input.isActive ?? false;
     const includeIntegrationFee = input.includeIntegrationFee ?? false;
-
-    const trialEndsAt = isActive
-      ? this.trialEndsAtFromSubscription(plan)
-      : null;
-
-    const row = await this.entity.create({
-      businessId: input.businessId,
-      subscriptionId: input.subscriptionId,
+    const fields = {
+      subscriptionId: plan.id,
       selectedFrequency: input.selectedFrequency ?? null,
       timezone: input.timezone ?? "UTC",
-      isActive,
-      trialEndsAt,
-      businessIntegrationId: input.businessIntegrationId ?? null,
-    });
-
-    if (isActive) {
-      await this.history.append({
-        businessSubscriptionId: row.id,
-        status: ESubscriptionStatus.ACTIVE,
-        source: "BUSINESS_SUBSCRIPTION_ACTIVATION",
-        message: trialEndsAt
-          ? "Subscription activated with trial"
-          : "Subscription activated on assign",
-        startDate: new Date(),
-        metadata: {
-          businessId: row.businessId,
-          subscriptionId: row.subscriptionId,
-          includeIntegrationFee,
-          trialEndsAt: trialEndsAt?.toISOString() ?? null,
-        },
-      });
-      this.events.emitEntity({
-        source: "businesssubscription",
-        operation: "activated",
-        entityId: row.id,
-        tableName: "business_subscriptions",
-        data: {
-          currentUserId: RequestContext.get("userId"),
-          includeIntegrationFee,
-        },
-      });
-    }
-
-    this.logger.log(`Business subscription assigned: ${row.id}`);
-    return {
-      message: "Business subscription assigned successfully",
-      id: row.id,
+      status: ESubscriptionAssignmentStatus.ACTIVE,
     };
-  }
 
-  async activate(
-    id: string,
-    input: { includeIntegrationFee?: boolean } = {},
-  ): Promise<IMessageResponse> {
-    const includeIntegrationFee = input.includeIntegrationFee ?? false;
-    const row = await this.get(id);
-    const plan = await this.requireActiveSubscription(row.subscriptionId);
+    const row = existing
+      ? await this.entity.update(existing.id, fields, undefined, { access: [] })
+      : await this.entity.create({
+          ...fields,
+          businessId: input.businessId,
+          trialEndsAt: this.trialEnd(plan),
+        });
 
-    const trialEndsAt = this.trialEndsAtFromSubscription(plan);
-    const updated = await this.entity.update(
-      id,
-      { isActive: true, trialEndsAt },
-      undefined,
-      { access: [] },
-    );
+    const isUpgrade =
+      existing?.status === ESubscriptionAssignmentStatus.ACTIVE &&
+      existing.subscriptionId !== plan.id;
 
     await this.history.append({
-      businessSubscriptionId: id,
+      businessSubscriptionId: row.id,
       status: ESubscriptionStatus.ACTIVE,
-      source: "BUSINESS_SUBSCRIPTION_ACTIVATION",
-      message: trialEndsAt
-        ? "Subscription activated with trial"
+      source: isUpgrade
+        ? "BUSINESS_SUBSCRIPTION_UPGRADED"
+        : "BUSINESS_SUBSCRIPTION_ACTIVATION",
+      message: isUpgrade
+        ? `Switched from "${existing.subscription?.title ?? existing.subscriptionId}" to "${plan.title}"`
         : "Subscription activated",
       startDate: new Date(),
       metadata: {
-        businessId: row.businessId,
-        subscriptionId: row.subscriptionId,
+        businessId: input.businessId,
+        subscriptionId: plan.id,
         includeIntegrationFee,
-        trialEndsAt: trialEndsAt?.toISOString() ?? null,
       },
     });
 
     this.events.emitEntity({
       source: "businesssubscription",
-      operation: "activated",
-      entity: updated,
-      entityId: id,
+      operation: isUpgrade ? "upgraded" : "activated",
+      entityId: row.id,
       tableName: "business_subscriptions",
       data: {
         currentUserId: RequestContext.get("userId"),
         includeIntegrationFee,
+        ...(isUpgrade && {
+          oldSubscriptionId: existing.subscriptionId,
+          oldPrice: existing.subscription?.price ?? null,
+          oldFrequency: existing.selectedFrequency ?? null,
+          oldAccessUntil: existing.accessUntil
+            ? new Date(existing.accessUntil).toISOString()
+            : null,
+        }),
       },
     });
+    this.events.emitEntity({
+      source: "business",
+      operation: "activated",
+      entityId: input.businessId,
+      tableName: "businesses",
+      data: { businessSubscriptionId: row.id, includeIntegrationFee },
+    });
 
-    if (row.business) {
-      this.events.emitEntity({
-        source: "business",
-        operation: "activated",
-        entity: row.business,
-        entityId: row.business.id,
-        tableName: "businesses",
-        data: {
-          businessSubscriptionId: id,
-          includeIntegrationFee,
-        },
-      });
-    }
-
-    this.logger.log(`Business subscription activated: ${id}`);
-    return { message: "Business subscription activated successfully" };
+    this.logger.log(`Business subscription activated: ${row.id}`);
+    return { message: "Business subscription activated successfully", id: row.id };
   }
 
   /** Access continues until `accessUntil` (the period already paid for). */
   cancel(id: string): Promise<IMessageResponse> {
-    return this.deactivateWithStatus(
-      id,
-      "cancelled",
-      "BUSINESS_SUBSCRIPTION_CANCELLED",
-      "Business subscription cancelled",
-      false,
-    );
+    return this.deactivate(id, ESubscriptionAssignmentStatus.CANCELLED, "cancelled", false);
   }
 
   /** Access ends immediately — `accessUntil` is reset to now. */
   suspend(id: string): Promise<IMessageResponse> {
-    return this.deactivateWithStatus(
-      id,
-      "suspended",
-      "BUSINESS_SUBSCRIPTION_SUSPENDED",
-      "Business subscription suspended",
-      true,
-    );
-  }
-
-  /** Access ends immediately — `accessUntil` is reset to now. */
-  expire(id: string): Promise<IMessageResponse> {
-    return this.deactivateWithStatus(
-      id,
-      "expired",
-      "BUSINESS_SUBSCRIPTION_EXPIRED",
-      "Business subscription expired",
-      true,
-    );
+    return this.deactivate(id, ESubscriptionAssignmentStatus.SUSPENDED, "suspended", true);
   }
 
   /** Written by the billing listener after each invoice (paid-through date). */
@@ -291,176 +198,114 @@ export class BusinessSubscriptionsService implements OnModuleInit {
   }
 
   /**
-   * Portal access for `BusinessAccessGuard` — the current assignment (active
-   * one if present, else the most recently touched row) grants access while
-   * a trial is running or `accessUntil` hasn't passed yet.
+   * Whether a business user's (admin / staff / client) portal is open — old
+   * Payback's `BusinessGuard`: the host subdomain's business (else the user's
+   * own) must match the user's tenant, its owner must be active, and its
+   * subscription must grant access (trial or paid-through `accessUntil`).
    */
+  async getPortalStatus(user: {
+    tenantId: string | null;
+  }): Promise<IPortalAccessStatus> {
+    const subdomain = RequestContext.get("subdomain");
+    const business =
+      typeof subdomain === "string" && subdomain
+        ? await this.businesses.findBySubdomain(subdomain)
+        : user.tenantId
+          ? await this.businesses.findByTenantId(user.tenantId)
+          : null;
+    const blocked = (
+      reason: EPortalAccessReason,
+      businessName: string | null = null,
+    ): IPortalAccessStatus => ({
+      hasAccess: false,
+      reason,
+      businessName,
+      isTrialActive: false,
+      accessUntil: null,
+    });
+
+    if (!business) return blocked(EPortalAccessReason.BUSINESS_NOT_FOUND);
+    if (business.tenantId !== user.tenantId) {
+      return blocked(EPortalAccessReason.TENANT_MISMATCH, business.name);
+    }
+    const owner = business.userId
+      ? await this.users.findById(business.userId)
+      : null;
+    if (!owner?.isActive) {
+      return blocked(EPortalAccessReason.OWNER_INACTIVE, business.name);
+    }
+
+    const access = await this.getPortalAccess(business.id);
+    return {
+      hasAccess: access.hasAccess,
+      reason: access.hasAccess ? null : EPortalAccessReason.SUBSCRIPTION_INACTIVE,
+      businessName: business.name,
+      isTrialActive: access.isTrialActive,
+      accessUntil: access.accessUntil?.toISOString() ?? null,
+    };
+  }
+
+  /** Portal access while a trial runs or `accessUntil` hasn't passed. */
   async getPortalAccess(businessId: string): Promise<{
     hasAccess: boolean;
     accessUntil: Date | null;
     isTrialActive: boolean;
   }> {
-    const page = await this.entity.list(
-      { page: 1, limit: 1, businessId, sortBy: "updatedAt", sortOrder: "DESC" },
-      { access: [], skipPagination: true },
-    );
-    const rows = page.data;
-    if (rows.length === 0) {
-      return { hasAccess: false, accessUntil: null, isTrialActive: false };
-    }
-
+    const row = await this.entity.get({ businessId }, { access: [] });
     const now = Date.now();
-    const current = rows.find((row) => row.isActive) ?? rows[0];
-    const trialEndsAt = current.trialEndsAt
-      ? new Date(current.trialEndsAt)
-      : null;
-    const isTrialActive = Boolean(
-      trialEndsAt && trialEndsAt.getTime() > now,
-    );
-    const accessUntil = current.accessUntil
-      ? new Date(current.accessUntil)
-      : null;
+    const trialEndsAt = row?.trialEndsAt ? new Date(row.trialEndsAt) : null;
+    const accessUntil = row?.accessUntil ? new Date(row.accessUntil) : null;
+    const isTrialActive = trialEndsAt != null && trialEndsAt.getTime() > now;
     const hasAccess =
       isTrialActive || (accessUntil != null && accessUntil.getTime() >= now);
-
     return { hasAccess, accessUntil, isTrialActive };
   }
 
   /**
-   * Effective plan features for the business's current subscription — its
-   * plan's `features` plus `business.includeFeatures`, minus
-   * `business.excludeFeatures`. Empty when there's no active assignment.
+   * Active plan's `features` plus `business.includeFeatures`, minus
+   * `business.excludeFeatures`. Empty when nothing is active.
    */
   async getSubscriptionFeatures(
     businessId: string,
   ): Promise<ESubscriptionFeatures[]> {
-    const page = await this.entity.list(
-      {
-        page: 1,
-        limit: 1,
-        businessId,
-        sortBy: "updatedAt",
-        sortOrder: "DESC",
-        _relations: ["business", "subscription"],
-      },
-      { access: [], skipPagination: true },
+    const row = await this.entity.get(
+      { businessId, status: ESubscriptionAssignmentStatus.ACTIVE },
+      { access: [], _relations: ["business", "subscription"] },
     );
-    const current = page.data.find((row) => row.isActive);
-    if (!current) return [];
+    if (!row) return [];
 
-    const exclude = new Set(current.business?.excludeFeatures ?? []);
-    const combined = new Set<ESubscriptionFeatures>([
-      ...(current.subscription?.features ?? []),
-      ...(current.business?.includeFeatures ?? []),
+    const features = new Set<ESubscriptionFeatures>([
+      ...(row.subscription?.features ?? []),
+      ...(row.business?.includeFeatures ?? []),
     ]);
-    for (const feature of exclude) combined.delete(feature);
-    return Array.from(combined);
+    for (const feature of row.business?.excludeFeatures ?? []) {
+      features.delete(feature);
+    }
+    return Array.from(features);
   }
 
-  /**
-   * Switches an active assignment to a different plan. Unused paid time on
-   * the old plan (`accessUntil` at the moment of upgrade) is credited
-   * against the new plan's first invoice by the billing listener.
-   */
-  async upgrade(
+  private async deactivate(
     id: string,
-    input: TUpgradeBusinessSubscriptionData,
+    status: ESubscriptionAssignmentStatus,
+    operation: "cancelled" | "suspended",
+    cutAccessNow: boolean,
   ): Promise<IMessageResponse> {
     const row = await this.get(id);
-    if (!row.isActive) {
-      throw new BadRequestException("Business subscription is not active");
-    }
-    if (input.subscriptionId === row.subscriptionId) {
-      throw new BadRequestException("Already subscribed to this plan");
-    }
-    const oldPlan = row.subscription;
-    const newPlan = await this.requireActiveSubscription(input.subscriptionId);
-    const oldAccessUntil = row.accessUntil ?? null;
-    const includeIntegrationFee = input.includeIntegrationFee ?? false;
-
-    await this.entity.update(
-      id,
-      {
-        subscriptionId: newPlan.id,
-        selectedFrequency: input.selectedFrequency ?? row.selectedFrequency,
-      },
-      undefined,
-      { access: [] },
-    );
-
-    await this.history.append({
-      businessSubscriptionId: id,
-      status: ESubscriptionStatus.ACTIVE,
-      source: "BUSINESS_SUBSCRIPTION_UPGRADED",
-      message: `Upgraded from "${oldPlan?.title ?? row.subscriptionId}" to "${newPlan.title}"`,
-      metadata: {
-        oldSubscriptionId: row.subscriptionId,
-        newSubscriptionId: newPlan.id,
-      },
-      startDate: new Date(),
-    });
-
-    this.events.emitEntity({
-      source: "businesssubscription",
-      operation: "upgraded",
-      entityId: id,
-      tableName: "business_subscriptions",
-      data: {
-        currentUserId: RequestContext.get("userId"),
-        businessId: row.businessId,
-        oldSubscriptionId: row.subscriptionId,
-        oldPrice: oldPlan?.price ?? null,
-        oldFrequency: input.selectedFrequency ?? row.selectedFrequency ?? null,
-        oldAccessUntil: oldAccessUntil ? oldAccessUntil.toISOString() : null,
-        newSubscriptionId: newPlan.id,
-        includeIntegrationFee,
-      },
-    });
-
-    this.logger.log(`Business subscription upgraded: ${id} -> ${newPlan.id}`);
-    return { message: "Business subscription upgraded successfully" };
-  }
-
-  /** Hard remove — cancels first (if active), then soft-deletes the row. */
-  async remove(id: string): Promise<IMessageResponse> {
-    const row = await this.get(id);
-    if (row.isActive) {
-      await this.cancel(id);
-    }
-    await this.entity.softDelete(id, undefined, { access: [] });
-    this.logger.log(`Business subscription deleted: ${id}`);
-    return { message: "Business subscription deleted successfully" };
-  }
-
-  private async deactivateWithStatus(
-    id: string,
-    operation: string,
-    source: string,
-    message: string,
-    cutAccessImmediately: boolean,
-  ): Promise<IMessageResponse> {
-    const row = await this.get(id);
-    if (!row.isActive) {
+    if (row.status !== ESubscriptionAssignmentStatus.ACTIVE) {
       throw new BadRequestException("Business subscription is not active");
     }
 
     await this.entity.update(
       id,
-      {
-        isActive: false,
-        ...(cutAccessImmediately ? { accessUntil: new Date() } : {}),
-      },
+      { status, ...(cutAccessNow && { accessUntil: new Date() }) },
       undefined,
       { access: [] },
     );
     await this.history.append({
       businessSubscriptionId: id,
-      status:
-        operation === "expired"
-          ? ESubscriptionStatus.EXPIRED
-          : ESubscriptionStatus.INACTIVE,
-      source,
-      message,
+      status: ESubscriptionStatus.INACTIVE,
+      source: `BUSINESS_SUBSCRIPTION_${operation.toUpperCase()}`,
+      message: `Business subscription ${operation}`,
       startDate: new Date(),
     });
 
@@ -476,25 +321,20 @@ export class BusinessSubscriptionsService implements OnModuleInit {
         subscriptionId: row.subscriptionId,
       },
     });
-    if (row.business) {
-      this.events.emitEntity({
-        source: "business",
-        operation,
-        entity: row.business,
-        entityId: row.business.id,
-        tableName: "businesses",
-        data: { businessSubscriptionId: id },
-      });
-    }
+    this.events.emitEntity({
+      source: "business",
+      operation,
+      entity: row.business,
+      entityId: row.businessId,
+      tableName: "businesses",
+      data: { businessSubscriptionId: id },
+    });
 
     this.logger.log(`Business subscription ${operation}: ${id}`);
-    return { message: `${message} successfully` };
+    return { message: `Business subscription ${operation} successfully` };
   }
 
-  /** Plan must exist and be active before assign / activate. */
-  private async requireActiveSubscription(
-    subscriptionId: string,
-  ): Promise<ISubscription> {
+  private async requireActivePlan(subscriptionId: string): Promise<ISubscription> {
     const plan = await this.subscriptions.get(subscriptionId);
     if (plan.status !== ESubscriptionStatus.ACTIVE) {
       throw new BadRequestException("Subscription plan is not active");
@@ -502,11 +342,9 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     return plan;
   }
 
-  private trialEndsAtFromSubscription(
-    subscription?: { trialPeriod?: number | null } | null,
-  ): Date | null {
-    const days = subscription?.trialPeriod;
-    if (days == null || days <= 0) return null;
+  private trialEnd(plan: ISubscription): Date | null {
+    const days = plan.trialPeriod;
+    if (!days || days <= 0) return null;
     const end = new Date();
     end.setUTCDate(end.getUTCDate() + days);
     return end;

@@ -36,6 +36,11 @@ export const forgotPasswordSchema = z.object({
   }),
 });
 
+/** `POST /auth/resend-otp` — new code for an open challenge. */
+export const resendOtpSchema = z.object({
+  challengeId: z.string().uuid("Invalid challenge"),
+});
+
 export const verifyOtpSchema = z.object({
   challengeId: field(z.string().uuid("Invalid challenge"), {
     type: "hidden",
@@ -78,6 +83,8 @@ export const authUserSchema = z.object({
   isActive: z.boolean(),
   /** Signed-in user's business's active plan features (empty for platform owner — unrestricted). */
   subscriptionFeatures: z.array(z.nativeEnum(ESubscriptionFeatures)).default([]),
+  /** The signed-in user's business (null for platform owner) — for business-scoped pages like branding. */
+  businessId: z.string().uuid().nullable().default(null),
 });
 
 /** Moon-shaped login JSON — access JWT is cookie-only, not in the body. */
@@ -96,4 +103,17 @@ export const otpChallengeSchema = z.object({
 
 export const csrfTokenResponseSchema = z.object({
   csrfToken: z.string(),
+});
+
+/**
+ * "Open business" response — a short-lived login link on the business's own
+ * host. The SPA opens it in a new tab so the caller's session stays intact.
+ */
+export const impersonationLinkSchema = z.object({
+  redirectUrl: z.string().url(),
+});
+
+/** POST /auth/impersonate/exchange — trade the link's token for a session. */
+export const impersonationExchangeSchema = z.object({
+  token: z.string().min(1),
 });

@@ -22,6 +22,9 @@ const OTP_QUERY: EntityQueryConfig = {
   defaultSort: { field: "createdAt", order: "DESC" },
 };
 
+/** Minimum gap between a code being sent and resent. */
+const RESEND_COOLDOWN_MS = 30_000;
+
 @Injectable()
 export class OtpService {
   private readonly auth: AuthConfig;
@@ -60,6 +63,26 @@ export class OtpService {
       expiresAt: expiresAt.toISOString(),
       message: "If an account exists for that email, an OTP was sent.",
     };
+  }
+
+  /**
+   * Send a fresh code for an open challenge — the old challenge is closed and
+   * a new one (new id, new expiry) replaces it. Throttled per challenge.
+   */
+  async resendChallenge(challengeId: string): Promise<IOtpChallenge> {
+    const row = await this.otps.get(challengeId, {
+      access: [],
+      _relations: ["user"],
+    });
+    if (!row || !row.user || row.isUsed || !row.user.isActive) {
+      throw new BadRequestException("This code can no longer be resent");
+    }
+    if (Date.now() - row.createdAt.getTime() < RESEND_COOLDOWN_MS) {
+      throw new BadRequestException("Please wait a moment before resending");
+    }
+    await this.otps.update(row.id, { isUsed: true });
+    this.attempts.delete(row.id);
+    return this.createChallenge(row.user, row.purpose as EOtpPurpose);
   }
 
   async verifyChallenge(input: {

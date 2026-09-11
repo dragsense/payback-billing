@@ -26,11 +26,17 @@ import {
   Trash2,
   Upload,
   UserPlus,
+  UserRound,
   XCircle,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { ListPagination } from "~/components/layout-ui";
+import {
+  ListPagination,
+  Timeline,
+  TimelineItem,
+  type TimelineTone,
+} from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -43,77 +49,46 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { cn } from "~/lib/utils";
-import type { QueryOpComponentProps } from "~/ops";
-
-type ColorKey =
-  | "emerald"
-  | "sky"
-  | "rose"
-  | "amber"
-  | "violet"
-  | "purple"
-  | "indigo"
-  | "slate";
-
-const COLOR_CLASSES: Record<ColorKey, string> = {
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  purple: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
-  indigo: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
-  slate: "bg-slate-500/10 text-slate-600 dark:text-slate-400",
-};
+import { useOp, type QueryOpComponentProps } from "~/ops";
+import { ACTIVITY_STATUS_VARIANT, formatActivityType } from "../labels";
 
 const ACTIVITY_TYPE_META: Record<
   EActivityType,
-  { icon: LucideIcon; color: ColorKey }
+  { icon: LucideIcon; tone: TimelineTone }
 > = {
-  [EActivityType.CREATE]: { icon: Plus, color: "emerald" },
-  [EActivityType.READ]: { icon: Eye, color: "slate" },
-  [EActivityType.UPDATE]: { icon: Pencil, color: "sky" },
-  [EActivityType.DELETE]: { icon: Trash2, color: "rose" },
-  [EActivityType.LOGIN]: { icon: LogIn, color: "emerald" },
-  [EActivityType.SIGNUP]: { icon: UserPlus, color: "emerald" },
-  [EActivityType.LOGOUT]: { icon: LogOut, color: "slate" },
-  [EActivityType.FORGOT_PASSWORD]: { icon: KeyRound, color: "amber" },
-  [EActivityType.RESET_PASSWORD]: { icon: KeyRound, color: "amber" },
-  [EActivityType.UPLOAD]: { icon: Upload, color: "sky" },
-  [EActivityType.DOWNLOAD]: { icon: Download, color: "sky" },
-  [EActivityType.EXPORT]: { icon: FileOutput, color: "violet" },
-  [EActivityType.IMPORT]: { icon: FileInput, color: "violet" },
-  [EActivityType.QUEUE_CREATE]: { icon: ListPlus, color: "purple" },
-  [EActivityType.QUEUE_PAUSE]: { icon: PauseCircle, color: "purple" },
-  [EActivityType.QUEUE_RESUME]: { icon: PlayCircle, color: "purple" },
-  [EActivityType.QUEUE_CLEAN]: { icon: ListX, color: "purple" },
-  [EActivityType.JOB_ADD]: { icon: ListChecks, color: "indigo" },
-  [EActivityType.JOB_RETRY]: { icon: RotateCcw, color: "indigo" },
-  [EActivityType.JOB_REMOVE]: { icon: Trash2, color: "indigo" },
-  [EActivityType.JOB_COMPLETE]: { icon: CheckCircle2, color: "emerald" },
-  [EActivityType.JOB_FAILED]: { icon: XCircle, color: "rose" },
-  [EActivityType.ACTION_START]: { icon: PlayCircle, color: "indigo" },
-  [EActivityType.ACTION_EXECUTE]: { icon: Zap, color: "indigo" },
-  [EActivityType.ACTION_SUCCESS]: { icon: CheckCircle2, color: "emerald" },
-  [EActivityType.ACTION_ERROR]: { icon: XCircle, color: "rose" },
+  [EActivityType.CREATE]: { icon: Plus, tone: "success" },
+  [EActivityType.READ]: { icon: Eye, tone: "neutral" },
+  [EActivityType.UPDATE]: { icon: Pencil, tone: "info" },
+  [EActivityType.DELETE]: { icon: Trash2, tone: "danger" },
+  [EActivityType.LOGIN]: { icon: LogIn, tone: "success" },
+  [EActivityType.SIGNUP]: { icon: UserPlus, tone: "success" },
+  [EActivityType.LOGOUT]: { icon: LogOut, tone: "neutral" },
+  [EActivityType.FORGOT_PASSWORD]: { icon: KeyRound, tone: "warning" },
+  [EActivityType.RESET_PASSWORD]: { icon: KeyRound, tone: "warning" },
+  [EActivityType.UPLOAD]: { icon: Upload, tone: "info" },
+  [EActivityType.DOWNLOAD]: { icon: Download, tone: "info" },
+  [EActivityType.EXPORT]: { icon: FileOutput, tone: "primary" },
+  [EActivityType.IMPORT]: { icon: FileInput, tone: "primary" },
+  [EActivityType.QUEUE_CREATE]: { icon: ListPlus, tone: "primary" },
+  [EActivityType.QUEUE_PAUSE]: { icon: PauseCircle, tone: "primary" },
+  [EActivityType.QUEUE_RESUME]: { icon: PlayCircle, tone: "primary" },
+  [EActivityType.QUEUE_CLEAN]: { icon: ListX, tone: "primary" },
+  [EActivityType.JOB_ADD]: { icon: ListChecks, tone: "primary" },
+  [EActivityType.JOB_RETRY]: { icon: RotateCcw, tone: "primary" },
+  [EActivityType.JOB_REMOVE]: { icon: Trash2, tone: "primary" },
+  [EActivityType.JOB_COMPLETE]: { icon: CheckCircle2, tone: "success" },
+  [EActivityType.JOB_FAILED]: { icon: XCircle, tone: "danger" },
+  [EActivityType.ACTION_START]: { icon: PlayCircle, tone: "primary" },
+  [EActivityType.ACTION_EXECUTE]: { icon: Zap, tone: "primary" },
+  [EActivityType.ACTION_SUCCESS]: { icon: CheckCircle2, tone: "success" },
+  [EActivityType.ACTION_ERROR]: { icon: XCircle, tone: "danger" },
 };
 
-const STATUS_BADGE: Record<
-  EActivityStatus,
-  { icon: LucideIcon; variant: "success" | "destructive" | "warning" }
-> = {
-  [EActivityStatus.SUCCESS]: { icon: CheckCircle2, variant: "success" },
-  [EActivityStatus.FAILED]: { icon: XCircle, variant: "destructive" },
-  [EActivityStatus.PENDING]: { icon: Clock, variant: "warning" },
+const STATUS_ICON: Record<EActivityStatus, LucideIcon> = {
+  [EActivityStatus.SUCCESS]: CheckCircle2,
+  [EActivityStatus.FAILED]: XCircle,
+  [EActivityStatus.PENDING]: Clock,
 };
-
-function formatTypeLabel(type: string) {
-  return type
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
 
 function formatRelativeTime(date: Date, locale: string) {
   const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
@@ -138,6 +113,19 @@ function shortId(id: unknown) {
   return typeof id === "string" ? id.slice(0, 8) : null;
 }
 
+/** Actor's display name — joined user first, short id as a fallback for unknown users. */
+function actorLabel(row: IActivityLog, metadata: Record<string, unknown>) {
+  const user = row.createdBy;
+  if (user) {
+    const name =
+      user.fullName?.trim() ||
+      [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+    return { name: name || user.email, email: name ? user.email : null };
+  }
+  const id = shortId(row.createdByUserId ?? metadata.userId);
+  return id ? { name: id, email: null } : null;
+}
+
 export function ActivityLogsList({
   data,
   isPending,
@@ -145,9 +133,14 @@ export function ActivityLogsList({
   error,
   params,
   setParams,
+  store,
 }: QueryOpComponentProps) {
   const { t, intlLocale } = useI18n();
   const { formatDateTime } = useDateFormat();
+  const detail = useOp(store, "getActivityLog");
+  const openDetail = (row: IActivityLog) => {
+    if (detail.kind === "query") detail.open({ id: row.id });
+  };
   const page = data as IPaginatedResponse<IActivityLog> | undefined;
   const rows = page?.data ?? [];
   const errorMessage =
@@ -192,7 +185,7 @@ export function ActivityLogsList({
               <Button type="button" variant="outline" size="sm">
                 {activeType === "all"
                   ? t("activityLogs.filters.allTypes")
-                  : formatTypeLabel(activeType)}
+                  : formatActivityType(activeType)}
                 <ChevronDown className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>
@@ -212,7 +205,7 @@ export function ActivityLogsList({
                 </DropdownMenuRadioItem>
                 {Object.values(EActivityType).map((type) => (
                   <DropdownMenuRadioItem key={type} value={type}>
-                    {formatTypeLabel(type)}
+                    {formatActivityType(type)}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -220,103 +213,75 @@ export function ActivityLogsList({
           </DropdownMenu>
         </div>
 
-        {isPending ? (
-          <p className="text-sm text-muted-foreground">
-            {t("activityLogs.loading")}
-          </p>
-        ) : null}
         {errorMessage ? (
           <p className="text-sm text-destructive">{errorMessage}</p>
         ) : null}
 
-        <div className="relative flex flex-col">
-          {rows.map((row, index) => {
+        <Timeline
+          variant="card"
+          isPending={isPending}
+          isEmpty={rows.length === 0}
+          emptyText={errorMessage ? undefined : t("activityLogs.empty")}
+        >
+          {rows.map((row) => {
             const typeMeta =
               ACTIVITY_TYPE_META[row.type] ??
-              ({ icon: Zap, color: "slate" } as const);
-            const Icon = typeMeta.icon;
-            const statusMeta = STATUS_BADGE[row.status];
-            const StatusIcon = statusMeta?.icon ?? Clock;
+              ({ icon: Zap, tone: "neutral" } as const);
+            const statusVariant = ACTIVITY_STATUS_VARIANT[row.status];
+            const StatusIcon = STATUS_ICON[row.status] ?? Clock;
             const createdAt = row.createdAt ? new Date(row.createdAt) : null;
             const metadata = (row.metadata ?? {}) as Record<string, unknown>;
-            const userId = shortId(metadata.userId);
+            const actor = actorLabel(row, metadata);
             const businessId = shortId(metadata.businessId);
-            const isLast = index === rows.length - 1;
 
             return (
-              <div key={row.id} className="relative flex gap-4 pb-6">
-                {!isLast ? (
-                  <span
-                    aria-hidden
-                    className="absolute top-10 bottom-0 left-5 w-px bg-border"
-                  />
+              <TimelineItem
+                key={row.id}
+                tone={typeMeta.tone}
+                icon={typeMeta.icon}
+                title={row.description}
+                subtitle={[row.method, row.endpoint].filter(Boolean).join(" · ")}
+                aside={
+                  <>
+                    <Badge variant="outline">{formatActivityType(row.type)}</Badge>
+                    {statusVariant ? (
+                      <Badge variant={statusVariant}>
+                        <StatusIcon />
+                        {t(`activityLogs.status.${row.status}`)}
+                      </Badge>
+                    ) : null}
+                  </>
+                }
+                time={createdAt ? formatRelativeTime(createdAt, intlLocale) : undefined}
+                timeTitle={createdAt ? formatDateTime(createdAt) : undefined}
+                onClick={() => openDetail(row)}
+                actionLabel={t("activityLogs.view.open")}
+              >
+                {row.ipAddress ? <span>{row.ipAddress}</span> : null}
+                {row.statusCode ? <span>HTTP {row.statusCode}</span> : null}
+                {actor ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <UserRound className="size-3.5" />
+                    <span className="font-medium text-foreground">
+                      {actor.name}
+                    </span>
+                    {actor.email ? <span>{actor.email}</span> : null}
+                  </span>
                 ) : null}
-                <div
-                  className={cn(
-                    "relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full ring-4 ring-background",
-                    COLOR_CLASSES[typeMeta.color],
-                  )}
-                >
-                  <Icon className="size-5" />
-                </div>
-
-                <div className="min-w-0 flex-1 rounded-xl border border-border bg-card p-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {row.description}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {[row.method, row.endpoint].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Badge variant="outline">{formatTypeLabel(row.type)}</Badge>
-                      {statusMeta ? (
-                        <Badge variant={statusMeta.variant}>
-                          <StatusIcon />
-                          {t(`activityLogs.status.${row.status}`)}
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    {createdAt ? (
-                      <span title={formatDateTime(createdAt)}>
-                        {formatRelativeTime(createdAt, intlLocale)}
-                      </span>
-                    ) : null}
-                    {row.ipAddress ? <span>{row.ipAddress}</span> : null}
-                    {row.statusCode ? <span>HTTP {row.statusCode}</span> : null}
-                    {userId ? (
-                      <span>
-                        {t("activityLogs.fields.user")}: {userId}
-                      </span>
-                    ) : null}
-                    {businessId ? (
-                      <span>
-                        {t("activityLogs.fields.business")}: {businessId}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {row.errorMessage ? (
-                    <p className="mt-2 text-xs text-destructive">
-                      {row.errorMessage}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
+                {businessId ? (
+                  <span>
+                    {t("activityLogs.fields.business")}: {businessId}
+                  </span>
+                ) : null}
+                {row.errorMessage ? (
+                  <span className="basis-full text-destructive">
+                    {row.errorMessage}
+                  </span>
+                ) : null}
+              </TimelineItem>
             );
           })}
-
-          {!isPending && !errorMessage && rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("activityLogs.empty")}
-            </p>
-          ) : null}
-        </div>
+        </Timeline>
 
         {page ? (
           <ListPagination

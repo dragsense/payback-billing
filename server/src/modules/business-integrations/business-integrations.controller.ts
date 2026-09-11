@@ -85,4 +85,13 @@ export class BusinessIntegrationsController {
   ): Promise<IMessageResponse> {
     return this.businessIntegrations.remove(id);
   }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessIntegrations.restore(id);
+  }
 }

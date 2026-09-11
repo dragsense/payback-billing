@@ -19,33 +19,37 @@ export {
   emailLoginSchema,
   forgotPasswordSchema,
   verifyOtpSchema,
+  resendOtpSchema,
   resetPasswordWithOtpSchema,
   authUserSchema,
   loginResponseSchema,
   otpChallengeSchema,
   csrfTokenResponseSchema,
+  impersonationLinkSchema,
+  impersonationExchangeSchema,
 } from "./auth/index";
 export type {
   IAuthUser,
   ILoginResponse,
   IOtpChallenge,
   ICsrfTokenResponse,
+  IImpersonationLink,
   TLoginData,
   TEmailLoginData,
   TForgotPasswordData,
   TVerifyOtpData,
+  TResendOtpData,
   TResetPasswordWithOtpData,
+  TImpersonationExchangeData,
 } from "./auth/index";
 export { EPermissionAction, EResource } from "./permission/index";
 export {
   EAuthMethod,
   createApiKeySchema,
-  createApiKeyForUserSchema,
   apiKeySchema,
   createApiKeyResponseSchema,
   apiKeyListResponseSchema,
   apiKeyListQuerySchema,
-  apiKeyAdminListQuerySchema,
   revokeApiKeyResponseSchema,
 } from "./api-key/index";
 export type {
@@ -53,10 +57,8 @@ export type {
   ICreateApiKeyResponse,
   IApiKeyListResponse,
   TCreateApiKeyData,
-  TCreateApiKeyForUserData,
   TApiKey,
   TApiKeyListQuery,
-  TApiKeyAdminListQuery,
   TCreateApiKeyResponse,
   TApiKeyListResponse,
   TRevokeApiKeyResponse,
@@ -178,6 +180,7 @@ export {
   ESubscriptionFrequency,
   ESubscriptionFeatures,
   ESubscriptionBillingCurrency,
+  ESubscriptionAssignmentStatus,
   subscriptionSchema,
   createSubscriptionSchema,
   updateSubscriptionSchema,
@@ -264,24 +267,26 @@ export type {
 } from "./lookups/index";
 export {
   businessSubscriptionSchema,
-  createBusinessSubscriptionSchema,
   activateBusinessSubscriptionSchema,
-  upgradeBusinessSubscriptionSchema,
-  businessSubscriptionListQuerySchema,
+  portalAccessStatusSchema,
+  EPortalAccessReason,
+  businessSubscriptionHistoryListQuerySchema,
+  businessSubscriptionHistorySchema,
 } from "./business-subscription/index";
 export type {
   IBusinessSubscription,
-  TCreateBusinessSubscriptionData,
+  IBusinessSubscriptionHistory,
+  IPortalAccessStatus,
   TActivateBusinessSubscriptionData,
-  TUpgradeBusinessSubscriptionData,
-  TBusinessSubscriptionListQuery,
-  TCreateBusinessSubscriptionResponse,
+  TBusinessSubscriptionHistoryListQuery,
+  TActivateBusinessSubscriptionResponse,
 } from "./business-subscription/index";
 export {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
   ETaxAuthority,
+  EPaymentMethod,
   billingSchema,
   billingLineItemSchema,
   billingTotalsSchema,
@@ -309,6 +314,7 @@ export {
   payBillingSchema,
   updateBillingNotesSchema,
   sendBillingIntegrationSchema,
+  billingIntegrationOptionSchema,
 } from "./billing/index";
 export type {
   IBilling,
@@ -329,6 +335,8 @@ export type {
   TUpdateBillingNotesData,
   TBillingStatusChangeData,
   TSendBillingIntegrationData,
+  TSendBillingIntegrationResponse,
+  IBillingIntegrationOption,
   TBillingOutstandingQuery,
   TBillingCollectedQuery,
   TBillingImportData,
@@ -358,17 +366,6 @@ export type {
   IBillingIntegrationStatus,
   TBillingIntegrationStatusListQuery,
 } from "./integration/index";
-export {
-  businessSubscriptionBillingSchema,
-  createBusinessSubscriptionBillingSchema,
-  businessSubscriptionBillingListQuerySchema,
-} from "./business-subscription-billing/index";
-export type {
-  IBusinessSubscriptionBilling,
-  TCreateBusinessSubscriptionBillingData,
-  TBusinessSubscriptionBillingListQuery,
-  TCreateBusinessSubscriptionBillingResponse,
-} from "./business-subscription-billing/index";
 
 export {
   clientSchema,
@@ -406,31 +403,20 @@ export type {
 export {
   EClientSubscriptionStatus,
   clientSubscriptionSchema,
-  createClientSubscriptionSchema,
   activateClientSubscriptionSchema,
-  upgradeClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
+  clientSubscriptionHistoryListQuerySchema,
+  clientSubscriptionHistorySchema,
 } from "./client-subscription/index";
 export type {
   IClientSubscription,
-  TCreateClientSubscriptionData,
+  IClientSubscriptionHistory,
   TActivateClientSubscriptionData,
-  TUpgradeClientSubscriptionData,
+  TClientSubscriptionHistoryListQuery,
+  TActivateClientSubscriptionResponse,
   TClientSubscriptionListQuery,
-  TCreateClientSubscriptionResponse,
 } from "./client-subscription/index";
 
-export {
-  clientSubscriptionBillingSchema,
-  createClientSubscriptionBillingSchema,
-  clientSubscriptionBillingListQuerySchema,
-} from "./client-subscription-billing/index";
-export type {
-  IClientSubscriptionBilling,
-  TCreateClientSubscriptionBillingData,
-  TClientSubscriptionBillingListQuery,
-  TCreateClientSubscriptionBillingResponse,
-} from "./client-subscription-billing/index";
 
 export {
   EInvoiceDateSegment,
@@ -473,6 +459,26 @@ export type {
   TStaffCredentials,
   TCreateStaffResponse,
 } from "./staff/index";
+
+export {
+  permissionSchema,
+  rolePermissionSchema,
+  roleSchema,
+  createRoleSchema,
+  updateRoleSchema,
+  roleListQuerySchema,
+  permissionListQuerySchema,
+} from "./role/index";
+export type {
+  IPermission,
+  IRolePermission,
+  IRole,
+  TCreateRoleData,
+  TUpdateRoleData,
+  TRoleListQuery,
+  TPermissionListQuery,
+  TCreateRoleResponse,
+} from "./role/index";
 
 export {
   productSchema,
@@ -528,3 +534,29 @@ export type {
   IGlobalSearchResponse,
   TGlobalSearchQuery,
 } from "./search/index";
+
+export { createContactSchema } from "./contact/index";
+export type { TCreateContactData } from "./contact/index";
+
+export {
+  ETicketCategory,
+  ETicketPriority,
+  ETicketStatus,
+  ticketSchema,
+  createTicketSchema,
+  updateTicketSchema,
+  ticketListQuerySchema,
+  ticketReplySchema,
+  createTicketReplySchema,
+  ticketReplyListQuerySchema,
+} from "./ticket/index";
+export type {
+  ITicket,
+  ITicketReply,
+  TCreateTicketData,
+  TUpdateTicketData,
+  TTicketListQuery,
+  TCreateTicketReplyData,
+  TTicketReplyListQuery,
+  TCreateTicketResponse,
+} from "./ticket/index";

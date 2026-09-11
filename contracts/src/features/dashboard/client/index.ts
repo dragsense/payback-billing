@@ -7,4 +7,4 @@ export type {
   IClientDashboardStats,
   IClientDashboardSubscription,
   IClientDashboardInvoice,
-} from "./types.js";
+} from "./interface.js";

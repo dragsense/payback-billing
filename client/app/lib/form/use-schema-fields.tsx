@@ -25,10 +25,11 @@ export type UseSchemaFieldsArgs<TFieldValues extends FieldValues> = {
   /** Only build these names (default: all schema fields). */
   names?: string[];
   /**
-   * Walk nested object fields and build a control per dot-path leaf
-   * (`time.dateFormat`) instead of one broken control for the object.
+   * How many levels of nested objects to walk, building a control per
+   * dot-path leaf (`time.dateFormat`) instead of one broken control for the
+   * object itself. `0` (default) keeps forms flat.
    */
-  nested?: boolean;
+  depth?: number;
   /**
    * Per-instance UI: labels, placeholders, options, hide/disable, custom render.
    * Schema `field()` meta remains the default.
@@ -61,18 +62,18 @@ export function useSchemaFields<TFieldValues extends FieldValues>({
   control,
   errors,
   names,
-  nested,
+  depth,
   fieldConfig,
 }: UseSchemaFieldsArgs<TFieldValues>): {
   fields: SchemaFieldMap;
   fieldList: IFormFieldConfig[];
 } {
   const fieldList = useMemo(() => {
-    const all = getFormFields(schema, { nested });
+    const all = getFormFields(schema, { depth });
     if (!names?.length) return all;
     const allow = new Set(names);
     return all.filter((f) => allow.has(f.name));
-  }, [schema, names, nested]);
+  }, [schema, names, depth]);
 
   const fields = useMemo(() => {
     const map: SchemaFieldMap = {};

@@ -8,6 +8,7 @@ import {
   EAppMode,
   EOtpPurpose,
   EUserLevels,
+  type IImpersonationLink,
   type ILoginResponse,
   type IMessageResponse,
   type IOtpChallenge,
@@ -16,8 +17,9 @@ import {
   type TLoginData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
+  type TResendOtpData,
 } from "@payback-billing/contracts";
-import type { TenantConfig } from "../../config";
+import type { AppConfig, TenantConfig } from "../../config";
 import {
   BaseBusinessService,
   BaseUsersService,
@@ -35,6 +37,11 @@ const EMAIL_ACK: IMessageResponse = {
 const FORGOT_ACK: IMessageResponse = {
   message: "If an account exists for that email, an OTP was sent.",
 };
+
+/** SPA page that exchanges the token — mirrors client `PUBLIC_ROUTES.IMPERSONATE`. */
+const IMPERSONATE_PAGE_PATH = "/auth/impersonate";
+/** Host label used outside subdomain-tenant mode (old Payback's `impersonate.`). */
+const IMPERSONATE_HOST_LABEL = "impersonate";
 
 @Injectable()
 export class AuthService {
@@ -123,27 +130,25 @@ export class AuthService {
   }
 
   /**
-   * Platform-owner "open business" — mints a session for the business's
-   * ADMIN user so the platform owner lands on that business's tenant
-   * dashboard, same as old Payback's impersonation.
+   * Platform-owner "open business" — a login link for the business's ADMIN
+   * user, same as old Payback's `loginToBusiness`. The caller's own session
+   * is untouched; the link is opened in a new tab.
    */
-  async impersonateBusiness(businessId: string): Promise<AuthSession> {
+  async impersonateBusiness(businessId: string): Promise<IImpersonationLink> {
     const business = await this.businesses.findById(businessId);
     if (!business?.tenantId) {
       throw new BadRequestException("Business not found");
     }
-    const admin = await this.users.findAdminForTenant(business.tenantId);
-    if (!admin || !admin.isActive) {
-      throw new BadRequestException("Business has no active admin account");
-    }
-    return this.tokens.issueSession(admin);
+    return this.buildImpersonationLink(business);
   }
 
   /**
-   * Business owner (SUPER_ADMIN) "open business" — mints a session for their
+   * Business owner (SUPER_ADMIN) "open business" — a login link for their
    * own business's ADMIN user, same as old Payback's `loginToMyBusiness`.
    */
-  async impersonateOwnBusiness(currentUser: UserEntity): Promise<AuthSession> {
+  async impersonateOwnBusiness(
+    currentUser: UserEntity,
+  ): Promise<IImpersonationLink> {
     if (!currentUser.tenantId) {
       throw new BadRequestException("No business associated with this account");
     }
@@ -151,11 +156,58 @@ export class AuthService {
     if (!business?.tenantId) {
       throw new BadRequestException("Business not found");
     }
-    const admin = await this.users.findAdminForTenant(business.tenantId);
+    return this.buildImpersonationLink(business);
+  }
+
+  /** Landing half of "open business" — runs on the business's own host. */
+  async exchangeImpersonationToken(token: string): Promise<AuthSession> {
+    const userId = await this.tokens.verifyImpersonationToken(token);
+    const admin = await this.users.findById(userId);
+    if (!admin || !admin.isActive || admin.level !== EUserLevels.ADMIN) {
+      throw new UnauthorizedException("Invalid or expired impersonation token");
+    }
+    // On a business subdomain, the link must belong to that business.
+    const hostTenantId = RequestContext.get("tenantId");
+    if (typeof hostTenantId === "string" && hostTenantId !== admin.tenantId) {
+      throw new UnauthorizedException("Invalid or expired impersonation token");
+    }
+    return this.tokens.issueSession(admin);
+  }
+
+  /**
+   * Old Payback's `generateBusinessLoginUrl`: the link points at a separate
+   * host — the business's subdomain in subdomain-tenant mode, `impersonate.`
+   * otherwise — so the new tab gets its own (host-only) session cookies and
+   * the caller stays signed in as themselves.
+   */
+  private async buildImpersonationLink(business: {
+    tenantId: string | null;
+    subdomain?: string | null;
+  }): Promise<IImpersonationLink> {
+    const admin = business.tenantId
+      ? await this.users.findAdminForTenant(business.tenantId)
+      : null;
     if (!admin || !admin.isActive) {
       throw new BadRequestException("Business has no active admin account");
     }
-    return this.tokens.issueSession(admin);
+
+    const tenant = this.config.getOrThrow<TenantConfig>("tenant");
+    const isSubdomainMode = tenant.appMode === EAppMode.SUBDOMAIN_TENANT;
+    if (isSubdomainMode && !business.subdomain) {
+      throw new BadRequestException(
+        "Business does not have a subdomain configured",
+      );
+    }
+
+    const { appUrl } = this.config.getOrThrow<AppConfig>("app");
+    const url = new URL(`${appUrl.replace(/\/$/, "")}${IMPERSONATE_PAGE_PATH}`);
+    const label = isSubdomainMode ? business.subdomain : IMPERSONATE_HOST_LABEL;
+    url.hostname = `${label}.${url.hostname.replace(/^www\./, "")}`;
+    url.searchParams.set(
+      "token",
+      await this.tokens.signImpersonationToken(admin.id),
+    );
+    return { redirectUrl: url.toString() };
   }
 
   refresh(raw?: string): Promise<AuthSession> {
@@ -165,6 +217,17 @@ export class AuthService {
   async logout(raw?: string): Promise<IMessageResponse> {
     await this.tokens.revokeByRawToken(raw);
     return { message: "Logged out" };
+  }
+
+  /** Revoke every session this user has, on every device. */
+  async logoutAll(userId: string): Promise<IMessageResponse> {
+    await this.tokens.revokeAllForUser(userId);
+    return { message: "Logged out from all devices" };
+  }
+
+  /** New code for an open OTP challenge (login or password reset). */
+  resendOtp(input: TResendOtpData): Promise<IOtpChallenge> {
+    return this.otp.resendChallenge(input.challengeId);
   }
 
   async me(userId: string): Promise<ILoginResponse["user"]> {

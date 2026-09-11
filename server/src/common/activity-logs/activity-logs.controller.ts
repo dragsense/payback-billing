@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from "@nestjs/common";
+import { Controller, Get, Param, ParseUUIDPipe, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
@@ -45,5 +45,14 @@ export class ActivityLogsController {
     query: TActivityLogListQuery,
   ): Promise<IPaginatedResponse<ActivityLogEntity>> {
     return this.activityLogs.list(query);
+  }
+
+  @Get(":id")
+  @RequirePermissions({
+    resource: EResource.ACTIVITY_LOGS,
+    action: EPermissionAction.READ,
+  })
+  get(@Param("id", ParseUUIDPipe) id: string): Promise<ActivityLogEntity> {
+    return this.activityLogs.get(id);
   }
 }

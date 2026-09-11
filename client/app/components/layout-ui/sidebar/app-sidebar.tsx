@@ -20,12 +20,21 @@ import { APP_ROUTES, buildLevelRoute, getAppConfig, getNavItems } from "~/config
 import { useLogout } from "~/features/auth/hooks";
 import { useI18n } from "~/hooks";
 
+/** A business portal's own branding (from `portal-bootstrap`) — overrides the app's. */
+export type SidebarBranding = {
+  title?: string | null;
+  subtitle?: string | null;
+  logoLightUrl?: string | null;
+  logoDarkUrl?: string | null;
+};
+
 export type AppSidebarProps = {
   user: IAuthUser;
+  branding?: SidebarBranding;
 };
 
 /** Sidebar with nav groups + account footer (name, email, logout — no level). */
-export function AppSidebar({ user }: AppSidebarProps) {
+export function AppSidebar({ user, branding }: AppSidebarProps) {
   const location = useLocation();
   const navGroups = getNavItems(user);
   const app = getAppConfig();
@@ -43,17 +52,27 @@ export function AppSidebar({ user }: AppSidebarProps) {
           className="flex items-center gap-3 rounded-lg outline-none ring-sidebar-ring focus-visible:ring-2 group-data-[collapsible=icon]:justify-center"
         >
           <img
-            src={app.logoMark}
-            alt={app.name}
+            src={branding?.logoLightUrl ?? app.logoMark}
+            alt={branding?.title ?? app.name}
             width={108}
             height={128}
             decoding="async"
-            className="h-11 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-8"
+            className={`h-11 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-8 ${branding?.logoDarkUrl ? "dark:hidden" : ""}`}
           />
+          {branding?.logoDarkUrl ? (
+            <img
+              src={branding.logoDarkUrl}
+              alt={branding.title ?? app.name}
+              width={108}
+              height={128}
+              decoding="async"
+              className="hidden h-11 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-8 dark:block"
+            />
+          ) : null}
           <div className="grid min-w-0 flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-semibold">{app.name}</span>
+            <span className="truncate font-semibold">{branding?.title ?? app.name}</span>
             <span className="truncate text-xs text-muted-foreground">
-              {t("app.tagline")}
+              {branding?.subtitle ?? t("app.tagline")}
             </span>
           </div>
         </Link>

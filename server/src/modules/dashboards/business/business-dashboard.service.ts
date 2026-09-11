@@ -3,6 +3,7 @@ import {
   EBillingStatus,
   EResource,
   type IBusinessDashboardStats,
+  ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
@@ -60,7 +61,7 @@ export class BusinessDashboardService implements OnModuleInit {
       buildEntityQuery(
         this.entityService.getRepository(ClientSubscriptionEntity),
         CLIENT_SUBSCRIPTION_QUERY,
-        { page: 1, limit: 1, isActive: true },
+        { page: 1, limit: 1, status: ESubscriptionAssignmentStatus.ACTIVE },
         { access: [] },
       ).then((qb) => qb.getCount()),
       buildEntityQuery(
@@ -109,7 +110,7 @@ export class BusinessDashboardService implements OnModuleInit {
         {
           page: 1,
           limit: 5,
-          isActive: true,
+          status: ESubscriptionAssignmentStatus.ACTIVE,
           _relations: ["client", "client.user", "clientSubscription"],
         },
         { access: [] },

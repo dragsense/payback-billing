@@ -2,6 +2,7 @@ import {
   Ban,
   Copy,
   FileText,
+  Landmark,
   Mail,
   Pencil,
   Receipt,
@@ -38,6 +39,7 @@ export function BillingDetailSidebar({
   pay,
   duplicate,
   sendEmail,
+  sendIntegration,
   deleteBilling,
   cancelBilling,
   refundBilling,
@@ -49,6 +51,7 @@ export function BillingDetailSidebar({
   pay: MutationOp;
   duplicate: MutationOp;
   sendEmail: MutationOp;
+  sendIntegration: MutationOp;
   deleteBilling: MutationOp;
   cancelBilling: MutationOp;
   refundBilling: MutationOp;
@@ -116,6 +119,30 @@ export function BillingDetailSidebar({
         </div>
       </div>
 
+      {billing.documents?.length ? (
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <p className="text-xs text-muted-foreground">{t("billings.pay.documents")}</p>
+          <div className="flex flex-wrap gap-2">
+            {billing.documents.map((doc) => (
+              <a
+                key={doc.id}
+                href={doc.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block size-14 overflow-hidden rounded-md border"
+                title={doc.originalName}
+              >
+                {doc.mimeType.startsWith("image/") ? (
+                  <img src={doc.url} alt={doc.originalName} className="size-full object-cover" />
+                ) : (
+                  <FileText className="m-auto mt-4 size-6 text-muted-foreground" />
+                )}
+              </a>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
         {editBilling.allowed ? (
           <Button
@@ -158,6 +185,17 @@ export function BillingDetailSidebar({
           >
             <Mail className="size-4" />
             {t("billings.actions.sendEmail")}
+          </Button>
+        ) : null}
+        {sendIntegration.allowed ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            onClick={() => sendIntegration.open(billing)}
+          >
+            <Landmark className="size-4" />
+            {t("billings.actions.sendToTaxAuthority")}
           </Button>
         ) : null}
         {duplicate.allowed ? (

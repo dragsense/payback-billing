@@ -134,10 +134,26 @@ function processQueue(error: unknown): void {
   failedQueue = [];
 }
 
+/**
+ * Fired when the API rejects a request because the user's business portal
+ * is closed (`BusinessAccessGuard`) — the portal guard listens and swaps the
+ * app for the "business not active" screen.
+ */
+export const PORTAL_INACTIVE_EVENT = "payback:portal-inactive";
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ApiErrorPayload>) => {
     const original = error.config as RetryConfig | undefined;
+
+    if (
+      error.response?.status === 403 &&
+      (error.response.data as { code?: string } | undefined)?.code ===
+        "BUSINESS_PORTAL_INACTIVE" &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new Event(PORTAL_INACTIVE_EVENT));
+    }
 
     if (
       error.response?.status !== 401 ||

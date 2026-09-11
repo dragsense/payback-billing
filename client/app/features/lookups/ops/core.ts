@@ -25,7 +25,39 @@ function resolveKind(params: Record<string, unknown>): LookupKind {
   return isLookupKind(params.kind) ? params.kind : "hs-codes";
 }
 
+/** Catalogs behind the invoice-tax selects, keyed by the field they fill. */
+const TAX_LOOKUP_KINDS = {
+  saleType: "sale-types",
+  uoM: "uoms",
+  hsCode: "hs-codes",
+  sroNo: "sros",
+  itemNo: "item-nos",
+} as const satisfies Record<string, LookupKind>;
+
+export type TTaxLookups = Record<keyof typeof TAX_LOOKUP_KINDS, string[]>;
+
 export const lookupsOpsCore = {
+  /**
+   * Values for every invoice-tax select (sale type, UoM, HS code, SRO, item
+   * no.) in one read — data only. Plan and billing forms pick this rather
+   * than calling the lookups API themselves.
+   */
+  getTaxLookups: {
+    kind: "query" as const,
+    initialParams: {},
+    queryKey: () => [...lookupKeys.all, "tax"] as const,
+    invalidateKey: lookupKeys.all,
+    fetch: async (): Promise<TTaxLookups> => {
+      const entries = await Promise.all(
+        Object.entries(TAX_LOOKUP_KINDS).map(async ([field, kind]) => {
+          const page = await lookupsService(kind).list({ page: 1, limit: 200 });
+          return [field, (page.data ?? []).map((v) => v.value)] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as TTaxLookups;
+    },
+    auto: false,
+  },
   listLookups: {
     kind: "query" as const,
     initialParams: { kind: "hs-codes", page: 1, limit: 50 },
@@ -38,6 +70,7 @@ export const lookupsOpsCore = {
         limit: Number(params.limit ?? 50),
         search:
           typeof params.search === "string" ? params.search : undefined,
+        deleted: params.deleted === true || undefined,
       });
     },
     component: LookupsPage,
@@ -80,6 +113,15 @@ export const lookupsOpsCore = {
       const body = vars as { id: string; kind: LookupKind };
       const kind = isLookupKind(body.kind) ? body.kind : "hs-codes";
       return lookupsService(kind).remove(body.id);
+    },
+    onSuccess,
+  },
+  restoreLookup: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) => {
+      const body = vars as { id: string; kind: LookupKind };
+      const kind = isLookupKind(body.kind) ? body.kind : "hs-codes";
+      return lookupsService(kind).restore(body.id);
     },
     onSuccess,
   },

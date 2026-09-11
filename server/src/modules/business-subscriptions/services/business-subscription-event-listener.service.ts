@@ -11,7 +11,7 @@ import { BusinessSubscriptionEmailService } from "./business-subscription-email.
 
 /**
  * Payback-style side effects for subscription lifecycle (emails).
- * Billing schedules live in business-subscription-billings/services.
+ * Billing schedules live in business-subscription-billing-event-listener.service.
  */
 @Injectable()
 export class BusinessSubscriptionEventListener {
@@ -65,10 +65,7 @@ export class BusinessSubscriptionEventListener {
       return fromPayload;
     }
     try {
-      return await this.businessSubscriptions.get(payload.entityId!, [
-        "business",
-        "subscription",
-      ]);
+      return await this.businessSubscriptions.get(payload.entityId!);
     } catch {
       if (fromPayload?.business) return fromPayload;
       this.logger.warn(

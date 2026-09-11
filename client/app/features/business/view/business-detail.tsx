@@ -5,9 +5,10 @@ import type {
   ICompanyInformation,
   IPaginatedResponse,
 } from "@payback-billing/contracts";
+import { ActiveSubscriptionCard } from "~/features/business-subscription";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-import type { IBusinessBillingSummary } from "../api";
+import type { IBillingOutstandingSummary } from "@payback-billing/contracts";
 import { BusinessDetailNav } from "./business-detail-nav";
 import { BusinessDetailSidebar } from "./business-detail-sidebar";
 import { ApiKeysSection } from "./sections/api-keys-section";
@@ -26,23 +27,23 @@ export function BusinessDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const editBiz = useOp(store, "updateBusinessFields");
-  const editOwner = useOp(store, "updateBusinessOwner");
-  const editCompany = useOp(store, "updateBusinessCompany");
-  const activate = useOp(store, "activateBusinessSubscription");
+  const editBusiness = useOp(store, "updateBusiness");
   const integrate = useOp(store, "createBusinessIntegration");
   const intsOp = useOp(store, "listBusinessIntegrationsForBusiness");
-  const apiKeysOp = useOp(store, "listApiKeysForOwner");
-  const createApiKey = useOp(store, "createApiKeyForOwner");
-  const revokeApiKey = useOp(store, "revokeApiKeyForOwner");
-  const billingSummaryOp = useOp(store, "getBusinessBillingSummary");
+  const editIntegration = useOp(store, "updateBusinessIntegration");
+  const removeIntegration = useOp(store, "deleteBusinessIntegration");
+  const restoreIntegration = useOp(store, "restoreBusinessIntegration");
+  const apiKeysOp = useOp(store, "listApiKeys");
+  const createApiKey = useOp(store, "createApiKey");
+  const revokeApiKey = useOp(store, "revokeApiKey");
+  const billingSummaryOp = useOp(store, "getOutstandingBillings");
   const companyInfoOp = useOp(store, "getCompanyInformationForUser");
 
   const business = data as BusinessDetailRow | null | undefined;
 
   useEffect(() => {
-    if (business?.userId && apiKeysOp.kind === "query") {
-      apiKeysOp.setParams({ userId: business.userId });
+    if (business?.userId && billingSummaryOp.kind === "query") {
+      billingSummaryOp.setParams({ userId: business.userId });
     }
     if (business?.userId && companyInfoOp.kind === "query") {
       companyInfoOp.setParams({ userId: business.userId });
@@ -51,10 +52,7 @@ export function BusinessDetail({
   }, [business?.userId]);
 
   if (
-    editBiz.kind !== "mutation" ||
-    editOwner.kind !== "mutation" ||
-    editCompany.kind !== "mutation" ||
-    activate.kind !== "mutation" ||
+    editBusiness.kind !== "mutation" ||
     integrate.kind !== "mutation" ||
     createApiKey.kind !== "mutation" ||
     revokeApiKey.kind !== "mutation"
@@ -83,7 +81,7 @@ export function BusinessDetail({
 
   const billingSummary =
     billingSummaryOp.kind === "query"
-      ? (billingSummaryOp.data as IBusinessBillingSummary | null | undefined)
+      ? (billingSummaryOp.data as IBillingOutstandingSummary | null | undefined)
       : undefined;
 
   const companyInformation =
@@ -112,10 +110,7 @@ export function BusinessDetail({
       <BusinessDetailSidebar
         business={business}
         companyInformation={companyInformation}
-        editBiz={editBiz}
-        editOwner={editOwner}
-        editCompany={editCompany}
-        activate={activate}
+        editBusiness={editBusiness}
         integrate={integrate}
         createApiKey={createApiKey}
       />
@@ -123,9 +118,20 @@ export function BusinessDetail({
       <div className="min-w-0 space-y-6">
         <BusinessDetailNav />
         <OwnerSection business={business} />
+        {/*
+          Owned by business-subscription — the card brings its own ops, actions
+          and history modal, so nothing about subscriptions is built here.
+        */}
+        <ActiveSubscriptionCard store={store} businessId={business.id} />
         <BillingSection summary={billingSummary} />
         <CompanyInformationSection companyInformation={companyInformation} />
-        <IntegrationsSection integrations={integrations} />
+        <IntegrationsSection
+          integrations={integrations}
+          listOp={intsOp}
+          edit={editIntegration}
+          remove={removeIntegration}
+          restore={restoreIntegration}
+        />
         <ApiKeysSection apiKeys={apiKeys} revokeApiKey={revokeApiKey} />
         <FeaturesSection business={business} />
       </div>

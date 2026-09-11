@@ -36,3 +36,18 @@ export enum EBillingBackupStatus {
   COMPLETED = "COMPLETED",
   FAILED = "FAILED",
 }
+
+/** How a billing was paid (Payback `EPaymentMethod`). */
+export enum EPaymentMethod {
+  CASH = "CASH",
+  CARD = "CARD",
+  BANK_TRANSFER = "BANK_TRANSFER",
+  CHECK = "CHECK",
+  EASYPAISA = "EASYPAISA",
+  JAZZCASH = "JAZZCASH",
+  SADAPAY = "SADAPAY",
+  NAYAPAY = "NAYAPAY",
+  UPAISA = "UPAISA",
+  PAYMAX = "PAYMAX",
+  OTHER = "OTHER",
+}

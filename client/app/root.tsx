@@ -1,3 +1,4 @@
+import { PortalBranding } from "~/features/customization";
 import {
   Links,
   Meta,
@@ -86,6 +87,7 @@ export default function App() {
       <I18nProvider>
         <TooltipProvider delayDuration={0}>
           <QueryClientProvider client={queryClient}>
+            <PortalBranding />
             <Outlet />
           </QueryClientProvider>
         </TooltipProvider>

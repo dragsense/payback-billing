@@ -73,9 +73,7 @@ export function ClientDashboardView({
             <p className="mt-1 font-heading text-xl font-semibold tracking-tight">
               {subscription.isTrialActive
                 ? t("dashboard.client.trialBadge")
-                : subscription.isActive
-                  ? t("common.status.active")
-                  : t("common.status.inactive")}
+                : t(`common.subscriptionStatus.${subscription.status}`)}
             </p>
           </div>
           <div className="rounded-xl border bg-gradient-to-br from-violet-500/15 to-transparent p-4 shadow-sm">

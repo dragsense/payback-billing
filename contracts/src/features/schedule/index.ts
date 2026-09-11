@@ -5,14 +5,14 @@ export {
   EScheduleStatus,
 } from "./enum";
 export {
+  scheduleSchema,
   createScheduleSchema,
   scheduleListQuerySchema,
   updateScheduleSchema,
 } from "./schema";
-export { scheduleSchema } from "./interface";
 export type {
   TCreateScheduleData,
   TScheduleListQuery,
   TUpdateScheduleData,
 } from "./types";
-export type { ISchedule } from "./types";
+export type { ISchedule } from "./interface";

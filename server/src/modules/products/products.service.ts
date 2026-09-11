@@ -15,6 +15,7 @@ import {
   type TProductListQuery,
   type TUpdateProductData,
   type TQuery,
+  type IMessageResponse,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
@@ -149,5 +150,15 @@ export class ProductsService implements OnModuleInit {
       referenceId: ref?.referenceId,
       notes: ref?.notes,
     });
+  }
+
+  async remove(id: string): Promise<IMessageResponse> {
+    await this.entity.softDelete(id, undefined, { access: [] });
+    return { message: "Product deleted successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, { access: [] });
+    return { message: "Product restored successfully" };
   }
 }

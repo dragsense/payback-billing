@@ -15,6 +15,7 @@ export type AuthSession = {
 export function toAuthUser(
   user: UserEntity,
   subscriptionFeatures: ESubscriptionFeatures[] = [],
+  businessId: string | null = null,
 ): IAuthUser {
   return {
     id: user.id,
@@ -24,5 +25,6 @@ export function toAuthUser(
     level: user.level,
     isActive: user.isActive,
     subscriptionFeatures,
+    businessId,
   };
 }

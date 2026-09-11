@@ -34,6 +34,11 @@ import { BusinessSubscriptionsUniquePerBusiness1785200000000 } from "./178520000
 import { BillingBackups1785300000000 } from "./1785300000000-billing-backups";
 import { SaleTypesTable1785400000000 } from "./1785400000000-sale-types-table";
 import { CompanyInformationIntegrationProfiles1785500000000 } from "./1785500000000-company-information-integration-profiles";
+import { SubscriptionIntegrationTypes1785600000000 } from "./1785600000000-subscription-integration-types";
+import { DropClientSubscriptionBusinessIntegration1785700000000 } from "./1785700000000-drop-client-subscription-business-integration";
+import { DropClientPlanAccessHours1785800000000 } from "./1785800000000-drop-client-plan-access-hours";
+import { SubscriptionAssignmentStatus1785900000000 } from "./1785900000000-subscription-assignment-status";
+import { DropBusinessSubscriptionBusinessIntegration1786000000000 } from "./1786000000000-drop-business-subscription-business-integration";
 
 /**
  * Explicit list (not a filesystem glob) so webpack bundles these into
@@ -76,4 +81,9 @@ export const migrations: Array<new () => MigrationInterface> = [
   BillingBackups1785300000000,
   SaleTypesTable1785400000000,
   CompanyInformationIntegrationProfiles1785500000000,
+  SubscriptionIntegrationTypes1785600000000,
+  DropClientSubscriptionBusinessIntegration1785700000000,
+  DropClientPlanAccessHours1785800000000,
+  SubscriptionAssignmentStatus1785900000000,
+  DropBusinessSubscriptionBusinessIntegration1786000000000,
 ];

@@ -201,6 +201,17 @@ export class BaseUsersService {
     return this.entity.update(userId, toUserColumns(input));
   }
 
+  /**
+   * Enable/disable login for a user and any account paired to it through
+   * `refUserId` (e.g. a business owner's subdomain admin). Used when the
+   * row the user belongs to (business, client, staff) is deleted/restored.
+   */
+  async setActive(userId: string, isActive: boolean): Promise<void> {
+    const repo = this.entity.getRepository();
+    await repo.update({ id: userId }, { isActive });
+    await repo.update({ refUserId: userId }, { isActive });
+  }
+
   /** Create a new user account. */
   async createUser(
     input: TUserCreateInput,

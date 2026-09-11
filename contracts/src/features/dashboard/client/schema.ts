@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { ESubscriptionAssignmentStatus } from "../../subscription/enum.js";
 
 export const clientDashboardSubscriptionSchema = z.object({
   id: z.string(),
   planTitle: z.string(),
-  isActive: z.boolean(),
+  status: z.nativeEnum(ESubscriptionAssignmentStatus),
   isTrialActive: z.boolean(),
   trialEndsAt: z.string().nullable(),
   accessUntil: z.string().nullable(),

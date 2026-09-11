@@ -1,7 +1,10 @@
 import { useState } from "react";
+import type { z } from "zod";
 import {
-  createStaffFormSchema,
-  updateStaffFormSchema,
+  createStaffSchema,
+  ESubscriptionFeatures,
+  EUserLevels,
+  updateStaffSchema,
   type IStaff,
   type TCreateStaffData,
   type TCreateStaffResponse,
@@ -10,7 +13,11 @@ import {
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
+import { useSession } from "~/features/auth";
+import { PERMISSION_OPTIONS_OP, PermissionsSelect } from "~/features/permissions";
+import { ROLE_OPTIONS_OP, RolesSelect } from "~/features/roles";
 import { useI18n } from "~/hooks";
+import { FieldShell } from "~/lib/form";
 import type { MutationOpComponentProps } from "~/ops";
 import { StaffCredentialModal } from "./staff-credential-modal";
 
@@ -41,8 +48,10 @@ export function StaffFormModal({
   submit,
   isPending,
   payload,
+  store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  const session = useSession();
   const [credentials, setCredentials] = useState<{
     email: string;
     password: string;
@@ -52,6 +61,41 @@ export function StaffFormModal({
   const isEdit = Boolean(row?.id);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-staff-form" : "create-staff-form";
+
+  /**
+   * Roles / permissions need the business's ROLES plan feature and both
+   * option ops picked into this page's store. Without them the fields are
+   * left out of the submit, so an edit never wipes existing grants.
+   */
+  const hasRolesFeature =
+    session?.user.level === EUserLevels.PLATFORM_OWNER ||
+    Boolean(
+      session?.user.subscriptionFeatures?.includes(ESubscriptionFeatures.ROLES),
+    );
+  const canAssignAccess =
+    hasRolesFeature &&
+    Boolean(store.config.ops[ROLE_OPTIONS_OP]) &&
+    Boolean(store.config.ops[PERMISSION_OPTIONS_OP]);
+
+  /**
+   * The row's `user` relation maps straight onto the nested schema, so there is
+   * no per-field default map to drift as the schemas change. One cast at the
+   * boundary: the row is API-typed, the form is schema-typed.
+   */
+  const defaultValues = {
+    user: {
+      firstName: row?.user?.firstName ?? "",
+      lastName: row?.user?.lastName ?? "",
+      email: row?.user?.email ?? "",
+    },
+    specialization: row?.specialization ?? null,
+    experience: row?.experience ?? null,
+    roleIds: row?.user?.roles?.map((link) => link.roleId) ?? [],
+    permissionIds:
+      row?.user?.permissions?.map((link) => link.permissionId) ?? [],
+  } as unknown as Partial<
+    z.output<typeof createStaffSchema> | z.output<typeof updateStaffSchema>
+  >;
 
   if (!isOpen && !credentials) return null;
 
@@ -85,44 +129,77 @@ export function StaffFormModal({
           <SchemaForm
             key={row?.id ?? "create"}
             id={formId}
-            schema={isEdit ? updateStaffFormSchema : createStaffFormSchema}
-            defaultValues={{
-              firstName: row?.user?.firstName ?? "",
-              lastName: row?.user?.lastName ?? "",
-              email: row?.user?.email ?? "",
-              specialization: row?.specialization ?? null,
-              experience: row?.experience ?? null,
-            }}
+            schema={isEdit ? updateStaffSchema : createStaffSchema}
+            /** `user` is nested one level down, so the form walks that far. */
+            depth={1}
+            defaultValues={defaultValues}
             fieldConfig={{
-              firstName: { label: t("staff.fields.firstName") },
-              lastName: { label: t("staff.fields.lastName") },
-              email: { label: t("staff.fields.email") },
+              "user.firstName": { label: t("staff.fields.firstName") },
+              "user.lastName": { label: t("staff.fields.lastName") },
+              "user.email": { label: t("staff.fields.email") },
+              "user.gender": { hidden: true },
+              "user.dateOfBirth": { hidden: true },
               specialization: { label: t("staff.fields.specialization") },
               experience: { label: t("staff.fields.experience") },
+              roleIds: {
+                hidden: !canAssignAccess,
+                render: ({ name, field, error: fieldError, disabled }) => (
+                  <FieldShell
+                    name={name}
+                    label={t("staff.fields.roles")}
+                    error={fieldError}
+                  >
+                    <RolesSelect
+                      id={name}
+                      store={store}
+                      value={field.value ?? []}
+                      onChange={field.onChange}
+                      invalid={Boolean(fieldError)}
+                      disabled={disabled}
+                    />
+                  </FieldShell>
+                ),
+              },
+              permissionIds: {
+                hidden: !canAssignAccess,
+                render: ({ name, field, error: fieldError, disabled }) => (
+                  <FieldShell
+                    name={name}
+                    label={t("staff.fields.permissions")}
+                    error={fieldError}
+                  >
+                    <PermissionsSelect
+                      id={name}
+                      store={store}
+                      value={field.value ?? []}
+                      onChange={field.onChange}
+                      invalid={Boolean(fieldError)}
+                      disabled={disabled}
+                    />
+                  </FieldShell>
+                ),
+              },
             }}
             className="grid gap-4"
-            onSubmit={async (values) => {
+            onSubmit={async (formValues) => {
+              const { roleIds, permissionIds, ...base } = formValues;
+              const values = canAssignAccess
+                ? { ...base, roleIds, permissionIds }
+                : base;
+
               if (row) {
-                const body: { id: string } & TUpdateStaffData = {
-                  id: row.id,
-                  specialization: values.specialization ?? null,
-                  experience: values.experience ?? null,
-                };
-                await submit(body);
+                // The owner's account isn't editable here, only their profile.
+                const { user: _user, ...rest } = values;
+                await submit({ id: row.id, ...rest } as {
+                  id: string;
+                } & TUpdateStaffData);
                 close();
                 return;
               }
 
-              const body: TCreateStaffData = {
-                user: {
-                  email: values.email,
-                  firstName: values.firstName,
-                  lastName: values.lastName,
-                },
-                specialization: values.specialization ?? null,
-                experience: values.experience ?? null,
-              };
-              const result = (await submit(body)) as TCreateStaffResponse;
+              const result = (await submit(
+                values as TCreateStaffData,
+              )) as TCreateStaffResponse;
               close();
               setCredentials({
                 email: result.credentials.email,
@@ -135,16 +212,25 @@ export function StaffFormModal({
                 {isEdit ? null : (
                   <>
                     <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                      {fields.firstName}
-                      {fields.lastName}
+                      {fields["user.firstName"]}
+                      {fields["user.lastName"]}
                     </div>
-                    {fields.email}
+                    {fields["user.email"]}
                   </>
                 )}
                 <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                   {fields.specialization}
                   {fields.experience}
                 </div>
+                {canAssignAccess ? (
+                  <fieldset className="grid gap-4 rounded-lg border p-4">
+                    <legend className="px-1 text-sm font-medium">
+                      {t("staff.access")}
+                    </legend>
+                    {fields.roleIds}
+                    {fields.permissionIds}
+                  </fieldset>
+                ) : null}
               </>
             )}
           </SchemaForm>

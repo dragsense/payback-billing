@@ -1,23 +1,15 @@
 import type { z } from "zod";
 import type { IMessageResponse } from "../../common/interface.js";
-import {
+import type { EIntegrationSubmissionStatus } from "../integration/enum.js";
+import type {
   billingBackupListQuerySchema,
-  billingBackupSchema,
   billingCollectedQuerySchema,
-  billingCollectedSummarySchema,
   billingHistoryListQuerySchema,
-  billingHistorySchema,
-  billingImportResultSchema,
   billingImportSchema,
   billingListQuerySchema,
   billingOutstandingQuerySchema,
-  billingOutstandingSummarySchema,
   billingStatusChangeSchema,
   createBillingBackupSchema,
-  invoiceNumberPreviewSchema,
-  billingLineItemSchema,
-  billingSchema,
-  billingTotalsSchema,
   createBillingFormSchema,
   createBillingLineItemSchema,
   createBillingSchema,
@@ -26,13 +18,6 @@ import {
   updateBillingNotesSchema,
   updateBillingSchema,
 } from "./schema.js";
-
-export interface IBilling extends z.infer<typeof billingSchema> {}
-export interface IBillingLineItem
-  extends z.infer<typeof billingLineItemSchema> {}
-export interface IBillingTotals extends z.infer<typeof billingTotalsSchema> {}
-export interface IBillingHistory
-  extends z.infer<typeof billingHistorySchema> {}
 
 export type TCreateBillingData = z.input<typeof createBillingSchema>;
 export type TCreateBillingFormData = z.infer<typeof createBillingFormSchema>;
@@ -74,16 +59,10 @@ export type TCreateBillingBackupData = z.infer<
   typeof createBillingBackupSchema
 >;
 
-export interface IInvoiceNumberPreview
-  extends z.infer<typeof invoiceNumberPreviewSchema> {}
-export interface IBillingOutstandingSummary
-  extends z.infer<typeof billingOutstandingSummarySchema> {}
-export interface IBillingCollectedSummary
-  extends z.infer<typeof billingCollectedSummarySchema> {}
-export interface IBillingImportResult
-  extends z.infer<typeof billingImportResultSchema> {}
-export interface IBillingBackup extends z.infer<typeof billingBackupSchema> {}
-
 export type TCreateBillingResponse = IMessageResponse & {
   id: string;
+};
+
+export type TSendBillingIntegrationResponse = IMessageResponse & {
+  status: EIntegrationSubmissionStatus;
 };

@@ -1,3 +1,4 @@
+import { usePortalBootstrap } from "~/features/customization";
 import type { ReactNode } from "react";
 import { Outlet } from "react-router";
 import type { IAuthUser } from "@payback-billing/contracts";
@@ -31,6 +32,7 @@ export function AppShell({ user, children, className }: AppShellProps) {
   const year = new Date().getFullYear();
   const app = getAppConfig();
   const { t } = useI18n();
+  const portal = usePortalBootstrap();
 
   return (
     <>
@@ -38,7 +40,15 @@ export function AppShell({ user, children, className }: AppShellProps) {
       <OpsProvider store={notificationsOps} />
       <OpsProvider store={globalSearchOps} />
       <SidebarProvider className="min-h-0 flex-1 overflow-hidden">
-        <AppSidebar user={user} />
+        <AppSidebar
+          user={user}
+          branding={{
+            title: portal?.sidebarTitle ?? portal?.documentTitle,
+            subtitle: portal?.sidebarSubtitle,
+            logoLightUrl: portal?.logoLightUrl,
+            logoDarkUrl: portal?.logoDarkUrl,
+          }}
+        />
         <SidebarInset
           className={cn(
             "flex min-h-0 flex-1 flex-col overflow-hidden",

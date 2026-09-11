@@ -15,7 +15,15 @@ export const staffSchema = z.object({
   experience: z.number().int().nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
-  user: userSchema.nullish(),
+  /** `user.roles` / `user.permissions` present when requested via `_relations`. */
+  user: userSchema
+    .extend({
+      roles: z.array(z.object({ roleId: z.string().uuid() })).optional(),
+      permissions: z
+        .array(z.object({ permissionId: z.string().uuid() }))
+        .optional(),
+    })
+    .nullish(),
 });
 
 
@@ -47,6 +55,18 @@ export const createStaffSchema = z.object({
       order: 5,
     },
   ),
+  /** Roles granted to the staff user (`user_roles`) — replaces on update. */
+  roleIds: field(z.array(z.string().uuid()).optional(), {
+    type: "hidden",
+    label: "Roles",
+    order: 6,
+  }),
+  /** Direct grants on top of roles (`user_permissions`) — replaces on update. */
+  permissionIds: field(z.array(z.string().uuid()).optional(), {
+    type: "hidden",
+    label: "Permissions",
+    order: 7,
+  }),
 });
 
 /** PATCH /staff/:id — same form as create, all optional. */

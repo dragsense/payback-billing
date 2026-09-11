@@ -1,10 +1,16 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  OnModuleInit,
+} from "@nestjs/common";
 import {
   EPermissionAction,
   EResource,
   EUserLevels,
 } from "@payback-billing/contracts";
-import { In, QueryFailedError, type EntityManager } from "typeorm";
+import { In, IsNull, QueryFailedError, type EntityManager } from "typeorm";
+import { RequestContext } from "../context";
 import {
   EntityService,
   type IBoundEntityService,
@@ -13,10 +19,15 @@ import type { EntityQueryConfig } from "../query";
 import {
   Permission,
   Resource,
+  Role,
   UserPermission,
   UserPrivilege,
   UserPrivilegePermission,
+  UserRole,
 } from "./entities";
+import { permissionNamesAllow } from "./permission-check.util";
+
+type TPermissionSubject = { id: string; level: EUserLevels };
 
 const WILDCARD = "*:*";
 const ALL_ACTIONS = Object.values(EPermissionAction);
@@ -262,7 +273,115 @@ export class PermissionsService implements OnModuleInit {
       }
     }
 
+    const roleGrants = await this.entityService
+      .getRepository(UserRole)
+      .createQueryBuilder("userRole")
+      .innerJoin("userRole.role", "role", "role.deletedAt IS NULL")
+      .innerJoin("role.rolePermissions", "rolePermission")
+      .innerJoin("rolePermission.permission", "permission")
+      .select("DISTINCT permission.name", "name")
+      .where("userRole.userId = :userId", { userId: user.id })
+      .andWhere("userRole.deletedAt IS NULL")
+      .getRawMany<{ name: string }>();
+
+    for (const row of roleGrants) names.add(row.name);
+
     return [...names];
+  }
+
+  /**
+   * Catalog rows `grantor` may hand out (via roles or direct grants) — only
+   * what they hold themselves, never the platform wildcard.
+   */
+  async listGrantable(
+    grantor: TPermissionSubject,
+    search?: string,
+  ): Promise<Permission[]> {
+    const held = await this.resolveForUser(grantor);
+    const qb = this.permissions
+      .getRepository()
+      .createQueryBuilder("permission")
+      .innerJoinAndSelect("permission.resource", "resource")
+      .where("permission.deletedAt IS NULL")
+      .andWhere("permission.name != :wildcard", { wildcard: WILDCARD })
+      .orderBy("permission.name", "ASC");
+    if (search?.trim()) {
+      qb.andWhere(
+        "(permission.name ILIKE :search OR permission.displayName ILIKE :search)",
+        { search: `%${search.trim()}%` },
+      );
+    }
+    const rows = await qb.getMany();
+    return rows.filter((row) =>
+      permissionNamesAllow(held, row.resource.name, row.action),
+    );
+  }
+
+  /** Throws unless every id exists and is grantable by `grantor`. */
+  async assertGrantable(
+    grantor: TPermissionSubject,
+    permissionIds: string[],
+  ): Promise<void> {
+    const ids = [...new Set(permissionIds)];
+    if (ids.length === 0) return;
+    const grantable = new Set(
+      (await this.listGrantable(grantor)).map((row) => row.id),
+    );
+    const missing = ids.filter((id) => !grantable.has(id));
+    if (missing.length > 0) {
+      throw new ForbiddenException(
+        `Permissions not grantable: ${missing.join(", ")}`,
+      );
+    }
+  }
+
+  /** Replace the user's roles (`user_roles`); roles must be in this tenant. */
+  async setUserRoles(
+    userId: string,
+    roleIds: string[],
+    manager: EntityManager,
+  ): Promise<void> {
+    const ids = [...new Set(roleIds)];
+    if (ids.length > 0) {
+      const tenantId = RequestContext.get("tenantId");
+      const found = await manager.getRepository(Role).find({
+        where: {
+          id: In(ids),
+          tenantId: tenantId ? String(tenantId) : IsNull(),
+          deletedAt: IsNull(),
+        },
+      });
+      if (found.length !== ids.length) {
+        const foundIds = new Set(found.map((role) => role.id));
+        const missing = ids.filter((id) => !foundIds.has(id));
+        throw new BadRequestException(`Roles not found: ${missing.join(", ")}`);
+      }
+    }
+
+    const repo = manager.getRepository(UserRole);
+    await repo.delete({ userId });
+    for (const roleId of ids) {
+      await this.entityService.create(UserRole, { userId, roleId }, undefined, manager);
+    }
+  }
+
+  /** Replace the user's direct grants (`user_permissions`). */
+  async setUserPermissions(
+    userId: string,
+    permissionIds: string[],
+    manager: EntityManager,
+  ): Promise<void> {
+    const ids = [...new Set(permissionIds)];
+    const repo = manager.getRepository(UserPermission);
+    await repo.delete({ userId });
+    for (const permissionId of ids) {
+      await this.entityService.create(
+        UserPermission,
+        { userId, permissionId },
+        undefined,
+        manager,
+      );
+    }
   }
 
   private async ensureResourceRow(

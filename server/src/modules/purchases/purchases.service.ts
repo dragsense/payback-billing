@@ -153,4 +153,21 @@ export class PurchasesService implements OnModuleInit {
     this.logger.log(`Purchase cancelled: ${id}`);
     return { message: "Purchase cancelled successfully" };
   }
+
+  /** Received purchases already moved stock — cancel them instead. */
+  async remove(id: string): Promise<IMessageResponse> {
+    const row = await this.get(id);
+    if (row.status === EPurchaseStatus.RECEIVED) {
+      throw new BadRequestException(
+        "A received purchase can't be deleted — its stock is already booked",
+      );
+    }
+    await this.entity.softDelete(id, undefined, { access: [] });
+    return { message: "Purchase deleted successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, { access: [] });
+    return { message: "Purchase restored successfully" };
+  }
 }

@@ -4,7 +4,7 @@ import { useI18n } from "~/hooks";
 const SECTIONS = [
   { id: "billing", labelKey: "clients.detail.billing" },
   { id: "company", labelKey: "clients.detail.company" },
-  { id: "subscriptions", labelKey: "clients.detail.subscriptions" },
+  { id: "subscriptions", labelKey: "clientSubscriptions.card.title" },
 ] as const;
 
 export function ClientDetailNav() {

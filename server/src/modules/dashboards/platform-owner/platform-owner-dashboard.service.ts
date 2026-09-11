@@ -5,6 +5,7 @@ import {
   EResource,
   type IPlatformOwnerDashboardStats,
   type TPlatformOwnerDashboardQuery,
+  ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { Between, Repository } from "typeorm";
 import { PermissionsService } from "../../../common/base";
@@ -12,7 +13,7 @@ import { BusinessEntity } from "../../../common/base/business/entities/business.
 import { BillingEntity } from "../../billings/entities/billing.entity";
 import { BusinessIntegrationEntity } from "../../business-integrations/entities/business-integration.entity";
 import { BusinessSubscriptionEntity } from "../../business-subscriptions/entities/business-subscription.entity";
-import { BusinessSubscriptionBillingEntity } from "../../business-subscription-billings/entities/business-subscription-billing.entity";
+import { BusinessSubscriptionBillingEntity } from "../../business-subscriptions/entities";
 
 function startOfDayIso(iso: string): Date {
   const d = new Date(`${iso}T00:00:00.000Z`);
@@ -85,7 +86,7 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
         .innerJoin(
           "business_subscriptions",
           "bs",
-          'bs."businessId" = business.id AND bs."isActive" = true',
+          `bs."businessId" = business.id AND bs."status" = 'ACTIVE'`,
         )
         .andWhere('bs."createdAt" BETWEEN :start AND :end', {
           start: startDate,
@@ -100,7 +101,7 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
 
       this.businessSubscriptions.count({
         where: {
-          isActive: true,
+          status: ESubscriptionAssignmentStatus.ACTIVE,
           createdAt: Between(startDate, endDate),
         },
       }),

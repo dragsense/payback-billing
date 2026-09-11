@@ -53,7 +53,17 @@ export {
 } from "./date-picker";
 export { Stepper, type StepperItem, type StepperProps } from "./stepper";
 export {
+  MultiSelect,
+  type MultiSelectOption,
+  type MultiSelectProps,
+} from "./multi-select";
+export {
   FileUpload,
   type FileUploadProps,
   type FileUploadValue,
 } from "./file-upload";
+export {
+  RichTextContent,
+  RichTextEditor,
+  type RichTextEditorProps,
+} from "./rich-text-editor";

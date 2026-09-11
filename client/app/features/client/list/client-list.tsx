@@ -1,19 +1,18 @@
 import type { IClient, IPaginatedResponse } from "@payback-billing/contracts";
+import { useMemo } from "react";
 import { Link } from "react-router";
-import { ListPagination } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  ListPagination,
+  RestoreRowButton,
+  TrashToggle,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
 import { useLevelRoute } from "~/lib/level-route";
-import type { QueryOpComponentProps } from "~/ops";
+import { useOp, type QueryOpComponentProps } from "~/ops";
 
 type ClientRow = IClient & {
   user?: {
@@ -30,9 +29,13 @@ export function ClientList({
   error,
   params,
   setParams,
+  store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const toRoute = useLevelRoute();
+  const remove = useOp(store, "deleteClient");
+  const restore = useOp(store, "restoreClient");
+  const showDeleted = params.deleted === true;
 
   const page = data as IPaginatedResponse<ClientRow> | undefined;
   const rows = page?.data ?? [];
@@ -43,63 +46,74 @@ export function ClientList({
         ? t("clients.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<ClientRow>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("common.fields.name"),
+        meta: { className: "font-medium" },
+        cell: ({ row }) => {
+          const first = row.original.user?.firstName ?? "";
+          const last = row.original.user?.lastName ?? "";
+          const name = [first, last].filter(Boolean).join(" ");
+          return name || t("common.status.dash");
+        },
+      },
+      {
+        id: "email",
+        header: t("common.fields.email"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => row.original.user?.email ?? t("common.status.dash"),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) =>
+          showDeleted ? (
+            <RestoreRowButton op={restore} id={row.original.id} />
+          ) : (
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link
+                to={toRoute(APP_ROUTES.CLIENT_DETAIL).replace(
+                  ":id",
+                  row.original.id,
+                )}
+              >
+                {t("common.actions.open")}
+              </Link>
+            </Button>
+            {remove.kind === "mutation" && remove.allowed ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() => remove.run({ id: row.original.id })}
+              >
+                {t("common.actions.delete")}
+              </Button>
+            ) : null}
+          </div>
+          ),
+      },
+    ],
+    [t, toRoute, remove, restore, showDeleted],
+  );
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("clients.loading")}</p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("clients.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.name")}</TableHead>
-                <TableHead>{t("common.fields.email")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const name = row.user
-                  ? `${row.user.firstName ?? ""} ${row.user.lastName ?? ""}`.trim()
-                  : "";
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">
-                      {name || t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.user?.email ?? t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        asChild
-                      >
-                        <Link
-                          to={toRoute(APP_ROUTES.CLIENT_DETAIL).replace(":id", row.id)}
-                        >
-                          {t("common.actions.open")}
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <div className="mb-4 flex justify-end">
+        <TrashToggle params={params} setParams={setParams} />
+      </div>
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("clients.empty")}
+      />
 
       {page ? (
         <ListPagination

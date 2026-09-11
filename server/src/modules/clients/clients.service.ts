@@ -32,10 +32,6 @@ import { BusinessIntegrationsService } from "../business-integrations";
 import { CompanyInformationService } from "../company-information";
 import { UsersService } from "../users/users.service";
 import { ClientEntity } from "./entities";
-import {
-  ClientBillingSummaryService,
-  type IClientBillingSummary,
-} from "./services/client-billing-summary.service";
 
 export const CLIENT_QUERY: EntityQueryConfig = {
   alias: "client",
@@ -56,7 +52,6 @@ export class ClientsService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly companyInformation: CompanyInformationService,
     private readonly businessIntegrations: BusinessIntegrationsService,
-    private readonly billingSummary: ClientBillingSummaryService,
   ) {
     this.entity = this.entityService.bind(ClientEntity, CLIENT_QUERY);
   }
@@ -66,7 +61,7 @@ export class ClientsService implements OnModuleInit {
     ActivityLogRegistry.register({
       module: "clients",
       endpoints: ["/api/clients"],
-      methods: ["POST", "PATCH"],
+      methods: ["POST", "PATCH", "DELETE"],
     });
   }
 
@@ -98,8 +93,19 @@ export class ClientsService implements OnModuleInit {
     );
   }
 
-  getBillingSummary(id: string): Promise<IClientBillingSummary> {
-    return this.billingSummary.getSummary(id);
+  /** Soft delete — the client's portal login is disabled until restored. */
+  async remove(id: string): Promise<IMessageResponse> {
+    const row = await this.entity.softDelete(id, undefined, { access: [] });
+    if (row.userId) await this.users.setActive(row.userId, false);
+    this.logger.log(`Client removed: ${id}`);
+    return { message: "Client removed successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    const row = await this.entity.restore(id, { access: [] });
+    if (row.userId) await this.users.setActive(row.userId, true);
+    this.logger.log(`Client restored: ${id}`);
+    return { message: "Client restored successfully" };
   }
 
   /**

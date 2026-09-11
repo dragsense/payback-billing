@@ -5,4 +5,4 @@ export {
 export type {
   IOwnerDashboardBusiness,
   IOwnerDashboardStats,
-} from "./types.js";
+} from "./interface.js";

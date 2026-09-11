@@ -38,6 +38,14 @@ class SubscriptionsService extends BaseService<
   update(id: string, body: TUpdateSubscriptionData) {
     return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
   }
+
+  remove(id: string) {
+    return this.delete<IMessageResponse>(undefined, `/${id}`);
+  }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
 }
 
 export const subscriptionsService = new SubscriptionsService();

@@ -1,9 +1,21 @@
-import { Column, Entity } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne } from "typeorm";
 import { EActivityStatus, EActivityType } from "@payback-billing/contracts";
+import { UserEntity } from "../../base/users/entities/user.entity";
 import { GeneralBaseEntity } from "../../entities";
 
 @Entity("activity_logs")
 export class ActivityLogEntity extends GeneralBaseEntity {
+  /**
+   * Who performed the action. No FK constraint — logs are an audit trail and
+   * must outlive the user (and survive a user id that no longer exists).
+   */
+  @ManyToOne(() => UserEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: "createdByUserId" })
+  createdBy?: UserEntity | null;
+
   @Column({ type: "text" })
   description!: string;
 

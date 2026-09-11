@@ -3,7 +3,5 @@ export {
   platformOwnerDashboardOverviewSchema,
   platformOwnerDashboardStatsSchema,
 } from "./schema.js";
-export type {
-  TPlatformOwnerDashboardQuery,
-  IPlatformOwnerDashboardStats,
-} from "./types.js";
+export type { IPlatformOwnerDashboardStats } from "./interface.js";
+export type { TPlatformOwnerDashboardQuery } from "./types.js";

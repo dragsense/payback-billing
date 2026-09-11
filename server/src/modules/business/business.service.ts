@@ -26,10 +26,6 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import { CompanyInformationService } from "../company-information";
 import { UsersService } from "../users/users.service";
-import {
-  BusinessBillingSummaryService,
-  type IBusinessBillingSummary,
-} from "./services/business-billing-summary.service";
 
 @Injectable()
 export class BusinessService implements OnModuleInit {
@@ -41,7 +37,6 @@ export class BusinessService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly permissions: PermissionsService,
     private readonly events: EventService,
-    private readonly billingSummary: BusinessBillingSummaryService,
   ) { }
 
   async onModuleInit() {
@@ -73,10 +68,6 @@ export class BusinessService implements OnModuleInit {
       _relations: query._relations ?? ["user"]
     });
 
-  }
-
-  getBillingSummary(id: string): Promise<IBusinessBillingSummary> {
-    return this.billingSummary.getSummary(id);
   }
 
   findById(id: string): Promise<BusinessEntity | null> {
@@ -192,5 +183,20 @@ export class BusinessService implements OnModuleInit {
 
     this.logger.log(`Business updated: ${existing.id}`);
     return { message: "Business updated successfully" };
+  }
+
+  /** Soft delete — the owner (and paired subdomain admin) can't log in until restored. */
+  async remove(id: string): Promise<IMessageResponse> {
+    const row = await this.businesses.remove(id);
+    if (row.userId) await this.users.setActive(row.userId, false);
+    this.logger.log(`Business removed: ${id}`);
+    return { message: "Business removed successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    const row = await this.businesses.restore(id);
+    if (row.userId) await this.users.setActive(row.userId, true);
+    this.logger.log(`Business restored: ${id}`);
+    return { message: "Business restored successfully" };
   }
 }

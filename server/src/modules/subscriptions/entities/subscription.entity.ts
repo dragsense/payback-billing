@@ -1,5 +1,6 @@
 import { Column, Entity } from "typeorm";
 import {
+  EIntegrationType,
   ESubscriptionBillingCurrency,
   ESubscriptionFeatures,
   ESubscriptionFrequency,
@@ -57,6 +58,16 @@ export class SubscriptionEntity extends GeneralBaseEntity {
     array: true,
   })
   features!: ESubscriptionFeatures[];
+
+  /** Integrations (FBR / PRA) a business on this plan may add. Empty = none. */
+  @Column({
+    type: "enum",
+    enum: EIntegrationType,
+    enumName: "subscriptions_integrationtypes_enum",
+    array: true,
+    default: () => "'{}'",
+  })
+  integrationTypes!: EIntegrationType[];
 
   @Column({ type: "boolean", default: false })
   autoRenewal!: boolean;

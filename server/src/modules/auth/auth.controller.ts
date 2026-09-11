@@ -14,16 +14,20 @@ import {
   emailLoginSchema,
   EUserLevels,
   forgotPasswordSchema,
+  impersonationExchangeSchema,
   loginSchema,
   resetPasswordWithOtpSchema,
   verifyOtpSchema,
+  resendOtpSchema,
   type ICsrfTokenResponse,
   type IMessageResponse,
   type TEmailLoginData,
   type TForgotPasswordData,
+  type TImpersonationExchangeData,
   type TLoginData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
+  type TResendOtpData,
 } from "@payback-billing/contracts";
 import type { CookieOptions, Request, Response } from "express";
 import type { AuthConfig } from "../../config";
@@ -110,6 +114,14 @@ export class AuthController {
   }
 
   @Public()
+  @Post("resend-otp")
+  resendOtp(
+    @Body(new ZodValidationPipe(resendOtpSchema)) body: TResendOtpData,
+  ) {
+    return this.authService.resendOtp(body);
+  }
+
+  @Public()
   @Post("verify-otp")
   async verifyOtp(
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: TVerifyOtpData,
@@ -142,32 +154,39 @@ export class AuthController {
     return this.authService.me(user.id);
   }
 
-  /** Platform owner "open business" — impersonate that business's ADMIN. */
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
-  @Post("impersonate/:businessId")
-  async impersonate(
-    @Param("businessId", new ParseUUIDPipe()) businessId: string,
+  /**
+   * Landing half of "open business": the new tab (on the business's own
+   * host) trades the short-lived link token for an ADMIN session there.
+   * Declared before `impersonate/:businessId` so it never hits that route.
+   */
+  @Public()
+  @Post("impersonate/exchange")
+  async exchangeImpersonation(
+    @Body(new ZodValidationPipe(impersonationExchangeSchema))
+    body: TImpersonationExchangeData,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const session = await this.authService.impersonateBusiness(businessId);
+    const session = await this.authService.exchangeImpersonationToken(
+      body.token,
+    );
     this.setSessionCookies(res, session);
     const csrfToken = createCsrfToken();
     this.issueCsrf(res, csrfToken);
     return { ...session.response, csrfToken };
   }
 
-  /** Business owner "open business" — impersonate their own business's ADMIN. */
+  /** Platform owner "open business" — login link for that business's ADMIN. */
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Post("impersonate/:businessId")
+  impersonate(@Param("businessId", new ParseUUIDPipe()) businessId: string) {
+    return this.authService.impersonateBusiness(businessId);
+  }
+
+  /** Business owner "open business" — login link for their own business's ADMIN. */
   @RequireUserLevels(EUserLevels.SUPER_ADMIN)
   @Post("impersonate-my-business")
-  async impersonateMyBusiness(
-    @CurrentUser() user: UserEntity,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const session = await this.authService.impersonateOwnBusiness(user);
-    this.setSessionCookies(res, session);
-    const csrfToken = createCsrfToken();
-    this.issueCsrf(res, csrfToken);
-    return { ...session.response, csrfToken };
+  impersonateMyBusiness(@CurrentUser() user: UserEntity) {
+    return this.authService.impersonateOwnBusiness(user);
   }
 
   @Public()
@@ -178,6 +197,23 @@ export class AuthController {
   ): Promise<IMessageResponse> {
     const raw = this.readRefreshCookie(req);
     const result = await this.authService.logout(raw);
+    this.clearSessionCookies(res);
+    clearCsrfCookie(res, {
+      cookieSecret: this.auth.cookieSecret,
+      secure: this.auth.cookieSecure,
+      publicServerPath: this.auth.publicServerPath,
+    });
+    return result;
+  }
+
+  /** Sign out of every device — revokes all refresh tokens, clears this one's cookies. */
+  @SkipBusinessAccess()
+  @Post("logout-all")
+  async logoutAll(
+    @CurrentUser() user: UserEntity,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<IMessageResponse> {
+    const result = await this.authService.logoutAll(user.id);
     this.clearSessionCookies(res);
     clearCsrfCookie(res, {
       cookieSecret: this.auth.cookieSecret,

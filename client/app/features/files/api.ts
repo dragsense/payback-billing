@@ -5,7 +5,7 @@ import type {
   IPaginatedResponse,
   TFileListQuery,
 } from "@payback-billing/contracts";
-import { BaseService } from "~/lib/api";
+import { apiRequest, BaseService } from "~/lib/api";
 
 class FilesService extends BaseService<IFileUpload> {
   constructor() {
@@ -22,6 +22,17 @@ class FilesService extends BaseService<IFileUpload> {
 
   listFolders() {
     return this.getAll<IFileFolderSummary>(undefined, "/folders");
+  }
+
+  /** Multipart upload — returns the new file's id + public url. */
+  upload(file: File, folder?: string) {
+    const form = new FormData();
+    form.append("file", file);
+    if (folder) form.append("folder", folder);
+    return apiRequest<IMessageResponse & { id: string; url: string }>("/files", {
+      method: "POST",
+      data: form,
+    });
   }
 
   remove(id: string) {

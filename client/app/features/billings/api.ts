@@ -4,6 +4,7 @@ import type {
   IBillingCollectedSummary,
   IBillingHistory,
   IBillingImportResult,
+  IBillingIntegrationOption,
   IBillingOutstandingSummary,
   IInvoiceNumberPreview,
   IMessageResponse,
@@ -17,6 +18,8 @@ import type {
   TCreateBillingData,
   TCreateBillingResponse,
   TPayBillingData,
+  TSendBillingIntegrationData,
+  TSendBillingIntegrationResponse,
   TUpdateBillingData,
   TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
@@ -65,6 +68,22 @@ class BillingsService extends BaseService<IBilling> {
 
   duplicate(id: string) {
     return this.post({}, undefined, `/${id}/duplicate`) as Promise<TCreateBillingResponse>;
+  }
+
+  /** Tax authorities this billing may be sent to, with their status. */
+  listIntegrations(id: string) {
+    return this.getSingle<IBillingIntegrationOption[]>(
+      undefined,
+      `/${id}/integrations`,
+    );
+  }
+
+  sendIntegration(id: string, body: TSendBillingIntegrationData) {
+    return this.post<TSendBillingIntegrationResponse>(
+      body,
+      undefined,
+      `/${id}/send-integration`,
+    );
   }
 
   sendEmail(id: string) {

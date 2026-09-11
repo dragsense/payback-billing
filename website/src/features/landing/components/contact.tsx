@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui";
+import { getSiteConfig } from "@/config";
 import { CONTACT } from "../content";
 
 type FormState = {
@@ -23,11 +24,12 @@ const EMPTY: FormState = {
   message: "",
 };
 
-/** Contact form — same fields/copy as Payback home (mailto until API exists). */
+/** Contact form — same fields/copy as Payback home; posts to `POST /contact`. */
 export function LandingContact() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const onChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
@@ -36,29 +38,30 @@ export function LandingContact() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const planLabel =
       CONTACT.plans.find((p) => p.value === form.plan)?.label ?? form.plan;
-    const subject = encodeURIComponent(
-      `Payback access — ${form.businessName || "New business"} (${planLabel})`,
-    );
-    const body = encodeURIComponent(
-      [
-        `Name: ${form.firstName} ${form.lastName}`.trim(),
-        `Business: ${form.businessName}`,
-        `Email: ${form.email}`,
-        `Phone: ${form.phone}`,
-        `Plan: ${planLabel}`,
-        "",
-        form.message || "(no message)",
-      ].join("\n"),
-    );
-    window.location.href = `mailto:hello@paybackbilling.com?subject=${subject}&body=${body}`;
-    setSent(true);
-    setLoading(false);
-    setForm(EMPTY);
+    try {
+      const base = getSiteConfig().apiUrl.replace(/\/$/, "");
+      const res = await fetch(`${base}/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ ...form, plan: planLabel }),
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      setSent(true);
+      setForm(EMPTY);
+    } catch {
+      setError("Could not send your message. Please try again in a moment.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -92,6 +95,11 @@ export function LandingContact() {
 
           {sent ? (
             <p className="lp-form__ok">Message sent successfully ✓</p>
+          ) : null}
+          {error ? (
+            <p className="lp-form__ok" role="alert" style={{ color: "var(--destructive, #dc2626)" }}>
+              {error}
+            </p>
           ) : null}
 
           <div className="lp-form__row">

@@ -1,4 +1,13 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from "typeorm";
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  JoinTable,
+  ManyToMany,
+  ManyToOne,
+  OneToMany,
+} from "typeorm";
+import { FileUploadEntity } from "../../../common/file-upload/entities/file-upload.entity";
 import {
   EBillingStatus,
   EBillingType,
@@ -140,4 +149,13 @@ export class BillingEntity extends GeneralBaseEntity {
     (row: BillingIntegrationStatusEntity) => row.billing,
   )
   integrationStatuses?: BillingIntegrationStatusEntity[];
+
+  /** Payment proof / receipts uploaded when paying — Payback `billing_documents` (max 10). */
+  @ManyToMany(() => FileUploadEntity)
+  @JoinTable({
+    name: "billing_documents",
+    joinColumn: { name: "billing_id", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "document_id", referencedColumnName: "id" },
+  })
+  documents?: FileUploadEntity[];
 }

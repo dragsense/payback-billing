@@ -3,9 +3,10 @@
  *
  * ```txt
  * blank-shell.tsx (all routes)
+ *   auth/impersonate             "open business" new-tab landing (no guard)
  *   guest-guard → auth-shell     / (login), email-login, verify-otp,
  *                                forgot-password, reset-password
- *   auth-guard → level-guard → access-guard → app-shell   dashboard,
+ *   auth-guard → level-guard → access-guard → portal-guard → app-shell   dashboard,
  *     platform-owner/…, owner/…, [feature-guard] admin/…, staff/…, client/…
  * ```
  */
@@ -28,6 +29,8 @@ const path = (value: string) => value.replace(/^\//, "");
 
 export default [
   layout("layouts/global/blank-shell.tsx", [
+    // Outside guest-guard: must run even if this host already has a session.
+    route(path(PUBLIC_ROUTES.IMPERSONATE), "pages/public/auth/impersonate.tsx"),
     layout("routes/guards/guest-guard.tsx", [
       layout("layouts/global/auth-shell.tsx", [
         index("pages/public/auth/login.tsx"),
@@ -52,6 +55,7 @@ export default [
     layout("routes/guards/auth-guard.tsx", [
       layout("routes/guards/level-gaurd.tsx", [
         layout("routes/guards/access-guard.tsx", [
+          layout("routes/guards/portal-guard.tsx", [
           layout("layouts/global/app-shell.tsx", [
               route(APP_ROUTES.DASHBOARD, "pages/protected/dashboard.tsx"),
             ...buildLevelRoutes(EUserLevels.PLATFORM_OWNER),
@@ -66,6 +70,7 @@ export default [
               path(COMMON_ROUTES.UNAUTHORIZED),
               "pages/protected/unauthorized.tsx",
             ),
+          ]),
           ]),
         ]),
       ]),

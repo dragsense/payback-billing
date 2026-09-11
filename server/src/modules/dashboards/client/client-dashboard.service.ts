@@ -2,20 +2,22 @@ import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EBillingStatus,
   EResource,
-  type IClientDashboardInvoice,
   type IClientDashboardStats,
   type IClientDashboardSubscription,
+  ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
-import { buildEntityQuery } from "../../../common/query";
-import { CLIENT_SUBSCRIPTION_BILLING_QUERY } from "../../client-subscription-billings/client-subscription-billings.service";
-import { ClientSubscriptionBillingEntity } from "../../client-subscription-billings/entities";
-import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
+import { BillingEntity } from "../../billings/entities";
 import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
-import { CLIENT_QUERY } from "../../clients/clients.service";
 import { ClientEntity } from "../../clients/entities";
+
+const OUTSTANDING = [
+  EBillingStatus.PENDING,
+  EBillingStatus.OVERDUE,
+  EBillingStatus.PARTIALLY_PAID,
+];
 
 @Injectable()
 export class ClientDashboardService implements OnModuleInit {
@@ -35,44 +37,28 @@ export class ClientDashboardService implements OnModuleInit {
       throw new ForbiddenException("Tenant context is required");
     }
 
-    const clientQb = await buildEntityQuery(
-      this.entityService.getRepository(ClientEntity),
-      CLIENT_QUERY,
-      { page: 1, limit: 1 },
-      { access: [] },
-    );
-    const client = await clientQb
-      .andWhere("client.userId = :userId", { userId })
-      .getOne();
+    const client = await this.entityService
+      .getRepository(ClientEntity)
+      .findOne({ where: { userId } });
     if (!client) {
       return { subscription: null, outstandingBalance: 0, recentInvoices: [] };
     }
 
-    const subscriptionsQb = await buildEntityQuery(
-      this.entityService.getRepository(ClientSubscriptionEntity),
-      CLIENT_SUBSCRIPTION_QUERY,
-      {
-        page: 1,
-        limit: 1,
-        clientId: client.id,
-        _relations: ["clientSubscription"],
-      },
-      { access: [] },
-    );
-    const subscriptionRows = await subscriptionsQb
-      .orderBy("clientSubscription.updatedAt", "DESC")
-      .getMany();
-    const current = subscriptionRows.find((row) => row.isActive) ?? subscriptionRows[0] ?? null;
+    const current = await this.entityService
+      .getRepository(ClientSubscriptionEntity)
+      .findOne({
+        where: { clientId: client.id, status: ESubscriptionAssignmentStatus.ACTIVE },
+        relations: ["clientSubscription"],
+      });
 
-    const now = Date.now();
     const subscription: IClientDashboardSubscription | null = current
       ? {
           id: current.id,
           planTitle: current.clientSubscription?.title ?? "—",
-          isActive: current.isActive,
+          status: current.status,
           isTrialActive: Boolean(
             current.trialEndsAt &&
-              new Date(current.trialEndsAt).getTime() > now,
+              new Date(current.trialEndsAt).getTime() > Date.now(),
           ),
           trialEndsAt: current.trialEndsAt
             ? new Date(current.trialEndsAt).toISOString()
@@ -88,62 +74,33 @@ export class ClientDashboardService implements OnModuleInit {
         }
       : null;
 
-    let recentInvoices: IClientDashboardInvoice[] = [];
-    let outstandingBalance = 0;
+    const billings = this.entityService.getRepository(BillingEntity);
+    const recent = await billings.find({
+      where: { recipientUserId: userId },
+      order: { createdAt: "DESC" },
+      take: 5,
+    });
+    const pendingRow = await billings
+      .createQueryBuilder("billing")
+      .where("billing.recipientUserId = :userId", { userId })
+      .andWhere("billing.status IN (:...statuses)", { statuses: OUTSTANDING })
+      .select(
+        "COALESCE(SUM(billing.amount - COALESCE(billing.paidAmount, 0)), 0)",
+        "total",
+      )
+      .getRawOne<{ total: string }>();
 
-    const subscriptionIds = subscriptionRows.map((row) => row.id);
-    if (subscriptionIds.length > 0) {
-      const linksQb = await buildEntityQuery(
-        this.entityService.getRepository(ClientSubscriptionBillingEntity),
-        CLIENT_SUBSCRIPTION_BILLING_QUERY,
-        { page: 1, limit: 5, _relations: ["billing"] },
-        { access: [] },
-      );
-      const links = await linksQb
-        .andWhere(
-          "clientSubscriptionBilling.clientSubscriptionId IN (:...ids)",
-          { ids: subscriptionIds },
-        )
-        .take(5)
-        .getMany();
-      recentInvoices = links
-        .filter((link) => link.billing)
-        .map((link) => ({
-          id: link.billing.id,
-          title: link.billing.title,
-          amount: Number(link.billing.amount),
-          status: link.billing.status,
-          issueDate: link.billing.issueDate.toISOString(),
-          dueDate: link.billing.dueDate.toISOString(),
-        }));
-
-      const pendingQb = await buildEntityQuery(
-        this.entityService.getRepository(ClientSubscriptionBillingEntity),
-        CLIENT_SUBSCRIPTION_BILLING_QUERY,
-        { page: 1, limit: 1 },
-        { access: [] },
-      );
-      const pendingRow = await pendingQb
-        .innerJoin("clientSubscriptionBilling.billing", "billing")
-        .andWhere(
-          "clientSubscriptionBilling.clientSubscriptionId IN (:...ids)",
-          { ids: subscriptionIds },
-        )
-        .andWhere("billing.status IN (:...statuses)", {
-          statuses: [
-            EBillingStatus.PENDING,
-            EBillingStatus.OVERDUE,
-            EBillingStatus.PARTIALLY_PAID,
-          ],
-        })
-        .select(
-          "COALESCE(SUM(billing.amount - COALESCE(billing.paidAmount, 0)), 0)",
-          "total",
-        )
-        .getRawOne<{ total: string }>();
-      outstandingBalance = Number(pendingRow?.total ?? 0);
-    }
-
-    return { subscription, outstandingBalance, recentInvoices };
+    return {
+      subscription,
+      outstandingBalance: Number(pendingRow?.total ?? 0),
+      recentInvoices: recent.map((billing) => ({
+        id: billing.id,
+        title: billing.title,
+        amount: Number(billing.amount),
+        status: billing.status,
+        issueDate: new Date(billing.issueDate).toISOString(),
+        dueDate: new Date(billing.dueDate).toISOString(),
+      })),
+    };
   }
 }

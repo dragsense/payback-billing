@@ -19,8 +19,8 @@ export function StaffDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const billingsOp = useOp(store, "listBillingsForStaff");
-  const collectedOp = useOp(store, "getStaffCollected");
+  const billingsOp = useOp(store, "listBillingsCollectedBy");
+  const collectedOp = useOp(store, "getBillingsCollected");
 
   const staff = data as StaffDetailRow | null | undefined;
 

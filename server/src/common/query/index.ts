@@ -11,6 +11,7 @@ export { parseSortFields, toStringArray } from "./parse-query";
 export {
   assertRelationPaths,
   assertSelectablePaths,
+  columnMetaForPath,
   isRestrictedField,
   pathExistsOnEntity,
   relationPrefixesFromPaths,

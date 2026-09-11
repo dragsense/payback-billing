@@ -2,6 +2,7 @@ import {
   EPermissionAction,
   EResource,
   type TCreateClientData,
+  type TUpdateClientData,
 } from "@payback-billing/contracts";
 import {
   invalidateQueriesKey,
@@ -12,11 +13,26 @@ import {
 import { clientsService } from "../api";
 import { clientKeys } from "../query-keys";
 import { CreateClientModal } from "../form/create-client-modal";
+import { EditClientCompanyModal } from "../form/edit-client-modal";
 import { ClientList } from "../list/client-list";
+import { ClientDetail } from "../view/client-detail";
 
+/**
+ * Every op client owns — list page and detail page alike. Pages pick what
+ * they need (`list.ts`, `detail.ts`). Core defines ops; it never picks another
+ * module's. Cross-module composition (subscriptions, company information)
+ * happens in `detail.ts`.
+ */
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listClients");
   invalidateQueriesKey(clientKeys.lists());
+};
+
+const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "getClient");
+  refetchOp(ops, "getCompanyInformationForUser");
+  refetchOp(ops, "getCompanyProfilesForUser");
+  invalidateQueriesKey(clientKeys.all);
 };
 
 export const clientOpsCore = {
@@ -35,6 +51,7 @@ export const clientOpsCore = {
         limit: Number(params.limit ?? 20),
         search:
           typeof params.search === "string" ? params.search : undefined,
+        deleted: params.deleted === true || undefined,
         _relations: ["user"],
       }),
     component: ClientList,
@@ -67,5 +84,61 @@ export const clientOpsCore = {
     component: CreateClientModal,
     auto: true,
     onSuccess,
+  },
+  getClient: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { id: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      clientKeys.detail(String(params.id ?? "")),
+    invalidateKey: clientKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const id = typeof params.id === "string" ? params.id : "";
+      if (!id) return Promise.resolve(null);
+      return clientsService.getOne(id);
+    },
+    component: ClientDetail,
+    auto: false,
+  },
+  deleteClient: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) =>
+      clientsService.remove((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess,
+  },
+  restoreClient: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      clientsService.restore((vars as { id: string }).id),
+    auto: false,
+    onSuccess,
+  },
+  /** `PATCH /clients/:id` — currently only the company profile tabs. */
+  updateClientCompany: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & TUpdateClientData;
+      return clientsService.update(id, rest);
+    },
+    component: EditClientCompanyModal,
+    auto: true,
+    onSuccess: refreshDetail,
   },
 } satisfies Record<string, OpConfig>;

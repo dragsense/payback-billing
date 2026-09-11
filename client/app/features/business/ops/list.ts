@@ -6,7 +6,7 @@ export const businessesListOps = createOps({
   id: "businesses-list",
   scope: "page",
   ops: {
-    ...pickOps(businessOpsCore, ["listBusinesses", "createBusiness"]),
+    ...pickOps(businessOpsCore, ["listBusinesses", "createBusiness", "deleteBusiness", "restoreBusiness"]),
     ...pickOps(authOpsCore, ["impersonateBusiness"]),
   },
 });

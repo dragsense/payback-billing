@@ -3,41 +3,16 @@ import type {
   IMessageResponse,
   IPaginatedResponse,
   TBusinessListQuery,
-  TCreateBusinessResponse,
-  TCreateBusinessWithUserData,
-  TGetQuery,
+  ICreateBusinessResponse,
+  TCreateBusinessData,
+  TQuery,
   TUpdateBusinessData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
-/**
- * Shape of `GET /businesses/:id/billing-summary` — fetched as its own op
- * (see `getBusinessBillingSummary` in `ops/detail-core.ts`), not bundled
- * onto the business entity.
- */
-export type IBusinessBillingSummary = {
-  subscription: {
-    id: string;
-    planTitle: string;
-    isActive: boolean;
-    trialEndsAt: string | null;
-    accessUntil: string | null;
-    price: number | null;
-  } | null;
-  outstandingBalance: number;
-  recentBillings: Array<{
-    id: string;
-    title: string;
-    amount: number;
-    status: string;
-    issueDate: string;
-    dueDate: string;
-  }>;
-};
-
 class BusinessesService extends BaseService<
   IBusiness,
-  TCreateBusinessWithUserData,
+  TCreateBusinessData,
   TUpdateBusinessData
 > {
   constructor() {
@@ -60,20 +35,24 @@ class BusinessesService extends BaseService<
     >;
   }
 
-  getOne(id: string, query: TGetQuery = {}) {
+  getOne(id: string, query: Partial<TQuery> = {}) {
     return this.getSingle<IBusiness & Record<string, unknown>>(query, `/${id}`);
   }
 
-  getBillingSummary(id: string) {
-    return this.getSingle<IBusinessBillingSummary>(undefined, `/${id}/billing-summary`);
-  }
-
-  create(body: TCreateBusinessWithUserData) {
-    return this.post(body) as Promise<TCreateBusinessResponse>;
+  create(body: TCreateBusinessData) {
+    return this.post(body) as Promise<ICreateBusinessResponse>;
   }
 
   update(id: string, body: TUpdateBusinessData) {
     return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`);
+  }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
   }
 }
 

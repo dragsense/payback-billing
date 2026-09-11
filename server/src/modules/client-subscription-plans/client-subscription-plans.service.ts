@@ -7,6 +7,7 @@ import {
   type TCreateClientSubscriptionPlanData,
   type TCreateClientSubscriptionPlanResponse,
   type TUpdateClientSubscriptionPlanData,
+  type IMessageResponse,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
@@ -142,5 +143,15 @@ export class ClientSubscriptionPlansService implements OnModuleInit {
       message: "Client subscription plan updated successfully",
       id: row.id,
     };
+  }
+
+  async remove(id: string): Promise<IMessageResponse> {
+    await this.entity.softDelete(id, undefined, { access: [] });
+    return { message: "Client plan deleted successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, { access: [] });
+    return { message: "Client plan restored successfully" };
   }
 }

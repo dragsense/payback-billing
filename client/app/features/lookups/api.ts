@@ -37,6 +37,10 @@ class LookupCatalogService extends BaseService<
   remove(id: string) {
     return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
   }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
 }
 
 const catalogs: Record<LookupKind, LookupCatalogService> = {

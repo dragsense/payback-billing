@@ -29,14 +29,22 @@ export const subscriptionSchema = z.object({
   yearlyDiscount: z.number().int().nullable(),
   frequency: z.array(frequencySchema).min(1),
   features: z.array(featureSchema),
-  /** Integration types (FBR/PRA) this plan grants access to — a business's
-   * allowed integrations = its active subscription's plan's list here.
-   * No per-business include/exclude exists for integrations. */
-  /** Not persisted yet — the `subscriptions` table has no column for it. */
-  integrationTypes: z.array(integrationTypeSchema).optional(),
+  /** Integration types (FBR/PRA) this plan grants — a business may only add
+   * the integrations its active subscription's plan lists here. */
+  integrationTypes: z.array(integrationTypeSchema),
   autoRenewal: z.boolean(),
   trialPeriod: z.number().int().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
+  /** Invoice tax fields copied onto every billing this plan generates. */
+  saleType: z.string().nullable().optional(),
+  uoM: z.string().nullable().optional(),
+  hsCode: z.string().nullable().optional(),
+  taxRate: z.coerce.number().nullable().optional(),
+  sroNo: z.string().nullable().optional(),
+  itemNo: z.string().nullable().optional(),
+  extraTax: z.string().nullable().optional(),
+  furtherTax: z.string().nullable().optional(),
+  stWithheldAtSource: z.string().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -212,8 +220,50 @@ export const createSubscriptionSchema = z.object({
       })),
     },
   ),
+  /* Invoice tax fields — copied onto every billing this plan generates. */
+  saleType: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    { type: "select", label: "Sale type", order: 15 },
+  ),
+  uoM: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    { type: "select", label: "Unit of measurement", order: 16 },
+  ),
+  hsCode: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "select", label: "HS code", order: 17 },
+  ),
+  taxRate: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "Tax rate (%)", order: 18 },
+  ),
+  sroNo: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    { type: "select", label: "SRO no.", order: 19 },
+  ),
+  itemNo: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "select", label: "Item no.", order: 20 },
+  ),
+  extraTax: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "text", label: "Extra tax", order: 21 },
+  ),
+  furtherTax: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "text", label: "Further tax", order: 22 },
+  ),
+  stWithheldAtSource: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "text", label: "Withheld at source", order: 23 },
+  ),
 });
 
 export const updateSubscriptionSchema = createSubscriptionSchema.partial();
 
-export const subscriptionListQuerySchema = querySchema;
+export const subscriptionListQuerySchema = querySchema.extend({
+  status: z.nativeEnum(ESubscriptionStatus).optional(),
+});

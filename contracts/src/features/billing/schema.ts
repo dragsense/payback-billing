@@ -3,11 +3,16 @@ import { querySchema, timestampSchema } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
 import { userSchema } from "../user/schema.js";
-import { EIntegrationType } from "../integration/enum.js";
+import { fileUploadSchema } from "../file-upload/schema.js";
+import {
+  EIntegrationSubmissionStatus,
+  EIntegrationType,
+} from "../integration/enum.js";
 import {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
+  EPaymentMethod,
   ETaxAuthority,
 } from "./enum.js";
 
@@ -75,6 +80,8 @@ export const billingSchema = z.object({
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   recipientUser: userSchema.nullable().optional(),
+  /** Payment proof / receipts uploaded when paying (Payback `billing_documents`). */
+  documents: z.array(fileUploadSchema).optional(),
 });
 
 export const billingListQuerySchema = querySchema.extend({
@@ -110,15 +117,14 @@ export const createBillingSchema = z.object({
   furtherTax: z.string().max(50).nullable().optional(),
   stWithheldAtSource: z.string().max(50).nullable().optional(),
   bedTax: z.coerce.number().min(0).max(100).nullable().optional(),
-  sendToFBR: z.boolean().optional(),
   /** Optional — creating with line items deducts stock for any with a productId. */
   lineItems: z.array(createBillingLineItemSchema).optional(),
 });
 
 /**
  * Flat create-billing UI schema (SchemaForm-ready). Excludes `lineItems`
- * (built as its own repeatable sub-list in the form, not schema-generated)
- * and `sendToFBR` (FBR submission is out of scope for now). The lookup
+ * (built as its own repeatable sub-list in the form, not schema-generated).
+ * Tax-authority submission is a separate action (`send-integration`). The lookup
  * catalog fields (hsCode/uoM/saleType/sroNo/itemNo) ARE included below as
  * selects — they're fed from the lookup catalogs at the form layer via
  * `fieldConfig` options.
@@ -297,13 +303,18 @@ export const payBillingSchema = z.object({
     order: 1,
   }),
   method: field(
-    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    z.nativeEnum(EPaymentMethod).optional().default(EPaymentMethod.CASH),
     {
-      type: "text",
+      type: "select",
       label: "Payment method",
       order: 2,
     },
   ),
+  /** Payment proof / receipts (uploaded file ids) — attached to the billing, max 10. */
+  documentIds: field(z.array(z.string().uuid()).max(10).optional().default([]), {
+    type: "hidden",
+    order: 4,
+  }),
   note: field(
     z.preprocess(emptyToNull, z.string().max(1000).nullable().optional()),
     {
@@ -360,9 +371,27 @@ export const billingStatusChangeSchema = z.object({
   metadata: z.record(z.unknown()).nullable().optional(),
 });
 
-/** `POST /billings/:id/send-integration` body. */
+/**
+ * `POST /billings/:id/send-integration` body — which tax authority to submit
+ * to. The type must be on the business's active plan and enabled for it.
+ */
 export const sendBillingIntegrationSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
+});
+
+/**
+ * `GET /billings/:id/integrations` — one entry per integration the billing
+ * may be sent to (active plan ∩ the business's enabled integrations), with
+ * the latest submission state for this billing.
+ */
+export const billingIntegrationOptionSchema = z.object({
+  type: z.nativeEnum(EIntegrationType),
+  companyName: z.string().nullable(),
+  ntn: z.string().nullable(),
+  /** `null` = never sent. */
+  status: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
+  submittedAt: timestampSchema.nullable(),
+  invoices: z.array(z.string()).nullable(),
 });
 
 /** `GET /billings/preview-invoice-number` — next number, nothing persisted. */

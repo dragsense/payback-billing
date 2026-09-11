@@ -11,6 +11,8 @@ import {
   UserRole,
 } from "./entities";
 import { PermissionsService } from "./permissions.service";
+import { RolesController } from "./roles.controller";
+import { RolesService } from "./roles.service";
 
 @Global()
 @Module({
@@ -26,7 +28,8 @@ import { PermissionsService } from "./permissions.service";
       UserPrivilegePermission,
     ]),
   ],
-  providers: [PermissionsService],
-  exports: [PermissionsService, TypeOrmModule],
+  controllers: [RolesController],
+  providers: [PermissionsService, RolesService],
+  exports: [PermissionsService, RolesService, TypeOrmModule],
 })
 export class RolesModule {}

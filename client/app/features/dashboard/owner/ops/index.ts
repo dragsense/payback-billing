@@ -1,10 +1,15 @@
 export { ownerDashboardOpsCore } from "./core";
 
-import { createOps } from "~/ops";
+import { authOpsCore } from "~/features/auth";
+import { createOps, pickOps } from "~/ops";
 import { ownerDashboardOpsCore } from "./core";
 
 export const ownerDashboardPageOps = createOps({
   id: "owner-dashboard-page",
   scope: "page",
-  ops: ownerDashboardOpsCore,
+  ops: {
+    ...ownerDashboardOpsCore,
+    // "Open my business" — owned by auth.
+    ...pickOps(authOpsCore, ["impersonateMyBusiness"]),
+  },
 });

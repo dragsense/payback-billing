@@ -44,7 +44,6 @@ export default function ClientDetailPage() {
             page: 1,
             limit: 50,
           },
-          getClientBillingSummary: { clientId: id },
         }}
       >
         {({ components }) => components.getClient}

@@ -1,6 +1,5 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import {
+import type {
   fcmDeviceSchema,
   notificationSchema,
   paginatedNotificationsSchema,
@@ -27,19 +26,3 @@ export interface IPushSubscription {
 
 export interface IFcmDevice extends z.infer<typeof fcmDeviceSchema> {}
 
-export type TRegisterFcmDeviceResponse = IMessageResponse & {
-  device: IFcmDevice;
-};
-
-export type TUnregisterFcmDeviceResponse = IMessageResponse & {
-  removed: boolean;
-};
-
-export type TFcmDevicesListResponse = {
-  devices: IFcmDevice[];
-  count: number;
-};
-
-export type TUnreadCountResponse = { count: number };
-
-export type TMarkAllReadResponse = IMessageResponse & { count: number };

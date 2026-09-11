@@ -1,36 +1,63 @@
 import { Download } from "lucide-react";
-import { billingDownloadUrls } from "~/features/billings";
-import { DetailStat } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
+import { useMemo } from "react";
+import type { IBillingOutstandingSummary } from "@payback-billing/contracts";
+import { billingDownloadUrls } from "~/features/billings/api";
+import { formatMoney } from "~/features/billings/format";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  DetailStat,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import type { IClientBillingSummary } from "../types";
+
+type RecentBilling = IBillingOutstandingSummary["recentBillings"][number];
 
 /**
- * Reads `GET /clients/:id/billing-summary` (see `getClientBillingSummary`
- * in `ops/detail-core.ts`) — an independent op, not a field bundled onto
- * the client entity. `userId` (the client's portal user) drives the
- * receivable-aging export, the only place `GET
- * /billings/user/:userId/export/receivable-aging` is user-scoped enough to
- * naturally live.
+ * What the client owes — reads billings' `getOutstandingBillings` op with the
+ * client's portal user as recipient. `userId` also drives the
+ * receivable-aging export.
  */
 export function BillingSection({
   summary,
   userId,
 }: {
-  summary: IClientBillingSummary | null | undefined;
+  summary: IBillingOutstandingSummary | null | undefined;
   userId?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const { formatDate } = useDateFormat();
+
+  const columns = useMemo<TableColumnDef<RecentBilling>[]>(
+    () => [
+      {
+        accessorKey: "title",
+        header: t("common.fields.title"),
+        meta: { className: "font-medium" },
+      },
+      {
+        id: "amount",
+        header: t("common.fields.amount"),
+        cell: ({ row }) =>
+          formatMoney(row.original.amount, row.original.billingCurrency, intlLocale),
+      },
+      {
+        accessorKey: "status",
+        header: t("common.fields.status"),
+        meta: { className: "text-muted-foreground" },
+      },
+      {
+        id: "dueDate",
+        header: t("common.fields.dueDate"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => formatDate(row.original.dueDate),
+      },
+    ],
+    [t, formatDate, intlLocale],
+  );
+
+  const totals = summary?.totalOutstanding ?? [];
 
   return (
     <section id="billing" className="scroll-mt-20 space-y-3">
@@ -49,58 +76,25 @@ export function BillingSection({
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <DetailStat
-          label={t("clients.detail.currentPlan")}
-          value={
-            summary?.subscription?.planTitle ?? t("common.status.dash")
-          }
-          hint={summary?.subscription?.price ?? undefined}
-        />
-        <DetailStat
-          label={t("clients.detail.accessUntilLabel")}
-          value={
-            summary?.subscription?.accessUntil
-              ? formatDate(summary.subscription.accessUntil)
-              : t("common.status.dash")
-          }
-        />
-        <DetailStat
           label={t("clients.detail.outstandingBalance")}
-          value={summary?.outstandingBalance ?? 0}
+          value={
+            totals.length
+              ? totals
+                  .map((item) =>
+                    formatMoney(item.totalAmount, item.billingCurrency, intlLocale),
+                  )
+                  .join(" · ")
+              : 0
+          }
+          hint={summary?.totalOutstandingCount ?? undefined}
         />
       </div>
 
-      {summary?.recentBillings?.length ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.title")}</TableHead>
-                <TableHead>{t("common.fields.amount")}</TableHead>
-                <TableHead>{t("common.fields.status")}</TableHead>
-                <TableHead>{t("common.fields.dueDate")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {summary.recentBillings.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.title}</TableCell>
-                  <TableCell>{row.amount}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.status}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDate(row.dueDate)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("clients.detail.noBillings")}
-        </p>
-      )}
+      <DataTable
+        columns={columns}
+        items={summary?.recentBillings ?? []}
+        emptyText={t("clients.detail.noBillings")}
+      />
     </section>
   );
 }

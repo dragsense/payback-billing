@@ -27,6 +27,8 @@ export const PUBLIC_ROUTES = {
   VERIFY_OTP: "/verify-otp",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password",
+  /** "Open business" new-tab landing — mirrors server `IMPERSONATE_PAGE_PATH`. */
+  IMPERSONATE: "/auth/impersonate",
 } as const;
 export type PublicRoute = (typeof PUBLIC_ROUTES)[keyof typeof PUBLIC_ROUTES];
 
@@ -42,11 +44,15 @@ export const APP_ROUTES = {
   CLIENT_DETAIL: "/clients/:id",
   STAFF: "/staff",
   STAFF_DETAIL: "/staff/:id",
+  ROLES: "/roles",
   SUBSCRIPTIONS: "/subscriptions",
   PRODUCTS: "/products",
   LOOKUPS: "/lookups",
   BILLINGS: "/billings",
   BILLING_DETAIL: "/billings/:id",
+  TICKETS: "/tickets",
+  TICKET_DETAIL: "/tickets/:id",
+  BRANDING: "/branding",
   SCHEDULES: "/schedules",
   ACTIVITY_LOGS: "/activity-logs",
   FILES: "/files",
@@ -72,10 +78,13 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.BUSINESSES]: "routes.businesses",
   [APP_ROUTES.CLIENTS]: "routes.clients",
   [APP_ROUTES.STAFF]: "routes.staff",
+  [APP_ROUTES.ROLES]: "routes.roles",
   [APP_ROUTES.SUBSCRIPTIONS]: "routes.subscriptions",
   [APP_ROUTES.PRODUCTS]: "routes.products",
   [APP_ROUTES.LOOKUPS]: "routes.lookups",
   [APP_ROUTES.BILLINGS]: "routes.billings",
+  [APP_ROUTES.TICKETS]: "routes.tickets",
+  [APP_ROUTES.BRANDING]: "routes.branding",
   [APP_ROUTES.SCHEDULES]: "routes.schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "routes.activityLogs",
   [APP_ROUTES.FILES]: "routes.files",
@@ -96,10 +105,13 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.BUSINESSES]: "Businesses",
   [APP_ROUTES.CLIENTS]: "Clients",
   [APP_ROUTES.STAFF]: "Staff",
+  [APP_ROUTES.ROLES]: "Roles",
   [APP_ROUTES.SUBSCRIPTIONS]: "Subscriptions",
   [APP_ROUTES.PRODUCTS]: "Products",
   [APP_ROUTES.LOOKUPS]: "Lookups",
   [APP_ROUTES.BILLINGS]: "Billings",
+  [APP_ROUTES.TICKETS]: "Support tickets",
+  [APP_ROUTES.BRANDING]: "Branding",
   [APP_ROUTES.SCHEDULES]: "Schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "Activity logs",
   [APP_ROUTES.FILES]: "Files",
@@ -122,44 +134,45 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER],
   CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
   CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  STAFF: [EUserLevels.SUPER_ADMIN, EUserLevels.ADMIN],
-  STAFF_DETAIL: [EUserLevels.SUPER_ADMIN, EUserLevels.ADMIN],
+  STAFF: [EUserLevels.ADMIN],
+  STAFF_DETAIL: [EUserLevels.ADMIN],
+  ROLES: [EUserLevels.ADMIN],
   SUBSCRIPTIONS: [
     EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
   ],
   PRODUCTS: [
-    EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
   ],
   LOOKUPS: [
     EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
-    EUserLevels.ADMIN,
-    EUserLevels.STAFF,
   ],
   BILLINGS: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
+    EUserLevels.CLIENT
   ],
   BILLING_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
+    EUserLevels.CLIENT
   ],
   SCHEDULES: [
     EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
   ],
   ACTIVITY_LOGS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  // Support tickets: a business owner raises them, the platform works them.
+  TICKETS: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
+  TICKET_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
+  // Business portal theme — the business owner and its subdomain admin.
+  BRANDING: [EUserLevels.SUPER_ADMIN],
 };
 
 /**
@@ -172,6 +185,7 @@ export const ROUTE_FEATURE_ACCESS: Partial<
 > = {
   STAFF: ESubscriptionFeatures.STAFF,
   STAFF_DETAIL: ESubscriptionFeatures.STAFF,
+  ROLES: ESubscriptionFeatures.ROLES,
 };
 
 function routeKeyMatches(suffix: string, pattern: string): boolean {

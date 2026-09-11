@@ -9,6 +9,7 @@ export {
   setCsrfToken,
   markRefreshUnavailable,
   clearRefreshUnavailable,
+  PORTAL_INACTIVE_EVENT,
   type THttpMethod,
 } from "./http";
 export { generateQueryParams, toQueryString } from "./query-params";

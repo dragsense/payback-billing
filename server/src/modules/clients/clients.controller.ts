@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -29,7 +30,6 @@ import {
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientsService } from "./clients.service";
-import type { IClientBillingSummary } from "./services/client-billing-summary.service";
 
 @ApiTags("Clients")
 @ApiBearerAuth("access-token")
@@ -73,17 +73,6 @@ export class ClientsController {
     return this.clients.get(id, query);
   }
 
-  @Get(":id/billing-summary")
-  @RequirePermissions({
-    resource: EResource.CLIENTS,
-    action: EPermissionAction.READ,
-  })
-  getBillingSummary(
-    @Param("id", ParseUUIDPipe) id: string,
-  ): Promise<IClientBillingSummary> {
-    return this.clients.getBillingSummary(id);
-  }
-
   @Post()
   @RequirePermissions({
     resource: EResource.CLIENTS,
@@ -107,5 +96,23 @@ export class ClientsController {
     body: TUpdateClientData,
   ): Promise<IMessageResponse> {
     return this.clients.update(id, body);
+  }
+
+  @Delete(":id")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.clients.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.clients.restore(id);
   }
 }

@@ -107,9 +107,9 @@ export class FileUploadService implements OnModuleInit {
   async create(
     input: TCreateFileUpload,
     file?: Express.Multer.File,
-  ): Promise<IMessageResponse> {
-    await this.createFile(input, file);
-    return { message: "File created" };
+  ): Promise<IMessageResponse & { id: string; url: string }> {
+    const row = await this.createFile(input, file);
+    return { message: "File created", id: row.id, url: row.url };
   }
 
   async updateFile(

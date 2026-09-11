@@ -29,14 +29,6 @@ export const createApiKeySchema = z.object({
   scopes: z.array(z.string().min(1)).max(64).optional(),
 });
 
-/** POST /api-keys/admin body — platform owner mints a key for another user. */
-export const createApiKeyForUserSchema = createApiKeySchema.extend({
-  userId: field(z.string().uuid(), {
-    type: "hidden",
-    order: 0,
-  }),
-});
-
 /** Public API key row (never includes the secret). */
 export const apiKeySchema = z.object({
   id: z.string().uuid(),
@@ -65,11 +57,6 @@ export const apiKeyListResponseSchema = z.object({
 
 /** GET /api-keys query */
 export const apiKeyListQuerySchema = querySchema;
-
-/** GET /api-keys/admin query — platform owner lists a target user's keys. */
-export const apiKeyAdminListQuerySchema = querySchema.extend({
-  userId: z.string().uuid(),
-});
 
 export const revokeApiKeyResponseSchema = z.object({
   message: z.string(),

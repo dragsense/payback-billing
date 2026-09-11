@@ -90,15 +90,18 @@ export class EntityService implements IEntityService {
     query: ListQueryInput,
     options?: IEntityMutationOptions,
   ): Promise<PaginatedRows<T>> {
-    const { queryConfig, queryOptions } = this.mergeQueryOptions(
-      config,
-      options,
-    );
+    // `?deleted=true` (see `querySchema`) lists only soft-deleted rows — the
+    // "trash" view every restorable list uses.
+    const { deleted, ...rest } = query as ListQueryInput & { deleted?: boolean };
+    const { queryConfig, queryOptions } = this.mergeQueryOptions(config, {
+      ...options,
+      deletedOnly: options?.deletedOnly ?? deleted === true,
+    });
     const qb = await buildEntityQuery(
       this.getRepository(entity),
       queryConfig,
       {
-        ...query,
+        ...rest,
         _relations: query._relations ?? options?._relations,
         _select: query._select ?? options?._select,
       },
@@ -158,11 +161,13 @@ export class EntityService implements IEntityService {
   ): Promise<T> {
     const run = async (mgr: EntityManager) => {
       const repo = mgr.getRepository(entity);
-      let processed = this.stampTenant(repo, { ...data }) as TData;
+      let processed = { ...data } as TData;
 
       if (callbacks?.beforeCreate) {
         processed = await callbacks.beforeCreate(processed, mgr);
       }
+      // After beforeCreate, so callbacks can still set audit fields explicitly.
+      processed = this.stampCreate(repo, processed);
 
       const saved = await mgr.save(repo.create(processed));
 
@@ -202,6 +207,10 @@ export class EntityService implements IEntityService {
           manager,
         );
       }
+      processedData = this.stampUpdate(
+        manager.getRepository(entity),
+        processedData,
+      );
 
       Object.assign(existingEntity, processedData);
       const saved = await manager.save(existingEntity);
@@ -234,9 +243,7 @@ export class EntityService implements IEntityService {
         await callbacks.beforeDelete(existingEntity, manager);
       }
 
-      (existingEntity as { deletedAt?: Date | null }).deletedAt = new Date();
-      (existingEntity as { deletedByUserId?: string | null }).deletedByUserId =
-        RequestContext.get("userId") ?? null;
+      this.stampDelete(manager.getRepository(entity), existingEntity);
       const saved = await manager.save(existingEntity);
 
       if (callbacks?.afterDelete) {
@@ -263,9 +270,12 @@ export class EntityService implements IEntityService {
         manager,
       );
 
-      (existingEntity as { deletedAt?: Date | null }).deletedAt = null;
-      (existingEntity as { deletedByUserId?: string | null }).deletedByUserId =
-        null;
+      const repo = manager.getRepository(entity);
+      const row = existingEntity as Record<string, unknown>;
+      row.deletedAt = null;
+      if (this.hasColumn(repo, "deletedByUserId")) row.deletedByUserId = null;
+      // Restoring is a change too — record who did it.
+      Object.assign(row, this.stampUpdate(repo, {}));
       return manager.save(existingEntity);
     });
   }
@@ -309,9 +319,7 @@ export class EntityService implements IEntityService {
       for (const key of keys) {
         const row = await this.get(entity, config, key, options, manager);
         if (!row) continue;
-        (row as { deletedAt?: Date | null }).deletedAt = new Date();
-        (row as { deletedByUserId?: string | null }).deletedByUserId =
-          RequestContext.get("userId") ?? null;
+        this.stampDelete(manager.getRepository(entity), row);
         await manager.save(row);
         count += 1;
       }
@@ -348,20 +356,79 @@ export class EntityService implements IEntityService {
     return { queryConfig, queryOptions: options };
   }
 
-  private stampTenant<T extends ObjectLiteral>(
+  private hasColumn<T extends ObjectLiteral>(
     repo: Repository<T>,
-    data: DeepPartial<T>,
-  ): DeepPartial<T> {
-    const hasTenant = repo.metadata.columns.some(
-      (column) => column.propertyName === "tenantId",
+    property: AuditColumn,
+  ): boolean {
+    return repo.metadata.columns.some(
+      (column) => column.propertyName === property,
     );
-    if (!hasTenant) return data;
-    const row = data as { tenantId?: string | null };
-    // Explicit `tenantId` (including null for global rows) wins over context.
-    if (Object.prototype.hasOwnProperty.call(row, "tenantId")) return data;
-    return {
-      ...data,
+  }
+
+  /**
+   * Fills audit columns from the request context, for entities that have them.
+   * A value the caller set explicitly (including `null` for global/system
+   * rows) always wins; `undefined` counts as "not set".
+   */
+  private stampAudit<T extends ObjectLiteral, D extends object>(
+    repo: Repository<T>,
+    data: D,
+    columns: Partial<Record<AuditColumn, string | null>>,
+  ): D {
+    const row = data as Record<string, unknown>;
+    const stamped: Record<string, unknown> = { ...row };
+    for (const [column, value] of Object.entries(columns) as [
+      AuditColumn,
+      string | null,
+    ][]) {
+      if (!this.hasColumn(repo, column)) continue;
+      if (row[column] !== undefined) continue;
+      stamped[column] = value;
+    }
+    return stamped as D;
+  }
+
+  /** Create: tenant + creator (and first updater). */
+  private stampCreate<T extends ObjectLiteral, D extends object>(
+    repo: Repository<T>,
+    data: D,
+  ): D {
+    const userId = RequestContext.get("userId") ?? null;
+    return this.stampAudit(repo, data, {
       tenantId: RequestContext.get("tenantId") ?? null,
-    } as DeepPartial<T>;
+      createdByUserId: userId,
+      updatedByUserId: userId,
+    });
+  }
+
+  /**
+   * Update: last updater. Without a user in context (jobs, listeners) the
+   * previous value is kept rather than wiped.
+   */
+  private stampUpdate<T extends ObjectLiteral, D extends object>(
+    repo: Repository<T>,
+    data: D,
+  ): D {
+    const userId = RequestContext.get("userId");
+    if (!userId) return data;
+    return this.stampAudit(repo, data, { updatedByUserId: userId });
+  }
+
+  /** Soft delete: who deleted it (only on entities with the column). */
+  private stampDelete<T extends ObjectLiteral>(
+    repo: Repository<T>,
+    row: T,
+  ): void {
+    const target = row as Record<string, unknown>;
+    target.deletedAt = new Date();
+    if (this.hasColumn(repo, "deletedByUserId")) {
+      target.deletedByUserId = RequestContext.get("userId") ?? null;
+    }
   }
 }
+
+type AuditColumn =
+  | "tenantId"
+  | "createdByUserId"
+  | "updatedByUserId"
+  | "deletedByUserId";

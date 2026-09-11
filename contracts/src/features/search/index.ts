@@ -7,5 +7,5 @@ export {
 export type {
   IGlobalSearchResultItem,
   IGlobalSearchResponse,
-  TGlobalSearchQuery,
-} from "./types.js";
+} from "./interface.js";
+export type { TGlobalSearchQuery } from "./types.js";

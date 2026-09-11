@@ -120,6 +120,15 @@ export class BillingImportService {
         integrationType,
       );
     }
+    // The sheet is an FBR DSI template: lines file with the chosen
+    // integration, else FBR when the business has it, else no authority.
+    const lineAuthority: ETaxAuthority = integrationType
+      ? (integrationType as unknown as ETaxAuthority)
+      : (await this.businessIntegrations.listEnabledTypesForTenant(tenantId)).includes(
+            EIntegrationType.FBR,
+          )
+        ? ETaxAuthority.FBR
+        : ETaxAuthority.NONE;
 
     const result: IBillingImportResult = {
       success: 0,
@@ -221,7 +230,7 @@ export class BillingImportService {
                     description,
                     quantity,
                     unitPrice: saleValue,
-                    taxAuthority: ETaxAuthority.FBR,
+                    taxAuthority: lineAuthority,
                   },
                 ]
               : [],

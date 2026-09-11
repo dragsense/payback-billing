@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import {
   EBillingStatus,
+  EIntegrationType,
+  ETaxAuthority,
   EInventoryMovementType,
   EResource,
   EUserLevels,
@@ -33,6 +35,7 @@ import {
 } from "../../common/database";
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
+import { BusinessIntegrationsService } from "../business-integrations";
 import { ProductsService } from "../products";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
@@ -90,6 +93,7 @@ export class BillingsService implements OnModuleInit {
     private readonly history: BillingHistoryService,
     private readonly events: EventService,
     private readonly emails: BillingEmailService,
+    private readonly businessIntegrations: BusinessIntegrationsService,
   ) {
     this.entity = this.entityService.bind(BillingEntity, BILLING_QUERY);
     this.lineItemEntity = this.entityService.bind(
@@ -135,6 +139,7 @@ export class BillingsService implements OnModuleInit {
   }
 
   async create(input: TCreateBillingData): Promise<TCreateBillingResponse> {
+    await this.assertLineAuthorities(input.lineItems ?? []);
     const row = await this.entity.create({
       title: input.title,
       description: input.description ?? null,
@@ -283,12 +288,21 @@ export class BillingsService implements OnModuleInit {
       { access: [] },
     );
 
+    if (input.documentIds?.length) {
+      await this.attachDocuments(id, input.documentIds);
+    }
+
     await this.history.append({
       billingId: row.id,
       status: row.status,
       source: "pay",
       message: input.method ?? undefined,
-      metadata: { paidAmount, method: input.method, note: input.note },
+      metadata: {
+        paidAmount,
+        method: input.method,
+        note: input.note,
+        documentIds: input.documentIds ?? [],
+      },
     });
 
     if (status === EBillingStatus.PAID) {
@@ -413,12 +427,9 @@ export class BillingsService implements OnModuleInit {
 
   /**
    * What a recipient still owes: the N most recent unsettled billings plus
-   * per-currency totals. Ports `getOutstandingBillingSummary`.
-   *
-   * Note: `BusinessBillingSummaryService` / `ClientBillingSummaryService`
-   * compute a similar figure but only over *subscription* billings (joined via
-   * the subscription-billing link tables); this one is the general
-   * `recipientUserId` view, so it is not a duplicate of either.
+   * per-currency totals. Ports `getOutstandingBillingSummary`. This is the
+   * one billing summary — business and client detail pages call it with the
+   * owner's / client's user as recipient.
    */
   async getOutstandingSummary(
     userId: string,
@@ -612,8 +623,48 @@ export class BillingsService implements OnModuleInit {
     return { message: "Invoice email sent successfully" };
   }
 
+  /** Adds payment proof files to a billing, keeping at most 10 (Payback cap). */
+  private async attachDocuments(billingId: string, documentIds: string[]): Promise<void> {
+    const relation = this.entity
+      .getRepository()
+      .createQueryBuilder()
+      .relation(BillingEntity, "documents")
+      .of(billingId);
+    const existing = (await relation.loadMany<{ id: string }>()).map((d) => d.id);
+    const toAdd = [...new Set(documentIds)].filter((d) => !existing.includes(d));
+    if (existing.length + toAdd.length > 10) {
+      throw new BadRequestException("A billing can hold at most 10 payment documents");
+    }
+    if (toAdd.length) await relation.add(toAdd);
+  }
+
+  /**
+   * A line may only name a tax authority the business has an enabled
+   * integration for — otherwise it could never be submitted.
+   */
+  private async assertLineAuthorities(
+    lineItems: { taxAuthority?: ETaxAuthority }[],
+  ): Promise<void> {
+    const authorities = new Set(
+      lineItems
+        .map((item) => item.taxAuthority)
+        .filter((a): a is ETaxAuthority => !!a && a !== ETaxAuthority.NONE),
+    );
+    if (authorities.size === 0) return;
+    const enabled = await this.businessIntegrations.listEnabledTypesForTenant(
+      RequestContext.get("tenantId") ?? null,
+    );
+    for (const authority of authorities) {
+      if (!enabled.includes(authority as unknown as EIntegrationType)) {
+        throw new BadRequestException(
+          `Line items can't use ${authority} — the business has no enabled ${authority} integration`,
+        );
+      }
+    }
+  }
+
   get(id: string): Promise<BillingEntity | null> {
-    return this.entity.get(id, { access: [], _relations: ["recipientUser"] });
+    return this.entity.get(id, { access: [], _relations: ["recipientUser", "documents"] });
   }
 
   /** Excel-import dedup key — one source document per recipient. */

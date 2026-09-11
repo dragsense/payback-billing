@@ -11,9 +11,11 @@ import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { clearOtpChallenge, readOtpChallenge } from "../session";
+import { ResendOtpButton } from "./resend-otp-button";
 
 /** verifyOtpPageOps.verifyOtp component. */
 export function VerifyOtpForm({
+  store,
   submit,
   isPending,
   isError,
@@ -49,17 +51,23 @@ export function VerifyOtpForm({
       })}
       contentClassName="space-y-4"
       footer={
-        <p className="w-full text-center text-sm text-muted-foreground">
+        <div className="flex w-full flex-col items-center gap-1 text-sm text-muted-foreground">
+          <ResendOtpButton
+            store={store}
+            challenge={challenge}
+            onResent={setChallenge}
+          />
           <Link
             className="text-primary underline-offset-4 hover:underline"
             to={PUBLIC_ROUTES.EMAIL_LOGIN}
           >
             {t("auth.verifyOtp.resend")}
           </Link>
-        </p>
+        </div>
       }
     >
       <SchemaForm
+        key={challenge.challengeId}
         schema={verifyOtpSchema}
         defaultValues={{ challengeId: challenge.challengeId }}
         fieldConfig={{

@@ -31,6 +31,7 @@ import {
   BillingExportService,
   BillingHistoryService,
   BillingImportService,
+  BillingIntegrationSubmissionService,
 } from "./services";
 
 @Module({
@@ -71,6 +72,7 @@ import {
     BillingImportService,
     BillingBackupService,
     BillingBackupProcessor,
+    BillingIntegrationSubmissionService,
   ],
   exports: [BillingsService, BillingHistoryService, TypeOrmModule],
 })

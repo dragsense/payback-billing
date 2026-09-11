@@ -1,14 +1,8 @@
 import { Download, Trash2 } from "lucide-react";
 import type { IBillingBackup, IPaginatedResponse } from "@payback-billing/contracts";
+import { useMemo } from "react";
+import { DataTable, type TableColumnDef } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -46,6 +40,65 @@ export function BillingBackupsPanel({
         ? t("billings.backups.title")
         : null;
 
+  const columns = useMemo<TableColumnDef<IBillingBackup>[]>(
+    () => [
+      {
+        accessorKey: "fileName",
+        header: t("billings.backups.fileName"),
+        meta: { className: "font-medium" },
+      },
+      {
+        accessorKey: "status",
+        header: t("common.fields.status"),
+        meta: { className: "text-muted-foreground" },
+      },
+      {
+        id: "size",
+        header: t("billings.backups.size"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => formatFileSize(row.original.fileSize),
+      },
+      {
+        id: "created",
+        header: t("billings.backups.created"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => formatDate(row.original.createdAt),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href={billingDownloadUrls.backup(row.original.id)}>
+                <Download className="size-3.5" />
+                {t("billings.backups.download")}
+              </a>
+            </Button>
+            {/* Narrowed here, not at the guard below — the guard runs after
+                this memo is built, so `remove` is still a bare OpView inside. */}
+            {remove.kind === "mutation" && remove.allowed ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() =>
+                  void remove.run({ id: row.original.id }).catch(() => {})
+                }
+              >
+                <Trash2 className="size-3.5" />
+                {t("common.actions.delete")}
+              </Button>
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [t, formatDate, remove],
+  );
+
   if (create.kind !== "mutation" || remove.kind !== "mutation") return null;
 
   return (
@@ -80,68 +133,13 @@ export function BillingBackupsPanel({
         </p>
       ) : null}
 
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("billings.backups.loading")}</p>
-      ) : null}
-      {errorMessage ? <p className="text-sm text-destructive">{errorMessage}</p> : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("billings.backups.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("billings.backups.fileName")}</TableHead>
-                <TableHead>{t("common.fields.status")}</TableHead>
-                <TableHead>{t("billings.backups.size")}</TableHead>
-                <TableHead>{t("billings.backups.created")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.fileName}</TableCell>
-                  <TableCell className="text-muted-foreground">{row.status}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatFileSize(row.fileSize)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDate(row.createdAt)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="outline" size="sm" asChild>
-                        <a href={billingDownloadUrls.backup(row.id)}>
-                          <Download className="size-3.5" />
-                          {t("billings.backups.download")}
-                        </a>
-                      </Button>
-                      {remove.allowed ? (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={remove.isPending}
-                          onClick={() =>
-                            void remove.run({ id: row.id }).catch(() => {})
-                          }
-                        >
-                          <Trash2 className="size-3.5" />
-                          {t("common.actions.delete")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("billings.backups.empty")}
+      />
     </section>
   );
 }

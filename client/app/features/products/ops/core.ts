@@ -37,6 +37,7 @@ export const productOpsCore = {
         page: Number(params.page ?? 1),
         limit: Number(params.limit ?? 20),
         search: typeof params.search === "string" ? params.search : undefined,
+        deleted: params.deleted === true || undefined,
         isActive:
           typeof params.isActive === "boolean" ? params.isActive : undefined,
         lowStock:
@@ -83,6 +84,27 @@ export const productOpsCore = {
     },
     component: AdjustStockModal,
     auto: true,
+    onSuccess,
+  },
+  deleteProduct: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.PRODUCTS,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) => productsService.remove((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess,
+  },
+  restoreProduct: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.PRODUCTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => productsService.restore((vars as { id: string }).id),
+    auto: false,
     onSuccess,
   },
 } satisfies Record<string, OpConfig>;

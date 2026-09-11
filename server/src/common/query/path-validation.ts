@@ -51,6 +51,41 @@ export function pathExistsOnEntity<Entity extends ObjectLiteral>(
   return false;
 }
 
+type ColumnMeta = EntityMetadata["columns"][number];
+
+/**
+ * Column metadata for a dotted `select` path — `null` when the path is
+ * unknown or resolves to a relation rather than a column.
+ */
+export function columnMetaForPath<Entity extends ObjectLiteral>(
+  repo: Repository<Entity>,
+  path: string,
+): ColumnMeta | null {
+  const parts = path.split(".").filter(Boolean);
+  if (!parts.length) return null;
+
+  let meta: EntityMetadata = repo.metadata;
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    if (i === parts.length - 1) {
+      return meta.findColumnWithPropertyName(part) ?? null;
+    }
+    const rel = meta.findRelationWithPropertyPath(part);
+    if (!rel) return null;
+    meta = rel.inverseEntityMetadata;
+  }
+  return null;
+}
+
+/**
+ * `@Column({ select: false })` is never selectable via client `_select` —
+ * an explicit `addSelect` would otherwise override the entity default and
+ * return the secret. The decoration is the source of truth; `restricted`
+ * is an extra denylist for columns that are normally selectable.
+ *
+ * Services that legitimately need a hidden column load it on their own
+ * QueryBuilder (see `BaseUsersService.findByEmail`), not through here.
+ */
 export function assertSelectablePaths<Entity extends ObjectLiteral>(
   repo: Repository<Entity>,
   paths: string[],
@@ -62,6 +97,9 @@ export function assertSelectablePaths<Entity extends ObjectLiteral>(
     }
     if (!pathExistsOnEntity(repo, path, "select")) {
       throw new BadRequestException(`Unknown field "${path}"`);
+    }
+    if (columnMetaForPath(repo, path)?.isSelect === false) {
+      throw new BadRequestException(`Field "${path}" is restricted`);
     }
   }
 }

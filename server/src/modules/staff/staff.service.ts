@@ -21,6 +21,8 @@ import type { EntityQueryConfig } from "../../common/query";
 import { UsersService } from "../users/users.service";
 import { StaffEntity } from "./entities";
 
+type TGrantor = { id: string; level: EUserLevels };
+
 export const STAFF_QUERY: EntityQueryConfig = {
   alias: "staff",
   restrictedFields: ["user.password"],
@@ -47,7 +49,7 @@ export class StaffService implements OnModuleInit {
     ActivityLogRegistry.register({
       module: "staff",
       endpoints: ["/api/staff"],
-      methods: ["POST", "PATCH"],
+      methods: ["POST", "PATCH", "DELETE"],
     });
   }
 
@@ -65,12 +67,21 @@ export class StaffService implements OnModuleInit {
     });
   }
 
-  /** Creates the portal user (`EUserLevels.STAFF`) via `beforeCreate`. */
-  async create(input: TCreateStaffData): Promise<ICreateStaffResponse> {
+  /**
+   * Creates the portal user (`EUserLevels.STAFF`) via `beforeCreate`, then
+   * grants its roles / direct permissions in the same transaction.
+   */
+  async create(
+    grantor: TGrantor,
+    input: TCreateStaffData,
+  ): Promise<ICreateStaffResponse> {
     let staffUser!: UserEntity;
     let password!: string;
 
-    const { user: _user, ...staffFields } = input;
+    const { user: _user, roleIds, permissionIds, ...staffFields } = input;
+    if (permissionIds?.length) {
+      await this.permissions.assertGrantable(grantor, permissionIds);
+    }
 
     const staff = await this.entity.create(staffFields,
       {
@@ -84,6 +95,18 @@ export class StaffService implements OnModuleInit {
           password = created.password;
           return { ...data, userId: staffUser.id };
         },
+        afterCreate: async (_row, manager) => {
+          if (roleIds?.length) {
+            await this.permissions.setUserRoles(staffUser.id, roleIds, manager);
+          }
+          if (permissionIds?.length) {
+            await this.permissions.setUserPermissions(
+              staffUser.id,
+              permissionIds,
+              manager,
+            );
+          }
+        },
       },
     );
 
@@ -94,17 +117,41 @@ export class StaffService implements OnModuleInit {
     };
   }
 
-  async update(id: string, input: TUpdateStaffData): Promise<IMessageResponse> {
-    const { user, specialization, experience } = input;
+  /** `roleIds` / `permissionIds` replace the current grants when present. */
+  async update(
+    grantor: TGrantor,
+    id: string,
+    input: TUpdateStaffData,
+  ): Promise<IMessageResponse> {
+    const { user, specialization, experience, roleIds, permissionIds } = input;
     const existing = await this.entity.require(id, {
       access: [],
       _relations: ["user"],
     });
+    if (permissionIds?.length) {
+      await this.permissions.assertGrantable(grantor, permissionIds);
+    }
 
-
-    await this.entity.update(id, {
-      specialization, experience
-    });
+    await this.entity.update(
+      id,
+      { specialization, experience },
+      {
+        afterUpdate: async (row, manager) => {
+          if (!row.userId) return;
+          if (roleIds) {
+            await this.permissions.setUserRoles(row.userId, roleIds, manager);
+          }
+          if (permissionIds) {
+            await this.permissions.setUserPermissions(
+              row.userId,
+              permissionIds,
+              manager,
+            );
+          }
+        },
+      },
+      { access: [] },
+    );
 
 
     if (user && existing.userId) {
@@ -113,5 +160,18 @@ export class StaffService implements OnModuleInit {
 
     this.logger.log(`Staff updated: ${existing.id}`);
     return { message: "Staff updated successfully" };
+  }
+
+  /** Soft delete — the staff member can no longer log in until restored. */
+  async remove(id: string): Promise<IMessageResponse> {
+    const row = await this.entity.softDelete(id, undefined, { access: [] });
+    if (row.userId) await this.users.setActive(row.userId, false);
+    return { message: "Staff deleted successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    const row = await this.entity.restore(id, { access: [] });
+    if (row.userId) await this.users.setActive(row.userId, true);
+    return { message: "Staff restored successfully" };
   }
 }

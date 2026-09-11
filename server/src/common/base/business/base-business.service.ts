@@ -105,6 +105,14 @@ export class BaseBusinessService {
     return this.entity.update(id, input);
   }
 
+  async remove(id: string): Promise<BusinessEntity> {
+    return this.entity.softDelete(id, undefined, { access: [] });
+  }
+
+  async restore(id: string): Promise<BusinessEntity> {
+    return this.entity.restore(id, { access: [] });
+  }
+
   /**
    * Business root-resolution lookups, by explicit id / tenantId / subdomain /
    * userId — used to establish tenant context (login, impersonation, session

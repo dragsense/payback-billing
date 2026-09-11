@@ -1,18 +1,12 @@
-import { CreditCard, UserRound } from "lucide-react";
-import { Button } from "~/components/ui/button";
+import { UserRound } from "lucide-react";
 import { useI18n } from "~/hooks";
-import type { OpView } from "~/ops";
 import type { ClientDetailRow } from "./types";
 
-type MutationOp = Extract<OpView, { kind: "mutation" }>;
-
-export function ClientDetailSidebar({
-  client,
-  assign,
-}: {
-  client: ClientDetailRow;
-  assign: MutationOp;
-}) {
+/**
+ * The client's own identity. Subscription actions live on the subscriptions
+ * card, next to the rows they act on.
+ */
+export function ClientDetailSidebar({ client }: { client: ClientDetailRow }) {
   const { t } = useI18n();
   const name = client.user
     ? `${client.user.firstName ?? ""} ${client.user.lastName ?? ""}`.trim()
@@ -32,19 +26,6 @@ export function ClientDetailSidebar({
             {client.user?.email ?? t("common.status.dash")}
           </p>
         </div>
-      </div>
-
-      <div className="space-y-2 border-t border-border/60 pt-4">
-        {assign.allowed ? (
-          <Button
-            type="button"
-            className="w-full"
-            onClick={() => assign.open({ clientId: client.id })}
-          >
-            <CreditCard className="size-4" />
-            {t("clients.assign.title")}
-          </Button>
-        ) : null}
       </div>
     </aside>
   );

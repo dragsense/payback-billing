@@ -1,18 +1,27 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { BaseUsersModule, RolesModule } from "../../common/base";
+import {
+  BaseBusinessModule,
+  BaseUsersModule,
+  RolesModule,
+} from "../../common/base";
 import { EventsModule } from "../../common/events";
+import { ScheduleModule } from "../../common/schedule";
+import { BillingsModule } from "../billings";
 import { SubscriptionsModule } from "../subscriptions";
-import { BusinessSubscriptionHistoryService } from "./business-subscription-history.service";
+import { BusinessSubscriptionHistoryController } from "./business-subscription-history.controller";
 import { BusinessSubscriptionsController } from "./business-subscriptions.controller";
 import { BusinessSubscriptionsService } from "./business-subscriptions.service";
 import {
   BusinessSubscriptionEntity,
   BusinessSubscriptionHistoryEntity,
+  BusinessSubscriptionBillingEntity,
 } from "./entities";
 import {
+  BusinessSubscriptionBillingEventListener,
   BusinessSubscriptionEmailService,
   BusinessSubscriptionEventListener,
+  BusinessSubscriptionHistoryService,
 } from "./services";
 
 @Module({
@@ -20,18 +29,26 @@ import {
     TypeOrmModule.forFeature([
       BusinessSubscriptionEntity,
       BusinessSubscriptionHistoryEntity,
+      BusinessSubscriptionBillingEntity,
     ]),
     RolesModule,
     EventsModule,
     BaseUsersModule,
+    BaseBusinessModule,
     SubscriptionsModule,
+    ScheduleModule,
+    BillingsModule,
   ],
-  controllers: [BusinessSubscriptionsController],
+  controllers: [
+    BusinessSubscriptionsController,
+    BusinessSubscriptionHistoryController,
+  ],
   providers: [
     BusinessSubscriptionsService,
     BusinessSubscriptionHistoryService,
     BusinessSubscriptionEmailService,
     BusinessSubscriptionEventListener,
+    BusinessSubscriptionBillingEventListener,
   ],
   exports: [
     BusinessSubscriptionsService,

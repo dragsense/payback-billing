@@ -40,7 +40,7 @@ const subdomainSchema = z
     "Subdomain is reserved",
   );
 
-/** Business row fields only (no nested user / company). */
+/** POST /businesses — business row plus its owner and company, one level deep. */
 export const createBusinessSchema = z.object({
   name: field(z.string().min(1).max(255), {
     type: "text",

@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionStatus,
   type TCreateSubscriptionData,
   type TUpdateSubscriptionData,
 } from "@payback-billing/contracts";
@@ -36,8 +37,30 @@ export const subscriptionOpsCore = {
         limit: Number(params.limit ?? 20),
         search:
           typeof params.search === "string" ? params.search : undefined,
+        deleted: params.deleted === true || undefined,
       }),
     component: SubscriptionList,
+    auto: false,
+  },
+  /**
+   * Active plans as data only — no component. Other modules pick this and
+   * render it themselves (e.g. `SubscriptionPlanCards` in the activate modal).
+   */
+  listSubscriptionPlans: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.SUBSCRIPTIONS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { page: 1, limit: 100 },
+    queryKey: subscriptionKeys.plans,
+    invalidateKey: subscriptionKeys.lists(),
+    fetch: (params: Record<string, unknown>) =>
+      subscriptionsService.list({
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 100),
+        status: ESubscriptionStatus.ACTIVE,
+      }),
     auto: false,
   },
   createSubscription: {
@@ -64,6 +87,27 @@ export const subscriptionOpsCore = {
     },
     component: SubscriptionFormModal,
     auto: true,
+    onSuccess,
+  },
+  deleteSubscription: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.SUBSCRIPTIONS,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) => subscriptionsService.remove((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess,
+  },
+  restoreSubscription: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.SUBSCRIPTIONS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => subscriptionsService.restore((vars as { id: string }).id),
+    auto: false,
     onSuccess,
   },
 } satisfies Record<string, OpConfig>;

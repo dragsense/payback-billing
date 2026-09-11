@@ -10,7 +10,11 @@ import { cn } from "~/lib/utils";
 import type { TranslationKey } from "~/locales";
 import type { QueryOpComponentProps } from "~/ops";
 
-const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
+/**
+ * Keyed by `string`, not `EBillingStatus` — the API returns the status as a
+ * plain string, and the lookup already falls back when it isn't one we know.
+ */
+const BILLING_STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
   [EBillingStatus.PENDING]: "billings.status.pending",
   [EBillingStatus.PAID]: "billings.status.paid",
   [EBillingStatus.PARTIALLY_PAID]: "billings.status.partiallyPaid",
@@ -211,22 +215,23 @@ export function PlatformOwnerDashboardView({
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {billingMix.map((row) => (
+              {billingMix.map((row) => {
+                const statusKey = BILLING_STATUS_KEYS[row.status];
+                return (
                 <div
                   key={row.status}
                   className="rounded-lg border bg-muted/30 px-3 py-2"
                 >
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {BILLING_STATUS_KEYS[row.status]
-                      ? t(BILLING_STATUS_KEYS[row.status])
-                      : row.status.replaceAll("_", " ")}
+                    {statusKey ? t(statusKey) : row.status.replaceAll("_", " ")}
                   </p>
                   <p className="mt-1 text-lg font-semibold">{row.count}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatMoney(row.amount)}
                   </p>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardPanel>

@@ -6,10 +6,12 @@ import {
   ManyToOne,
   OneToMany,
 } from "typeorm";
-import { ESubscriptionFrequency } from "@payback-billing/contracts";
+import {
+  ESubscriptionAssignmentStatus,
+  ESubscriptionFrequency,
+} from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
-import { BusinessIntegrationEntity } from "../../business-integrations/entities";
 import { SubscriptionEntity } from "../../subscriptions/entities";
 import { BusinessSubscriptionHistoryEntity } from "./business-subscription-history.entity";
 
@@ -27,8 +29,8 @@ export class BusinessSubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "uuid" })
   subscriptionId!: string;
 
-  @Column({ type: "boolean", default: false })
-  isActive!: boolean;
+  @Column({ type: "varchar", length: 20, default: ESubscriptionAssignmentStatus.ACTIVE })
+  status!: ESubscriptionAssignmentStatus;
 
   @Column({
     type: "enum",
@@ -48,18 +50,6 @@ export class BusinessSubscriptionEntity extends GeneralBaseEntity {
   /** Paid-through date — access continues until this even after cancel. */
   @Column({ type: "timestamptz", nullable: true })
   accessUntil?: Date | null;
-
-  /**
-   * Which of the business's own integrations (FBR / PRA / none) this
-   * business's subscription billings submit through — chosen by the
-   * platform owner at assignment time.
-   */
-  @Column({ type: "uuid", nullable: true })
-  businessIntegrationId?: string | null;
-
-  @ManyToOne(() => BusinessIntegrationEntity, { eager: true, nullable: true })
-  @JoinColumn({ name: "businessIntegrationId" })
-  businessIntegration?: BusinessIntegrationEntity | null;
 
   @ManyToOne(() => BusinessEntity, { eager: true })
   @JoinColumn({ name: "businessId" })

@@ -77,7 +77,7 @@ export function SchemaForm<TSchema extends AnyZodSchema>({
   onSubmit,
   defaultValues,
   mode,
-  nested,
+  depth,
   fieldConfig,
   children,
   footer,
@@ -89,7 +89,7 @@ export function SchemaForm<TSchema extends AnyZodSchema>({
     schema,
     defaultValues,
     mode,
-    nested,
+    depth,
     fieldConfig,
   });
 

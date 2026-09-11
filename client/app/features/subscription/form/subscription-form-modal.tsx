@@ -9,18 +9,24 @@ import {
   type TUpdateSubscriptionData,
   updateSubscriptionSchema,
 } from "@payback-billing/contracts";
+import { useEffect } from "react";
 import { Button } from "~/components/ui/button";
+import type { TTaxLookups } from "~/features/lookups";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import type { MutationOpComponentProps } from "~/ops";
+import { useOp, type MutationOpComponentProps } from "~/ops";
 import {
   CURRENCY_LABEL_KEYS,
   CURRENCY_OPTIONS,
   STATUS_LABEL_KEYS,
   STATUS_OPTIONS,
 } from "./options";
-import { FeaturesPicker, FrequencyPicker } from "./subscription-pickers";
+import {
+  FeaturesPicker,
+  FrequencyPicker,
+  IntegrationTypesPicker,
+} from "./subscription-pickers";
 
 const DEFAULT_COLOR = "#3366ff";
 
@@ -41,6 +47,19 @@ const EDIT_COPY = {
 } as const;
 
 const ALLOWED_FEATURES = new Set(Object.values(ESubscriptionFeatures));
+
+/** Tax-select values — lookups' `getTaxLookups`, picked into the page store. */
+const TAX_LOOKUPS_OP = "getTaxLookups";
+
+type LookupKey = keyof TTaxLookups;
+
+const EMPTY_LOOKUPS: TTaxLookups = {
+  saleType: [],
+  uoM: [],
+  hsCode: [],
+  sroNo: [],
+  itemNo: [],
+};
 
 function sanitizeFeatures(values: string[] | undefined): ESubscriptionFeatures[] {
   return (values ?? []).filter((v): v is ESubscriptionFeatures =>
@@ -70,12 +89,34 @@ export function SubscriptionFormModal({
   submit,
   isPending,
   payload,
+  store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = isSubscription(payload) ? payload : null;
   const isEdit = Boolean(row);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-subscription-form" : "create-subscription-form";
+  const lookupsOp = useOp(store, TAX_LOOKUPS_OP);
+
+  useEffect(() => {
+    if (isOpen && lookupsOp.kind === "query") lookupsOp.setParams({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const lookups =
+    (lookupsOp.kind === "query"
+      ? (lookupsOp.data as TTaxLookups | undefined)
+      : undefined) ?? EMPTY_LOOKUPS;
+
+  /** Keeps the saved value selectable even if it is no longer in the lookup. */
+  const lookupOptions = (key: LookupKey, current?: string | null) => {
+    const values = lookups[key];
+    const all = current && !values.includes(current) ? [current, ...values] : values;
+    return [
+      { label: t("common.status.dash"), value: "" },
+      ...all.map((v) => ({ label: v, value: v })),
+    ];
+  };
 
   if (!isOpen) return null;
 
@@ -127,6 +168,15 @@ export function SubscriptionFormModal({
           trialPeriod: row?.trialPeriod ?? null,
           billingCurrency:
             row?.billingCurrency ?? ESubscriptionBillingCurrency.USD,
+          saleType: row?.saleType ?? "Services",
+          uoM: row?.uoM ?? "Numbers, pieces, units",
+          hsCode: row?.hsCode ?? "9807.0000",
+          taxRate: row?.taxRate ?? 5,
+          sroNo: row?.sroNo ?? null,
+          itemNo: row?.itemNo ?? null,
+          extraTax: row?.extraTax ?? null,
+          furtherTax: row?.furtherTax ?? null,
+          stWithheldAtSource: row?.stWithheldAtSource ?? null,
         }}
         fieldConfig={{
           title: { label: t("subscriptions.fields.title") },
@@ -167,6 +217,30 @@ export function SubscriptionFormModal({
           frequency: { hidden: true },
           features: { hidden: true },
           integrationTypes: { hidden: true },
+          saleType: {
+            label: t("invoiceTax.saleType"),
+            options: lookupOptions("saleType", row?.saleType ?? "Services"),
+          },
+          uoM: {
+            label: t("invoiceTax.uoM"),
+            options: lookupOptions("uoM", row?.uoM ?? "Numbers, pieces, units"),
+          },
+          hsCode: {
+            label: t("invoiceTax.hsCode"),
+            options: lookupOptions("hsCode", row?.hsCode ?? "9807.0000"),
+          },
+          taxRate: { label: t("invoiceTax.taxRate") },
+          extraTax: { label: t("invoiceTax.extraTax") },
+          furtherTax: { label: t("invoiceTax.furtherTax") },
+          stWithheldAtSource: { label: t("invoiceTax.stWithheldAtSource") },
+          sroNo: {
+            label: t("invoiceTax.sroNo"),
+            options: lookupOptions("sroNo", row?.sroNo),
+          },
+          itemNo: {
+            label: t("invoiceTax.itemNo"),
+            options: lookupOptions("itemNo", row?.itemNo),
+          },
         }}
         className="grid gap-4"
         onSubmit={async (values) => {
@@ -218,7 +292,29 @@ export function SubscriptionFormModal({
                 form.setValue("features", next, { shouldValidate: true })
               }
             />
+            <IntegrationTypesPicker
+              value={form.watch("integrationTypes") ?? []}
+              onChange={(next) =>
+                form.setValue("integrationTypes", next, { shouldValidate: true })
+              }
+            />
             {fields.autoRenewal}
+            <fieldset className="grid gap-4 rounded-lg border p-4">
+              <legend className="px-1 text-sm font-medium">
+                {t("invoiceTax.title")}
+              </legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {fields.saleType}
+                {fields.taxRate}
+                {fields.hsCode}
+                {fields.uoM}
+                {fields.sroNo}
+                {fields.itemNo}
+                {fields.extraTax}
+                {fields.furtherTax}
+                {fields.stWithheldAtSource}
+              </div>
+            </fieldset>
           </>
         )}
       </SchemaForm>

@@ -1,4 +1,5 @@
 import {
+  EIntegrationType,
   ESubscriptionFeatures,
   ESubscriptionFrequency,
 } from "@payback-billing/contracts";
@@ -71,6 +72,40 @@ export function FeaturesPicker({
               }
             />
             {t(opt.labelKey)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Checkbox picker for the schema's hidden `integrationTypes` field. */
+export function IntegrationTypesPicker({
+  value,
+  onChange,
+}: {
+  value: EIntegrationType[];
+  onChange: (next: EIntegrationType[]) => void;
+}) {
+  const { t } = useI18n();
+  const list = value ?? [];
+
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="text-sm font-medium">
+        {t("subscriptions.fields.integrationTypes")}
+      </legend>
+      <div className="flex flex-wrap gap-3">
+        {Object.values(EIntegrationType).map((option) => (
+          <label key={option} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={list.includes(option)}
+              onChange={(e) =>
+                onChange(toggleInList(list, option, e.target.checked))
+              }
+            />
+            {option}
           </label>
         ))}
       </div>

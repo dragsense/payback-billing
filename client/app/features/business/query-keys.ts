@@ -4,6 +4,4 @@ export const businessKeys = {
     [...businessKeys.all, "list", params] as const,
   lists: () => [...businessKeys.all, "list"] as const,
   detail: (id: string) => [...businessKeys.all, "detail", id] as const,
-  billingSummary: (id: string) =>
-    [...businessKeys.all, "billing-summary", id] as const,
 };

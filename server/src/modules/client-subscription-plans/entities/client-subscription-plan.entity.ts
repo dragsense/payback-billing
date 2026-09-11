@@ -83,15 +83,12 @@ export class ClientSubscriptionPlanEntity extends GeneralBaseEntity {
   settings!: Record<string, unknown> | null;
 
   @Column({ type: "jsonb", nullable: true })
-  accessHours!: Record<string, unknown>[] | null;
-
-  @Column({ type: "jsonb", nullable: true })
   accessFeatures!: Record<string, unknown>[] | null;
 
   @Column({ type: "text", nullable: true })
   termsAndConditions!: string | null;
 
-  /** FBR fields — preserved on the row, not yet exposed via the API. */
+  /** Invoice tax fields — copied onto every billing this plan generates. */
   @Column({
     type: "varchar",
     length: 100,

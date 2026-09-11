@@ -89,15 +89,17 @@ function inferMeta(schema: z.ZodTypeAny): IFieldMeta {
 }
 
 /** Nested `field()` groups can label a whole section; leaves keep dot-paths. */
-const MAX_NESTED_DEPTH = 3;
-
 export type TGetFormFieldsOptions = {
   /**
-   * Walk nested object fields and emit dot-path leaves
+   * How many levels of nested objects to walk, emitting dot-path leaves
    * (`time.dateFormat`) instead of one entry for the object itself.
-   * Off by default — flat forms and filter bars are unaffected.
+   *
+   * `0` (the default) is a flat form: nested objects stay single entries, so
+   * filter bars and flat forms are unaffected. Each form declares what its
+   * own schema needs — `createBusinessSchema` nests `user` and
+   * `companyInformation` one level down, so its form passes `1`.
    */
-  nested?: boolean;
+  depth?: number;
 };
 
 /** Build form field configs from a Zod object schema for auto-rendered forms. */
@@ -105,16 +107,32 @@ export function getFormFields(
   schema: z.ZodTypeAny,
   options?: TGetFormFieldsOptions,
 ): IFormFieldConfig[] {
-  return collectFormFields(schema, options?.nested === true, "", 0);
+  const depth = Math.max(0, Math.trunc(options?.depth ?? 0));
+  return collectFormFields(schema, depth, "", new Set());
 }
 
+/**
+ * @param remaining levels still allowed below this one; `0` stops the walk.
+ * @param seen object schemas already open on this branch. A schema that
+ *   refers back to an ancestor (business -> user -> business) would otherwise
+ *   recurse until `remaining` ran out and emit a silently truncated form.
+ *   Throwing surfaces the bad schema instead.
+ */
 function collectFormFields(
   schema: z.ZodTypeAny,
-  nested: boolean,
+  remaining: number,
   prefix: string,
-  depth: number,
+  seen: Set<z.ZodTypeAny>,
 ): IFormFieldConfig[] {
-  const shape = unwrapObject(schema).shape;
+  const objectSchema = unwrapObject(schema);
+
+  if (seen.has(objectSchema)) {
+    throw new Error(
+      `Circular schema reference at "${prefix || "<root>"}" — a nested object refers back to one of its own ancestors.`,
+    );
+  }
+
+  const shape = objectSchema.shape;
   const entries = Object.entries(shape).map(([key, fieldSchema]) => {
     const zodField = fieldSchema as z.ZodTypeAny;
     const name = prefix ? `${prefix}.${key}` : key;
@@ -124,15 +142,16 @@ function collectFormFields(
 
   entries.sort((a, b) => (a.meta.order ?? 999) - (b.meta.order ?? 999));
 
+  const branch = new Set(seen).add(objectSchema);
+
   return entries.flatMap(({ name, zodField, meta }) => {
     if (
-      nested &&
-      depth < MAX_NESTED_DEPTH &&
+      remaining > 0 &&
       !getFieldMeta(zodField) &&
       !getFieldMeta(unwrap(zodField)) &&
       isObjectSchema(zodField)
     ) {
-      return collectFormFields(unwrap(zodField), nested, name, depth + 1);
+      return collectFormFields(unwrap(zodField), remaining - 1, name, branch);
     }
     return [{ name, schema: zodField, meta }];
   });

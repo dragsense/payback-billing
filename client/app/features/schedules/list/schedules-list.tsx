@@ -3,16 +3,13 @@ import {
   type IPaginatedResponse,
   type ISchedule,
 } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
-import { Button } from "~/components/ui/button";
+import { useMemo } from "react";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+  DataTable,
+  ListPagination,
+  type TableColumnDef,
+} from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import type { TranslationKey } from "~/locales";
@@ -47,80 +44,83 @@ export function SchedulesList({
         ? t("schedules.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<ISchedule>[]>(
+    () => [
+      {
+        id: "title",
+        header: t("common.fields.title"),
+        meta: { className: "font-medium" },
+        cell: ({ row }) => (
+          <>
+            {row.original.title || row.original.action}
+            {row.original.entityId ? (
+              <span className="ml-1 text-xs text-muted-foreground">
+                {row.original.entityId.slice(0, 8)}…
+              </span>
+            ) : null}
+          </>
+        ),
+      },
+      {
+        accessorKey: "frequency",
+        header: t("schedules.fields.frequency"),
+        meta: { className: "text-muted-foreground" },
+      },
+      {
+        id: "nextRun",
+        header: t("schedules.fields.nextRun"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.nextRunDate
+            ? formatDateTime(row.original.nextRunDate)
+            : t("common.status.dash"),
+      },
+      {
+        id: "status",
+        header: t("common.fields.status"),
+        meta: { className: "text-muted-foreground capitalize" },
+        cell: ({ row }) => {
+          const statusKey =
+            SCHEDULE_STATUS_KEYS[row.original.status as EScheduleStatus];
+          return statusKey ? t(statusKey) : row.original.status;
+        },
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) => {
+          const canCancel =
+            cancelOp.kind === "mutation" &&
+            cancelOp.allowed &&
+            row.original.status === ("active" as EScheduleStatus);
+          if (!canCancel) return null;
+          return (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={cancelOp.isPending}
+              onClick={() => void cancelOp.run(row.original.id)}
+            >
+              {t("common.actions.cancel")}
+            </Button>
+          );
+        },
+      },
+    ],
+    [t, formatDateTime, cancelOp],
+  );
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("schedules.loading")}</p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("schedules.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.title")}</TableHead>
-                <TableHead>{t("schedules.fields.frequency")}</TableHead>
-                <TableHead>{t("schedules.fields.nextRun")}</TableHead>
-                <TableHead>{t("common.fields.status")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const canCancel =
-                  cancelOp.kind === "mutation" &&
-                  cancelOp.allowed &&
-                  row.status === ("active" as EScheduleStatus);
-                const statusKey =
-                  SCHEDULE_STATUS_KEYS[row.status as EScheduleStatus];
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">
-                      {row.title || row.action}
-                      {row.entityId ? (
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          {row.entityId.slice(0, 8)}…
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.frequency}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.nextRunDate
-                        ? formatDateTime(row.nextRunDate)
-                        : t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground capitalize">
-                      {statusKey ? t(statusKey) : row.status}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {canCancel ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={cancelOp.isPending}
-                          onClick={() => void cancelOp.run(row.id)}
-                        >
-                          {t("common.actions.cancel")}
-                        </Button>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("schedules.empty")}
+      />
 
       {page ? (
         <ListPagination

@@ -11,9 +11,11 @@ import { PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { clearOtpChallenge, readOtpChallenge } from "../session";
+import { ResendOtpButton } from "./resend-otp-button";
 
 /** resetPasswordPageOps.resetPassword component. */
 export function ResetPasswordForm({
+  store,
   submit,
   isPending,
   isError,
@@ -50,20 +52,28 @@ export function ResetPasswordForm({
       })}
       contentClassName="space-y-4"
       footer={
-        <p className="w-full text-center text-sm text-muted-foreground">
+        <div className="flex w-full flex-col items-center gap-1 text-sm text-muted-foreground">
+          {done ? null : (
+            <ResendOtpButton
+              store={store}
+              challenge={challenge}
+              onResent={setChallenge}
+            />
+          )}
           <Link
             className="text-primary underline-offset-4 hover:underline"
             to={PUBLIC_ROUTES.FORGOT_PASSWORD}
           >
             {t("auth.verifyOtp.resend")}
           </Link>
-        </p>
+        </div>
       }
     >
       {done ? (
         <p className="text-sm text-muted-foreground">{done}</p>
       ) : (
         <SchemaForm
+          key={challenge.challengeId}
           schema={resetPasswordWithOtpSchema}
           defaultValues={{ challengeId: challenge.challengeId }}
           fieldConfig={{

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-  createApiKeyForUserSchema,
+  createApiKeySchema,
   type ICreateApiKeyResponse,
-  type TCreateApiKeyForUserData,
+  type TCreateApiKeyData,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -11,13 +11,8 @@ import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { ApiKeySecretModal } from "./api-key-secret-modal";
 
-type CreateApiKeyPayload = {
-  userId: string;
-};
-
 export function CreateApiKeyModal({
   isOpen,
-  payload,
   isError,
   error,
   close,
@@ -25,7 +20,6 @@ export function CreateApiKeyModal({
   isPending,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const row = (payload ?? {}) as CreateApiKeyPayload;
   const [secret, setSecret] = useState<{ key: string; name: string } | null>(
     null,
   );
@@ -56,7 +50,7 @@ export function CreateApiKeyModal({
               <Button
                 type="submit"
                 form="create-api-key-form"
-                disabled={isPending || !row.userId}
+                disabled={isPending}
               >
                 {isPending
                   ? t("apiKeys.create.submitting")
@@ -67,8 +61,8 @@ export function CreateApiKeyModal({
         >
           <SchemaForm
             id="create-api-key-form"
-            schema={createApiKeyForUserSchema}
-            defaultValues={{ userId: row.userId, name: "" }}
+            schema={createApiKeySchema}
+            defaultValues={{ name: "" }}
             fieldConfig={{
               name: { label: t("apiKeys.fields.name") },
               expiresInDays: {
@@ -79,7 +73,7 @@ export function CreateApiKeyModal({
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
-              const body = values as TCreateApiKeyForUserData;
+              const body = values as TCreateApiKeyData;
               const result = (await submit(body)) as ICreateApiKeyResponse;
               close();
               setSecret({ key: result.key, name: result.apiKey.name });
@@ -87,7 +81,6 @@ export function CreateApiKeyModal({
           >
             {({ fields }) => (
               <>
-                {fields.userId}
                 {fields.name}
                 {fields.expiresInDays}
               </>

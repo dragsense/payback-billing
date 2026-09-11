@@ -16,7 +16,7 @@ import {
   BusinessSubscriptionEntity,
   BusinessSubscriptionHistoryEntity,
 } from "../modules/business-subscriptions/entities";
-import { BusinessSubscriptionBillingEntity } from "../modules/business-subscription-billings/entities";
+import { BusinessSubscriptionBillingEntity } from "../modules/business-subscriptions/entities";
 import { BillingEntity, BillingLineItemEntity } from "../modules/billings/entities";
 import { StaffEntity } from "../modules/staff/entities";
 import { ProductEntity } from "../modules/products/entities";
@@ -28,7 +28,7 @@ import {
   ClientSubscriptionEntity,
   ClientSubscriptionHistoryEntity,
 } from "../modules/client-subscriptions/entities";
-import { ClientSubscriptionBillingEntity } from "../modules/client-subscription-billings/entities";
+import { ClientSubscriptionBillingEntity } from "../modules/client-subscriptions/entities";
 import { BusinessThemeEntity } from "../modules/business-themes/entities";
 import {
   BillingIntegrationStatusEntity,

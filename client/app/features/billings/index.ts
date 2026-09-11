@@ -5,6 +5,5 @@ export { formatMoney } from "./format";
 export {
   billingsOpsCore,
   billingsPageOps,
-  billingDetailOpsCore,
   billingDetailOps,
 } from "./ops";

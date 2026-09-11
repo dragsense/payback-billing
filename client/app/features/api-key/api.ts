@@ -3,39 +3,30 @@ import type {
   ICreateApiKeyResponse,
   IMessageResponse,
   IPaginatedResponse,
-  TCreateApiKeyForUserData,
+  TCreateApiKeyData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
-/** Platform-owner-only: mint/list/revoke API keys on behalf of any user. */
-class ApiKeysAdminService extends BaseService<
-  IApiKey,
-  TCreateApiKeyForUserData
-> {
+/** Platform-owner-only: create/list/revoke the platform owner's API keys. */
+class ApiKeysService extends BaseService<IApiKey, TCreateApiKeyData> {
   constructor() {
     super("/api-keys");
   }
 
-  listForUser(
-    userId: string,
-    params: { page?: number; limit?: number } = {},
-  ) {
+  listKeys(params: { page?: number; limit?: number } = {}) {
     const { page = 1, limit = 20 } = params;
-    return this.get<IApiKey>(
-      { page, limit, userId },
-      "/admin",
-    ) as Promise<IPaginatedResponse<IApiKey>>;
-  }
-
-  createForUser(body: TCreateApiKeyForUserData) {
-    return this.post(body, undefined, "/admin") as Promise<
-      ICreateApiKeyResponse
+    return this.get<IApiKey>({ page, limit }) as Promise<
+      IPaginatedResponse<IApiKey>
     >;
   }
 
+  createKey(body: TCreateApiKeyData) {
+    return this.post(body) as Promise<ICreateApiKeyResponse>;
+  }
+
   revoke(id: string) {
-    return this.delete(undefined, `/admin/${id}`) as Promise<IMessageResponse>;
+    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
   }
 }
 
-export const apiKeysAdminService = new ApiKeysAdminService();
+export const apiKeysService = new ApiKeysService();

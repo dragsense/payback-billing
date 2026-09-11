@@ -97,6 +97,11 @@ export class UsersService implements OnModuleInit {
   }
 
 
+  /** Login on/off for a user (and its paired `refUserId` account). */
+  setActive(userId: string, isActive: boolean): Promise<void> {
+    return this.baseUsers.setActive(userId, isActive);
+  }
+
   async changePassword(user: UserEntity, currentPassword: string, newPassword: string): Promise<UserEntity> {
 
     const full = await this.baseUsers.findByEmail(user.email, {

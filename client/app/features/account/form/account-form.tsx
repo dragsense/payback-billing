@@ -1,7 +1,7 @@
 import {
-  updateMeSchema,
+  updateUserSchema,
   type IAuthUser,
-  type TUpdateMeData,
+  type TUpdateUserData,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
@@ -35,7 +35,7 @@ export function AccountForm({
       {profile ? (
         <SchemaForm
           key={`${profile.id}:${profile.firstName}:${profile.lastName}:${profile.email}`}
-          schema={updateMeSchema}
+          schema={updateUserSchema}
           defaultValues={{
             firstName: profile.firstName,
             lastName: profile.lastName,
@@ -53,7 +53,7 @@ export function AccountForm({
             },
           }}
           onSubmit={async (values) => {
-            await submit(values as TUpdateMeData);
+            await submit(values as TUpdateUserData);
           }}
           className="grid gap-4"
         >

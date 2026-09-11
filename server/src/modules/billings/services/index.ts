@@ -9,3 +9,4 @@ export {
   BillingBackupService,
 } from "./billing-backup.service";
 export { BillingBackupProcessor } from "./billing-backup.processor";
+export { BillingIntegrationSubmissionService } from "./integrations/billing-integration-submission.service";

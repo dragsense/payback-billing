@@ -24,9 +24,13 @@ import {
   billingStatusChangeSchema,
   createBillingSchema,
   payBillingSchema,
+  sendBillingIntegrationSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
   type IBilling,
+  type IBillingIntegrationOption,
+  type TSendBillingIntegrationData,
+  type TSendBillingIntegrationResponse,
   type IBillingCollectedSummary,
   type IBillingHistory,
   type IBillingOutstandingSummary,
@@ -50,7 +54,11 @@ import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { BillingsService } from "./billings.service";
 import { InvoiceService } from "./invoice.service";
-import { BillingExportService, BillingHistoryService } from "./services";
+import {
+  BillingExportService,
+  BillingHistoryService,
+  BillingIntegrationSubmissionService,
+} from "./services";
 
 @ApiTags("Billings")
 @ApiBearerAuth("access-token")
@@ -61,6 +69,7 @@ export class BillingsController {
     private readonly invoices: InvoiceService,
     private readonly history: BillingHistoryService,
     private readonly exports: BillingExportService,
+    private readonly submissions: BillingIntegrationSubmissionService,
   ) {}
 
   @Get()
@@ -297,6 +306,32 @@ export class BillingsController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IMessageResponse> {
     return this.billings.sendEmailManually(id);
+  }
+
+  /** Tax authorities this billing may be sent to (active plan ∩ enabled integrations). */
+  @Get(":id/integrations")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  listIntegrations(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IBillingIntegrationOption[]> {
+    return this.submissions.listOptions(id);
+  }
+
+  @Post(":id/send-integration")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.UPDATE,
+  })
+  sendIntegration(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(sendBillingIntegrationSchema))
+    body: TSendBillingIntegrationData,
+  ): Promise<TSendBillingIntegrationResponse> {
+    return this.submissions.send(id, body.type);
   }
 
   @Delete(":id")

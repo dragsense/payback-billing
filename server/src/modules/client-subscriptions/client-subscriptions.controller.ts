@@ -1,9 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,16 +14,12 @@ import {
   EResource,
   activateClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
-  createClientSubscriptionSchema,
-  upgradeClientSubscriptionSchema,
   type IClientSubscription,
   type IMessageResponse,
   type IPaginatedResponse,
-  type TActivateClientSubscriptionData,
   type TClientSubscriptionListQuery,
-  type TCreateClientSubscriptionData,
-  type TCreateClientSubscriptionResponse,
-  type TUpgradeClientSubscriptionData,
+  type TActivateClientSubscriptionData,
+  type TActivateClientSubscriptionResponse,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -35,7 +29,9 @@ import { ClientSubscriptionsService } from "./client-subscriptions.service";
 @ApiBearerAuth("access-token")
 @Controller("client-subscriptions")
 export class ClientSubscriptionsController {
-  constructor(private readonly clientSubscriptions: ClientSubscriptionsService) {}
+  constructor(
+    private readonly clientSubscriptions: ClientSubscriptionsService,
+  ) {}
 
   @Get()
   @RequirePermissions({
@@ -49,42 +45,16 @@ export class ClientSubscriptionsController {
     return this.clientSubscriptions.list(query);
   }
 
-  @Post()
-  @RequirePermissions({
-    resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.CREATE,
-  })
-  create(
-    @Body(new ZodValidationPipe(createClientSubscriptionSchema))
-    body: TCreateClientSubscriptionData,
-  ): Promise<TCreateClientSubscriptionResponse> {
-    return this.clientSubscriptions.create(body);
-  }
-
-  @Patch(":id/activate")
+  @Post("activate")
   @RequirePermissions({
     resource: EResource.CLIENT_SUBSCRIPTIONS,
     action: EPermissionAction.UPDATE,
   })
   activate(
-    @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(activateClientSubscriptionSchema))
-    body: TActivateClientSubscriptionData = { includeSignupFee: false },
-  ): Promise<IMessageResponse> {
-    return this.clientSubscriptions.activate(id, body);
-  }
-
-  @Patch(":id/upgrade")
-  @RequirePermissions({
-    resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
-  })
-  upgrade(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(upgradeClientSubscriptionSchema))
-    body: TUpgradeClientSubscriptionData,
-  ): Promise<IMessageResponse> {
-    return this.clientSubscriptions.upgrade(id, body);
+    body: TActivateClientSubscriptionData,
+  ): Promise<TActivateClientSubscriptionResponse> {
+    return this.clientSubscriptions.activate(body);
   }
 
   @Patch(":id/cancel")
@@ -103,24 +73,5 @@ export class ClientSubscriptionsController {
   })
   suspend(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.clientSubscriptions.suspend(id);
-  }
-
-  @Patch(":id/expire")
-  @RequirePermissions({
-    resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
-  })
-  expire(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.clientSubscriptions.expire(id);
-  }
-
-  @Delete(":id")
-  @HttpCode(200)
-  @RequirePermissions({
-    resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.DELETE,
-  })
-  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.clientSubscriptions.remove(id);
   }
 }

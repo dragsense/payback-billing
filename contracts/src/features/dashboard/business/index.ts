@@ -4,4 +4,4 @@ export {
   businessDashboardRenewalSchema,
   businessDashboardStatsSchema,
 } from "./schema.js";
-export type { IBusinessDashboardStats } from "./types.js";
+export type { IBusinessDashboardStats } from "./interface.js";

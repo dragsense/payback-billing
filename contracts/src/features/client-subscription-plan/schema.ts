@@ -9,12 +9,20 @@ import {
 
 const jsonArraySchema = z.array(z.record(z.string(), z.unknown()));
 
-/**
- * Client subscription plan (catalog) — Payback `clientSubscriptions`.
- * FBR fields (saleType/uoM/hsCode/taxRate/sroNo/itemNo/extraTax/furtherTax/
- * stWithheldAtSource) exist on the row but are not exposed here, matching
- * the `subscriptions` contract (defaults only, not API-managed yet).
- */
+/** Invoice tax fields copied onto every billing a client plan generates. */
+const taxFieldsSchema = z.object({
+  saleType: z.string().max(100).nullable().optional(),
+  uoM: z.string().max(100).nullable().optional(),
+  hsCode: z.string().max(50).nullable().optional(),
+  taxRate: z.coerce.number().min(0).max(100).nullable().optional(),
+  sroNo: z.string().max(100).nullable().optional(),
+  itemNo: z.string().max(50).nullable().optional(),
+  extraTax: z.string().max(50).nullable().optional(),
+  furtherTax: z.string().max(50).nullable().optional(),
+  stWithheldAtSource: z.string().max(50).nullable().optional(),
+});
+
+/** Client subscription plan (catalog) — Payback `clientSubscriptions`. */
 export const clientSubscriptionPlanSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1).max(255),
@@ -37,10 +45,18 @@ export const clientSubscriptionPlanSchema = z.object({
   prorate: z.boolean(),
   annualFeeDate: z.string().max(5).nullable(),
   settings: z.record(z.string(), z.unknown()).nullable(),
-  accessHours: jsonArraySchema.nullable(),
   accessFeatures: jsonArraySchema.nullable(),
   termsAndConditions: z.string().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
+  saleType: z.string().nullable().optional(),
+  uoM: z.string().nullable().optional(),
+  hsCode: z.string().nullable().optional(),
+  taxRate: z.coerce.number().nullable().optional(),
+  sroNo: z.string().nullable().optional(),
+  itemNo: z.string().nullable().optional(),
+  extraTax: z.string().nullable().optional(),
+  furtherTax: z.string().nullable().optional(),
+  stWithheldAtSource: z.string().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -97,14 +113,13 @@ export const createClientSubscriptionPlanSchema = z.object({
   prorate: z.boolean().optional().default(false),
   annualFeeDate: z.string().max(5).nullable().optional().default(null),
   settings: z.record(z.string(), z.unknown()).nullable().optional().default(null),
-  accessHours: jsonArraySchema.nullable().optional().default(null),
   accessFeatures: jsonArraySchema.nullable().optional().default(null),
   termsAndConditions: z.string().max(20000).nullable().optional().default(null),
   billingCurrency: z
     .nativeEnum(ESubscriptionBillingCurrency)
     .optional()
     .default(ESubscriptionBillingCurrency.USD),
-});
+}).merge(taxFieldsSchema);
 
 export const updateClientSubscriptionPlanSchema =
   createClientSubscriptionPlanSchema.partial();

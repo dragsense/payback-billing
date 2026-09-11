@@ -2,17 +2,22 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { BaseUsersModule, RolesModule } from "../../common/base";
 import { EventsModule } from "../../common/events";
+import { ScheduleModule } from "../../common/schedule";
+import { BillingsModule } from "../billings";
 import { ClientSubscriptionPlansModule } from "../client-subscription-plans";
-import { ClientSubscriptionHistoryService } from "./client-subscription-history.service";
+import { ClientSubscriptionHistoryController } from "./client-subscription-history.controller";
 import { ClientSubscriptionsController } from "./client-subscriptions.controller";
 import { ClientSubscriptionsService } from "./client-subscriptions.service";
 import {
+  ClientSubscriptionBillingEntity,
   ClientSubscriptionEntity,
   ClientSubscriptionHistoryEntity,
 } from "./entities";
 import {
+  ClientSubscriptionBillingEventListener,
   ClientSubscriptionEmailService,
   ClientSubscriptionEventListener,
+  ClientSubscriptionHistoryService,
 } from "./services";
 
 @Module({
@@ -20,18 +25,25 @@ import {
     TypeOrmModule.forFeature([
       ClientSubscriptionEntity,
       ClientSubscriptionHistoryEntity,
+      ClientSubscriptionBillingEntity,
     ]),
     RolesModule,
     EventsModule,
     BaseUsersModule,
     ClientSubscriptionPlansModule,
+    ScheduleModule,
+    BillingsModule,
   ],
-  controllers: [ClientSubscriptionsController],
+  controllers: [
+    ClientSubscriptionsController,
+    ClientSubscriptionHistoryController,
+  ],
   providers: [
     ClientSubscriptionsService,
     ClientSubscriptionHistoryService,
     ClientSubscriptionEmailService,
     ClientSubscriptionEventListener,
+    ClientSubscriptionBillingEventListener,
   ],
   exports: [
     ClientSubscriptionsService,

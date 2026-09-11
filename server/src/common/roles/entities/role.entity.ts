@@ -15,7 +15,7 @@ export class Role extends GeneralBaseEntity {
 
   @ApiProperty({ example: "Full system access", description: "Role description" })
   @Column({ type: "text", nullable: true })
-  description: string;
+  description: string | null;
 
   @ApiProperty({ example: true, description: "Whether role is system defined" })
   @Column({ type: "boolean", default: false })

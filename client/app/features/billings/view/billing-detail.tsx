@@ -22,6 +22,7 @@ export function BillingDetail({
   const pay = useOp(store, "payBilling");
   const duplicate = useOp(store, "duplicateBilling");
   const sendEmail = useOp(store, "sendBillingEmail");
+  const sendIntegration = useOp(store, "sendBillingIntegration");
   const deleteBilling = useOp(store, "deleteBilling");
   const cancelBilling = useOp(store, "cancelBilling");
   const refundBilling = useOp(store, "refundBilling");
@@ -43,6 +44,7 @@ export function BillingDetail({
     pay.kind !== "mutation" ||
     duplicate.kind !== "mutation" ||
     sendEmail.kind !== "mutation" ||
+    sendIntegration.kind !== "mutation" ||
     deleteBilling.kind !== "mutation" ||
     cancelBilling.kind !== "mutation" ||
     refundBilling.kind !== "mutation" ||
@@ -84,6 +86,7 @@ export function BillingDetail({
         pay={pay}
         duplicate={duplicate}
         sendEmail={sendEmail}
+        sendIntegration={sendIntegration}
         deleteBilling={deleteBilling}
         cancelBilling={cancelBilling}
         refundBilling={refundBilling}

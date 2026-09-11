@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
-  createBusinessSubscriptionSchema,
-  type IBusinessIntegration,
+  activateBusinessSubscriptionSchema,
+  type IBusiness,
+  type IPaginatedResponse,
   type ISubscription,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -9,194 +10,249 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import { businessIntegrationsService } from "~/features/business-integration";
-import { FREQUENCY_LABEL_KEYS, FREQUENCY_OPTIONS } from "~/features/subscription/form/options";
-import { subscriptionsService } from "~/features/subscription/api";
-import type { MutationOpComponentProps } from "~/ops";
+import {
+  FREQUENCY_LABEL_KEYS,
+  FREQUENCY_OPTIONS,
+  SubscriptionPlanCards,
+} from "~/features/subscription";
+import { useOp, type MutationOpComponentProps, type OpsStore } from "~/ops";
+
+/** Supplies the business dropdown when the caller has no `businessId`. */
+const BUSINESS_LIST_OP = "listBusinesses";
+
+/** Plans for the cards — subscription's `listSubscriptionPlans`, picked into the store. */
+const PLANS_OP = "listSubscriptionPlans";
 
 type ActivatePayload = {
-  businessId: string;
+  businessId?: string;
+  /** Current plan when switching plans. */
+  subscriptionId?: string;
 };
 
-export function ActivateSubscriptionModal({
-  isOpen,
-  payload,
-  isError,
-  error,
-  close,
-  submit,
-  isPending,
-}: MutationOpComponentProps) {
+type BusinessOption = { label: string; value: string };
+
+/**
+ * The one activation path — creates the business's subscription, or switches
+ * its plan (payload `subscriptionId` pre-selects the current one).
+ *
+ * The modal shapes itself from what the caller gives it:
+ * - `businessId` on the payload → use it directly, no picker.
+ * - no `businessId`, but the page's ops include `listBusinesses` → ask which
+ *   business.
+ * - neither → say so, rather than submitting without a business.
+ */
+export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
   const { t } = useI18n();
-  const row = (payload ?? {}) as ActivatePayload;
-  const [plans, setPlans] = useState<ISubscription[]>([]);
-  const [integrations, setIntegrations] = useState<IBusinessIntegration[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { isOpen, payload, isError, error, close, store } = props;
+  const businessId = (payload as ActivatePayload | null)?.businessId ?? "";
 
-  useEffect(() => {
-    if (!isOpen || !row.businessId) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    void Promise.all([
-      subscriptionsService.list({ page: 1, limit: 100 }),
-      businessIntegrationsService.list({
-        page: 1,
-        limit: 10,
-        businessId: row.businessId,
-      }),
-    ])
-      .then(([plansPage, integrationsPage]) => {
-        if (cancelled) return;
-        setPlans(plansPage.data ?? []);
-        setIntegrations(integrationsPage.data ?? []);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setLoadError(
-          err instanceof Error ? err.message : t("businesses.activate.plansFailed"),
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, row.businessId]);
+  // Plain object lookup, so an absent op is a branch rather than a throw.
+  const hasBusinessList = Boolean(store.config.ops[BUSINESS_LIST_OP]);
 
-  if (!isOpen || !row.businessId) return null;
+  if (!isOpen) return null;
 
   return (
     <Modal
       open={isOpen}
-      title={t("businesses.activate.title")}
-      description={t("businesses.activate.description")}
+      title={t("businessSubscriptions.activate.title")}
+      description={t("businessSubscriptions.activate.description")}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : t("businesses.activate.failed")
+            : t("businessSubscriptions.activate.failed")
           : null
       }
       footer={
-        <>
-          <Button type="button" variant="outline" onClick={close}>
-            {t("common.actions.cancel")}
-          </Button>
-          <Button
-            type="submit"
-            form="activate-sub-form"
-            disabled={isPending || loading}
-          >
-            {isPending
-              ? t("businesses.activate.submitting")
-              : t("businesses.activate.submit")}
-          </Button>
-        </>
+        businessId || hasBusinessList ? (
+          <>
+            <Button type="button" variant="outline" onClick={close}>
+              {t("common.actions.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="activate-sub-form"
+              disabled={props.isPending}
+            >
+              {props.isPending
+                ? t("businessSubscriptions.activate.submitting")
+                : t("businessSubscriptions.activate.submit")}
+            </Button>
+          </>
+        ) : null
       }
     >
-      {loading ? (
-        <p className="text-sm text-muted-foreground">
-          {t("businesses.activate.loadingPlans")}
+      {businessId ? (
+        <ActivateForm {...props} businessId={businessId} />
+      ) : hasBusinessList ? (
+        <ActivateFormWithBusinessPicker {...props} />
+      ) : (
+        <p className="text-sm text-destructive">
+          {t("businessSubscriptions.activate.noBusinessContext")}
         </p>
-      ) : null}
-      {loadError ? (
-        <p className="text-sm text-destructive">{loadError}</p>
-      ) : null}
-      {!loading && !loadError ? (
-        <SchemaForm
-          id="activate-sub-form"
-          schema={createBusinessSubscriptionSchema}
-          defaultValues={{
-            businessId: row.businessId,
-            subscriptionId: "",
-            selectedFrequency: FREQUENCY_OPTIONS[0] ?? null,
-            timezone: "UTC",
-            isActive: true,
-            includeIntegrationFee: true,
-            businessIntegrationId: null,
-          }}
-          fieldConfig={{
-            subscriptionId: {
-              label: t("businesses.activate.plan"),
-              placeholder: t("businesses.activate.selectPlan"),
-              options: plans.map((plan) => ({
-                label:
-                  plan.title +
-                  (plan.integrationFee != null
-                    ? ` · fee ${Number(plan.integrationFee).toFixed(2)} ${plan.billingCurrency}`
-                    : ""),
-                value: plan.id,
-              })),
-            },
-            selectedFrequency: {
-              label: t("businesses.activate.frequency"),
-              options: FREQUENCY_OPTIONS.map((value) => ({
-                label: t(FREQUENCY_LABEL_KEYS[value]),
-                value,
-              })),
-            },
-            timezone: { label: t("businesses.activate.timezone") },
-            businessIntegrationId: {
-              label: t("businesses.activate.integration"),
-              placeholder: t("businesses.activate.noIntegration"),
-              options: [
-                { label: t("businesses.activate.noIntegration"), value: "" },
-                ...integrations.map((integration) => ({
-                  label:
-                    integration.type +
-                    (integration.companyName ? ` — ${integration.companyName}` : ""),
-                  value: integration.id,
-                })),
-              ],
-            },
-            includeIntegrationFee: { hidden: true },
-          }}
-          className="grid gap-4"
-          onSubmit={async (values) => {
-            await submit(values);
-            close();
-          }}
-        >
-          {({ fields, form }) => {
-            const selected = plans.find(
-              (p) => p.id === form.watch("subscriptionId"),
-            );
-            const includeIntegrationFee = form.watch("includeIntegrationFee");
-
-            return (
-              <>
-                {fields.subscriptionId}
-                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                  {fields.selectedFrequency}
-                  {fields.timezone}
-                </div>
-                {fields.businessIntegrationId}
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch
-                    checked={Boolean(includeIntegrationFee)}
-                    disabled={!selected?.integrationFee}
-                    onCheckedChange={(checked) =>
-                      form.setValue("includeIntegrationFee", checked, {
-                        shouldValidate: true,
-                      })
-                    }
-                  />
-                  {t("businesses.activate.includeIntegrationFee")}
-                  {selected?.integrationFee != null
-                    ? ` (${Number(selected.integrationFee).toFixed(2)} ${selected.billingCurrency})`
-                    : ` (${t("businesses.activate.noFeeOnPlan")})`}
-                </label>
-              </>
-            );
-          }}
-        </SchemaForm>
-      ) : null}
+      )}
     </Modal>
+  );
+}
+
+/**
+ * Mounted only once the parent has confirmed `listBusinesses` exists on the
+ * store, so `useOp` — which throws on an unknown op — is safe here. Keeping the
+ * lookup in a child is what lets the parent branch without a conditional hook.
+ */
+function ActivateFormWithBusinessPicker(props: MutationOpComponentProps) {
+  const listOp = useOp(props.store, BUSINESS_LIST_OP);
+
+  useEffect(() => {
+    if (listOp.kind === "query") listOp.setParams({ page: 1, limit: 100 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const page =
+    listOp.kind === "query"
+      ? (listOp.data as IPaginatedResponse<IBusiness> | undefined)
+      : undefined;
+
+  const businessOptions: BusinessOption[] = (page?.data ?? []).map(
+    (business) => ({
+      label: business.subdomain
+        ? `${business.name} (${business.subdomain})`
+        : business.name,
+      value: business.id,
+    }),
+  );
+
+  return <ActivateForm {...props} businessId="" businessOptions={businessOptions} />;
+}
+
+function ActivateForm({
+  store,
+  submit,
+  payload,
+  close,
+  businessId,
+  businessOptions,
+}: MutationOpComponentProps & {
+  businessId: string;
+  /** Present only when the business is chosen here rather than supplied. */
+  businessOptions?: BusinessOption[];
+}) {
+  const { t } = useI18n();
+  // Plans come from subscription's `listSubscriptionPlans`, picked into the
+  // page store — this module never calls the subscription API itself.
+  const plansOp = useOp(store, PLANS_OP);
+  const currentPlanId = (payload as ActivatePayload | null)?.subscriptionId;
+
+  useEffect(() => {
+    if (plansOp.kind === "query") plansOp.setParams({ page: 1, limit: 100 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const plans =
+    plansOp.kind === "query"
+      ? ((plansOp.data as IPaginatedResponse<ISubscription> | undefined)?.data ??
+        [])
+      : [];
+  const loading = plansOp.kind === "query" && plansOp.isPending;
+  const loadError =
+    plansOp.kind === "query" && plansOp.isError
+      ? t("businessSubscriptions.activate.plansFailed")
+      : null;
+
+  if (loading) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("businessSubscriptions.activate.loadingPlans")}
+      </p>
+    );
+  }
+
+  if (loadError) {
+    return <p className="text-sm text-destructive">{loadError}</p>;
+  }
+
+  return (
+    <SchemaForm
+      id="activate-sub-form"
+      schema={activateBusinessSubscriptionSchema}
+      defaultValues={{
+        businessId,
+        subscriptionId: (payload as ActivatePayload | null)?.subscriptionId ?? "",
+        selectedFrequency: FREQUENCY_OPTIONS[0] ?? null,
+        timezone: "UTC",
+        includeIntegrationFee: true,
+      }}
+      fieldConfig={{
+        // Hidden when handed a business; a real select when choosing one.
+        businessId: businessOptions
+          ? {
+              type: "select",
+              label: t("businessSubscriptions.activate.business"),
+              placeholder: t("businessSubscriptions.activate.selectBusiness"),
+              options: businessOptions,
+            }
+          : { type: "hidden" },
+        subscriptionId: {
+          label: t("businessSubscriptions.activate.plan"),
+          render: ({ field }) => (
+            <SubscriptionPlanCards
+              plans={plans}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              currentPlanId={currentPlanId}
+            />
+          ),
+        },
+        selectedFrequency: {
+          label: t("businessSubscriptions.activate.frequency"),
+          options: FREQUENCY_OPTIONS.map((value) => ({
+            label: t(FREQUENCY_LABEL_KEYS[value]),
+            value,
+          })),
+        },
+        timezone: { label: t("businessSubscriptions.activate.timezone") },
+        includeIntegrationFee: { hidden: true },
+      }}
+      className="grid gap-4"
+      onSubmit={async (values) => {
+        await submit(values);
+        close();
+      }}
+    >
+      {({ fields, form }) => {
+        const selected = plans.find(
+          (p) => p.id === form.watch("subscriptionId"),
+        );
+        const includeIntegrationFee = form.watch("includeIntegrationFee");
+
+        return (
+          <>
+            {fields.businessId}
+            {fields.subscriptionId}
+            <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+              {fields.selectedFrequency}
+              {fields.timezone}
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Switch
+                checked={Boolean(includeIntegrationFee)}
+                disabled={!selected?.integrationFee}
+                onCheckedChange={(checked) =>
+                  form.setValue("includeIntegrationFee", checked, {
+                    shouldValidate: true,
+                  })
+                }
+              />
+              {t("businessSubscriptions.activate.includeIntegrationFee")}
+              {selected?.integrationFee != null
+                ? ` (${Number(selected.integrationFee).toFixed(2)} ${selected.billingCurrency})`
+                : ` (${t("businessSubscriptions.activate.noFeeOnPlan")})`}
+            </label>
+          </>
+        );
+      }}
+    </SchemaForm>
   );
 }

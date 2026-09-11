@@ -16,6 +16,7 @@ import {
   type TCreateBusinessIntegrationData,
   type TCreateBusinessIntegrationResponse,
   type TUpdateBusinessIntegrationData,
+  ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { IsNull } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
@@ -26,6 +27,7 @@ import {
 } from "../../common/database";
 import { DomainEventRegistry } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
+import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
 import { BusinessIntegrationEntity } from "./entities";
 
 export const BUSINESS_INTEGRATION_QUERY: EntityQueryConfig = {
@@ -74,7 +76,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     return this.entity.list(
       {
         ...query,
-        _relations: query._relations ?? ["business"],
+        _relations: query._relations ?? ["business", "companyLogo"],
       },
       { access: [] },
     );
@@ -130,6 +132,24 @@ export class BusinessIntegrationsService implements OnModuleInit {
   async create(
     input: TCreateBusinessIntegrationData,
   ): Promise<TCreateBusinessIntegrationResponse> {
+    // Entity-only read (no module import) — business-subscriptions already
+    // depends on this module through billings.
+    const active = await this.entityService
+      .getRepository(BusinessSubscriptionEntity)
+      .findOne({
+        where: {
+          businessId: input.businessId,
+          status: ESubscriptionAssignmentStatus.ACTIVE,
+        },
+        relations: ["subscription"],
+      });
+    const type = input.type as EIntegrationType;
+    if (!active?.subscription?.integrationTypes?.includes(type)) {
+      throw new BadRequestException(
+        `The business's active subscription does not allow ${type} integration`,
+      );
+    }
+
     const existing = await this.entity.list(
       {
         page: 1,
@@ -183,5 +203,10 @@ export class BusinessIntegrationsService implements OnModuleInit {
     await this.entity.softDelete(id, undefined, { access: [] });
     this.logger.log(`Business integration removed: ${id}`);
     return { message: "Business integration removed successfully" };
+  }
+
+  async restore(id: string): Promise<IMessageResponse> {
+    await this.entity.restore(id, { access: [] });
+    return { message: "Business integration restored successfully" };
   }
 }

@@ -33,7 +33,11 @@ export function DateRangePicker({
   numberOfMonths = 2,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false);
-  const [temp, setTemp] = React.useState<DateRange | undefined>(
+  /**
+   * Held as our own `DateRangeValue`: while the user is picking, only `from`
+   * may be set, which react-day-picker's `DateRange` does not allow.
+   */
+  const [temp, setTemp] = React.useState<DateRangeValue | undefined>(
     value ?? undefined,
   );
   const { formatDate } = useDateFormat();
@@ -87,7 +91,7 @@ export function DateRangePicker({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="range"
-          selected={temp}
+          selected={temp as DateRange | undefined}
           onSelect={setTemp}
           numberOfMonths={numberOfMonths}
           captionLayout="dropdown"

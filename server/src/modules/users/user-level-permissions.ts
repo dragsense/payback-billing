@@ -19,8 +19,9 @@ const ADMIN_PERMS = [
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.CLIENTS}:${EPermissionAction.MANAGE}`,
   `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.MANAGE}`,
-  `${EResource.CLIENT_SUBSCRIPTION_BILLINGS}:${EPermissionAction.MANAGE}`,
+  `${EResource.CLIENT_SUBSCRIPTION_PLANS}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
+  `${EResource.ROLES}:${EPermissionAction.MANAGE}`,
 ]
 
 const SUPER_ADMIN_PREM = [
@@ -42,7 +43,7 @@ const STAFF_PERMS = [
   `${EResource.CLIENTS}:${EPermissionAction.UPDATE}`,
   `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.READ}`,
   `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.UPDATE}`,
-  `${EResource.CLIENT_SUBSCRIPTION_BILLINGS}:${EPermissionAction.READ}`,
+  `${EResource.CLIENT_SUBSCRIPTION_PLANS}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.PRODUCTS}:${EPermissionAction.READ}`,
 ] as const;

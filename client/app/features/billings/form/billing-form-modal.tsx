@@ -4,6 +4,7 @@ import {
   updateBillingSchema,
   ETaxAuthority,
   type IClient,
+  type IPaginatedResponse,
   type TCreateBillingLineItemData,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -11,10 +12,15 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import { clientsService } from "~/features/client";
-import { lookupsService } from "~/features/lookups/api";
-import type { MutationOpComponentProps } from "~/ops";
+import type { TTaxLookups } from "~/features/lookups";
+import { useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
+
+/** Picked into the page store from client and lookups. */
+const CLIENTS_OP = "listClients";
+const TAX_LOOKUPS_OP = "getTaxLookups";
+/** The business's enabled integration types — what a line may file with. */
+const AUTHORITIES_OP = "listClientCompanyProfileOptions";
 
 const selectClass =
   "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]";
@@ -63,6 +69,7 @@ export function BillingFormModal({
   submit,
   isPending,
   payload,
+  store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = (payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
@@ -70,54 +77,56 @@ export function BillingFormModal({
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-billing-form" : "create-billing-form";
 
-  const [clients, setClients] = useState<IClient[]>([]);
-  const [hsCodes, setHsCodes] = useState<string[]>([]);
-  const [uoms, setUoms] = useState<string[]>([]);
-  const [saleTypes, setSaleTypes] = useState<string[]>([]);
-  const [sros, setSros] = useState<string[]>([]);
-  const [itemNos, setItemNos] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Recipients and tax-select values come from ops picked into the page
+  // store (client's `listClients`, lookups' `getTaxLookups`) — this module
+  // never calls those APIs itself.
+  const clientsOp = useOp(store, CLIENTS_OP);
+  const lookupsOp = useOp(store, TAX_LOOKUPS_OP);
+  const authoritiesOp = useOp(store, AUTHORITIES_OP);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
   ]);
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    void Promise.all([
-      clientsService.list({ page: 1, limit: 200 }),
-      lookupsService("hs-codes").list({ page: 1, limit: 200 }),
-      lookupsService("uoms").list({ page: 1, limit: 200 }),
-      lookupsService("sale-types").list({ page: 1, limit: 200 }),
-      lookupsService("sros").list({ page: 1, limit: 200 }),
-      lookupsService("item-nos").list({ page: 1, limit: 200 }),
-    ])
-      .then(([clientsPage, hsPage, uomPage, saleTypePage, sroPage, itemNoPage]) => {
-        if (cancelled) return;
-        setClients(clientsPage.data ?? []);
-        setHsCodes((hsPage.data ?? []).map((v) => v.value));
-        setUoms((uomPage.data ?? []).map((v) => v.value));
-        setSaleTypes((saleTypePage.data ?? []).map((v) => v.value));
-        setSros((sroPage.data ?? []).map((v) => v.value));
-        setItemNos((itemNoPage.data ?? []).map((v) => v.value));
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setLoadError(
-          err instanceof Error ? err.message : t("billings.create.loadFailed"),
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (clientsOp.kind === "query") clientsOp.setParams({ page: 1, limit: 200 });
+    if (lookupsOp.kind === "query") lookupsOp.setParams({});
+    if (authoritiesOp.kind === "query") authoritiesOp.setParams({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isEdit]);
+
+  const clients =
+    clientsOp.kind === "query"
+      ? ((clientsOp.data as IPaginatedResponse<IClient> | undefined)?.data ?? [])
+      : [];
+  const taxLookups =
+    lookupsOp.kind === "query"
+      ? (lookupsOp.data as TTaxLookups | undefined)
+      : undefined;
+  const hsCodes = taxLookups?.hsCode ?? [];
+  const uoms = taxLookups?.uoM ?? [];
+  const saleTypes = taxLookups?.saleType ?? [];
+  const sros = taxLookups?.sroNo ?? [];
+  const itemNos = taxLookups?.itemNo ?? [];
+  // "None" plus each integration the business has enabled.
+  const lineAuthorities: ETaxAuthority[] = [
+    ETaxAuthority.NONE,
+    ...((authoritiesOp.kind === "query"
+      ? (authoritiesOp.data as string[] | undefined)
+      : undefined) ?? []
+    ).map((type) => type as ETaxAuthority),
+  ];
+  // Only the create form loads these; edit mode never starts the queries.
+  const loading =
+    !isEdit &&
+    ((clientsOp.kind === "query" && clientsOp.isPending) ||
+      (lookupsOp.kind === "query" && lookupsOp.isPending));
+  const loadError =
+    !isEdit &&
+    ((clientsOp.kind === "query" && clientsOp.isError) ||
+      (lookupsOp.kind === "query" && lookupsOp.isError))
+      ? t("billings.create.loadFailed")
+      : null;
 
   useEffect(() => {
     if (isOpen) setLineItems([emptyLineItem()]);
@@ -335,6 +344,8 @@ export function BillingFormModal({
                           />
                           <select
                             className={selectClass}
+                            aria-label={t("billings.fields.taxAuthority")}
+                            title={t("billings.fields.taxAuthority")}
                             value={item.taxAuthority}
                             onChange={(e) =>
                               updateLineItem(index, {
@@ -342,7 +353,7 @@ export function BillingFormModal({
                               })
                             }
                           >
-                            {Object.values(ETaxAuthority).map((authority) => (
+                            {lineAuthorities.map((authority) => (
                               <option key={authority} value={authority}>
                                 {authority}
                               </option>

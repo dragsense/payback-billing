@@ -56,4 +56,13 @@ export const filesOpsCore = {
     mutate: (vars: unknown) => filesService.remove(String(vars)),
     onSuccess,
   },
+  /** Upload one file — data only; callers use the returned `id`. */
+  uploadFile: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) => {
+      const { file, folder } = vars as { file: File; folder?: string };
+      return filesService.upload(file, folder);
+    },
+    auto: false,
+  },
 } satisfies Record<string, OpConfig>;

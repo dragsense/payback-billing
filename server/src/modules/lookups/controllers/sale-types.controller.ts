@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Query,
@@ -60,5 +61,11 @@ export class SaleTypesController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IMessageResponse> {
     return this.saleTypes.remove(id);
+  }
+
+  @Patch(":id/restore")
+  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.saleTypes.restore(id);
   }
 }

@@ -1,16 +1,16 @@
 import { Pencil, PackagePlus } from "lucide-react";
 import type { IPaginatedResponse, IProduct } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
+import { useMemo } from "react";
+import {
+  DataTable,
+  DeleteRowButton,
+  ListPagination,
+  RestoreRowButton,
+  TrashToggle,
+  type TableColumnDef,
+} from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
 import { useCurrencyFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -28,10 +28,9 @@ export function ProductList({
   const { formatCurrency } = useCurrencyFormat();
   const editOp = useOp(store, "updateProduct");
   const adjustOp = useOp(store, "adjustProductStock");
-
-  if (editOp.kind !== "mutation" || adjustOp.kind !== "mutation") {
-    return null;
-  }
+  const remove = useOp(store, "deleteProduct");
+  const restore = useOp(store, "restoreProduct");
+  const showDeleted = params.deleted === true;
 
   const page = data as IPaginatedResponse<IProduct> | undefined;
   const rows = page?.data ?? [];
@@ -42,101 +41,118 @@ export function ProductList({
         ? t("products.loadFailed")
         : null;
 
+  const columns = useMemo<TableColumnDef<IProduct>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: t("common.fields.name"),
+        meta: { className: "font-medium" },
+      },
+      {
+        id: "sku",
+        header: t("products.fields.sku"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => row.original.sku ?? t("common.status.dash"),
+      },
+      {
+        id: "unitPrice",
+        header: t("products.fields.unitPrice"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => formatCurrency(row.original.unitPrice),
+      },
+      {
+        id: "quantityOnHand",
+        header: t("products.fields.quantityOnHand"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => {
+          const lowStock =
+            row.original.reorderLevel != null &&
+            row.original.quantityOnHand <= row.original.reorderLevel;
+          return (
+            <>
+              <span
+                className={
+                  lowStock ? "font-medium text-destructive" : undefined
+                }
+              >
+                {row.original.quantityOnHand}
+                {row.original.unit ? ` ${row.original.unit}` : ""}
+              </span>
+              {lowStock ? (
+                <Badge variant="destructive" className="ml-2">
+                  {t("products.lowStock")}
+                </Badge>
+              ) : null}
+            </>
+          );
+        },
+      },
+      {
+        id: "status",
+        header: t("common.fields.status"),
+        cell: ({ row }) => (
+          <Badge variant={row.original.isActive ? "success" : "outline"}>
+            {row.original.isActive
+              ? t("common.status.active")
+              : t("common.status.inactive")}
+          </Badge>
+        ),
+      },
+      {
+        id: "actions",
+        header: t("common.fields.actions"),
+        meta: { align: "right" },
+        cell: ({ row }) =>
+          showDeleted ? (
+            <RestoreRowButton op={restore} id={row.original.id} />
+          ) : (
+          <div className="flex justify-end gap-2">
+            {adjustOp.allowed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => adjustOp.open(row.original)}
+              >
+                <PackagePlus className="size-3.5" />
+                {t("products.adjustStock.action")}
+              </Button>
+            ) : null}
+            {editOp.allowed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => editOp.open(row.original)}
+              >
+                <Pencil className="size-3.5" />
+                {t("common.actions.edit")}
+              </Button>
+            ) : null}
+            <DeleteRowButton op={remove} id={row.original.id} />
+          </div>
+          ),
+      },
+    ],
+    [t, formatCurrency, adjustOp, editOp, remove, restore, showDeleted],
+  );
+
+  if (editOp.kind !== "mutation" || adjustOp.kind !== "mutation") {
+    return null;
+  }
+
   return (
     <>
-      {isPending ? (
-        <p className="text-sm text-muted-foreground">{t("products.loading")}</p>
-      ) : null}
-      {errorMessage ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {!isPending && !errorMessage && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("products.empty")}</p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.name")}</TableHead>
-                <TableHead>{t("products.fields.sku")}</TableHead>
-                <TableHead>{t("products.fields.unitPrice")}</TableHead>
-                <TableHead>{t("products.fields.quantityOnHand")}</TableHead>
-                <TableHead>{t("common.fields.status")}</TableHead>
-                <TableHead className="text-right">
-                  {t("common.fields.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const lowStock =
-                  row.reorderLevel != null &&
-                  row.quantityOnHand <= row.reorderLevel;
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">{row.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {row.sku ?? t("common.status.dash")}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatCurrency(row.unitPrice)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span
-                        className={
-                          lowStock ? "font-medium text-destructive" : undefined
-                        }
-                      >
-                        {row.quantityOnHand}
-                        {row.unit ? ` ${row.unit}` : ""}
-                      </span>
-                      {lowStock ? (
-                        <Badge variant="destructive" className="ml-2">
-                          {t("products.lowStock")}
-                        </Badge>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={row.isActive ? "success" : "outline"}>
-                        {row.isActive
-                          ? t("common.status.active")
-                          : t("common.status.inactive")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        {adjustOp.allowed ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => adjustOp.open(row)}
-                          >
-                            <PackagePlus className="size-3.5" />
-                            {t("products.adjustStock.action")}
-                          </Button>
-                        ) : null}
-                        {editOp.allowed ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => editOp.open(row)}
-                          >
-                            <Pencil className="size-3.5" />
-                            {t("common.actions.edit")}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+      <div className="mb-4 flex justify-end">
+        <TrashToggle params={params} setParams={setParams} />
+      </div>
+      <DataTable
+        columns={columns}
+        items={rows}
+        isPending={isPending}
+        error={errorMessage}
+        emptyText={t("products.empty")}
+      />
 
       {page ? (
         <ListPagination

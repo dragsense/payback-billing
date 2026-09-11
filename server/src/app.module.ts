@@ -26,7 +26,6 @@ import {
 import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./modules/auth";
 import { BusinessModule } from "./modules/business";
-import { BusinessSubscriptionBillingsModule } from "./modules/business-subscription-billings";
 import { BusinessSubscriptionsModule } from "./modules/business-subscriptions";
 import { BusinessIntegrationsModule } from "./modules/business-integrations";
 import { BillingsModule } from "./modules/billings";
@@ -37,10 +36,11 @@ import { InventoryMovementsModule } from "./modules/inventory-movements";
 import { ClientsModule } from "./modules/clients";
 import { ClientSubscriptionPlansModule } from "./modules/client-subscription-plans";
 import { ClientSubscriptionsModule } from "./modules/client-subscriptions";
-import { ClientSubscriptionBillingsModule } from "./modules/client-subscription-billings";
 import { BusinessThemesModule } from "./modules/business-themes";
 import { CustomizationModule } from "./modules/customization";
 import { PortalBootstrapModule } from "./modules/portal-bootstrap";
+import { ContactModule } from "./modules/contact";
+import { TicketsModule } from "./modules/tickets";
 import { EntitySettingsModule } from "./modules/entity-settings/entity-settings.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { LookupsModule } from "./modules/lookups";
@@ -85,14 +85,14 @@ import { HealthController } from "./health.controller";
     InventoryMovementsModule,
     ProductsModule,
     PurchasesModule,
-    BusinessSubscriptionBillingsModule,
     ClientsModule,
     ClientSubscriptionPlansModule,
     ClientSubscriptionsModule,
-    ClientSubscriptionBillingsModule,
     BusinessThemesModule,
     CustomizationModule,
     PortalBootstrapModule,
+    ContactModule,
+    TicketsModule,
     LookupsModule,
     AuthModule,
     EntitySettingsModule,

@@ -9,13 +9,11 @@ import {
   EResource,
   type ICreateApiKeyResponse,
   type IPaginatedResponse,
-  type TApiKeyAdminListQuery,
   type TApiKeyListQuery,
   type TCreateApiKeyData,
-  type TCreateApiKeyForUserData,
 } from "@payback-billing/contracts";
 import type { AuthConfig } from "../../config";
-import { BaseUsersService } from "../base";
+import { ActivityLogRegistry } from "../activity-logs";
 import { PermissionsService } from "../roles";
 import {
   EntityService,
@@ -45,7 +43,6 @@ export class ApiKeysService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
-    private readonly users: BaseUsersService,
     config: ConfigService,
   ) {
     this.authConfig = config.getOrThrow<AuthConfig>("auth");
@@ -54,6 +51,11 @@ export class ApiKeysService implements OnModuleInit {
 
   onModuleInit() {
     void this.permissions.ensureResource(EResource.API_KEYS);
+    ActivityLogRegistry.register({
+      module: "api-keys",
+      endpoints: ["/api/api-keys"],
+      methods: ["POST", "DELETE"],
+    });
   }
 
   assertEnabled() {
@@ -97,7 +99,7 @@ export class ApiKeysService implements OnModuleInit {
     };
   }
 
-  listForUser(
+  list(
     userId: string,
     query: TApiKeyListQuery,
   ): Promise<IPaginatedResponse<ApiKeyEntity>> {
@@ -115,34 +117,6 @@ export class ApiKeysService implements OnModuleInit {
     const row = await this.entity.get(id, {
       access: { type: "eq", column: "userId", value: userId },
     });
-    if (!row || row.revokedAt) throw new NotFoundException("API key not found");
-    await this.entity.update(id, { revokedAt: new Date() });
-    return { message: "API key revoked" };
-  }
-
-  /** Platform owner mints a key for another user (target must exist). */
-  async createForUser(
-    input: TCreateApiKeyForUserData,
-  ): Promise<ICreateApiKeyResponse> {
-    const target = await this.users.findById(input.userId);
-    if (!target) throw new NotFoundException("User not found");
-    const { userId, ...rest } = input;
-    return this.create(userId, rest);
-  }
-
-  /** Platform owner view of a target user's keys — no ownership filter. */
-  async listForUserAsAdmin(
-    query: TApiKeyAdminListQuery,
-  ): Promise<IPaginatedResponse<ApiKeyEntity>> {
-    this.assertEnabled();
-    const { userId, ...rest } = query;
-    return this.listForUser(userId, rest as TApiKeyListQuery);
-  }
-
-  /** Platform owner revoke — any key by id, no ownership check. */
-  async revokeAsAdmin(id: string): Promise<{ message: string }> {
-    this.assertEnabled();
-    const row = await this.entity.get(id);
     if (!row || row.revokedAt) throw new NotFoundException("API key not found");
     await this.entity.update(id, { revokedAt: new Date() });
     return { message: "API key revoked" };

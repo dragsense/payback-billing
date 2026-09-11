@@ -32,15 +32,20 @@ export type FilterSpec = TListFilterSpec;
  * Per-entity query config.
  *
  * Clients may request any real column/relation via `_select` / `_relations`.
- * Unknown paths throw `BadRequestException`. Secrets go in `restrictedFields`
- * (exact match or prefix, e.g. `password` blocks `password` and `user.password`).
+ * Unknown paths throw `BadRequestException`. `@Column({ select: false })`
+ * columns are always rejected; `restrictedFields` additionally hides columns
+ * that are otherwise selectable.
  */
 export type EntityQueryConfig = {
   /** QueryBuilder root alias, e.g. `"user"`. */
   alias: string;
   /**
-   * Fields clients must not request via `_select` (and relation prefixes).
-   * Example: `["passwordHash", "keyHash"]` or `["user.passwordHash"]`.
+   * Extra fields clients must not request via `_select` (and relation
+   * prefixes). Example: `["passwordHash", "keyHash"]` or `["user.passwordHash"]`.
+   *
+   * Not needed for `@Column({ select: false })` columns — those are blocked
+   * from `_select` unconditionally. Use this for selectable columns that a
+   * particular endpoint should not expose.
    */
   restrictedFields?: readonly string[];
   /**

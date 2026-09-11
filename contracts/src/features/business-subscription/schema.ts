@@ -2,30 +2,34 @@ import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { businessSchema } from "../business/schema.js";
-import { businessIntegrationSchema } from "../integration/schema.js";
 import { subscriptionSchema } from "../subscription/schema.js";
-import { ESubscriptionFrequency } from "../subscription/enum.js";
+import {
+  ESubscriptionAssignmentStatus,
+  ESubscriptionFrequency,
+  ESubscriptionStatus,
+} from "../subscription/enum.js";
 
 export const businessSubscriptionSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
   subscriptionId: z.string().uuid(),
-  isActive: z.boolean(),
+  status: z.nativeEnum(ESubscriptionAssignmentStatus),
   selectedFrequency: z.nativeEnum(ESubscriptionFrequency).nullish(),
   timezone: z.string().max(100).nullish(),
   trialEndsAt: timestampSchema.nullable().optional(),
   /** Paid-through date — access continues until this even after cancel. */
   accessUntil: timestampSchema.nullable().optional(),
-  /** Which of the business's own integrations (FBR/PRA/none) this bills through. */
-  businessIntegrationId: z.string().uuid().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   business: businessSchema.nullish(),
   subscription: subscriptionSchema.nullish(),
-  businessIntegration: businessIntegrationSchema.nullable().optional(),
 });
 
-export const createBusinessSubscriptionSchema = z.object({
+/**
+ * `POST /business-subscriptions/activate` — creates the business's single
+ * subscription row, or switches the existing one to this plan and activates it.
+ */
+export const activateBusinessSubscriptionSchema = z.object({
   businessId: field(z.string().uuid(), {
     type: "hidden",
     order: 1,
@@ -53,65 +57,63 @@ export const createBusinessSubscriptionSchema = z.object({
     label: "Timezone",
     order: 4,
   }),
-  isActive: field(z.boolean().optional().default(false), {
-    type: "hidden",
-    order: 5,
-  }),
-  /** When activating, include plan integrationFee on the first invoice (Payback). */
+  /** Include plan integrationFee on the first invoice (Payback). */
   includeIntegrationFee: field(z.boolean().optional().default(false), {
     type: "switch",
     label: "Include integration fee",
     order: 6,
   }),
-  /** Which of the business's own integrations (FBR/PRA/none) this bills through. */
-  businessIntegrationId: field(
-    z.preprocess(
-      (v) => (v === "" || v === undefined ? null : v),
-      z.string().uuid().nullable().optional().default(null),
-    ),
-    {
-      type: "select",
-      label: "Integration",
-      order: 7,
-    },
-  ),
 });
 
-export const activateBusinessSubscriptionSchema = z.object({
-  includeIntegrationFee: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "Include integration fee",
-    order: 1,
-  }),
+
+/**
+ * One row of `business_subscription_history` — an append-only status timeline
+ * written by `BusinessSubscriptionHistoryService.append()`.
+ */
+export const businessSubscriptionHistorySchema = z.object({
+  id: z.string().uuid(),
+  businessSubscriptionId: z.string().uuid(),
+  status: z.nativeEnum(ESubscriptionStatus),
+  source: z.string().max(100),
+  message: z.string().max(255).nullish(),
+  metadata: z.record(z.unknown()).nullish(),
+  occurredAt: timestampSchema.nullable().optional(),
+  startDate: timestampSchema,
+  endDate: timestampSchema.nullable().optional(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  businessSubscription: businessSubscriptionSchema.nullish(),
 });
 
-/** Switch to a different plan; unused paid time on the old plan is credited. */
-export const upgradeBusinessSubscriptionSchema = z.object({
-  subscriptionId: field(z.string().uuid(), {
-    type: "select",
-    label: "Plan",
-    required: true,
-    order: 1,
-  }),
-  selectedFrequency: field(
-    z.nativeEnum(ESubscriptionFrequency).nullable().optional(),
-    {
-      type: "select",
-      label: "Frequency",
-      order: 2,
-      options: Object.values(ESubscriptionFrequency).map((value) => ({
-        label: value,
-        value,
-      })),
-    },
-  ),
-  includeIntegrationFee: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "Include integration fee",
-    order: 3,
-  }),
-});
-
-export const businessSubscriptionListQuerySchema = querySchema.extend({
+/**
+ * `GET /business-subscription-history`.
+ *
+ * `businessId` returns the business's whole timeline across every subscription
+ * it has ever had; `businessSubscriptionId` narrows to a single subscription.
+ * Both are optional and may be combined.
+ */
+export const businessSubscriptionHistoryListQuerySchema = querySchema.extend({
   businessId: z.string().uuid().optional(),
+  businessSubscriptionId: z.string().uuid().optional(),
+  status: z.nativeEnum(ESubscriptionStatus).optional(),
+});
+
+/** Why a business portal (admin / staff / client) is blocked. */
+export enum EPortalAccessReason {
+  BUSINESS_NOT_FOUND = "BUSINESS_NOT_FOUND",
+  TENANT_MISMATCH = "TENANT_MISMATCH",
+  OWNER_INACTIVE = "OWNER_INACTIVE",
+  SUBSCRIPTION_INACTIVE = "SUBSCRIPTION_INACTIVE",
+}
+
+/**
+ * `GET /business-subscriptions/me/portal-status` — whether the signed-in
+ * business user's portal is open (resolved from the subdomain's business).
+ */
+export const portalAccessStatusSchema = z.object({
+  hasAccess: z.boolean(),
+  reason: z.nativeEnum(EPortalAccessReason).nullable(),
+  businessName: z.string().nullable(),
+  isTrialActive: z.boolean(),
+  accessUntil: timestampSchema.nullable(),
 });

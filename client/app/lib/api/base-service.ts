@@ -61,8 +61,14 @@ export class BaseService<
     return apiRequest<TResponse>(url, "PUT", data);
   }
 
-  patch<TResponse = TEntity>(
-    data: TUpdateData,
+  /**
+   * `TBody` defaults to the entity's update shape, but sub-path endpoints
+   * (`/:id/activate`, `/:id/adjust-stock`) PATCH their own contract — each
+   * service method still types its own parameter, which is where the guarantee
+   * belongs.
+   */
+  patch<TResponse = TEntity, TBody = TUpdateData>(
+    data: TBody,
     queryParams?: Record<string, unknown>,
     path?: string,
   ) {

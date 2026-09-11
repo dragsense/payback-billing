@@ -1,11 +1,11 @@
 import type { IBillingCollectedSummary } from "@payback-billing/contracts";
 import { DetailStat } from "~/components/layout-ui";
-import { formatMoney } from "~/features/billings";
+import { formatMoney } from "~/features/billings/format";
 import { useI18n } from "~/hooks";
 
 /**
- * `GET /billings/collected/user/:userId` — `getStaffCollected` in
- * `ops/detail-core.ts`, an independent op (not bundled onto the staff
+ * `GET /billings/collected/user/:userId` — `getBillingsCollected` in billings
+ * `ops/core.ts`, an independent op (not bundled onto the staff
  * entity), same convention as `BillingsSection` below it.
  */
 export function CollectedSection({

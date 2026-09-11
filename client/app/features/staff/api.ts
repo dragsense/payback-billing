@@ -34,6 +34,14 @@ class StaffService extends BaseService<IStaff, TCreateStaffData, TUpdateStaffDat
   update(id: string, body: TUpdateStaffData) {
     return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
   }
+
+  remove(id: string) {
+    return this.delete<IMessageResponse>(undefined, `/${id}`);
+  }
+
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
 }
 
 export const staffService = new StaffService();

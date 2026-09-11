@@ -1,9 +1,7 @@
 import { ExternalLink } from "lucide-react";
-import { useNavigate } from "react-router";
 import type { IOwnerDashboardStats } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
-import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -16,7 +14,6 @@ export function OwnerDashboardView({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const navigate = useNavigate();
   const { formatDate } = useDateFormat();
   const openBusiness = useOp(store, "impersonateMyBusiness");
   const stats = data as IOwnerDashboardStats | undefined;
@@ -83,11 +80,7 @@ export function OwnerDashboardView({
               type="button"
               size="lg"
               disabled={openBusiness.isPending}
-              onClick={() =>
-                openBusiness
-                  .run(undefined)
-                  .then(() => navigate(APP_ROUTES.DASHBOARD))
-              }
+              onClick={() => openBusiness.run(undefined)}
             >
               <ExternalLink className="mr-2 size-4" />
               {openBusiness.isPending

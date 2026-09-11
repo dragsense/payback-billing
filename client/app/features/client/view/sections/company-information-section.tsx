@@ -4,7 +4,7 @@ import { useI18n } from "~/hooks";
 
 /**
  * Reads `GET /company-information/user/:userId/profiles` (see
- * `getCompanyProfilesForUser` in `ops/detail-core.ts`) — an independent op,
+ * `getCompanyProfilesForUser`, composed in via `ops/detail.ts`) — an independent op,
  * not a field bundled onto the client entity.
  *
  * A client holds one profile per company registration: the default, plus one

@@ -1,13 +1,5 @@
 import type { IBillingHistory, IPaginatedResponse } from "@payback-billing/contracts";
-import { ListPagination } from "~/components/layout-ui";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+import { HistoryTimeline, ListPagination } from "~/components/layout-ui";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import type { OpView } from "~/ops";
@@ -34,41 +26,13 @@ export function HistorySection({
       <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
         {t("billings.detail.history")}
       </h2>
-      {historyOp.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("billings.detail.loading")}</p>
-      ) : null}
-      {!historyOp.isPending && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t("billings.detail.noHistory")}
-        </p>
-      ) : rows.length > 0 ? (
-        <div className="rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.fields.status")}</TableHead>
-                <TableHead>{t("billings.history.source")}</TableHead>
-                <TableHead>{t("billings.history.message")}</TableHead>
-                <TableHead>{t("billings.history.occurredAt")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.status}</TableCell>
-                  <TableCell className="text-muted-foreground">{row.source}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.message ?? t("common.status.dash")}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.occurredAt ? formatDate(row.occurredAt) : formatDate(row.createdAt)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+
+      <HistoryTimeline
+        items={rows}
+        isPending={historyOp.isPending}
+        formatDate={formatDate}
+        emptyText={t("billings.detail.noHistory")}
+      />
 
       {page ? (
         <ListPagination

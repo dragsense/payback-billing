@@ -3,7 +3,7 @@ import { useI18n } from "~/hooks";
 
 /**
  * Reads `GET /company-information/user/:userId` (see
- * `getCompanyInformationForUser` in `ops/detail-core.ts`) — an independent
+ * `getCompanyInformationForUser`, composed in via `ops/detail.ts`) — an independent
  * op, not a field bundled onto the business entity.
  */
 export function CompanyInformationSection({

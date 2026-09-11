@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema.js";
+import { userSchema } from "../user/schema.js";
 import { EActivityStatus, EActivityType } from "./enum.js";
 
 export const createActivityLogSchema = z.object({
@@ -16,6 +17,20 @@ export const createActivityLogSchema = z.object({
   module: z.string().optional(),
 });
 
+/**
+ * What the activity-log interceptor records in `metadata`. Request body
+ * *keys* only — values are never stored (passwords, tokens, …).
+ */
+export const activityLogMetadataSchema = z
+  .object({
+    durationMs: z.number().optional(),
+    bodyKeys: z.array(z.string()).optional(),
+    userId: z.string().optional(),
+    businessId: z.string().optional(),
+    module: z.string().optional(),
+  })
+  .passthrough();
+
 export const activityLogSchema = z.object({
   id: z.string().uuid(),
   description: z.string(),
@@ -26,8 +41,12 @@ export const activityLogSchema = z.object({
   endpoint: z.string().nullable().optional(),
   method: z.string().nullable().optional(),
   statusCode: z.number().int().nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  metadata: activityLogMetadataSchema.nullable().optional(),
   errorMessage: z.string().nullable().optional(),
+  tenantId: z.string().uuid().nullable().optional(),
+  createdByUserId: z.string().uuid().nullable().optional(),
+  /** Actor, joined from `createdByUserId`. */
+  createdBy: userSchema.nullable().optional(),
   createdAt: timestampSchema.or(z.string()),
   updatedAt: timestampSchema.or(z.string()).optional(),
 });

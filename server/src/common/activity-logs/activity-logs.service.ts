@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
+import { Injectable, NotFoundException, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   EPermissionAction,
@@ -20,7 +20,14 @@ import { ActivityLogEntity } from "./entities";
 
 export const ACTIVITY_LOG_QUERY: EntityQueryConfig = {
   alias: "log",
-  searchable: ["description", "endpoint", "errorMessage"],
+  restrictedFields: ["createdBy.password", "createdBy.passwordHistory"],
+  searchable: [
+    "description",
+    "endpoint",
+    "errorMessage",
+    "createdBy.email",
+    "createdBy.fullName",
+  ],
   sortable: ["createdAt", "updatedAt", "statusCode", "type", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: {
@@ -82,16 +89,24 @@ export class ActivityLogsService implements OnModuleInit {
       errorMessage: input.errorMessage,
       metadata: {
         ...(input.metadata ?? {}),
-        userId: RequestContext.get("userId") ?? undefined,
         businessId: RequestContext.get("businessId") ?? undefined,
         module: input.module,
       },
     });
   }
 
+  async get(id: string): Promise<ActivityLogEntity> {
+    const row = await this.entity.get(id, { _relations: ["createdBy"] });
+    if (!row) throw new NotFoundException("Activity log not found");
+    return row;
+  }
+
   list(
     query: TActivityLogListQuery,
   ): Promise<IPaginatedResponse<ActivityLogEntity>> {
-    return this.entity.list(query);
+    return this.entity.list({
+      ...query,
+      _relations: query._relations ?? ["createdBy"],
+    });
   }
 }

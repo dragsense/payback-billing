@@ -24,10 +24,11 @@ export type UseSchemaFormOptions<TSchema extends AnyZodSchema> = {
    */
   fieldConfig?: FieldConfigMap<z.infer<TSchema> & FieldValues>;
   /**
-   * Build a control per dot-path leaf of nested objects
-   * (`time.dateFormat`) instead of one control for the object itself.
+   * How many levels of nested objects to walk, building a control per
+   * dot-path leaf (`time.dateFormat`) instead of one control for the object
+   * itself. `0` (default) keeps forms flat.
    */
-  nested?: boolean;
+  depth?: number;
 };
 
 export type UseSchemaFormResult<TFieldValues extends FieldValues> = {
@@ -45,7 +46,7 @@ export function useSchemaForm<TSchema extends AnyZodSchema>({
   schema,
   defaultValues,
   mode = "onChange",
-  nested,
+  depth,
   fieldConfig,
 }: UseSchemaFormOptions<TSchema>): UseSchemaFormResult<z.infer<TSchema>> {
   type Values = z.infer<TSchema> & FieldValues;
@@ -68,7 +69,7 @@ export function useSchemaForm<TSchema extends AnyZodSchema>({
     register,
     control,
     errors,
-    nested,
+    depth,
     fieldConfig,
   });
 

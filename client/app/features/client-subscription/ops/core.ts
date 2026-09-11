@@ -2,12 +2,19 @@ import {
   EPermissionAction,
   EResource,
   type TActivateClientSubscriptionData,
-  type TCreateClientSubscriptionData,
-  type TUpgradeClientSubscriptionData,
 } from "@payback-billing/contracts";
-import type { OpConfig } from "~/ops";
-import { clientSubscriptionsService } from "../api";
+import {
+  invalidateQueriesKey,
+  refetchOp,
+  type OpConfig,
+  type OpsBag,
+} from "~/ops";
+import {
+  clientSubscriptionHistoryService,
+  clientSubscriptionsService,
+} from "../api";
 import { clientSubscriptionKeys } from "../query-keys";
+import { AssignSubscriptionModal } from "../form/assign-subscription-modal";
 
 const emptyPage = {
   data: [],
@@ -16,6 +23,20 @@ const emptyPage = {
   total: 0,
   lastPage: 1,
   hasNextPage: false,
+};
+
+/**
+ * Core ops are pure: this module's own operations only, no imports from another
+ * feature. Pages compose these with other modules' ops in their own ops file.
+ *
+ * Unlike a business, a client holds many subscriptions at once — so this is a
+ * list, not a single "active" record, and every action is addressed by the
+ * subscription's own id.
+ */
+const refreshSubscriptions = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "listClientSubscriptionsForClient");
+  refetchOp(ops, "listClientSubscriptionHistory");
+  invalidateQueriesKey(clientSubscriptionKeys.all);
 };
 
 export const clientSubscriptionOpsCore = {
@@ -40,56 +61,54 @@ export const clientSubscriptionOpsCore = {
     },
     auto: false,
   },
-  assignClientSubscription: {
-    kind: "mutation" as const,
+  /**
+   * `clientId` covers every subscription the client holds;
+   * `clientClientSubscriptionId` narrows to one subscription's timeline.
+   */
+  listClientSubscriptionHistory: {
+    kind: "query" as const,
     permission: {
       resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.CREATE,
+      action: EPermissionAction.READ,
     },
-    mutate: (body: unknown) =>
-      clientSubscriptionsService.assignAndActivate(
-        body as TCreateClientSubscriptionData,
-      ),
-    auto: true,
+    initialParams: { clientId: "", page: 1, limit: 20 },
+    queryKey: clientSubscriptionKeys.history,
+    invalidateKey: clientSubscriptionKeys.histories(),
+    fetch: (params: Record<string, unknown>) => {
+      const clientId =
+        typeof params.clientId === "string" ? params.clientId : "";
+      const clientClientSubscriptionId =
+        typeof params.clientClientSubscriptionId === "string"
+          ? params.clientClientSubscriptionId
+          : "";
+
+      if (!clientId && !clientClientSubscriptionId) {
+        return Promise.resolve({ ...emptyPage, limit: 20 });
+      }
+
+      return clientSubscriptionHistoryService.list({
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 20),
+        clientId: clientId || undefined,
+        clientClientSubscriptionId: clientClientSubscriptionId || undefined,
+      });
+    },
+    auto: false,
   },
+  /** `POST /client-subscriptions/activate` — re-activates (client, plan) or creates it. */
   activateClientSubscription: {
     kind: "mutation" as const,
     permission: {
       resource: EResource.CLIENT_SUBSCRIPTIONS,
       action: EPermissionAction.UPDATE,
     },
-    mutate: (vars: unknown) => {
-      const { id, ...body } = vars as { id: string } &
-        TActivateClientSubscriptionData;
-      return clientSubscriptionsService.activate(id, body);
-    },
-    auto: false,
-  },
-  upgradeClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) => {
-      const { id, ...body } = vars as { id: string } &
-        TUpgradeClientSubscriptionData;
-      return clientSubscriptionsService.upgrade(id, body);
-    },
-    auto: false,
-  },
-  cancelClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.cancel(id);
-    },
-    confirm: { tone: "destructive" as const },
-    auto: false,
+    mutate: (body: unknown) =>
+      clientSubscriptionsService.activate(
+        body as TActivateClientSubscriptionData,
+      ),
+    component: AssignSubscriptionModal,
+    auto: true,
+    onSuccess: refreshSubscriptions,
   },
   suspendClientSubscription: {
     kind: "mutation" as const,
@@ -97,37 +116,22 @@ export const clientSubscriptionOpsCore = {
       resource: EResource.CLIENT_SUBSCRIPTIONS,
       action: EPermissionAction.UPDATE,
     },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.suspend(id);
-    },
+    mutate: (vars: unknown) =>
+      clientSubscriptionsService.suspend((vars as { id: string }).id),
     confirm: { tone: "destructive" as const },
     auto: false,
+    onSuccess: refreshSubscriptions,
   },
-  expireClientSubscription: {
+  cancelClientSubscription: {
     kind: "mutation" as const,
     permission: {
       resource: EResource.CLIENT_SUBSCRIPTIONS,
       action: EPermissionAction.UPDATE,
     },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.expire(id);
-    },
+    mutate: (vars: unknown) =>
+      clientSubscriptionsService.cancel((vars as { id: string }).id),
     confirm: { tone: "destructive" as const },
     auto: false,
-  },
-  removeClientSubscription: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.DELETE,
-    },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return clientSubscriptionsService.remove(id);
-    },
-    confirm: { tone: "destructive" as const },
-    auto: false,
+    onSuccess: refreshSubscriptions,
   },
 } satisfies Record<string, OpConfig>;
