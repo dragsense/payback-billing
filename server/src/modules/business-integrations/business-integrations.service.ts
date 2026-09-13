@@ -120,6 +120,39 @@ export class BusinessIntegrationsService implements OnModuleInit {
     }
   }
 
+  /**
+   * Integrations follow the business's subscription plan: every type the plan
+   * allows is enabled (created or restored if missing), every other type is
+   * disabled. Pass `[]` when the subscription is suspended or cancelled.
+   * Company details / tokens on existing rows are left untouched.
+   */
+  async syncWithPlan(
+    businessId: string,
+    allowedTypes: readonly EIntegrationType[],
+  ): Promise<void> {
+    const repo = this.entity.getRepository();
+    const allowed = new Set(allowedTypes);
+    const rows = await repo.find({ where: { businessId }, withDeleted: true });
+
+    for (const row of rows) {
+      const enable = allowed.has(row.type);
+      if (enable && row.deletedAt) await repo.restore(row.id);
+      if (row.isEnabled !== enable) {
+        await repo.update(row.id, { isEnabled: enable });
+      }
+    }
+
+    const existing = new Set(rows.map((row) => row.type));
+    for (const type of allowed) {
+      if (existing.has(type)) continue;
+      await this.entity.create({ businessId, type, isEnabled: true });
+    }
+
+    this.logger.log(
+      `Integrations synced for business ${businessId}: enabled [${[...allowed].join(", ")}]`,
+    );
+  }
+
   async get(id: string): Promise<IBusinessIntegration> {
     const row = await this.entity.get(id, {
       access: [],

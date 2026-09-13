@@ -10,9 +10,75 @@ import {
 } from "~/components/ui/popover";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import type { TranslationKey } from "~/locales";
 import { cn } from "~/lib/utils";
 
 export type DateRangeValue = { from?: Date; to?: Date };
+
+/** Midnight today / end of today, so a preset covers whole days. */
+function dayStart(offsetDays = 0): Date {
+  const date = new Date();
+  date.setDate(date.getDate() - offsetDays);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function dayEnd(offsetDays = 0): Date {
+  const date = new Date();
+  date.setDate(date.getDate() - offsetDays);
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
+
+function monthsBack(months: number): Date {
+  const date = new Date();
+  date.setMonth(date.getMonth() - months);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+/**
+ * The quick ranges shown beside the calendar. Everything but Yesterday ends
+ * today, so picking one and picking the same span by hand agree.
+ */
+const RANGE_PRESETS: {
+  labelKey: TranslationKey;
+  range: () => DateRangeValue;
+}[] = [
+  { labelKey: "common.dateRange.today", range: () => ({ from: dayStart(), to: dayEnd() }) },
+  {
+    labelKey: "common.dateRange.yesterday",
+    range: () => ({ from: dayStart(1), to: dayEnd(1) }),
+  },
+  {
+    labelKey: "common.dateRange.last3Days",
+    range: () => ({ from: dayStart(2), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.lastWeek",
+    range: () => ({ from: dayStart(6), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.last15Days",
+    range: () => ({ from: dayStart(14), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.lastMonth",
+    range: () => ({ from: monthsBack(1), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.last3Months",
+    range: () => ({ from: monthsBack(3), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.last6Months",
+    range: () => ({ from: monthsBack(6), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.lastYear",
+    range: () => ({ from: monthsBack(12), to: dayEnd() }),
+  },
+];
 
 export type DateRangePickerProps = {
   value?: DateRangeValue | null;
@@ -89,13 +155,35 @@ export function DateRangePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="range"
-          selected={temp as DateRange | undefined}
-          onSelect={setTemp}
-          numberOfMonths={numberOfMonths}
-          captionLayout="dropdown"
-        />
+        <div className="flex flex-col sm:flex-row">
+          {/* Quick ranges — applied straight away, no Apply needed. */}
+          <div className="flex flex-row gap-1 overflow-x-auto border-b border-border p-2 sm:w-40 sm:flex-col sm:overflow-visible sm:border-r sm:border-b-0">
+            {RANGE_PRESETS.map((preset) => (
+              <Button
+                key={preset.labelKey}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 justify-start whitespace-nowrap text-xs"
+                onClick={() => {
+                  const range = preset.range();
+                  setTemp(range);
+                  onChange(range);
+                  setOpen(false);
+                }}
+              >
+                {t(preset.labelKey)}
+              </Button>
+            ))}
+          </div>
+          <Calendar
+            mode="range"
+            selected={temp as DateRange | undefined}
+            onSelect={setTemp}
+            numberOfMonths={numberOfMonths}
+            captionLayout="dropdown"
+          />
+        </div>
         <div className="flex items-center justify-between gap-2 border-t border-border p-2">
           <Button
             type="button"

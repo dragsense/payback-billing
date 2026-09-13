@@ -1,13 +1,19 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { IsNull, Repository } from "typeorm";
 import {
   EIntegrationType,
   EResource,
+  ESubscriptionAssignmentStatus,
   EUserLevels,
+  clientListQuerySchema,
+  filtersFromListSchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type TClientListQuery,
@@ -32,13 +38,21 @@ import { BusinessIntegrationsService } from "../business-integrations";
 import { CompanyInformationService } from "../company-information";
 import { UsersService } from "../users/users.service";
 import { ClientEntity } from "./entities";
+import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
 
 export const CLIENT_QUERY: EntityQueryConfig = {
   alias: "client",
   restrictedFields: ["user.password"],
-  searchable: ["user.email", "user.fullName"],
+  searchable: [
+    "user.email",
+    "user.fullName",
+    "user.firstName",
+    "user.lastName",
+    "user.phone",
+  ],
   sortable: ["createdAt", "updatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  filters: filtersFromListSchema(clientListQuerySchema),
 };
 
 @Injectable()
@@ -52,6 +66,8 @@ export class ClientsService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly companyInformation: CompanyInformationService,
     private readonly businessIntegrations: BusinessIntegrationsService,
+    @InjectRepository(ClientSubscriptionEntity)
+    private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
   ) {
     this.entity = this.entityService.bind(ClientEntity, CLIENT_QUERY);
   }
@@ -94,7 +110,43 @@ export class ClientsService implements OnModuleInit {
   }
 
   /** Soft delete — the client's portal login is disabled until restored. */
+  /**
+   * Delete / deactivate policy: a client with an ACTIVE subscription must have
+   * it suspended first. Unlike a business, a client's schedules are left as-is.
+   */
+  private async assertNoActiveSubscription(
+    clientId: string,
+    action: "deactivate" | "delete",
+  ): Promise<void> {
+    const active = await this.clientSubscriptions.exist({
+      where: {
+        clientId,
+        status: ESubscriptionAssignmentStatus.ACTIVE,
+        deletedAt: IsNull(),
+      },
+    });
+    if (active) {
+      throw new ConflictException(
+        `This client has an active subscription. Suspend the subscription first, then ${action} the client.`,
+      );
+    }
+  }
+
+  /** Deactivate blocks the client's login (`users.isActive`); activate restores it. */
+  async setActive(id: string, active: boolean): Promise<IMessageResponse> {
+    if (!active) await this.assertNoActiveSubscription(id, "deactivate");
+    const row = await this.entity.require(id, { access: [] });
+    if (row.userId) await this.users.setActive(row.userId, active);
+    this.logger.log(`Client ${active ? "activated" : "deactivated"}: ${id}`);
+    return {
+      message: active
+        ? "Client activated successfully"
+        : "Client deactivated successfully",
+    };
+  }
+
   async remove(id: string): Promise<IMessageResponse> {
+    await this.assertNoActiveSubscription(id, "delete");
     const row = await this.entity.softDelete(id, undefined, { access: [] });
     if (row.userId) await this.users.setActive(row.userId, false);
     this.logger.log(`Client removed: ${id}`);

@@ -1,6 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { IsNull } from "typeorm";
 import {
   EResource,
+  ESubscriptionAssignmentStatus,
+  filtersFromListSchema,
+  subscriptionListQuerySchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type ISubscription,
@@ -18,15 +22,16 @@ import {
 import { DomainEventRegistry } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { SubscriptionEntity } from "./entities";
+import { BusinessIntegrationsService } from "../business-integrations";
+// Entity-only read (no module import) — business-subscriptions imports this module.
+import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
 
 export const SUBSCRIPTION_QUERY: EntityQueryConfig = {
   alias: "subscription",
   searchable: ["title", "description"],
   sortable: ["createdAt", "updatedAt", "title", "price", "sortOrder", "status"],
   defaultSort: { field: "sortOrder", order: "ASC" },
-  filters: {
-    status: { type: "eq", column: "status" },
-  },
+  filters: filtersFromListSchema(subscriptionListQuerySchema),
 };
 
 /** Normalizes the optional decimal fields for an entity write. */
@@ -47,6 +52,7 @@ export class SubscriptionsService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
+    private readonly integrations: BusinessIntegrationsService,
   ) {
     this.entity = this.entityService.bind(
       SubscriptionEntity,
@@ -106,6 +112,27 @@ export class SubscriptionsService implements OnModuleInit {
       decimals.integrationFee = integrationFee ?? null;
     }
     const row = await this.entity.update(id, { ...rest, ...decimals });
+
+    // Plan's integration types changed — re-sync every business actively on it.
+    if (input.integrationTypes !== undefined) {
+      const assignments = await this.entityService
+        .getRepository(BusinessSubscriptionEntity)
+        .find({
+          where: {
+            subscriptionId: id,
+            status: ESubscriptionAssignmentStatus.ACTIVE,
+            deletedAt: IsNull(),
+          },
+          select: ["id", "businessId"],
+        });
+      for (const assignment of assignments) {
+        await this.integrations.syncWithPlan(
+          assignment.businessId,
+          row.integrationTypes ?? [],
+        );
+      }
+    }
+
     this.logger.log(`Subscription updated: ${row.id}`);
     return { message: "Subscription updated successfully" };
   }

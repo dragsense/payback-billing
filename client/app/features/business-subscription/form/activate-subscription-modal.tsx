@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   activateBusinessSubscriptionSchema,
   type IBusiness,
@@ -10,17 +10,21 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { FREQUENCY_LABEL_KEYS, FREQUENCY_OPTIONS } from "~/features/subscription";
 import {
-  FREQUENCY_LABEL_KEYS,
-  FREQUENCY_OPTIONS,
-  SubscriptionPlanCards,
-} from "~/features/subscription";
-import { useOp, type MutationOpComponentProps, type OpsStore } from "~/ops";
+  OpsComponent,
+  useOp,
+  type MutationOpComponentProps,
+} from "~/ops";
 
 /** Supplies the business dropdown when the caller has no `businessId`. */
 const BUSINESS_LIST_OP = "listBusinesses";
 
-/** Plans for the cards — subscription's `listSubscriptionPlans`, picked into the store. */
+/**
+ * Subscription's plans op. Picked into the page store, it brings its own
+ * picker UI with it — this module mounts that op component and never fetches
+ * plans or imports the cards itself.
+ */
 const PLANS_OP = "listSubscriptionPlans";
 
 type ActivatePayload = {
@@ -140,38 +144,9 @@ function ActivateForm({
   businessOptions?: BusinessOption[];
 }) {
   const { t } = useI18n();
-  // Plans come from subscription's `listSubscriptionPlans`, picked into the
-  // page store — this module never calls the subscription API itself.
-  const plansOp = useOp(store, PLANS_OP);
   const currentPlanId = (payload as ActivatePayload | null)?.subscriptionId;
-
-  useEffect(() => {
-    if (plansOp.kind === "query") plansOp.setParams({ page: 1, limit: 100 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const plans =
-    plansOp.kind === "query"
-      ? ((plansOp.data as IPaginatedResponse<ISubscription> | undefined)?.data ??
-        [])
-      : [];
-  const loading = plansOp.kind === "query" && plansOp.isPending;
-  const loadError =
-    plansOp.kind === "query" && plansOp.isError
-      ? t("businessSubscriptions.activate.plansFailed")
-      : null;
-
-  if (loading) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("businessSubscriptions.activate.loadingPlans")}
-      </p>
-    );
-  }
-
-  if (loadError) {
-    return <p className="text-sm text-destructive">{loadError}</p>;
-  }
+  /** Handed over by the plans op's picker; only the integration fee is read. */
+  const [selectedPlan, setSelectedPlan] = useState<ISubscription | null>(null);
 
   return (
     <SchemaForm
@@ -179,7 +154,7 @@ function ActivateForm({
       schema={activateBusinessSubscriptionSchema}
       defaultValues={{
         businessId,
-        subscriptionId: (payload as ActivatePayload | null)?.subscriptionId ?? "",
+        subscriptionId: currentPlanId ?? "",
         selectedFrequency: FREQUENCY_OPTIONS[0] ?? null,
         timezone: "UTC",
         includeIntegrationFee: true,
@@ -197,11 +172,20 @@ function ActivateForm({
         subscriptionId: {
           label: t("businessSubscriptions.activate.plan"),
           render: ({ field }) => (
-            <SubscriptionPlanCards
-              plans={plans}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              currentPlanId={currentPlanId}
+            <OpsComponent
+              store={store}
+              name={PLANS_OP}
+              field={{
+                name: field.name,
+                value: field.value ?? "",
+                onChange: field.onChange,
+                onSelectRecord: (plan) =>
+                  setSelectedPlan((plan as ISubscription | null) ?? null),
+                // Marks the plan the business is already on.
+                selectedOption: currentPlanId
+                  ? { value: currentPlanId, label: "" }
+                  : undefined,
+              }}
             />
           ),
         },
@@ -222,9 +206,6 @@ function ActivateForm({
       }}
     >
       {({ fields, form }) => {
-        const selected = plans.find(
-          (p) => p.id === form.watch("subscriptionId"),
-        );
         const includeIntegrationFee = form.watch("includeIntegrationFee");
 
         return (
@@ -238,7 +219,7 @@ function ActivateForm({
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeIntegrationFee)}
-                disabled={!selected?.integrationFee}
+                disabled={!selectedPlan?.integrationFee}
                 onCheckedChange={(checked) =>
                   form.setValue("includeIntegrationFee", checked, {
                     shouldValidate: true,
@@ -246,8 +227,8 @@ function ActivateForm({
                 }
               />
               {t("businessSubscriptions.activate.includeIntegrationFee")}
-              {selected?.integrationFee != null
-                ? ` (${Number(selected.integrationFee).toFixed(2)} ${selected.billingCurrency})`
+              {selectedPlan?.integrationFee != null
+                ? ` (${Number(selectedPlan.integrationFee).toFixed(2)} ${selectedPlan.billingCurrency})`
                 : ` (${t("businessSubscriptions.activate.noFeeOnPlan")})`}
             </label>
           </>

@@ -10,14 +10,7 @@ import {
   type OpsBag,
 } from "~/ops";
 import { notificationsService } from "../api";
-
-export const notificationKeys = {
-  all: ["notifications"] as const,
-  list: (params: Record<string, unknown> = {}) =>
-    [...notificationKeys.all, "list", params] as const,
-  lists: () => [...notificationKeys.all, "list"] as const,
-  unread: () => [...notificationKeys.all, "unread-count"] as const,
-};
+import { notificationKeys } from "../query-keys";
 
 const refreshNotifications = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listNotifications");

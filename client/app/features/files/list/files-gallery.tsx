@@ -1,4 +1,5 @@
 import {
+  fileListQuerySchema,
   isSystemFileFolder,
   USER_UPLOAD_FOLDER,
   type IFileFolderSummary,
@@ -6,6 +7,7 @@ import {
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { Folder, FolderLock } from "lucide-react";
+import { ListFilters } from "~/components/form-ui";
 import { CardPanel, ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -122,6 +124,24 @@ export function FilesGallery({
               {t("files.systemFolderNotice")}
             </p>
           ) : null}
+
+          {/* Folder is chosen on the left rail; the rest comes from the schema. */}
+          <ListFilters
+            schema={fileListQuerySchema}
+            params={params}
+            setParams={setParams}
+            showTrashToggle={false}
+            className="mb-0"
+            names={["search", "type", "createdAt"]}
+            fieldConfig={{
+              search: {
+                label: t("common.actions.search"),
+                placeholder: t("files.searchPlaceholder"),
+              },
+              type: { label: t("common.fields.type") },
+              createdAt: { label: t("files.fields.uploadedAt") },
+            }}
+          />
 
           {isPending ? (
             <p className="text-sm text-muted-foreground">{t("files.loading")}</p>

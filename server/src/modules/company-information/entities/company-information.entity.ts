@@ -28,6 +28,10 @@ export class CompanyInformationEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true })
   ntn!: string | null;
 
+  /** Sales Tax Registration Number, printed on the invoice. */
+  @Column({ type: "varchar", length: 50, nullable: true })
+  strn!: string | null;
+
   @Column({ type: "varchar", length: 255, nullable: true })
   companyName!: string | null;
 

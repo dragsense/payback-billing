@@ -168,6 +168,13 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
     EUserLevels.ADMIN,
   ],
   ACTIVITY_LOGS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  NOTIFICATIONS: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+    EUserLevels.STAFF,
+    EUserLevels.CLIENT
+  ],
   // Support tickets: a business owner raises them, the platform works them.
   TICKETS: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
   TICKET_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],

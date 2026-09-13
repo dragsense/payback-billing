@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
 import {
   EClientSubscriptionBillingFrequency,
@@ -124,6 +125,47 @@ export const createClientSubscriptionPlanSchema = z.object({
 export const updateClientSubscriptionPlanSchema =
   createClientSubscriptionPlanSchema.partial();
 
+/** Client plan list filters — availability, cadence, currency, price band. */
 export const clientSubscriptionPlanListQuerySchema = querySchema.extend({
-  enabled: z.coerce.boolean().optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Plan title or description",
+    order: 1,
+  }),
+  enabled: field(z.coerce.boolean().optional(), {
+    type: "switch",
+    label: "Enabled only",
+    filter: "bool",
+    order: 2,
+  }),
+  billingFrequency: field(
+    z.nativeEnum(EClientSubscriptionBillingFrequency).optional(),
+    {
+      type: "select",
+      label: "Billing frequency",
+      filter: "eq",
+      order: 3,
+    },
+  ),
+  billingCurrency: field(z.nativeEnum(ESubscriptionBillingCurrency).optional(), {
+    type: "select",
+    label: "Currency",
+    filter: "eq",
+    order: 4,
+  }),
+  priceMin: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Min price",
+    filter: "gte",
+    filterColumn: "price",
+    order: 5,
+  }),
+  priceMax: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Max price",
+    filter: "lte",
+    filterColumn: "price",
+    order: 6,
+  }),
 });

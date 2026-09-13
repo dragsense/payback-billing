@@ -1,15 +1,19 @@
 import { Pencil } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
-import type { IStaff, IPaginatedResponse } from "@payback-billing/contracts";
+import {
+  staffListQuerySchema,
+  type IStaff,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
 import {
   DataTable,
   DeleteRowButton,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
@@ -128,9 +132,20 @@ export function StaffList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={staffListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "isActive", "createdAt"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("staff.searchPlaceholder"),
+          },
+          isActive: { label: t("staff.activeOnly") },
+          createdAt: { label: t("common.fields.createdAt") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

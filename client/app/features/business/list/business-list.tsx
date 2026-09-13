@@ -1,11 +1,16 @@
-import type { IBusiness, IPaginatedResponse } from "@payback-billing/contracts";
+import {
+  businessListQuerySchema,
+  type IBusiness,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
 import { useMemo } from "react";
 import { Link } from "react-router";
+import { ListFilters } from "~/components/form-ui";
+import { notify } from "~/components/layout-ui";
 import {
   DataTable,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
@@ -132,7 +137,14 @@ export function BusinessList({
                 variant="destructive"
                 size="sm"
                 disabled={remove.isPending}
-                onClick={() => remove.run({ id: row.original.id })}
+                onClick={() =>
+                  void remove
+                    .run({ id: row.original.id })
+                    .catch((error: unknown) => {
+                      // e.g. "active subscription — suspend it first"
+                      if (error instanceof Error) notify.error(error.message);
+                    })
+                }
               >
                 {t("common.actions.delete")}
               </Button>
@@ -148,9 +160,19 @@ export function BusinessList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={businessListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "createdAt"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("businesses.searchPlaceholder"),
+          },
+          createdAt: { label: t("common.fields.createdAt") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

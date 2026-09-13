@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import { clientSubscriptionSchema } from "../client-subscription/schema.js";
 import {
   companyInformationProfilesSchema,
@@ -39,4 +44,28 @@ export const updateClientSchema = z.object({
 });
 
 
-export const clientListQuerySchema = querySchema;
+/**
+ * Client list filters — `search` spans the portal user's name and email, plus
+ * the company name; `isActive` is that user's login state.
+ */
+export const clientListQuerySchema = querySchema.extend({
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Name, email or company",
+    order: 1,
+  }),
+  isActive: field(z.coerce.boolean().optional(), {
+    type: "switch",
+    label: "Active only",
+    filter: "bool",
+    filterColumn: "user.isActive",
+    order: 2,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Added",
+    filter: "between",
+    order: 3,
+  }),
+});

@@ -44,6 +44,7 @@ import { TicketsModule } from "./modules/tickets";
 import { EntitySettingsModule } from "./modules/entity-settings/entity-settings.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { LookupsModule } from "./modules/lookups";
+import { ExchangeRatesModule } from "./modules/exchange-rates";
 import { SearchModule } from "./modules/search";
 import { SubscriptionsModule } from "./modules/subscriptions";
 import { UsersModule } from "./modules/users";
@@ -94,6 +95,7 @@ import { HealthController } from "./health.controller";
     ContactModule,
     TicketsModule,
     LookupsModule,
+    ExchangeRatesModule,
     AuthModule,
     EntitySettingsModule,
     NotificationsModule,

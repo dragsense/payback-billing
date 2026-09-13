@@ -26,3 +26,7 @@ coverage
 .astro
 docker/.compose-publish.yml
 plans/
+
+# Local uploads
+server/public/
+server/uploads/

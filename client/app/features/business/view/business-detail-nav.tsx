@@ -1,14 +1,12 @@
 import { cn } from "~/lib/utils";
 import { useI18n } from "~/hooks";
 
+// Owner, company and features live in the sidebar, so they have no nav entry.
 const SECTIONS = [
-  { id: "owner", labelKey: "businesses.detail.owner" },
+  { id: "integrations", labelKey: "businesses.detail.integrations" },
   { id: "subscription", labelKey: "businessSubscriptions.card.title" },
   { id: "billing", labelKey: "businesses.detail.billing" },
-  { id: "company", labelKey: "businesses.detail.company" },
-  { id: "integrations", labelKey: "businesses.detail.integrations" },
   { id: "apiKeys", labelKey: "businesses.detail.apiKeys" },
-  { id: "features", labelKey: "businesses.detail.features" },
 ] as const;
 
 export function BusinessDetailNav() {

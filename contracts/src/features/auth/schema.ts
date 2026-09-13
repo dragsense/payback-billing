@@ -74,6 +74,33 @@ export const resetPasswordWithOtpSchema = z.object({
   }),
 });
 
+/**
+ * POST /auth/businesses/:businessId/reset-password — platform owner sets a
+ * new login password for a business owner (no current password needed).
+ */
+export const resetBusinessPasswordSchema = z
+  .object({
+    newPassword: field(
+      z.string().min(8, "Password must be at least 8 characters"),
+      {
+        type: "password",
+        label: "New password",
+        required: true,
+        order: 1,
+      },
+    ),
+    confirmPassword: field(z.string().min(8), {
+      type: "password",
+      label: "Confirm password",
+      required: true,
+      order: 2,
+    }),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
 export const authUserSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),

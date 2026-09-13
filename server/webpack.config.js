@@ -27,6 +27,16 @@ module.exports = (options) => {
 
   return {
     ...options,
+    // `data-source` is built beside `main` so migrations can run from `dist`
+    // (images without `src`) — `pnpm migration:run:built` / the deploy migrate step.
+    entry: {
+      main: options.entry,
+      "data-source": "./src/database/data-source.ts",
+    },
+    output: {
+      ...options.output,
+      filename: "[name].js",
+    },
     module: {
       ...options.module,
       rules,

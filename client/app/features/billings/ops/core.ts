@@ -27,6 +27,7 @@ import { ImportBillingsModal } from "../form/import-billings-modal";
 import { PayBillingModal } from "../form/pay-billing-modal";
 import { SendBillingIntegrationModal } from "../form/send-billing-integration-modal";
 import { BillingBackupsPanel } from "../view/billing-backups-panel";
+import { CreateBillingBackupModal } from "../form/create-billing-backup-modal";
 import { BillingDetail } from "../view/billing-detail";
 import { BillingsList } from "../list/billings-list";
 import { billingBackupKeys, billingKeys } from "../query-keys";
@@ -43,8 +44,9 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
 
 export const billingsOpsCore = {
   /**
-   * What a recipient (`userId`) owes — recent unsettled billings plus totals.
-   * Business / client detail pages pass the owner's user id.
+   * What a recipient (`userId`) owes — per-currency outstanding totals only.
+   * Business / client detail pages pass the owner's user id; the rows behind
+   * it come from `listBillings` with the same `recipientUserId`.
    */
   getOutstandingBillings: {
     kind: "query" as const,
@@ -52,13 +54,13 @@ export const billingsOpsCore = {
       resource: EResource.BILLINGS,
       action: EPermissionAction.READ,
     },
-    initialParams: { userId: "", limit: 5 },
+    initialParams: { userId: "" },
     queryKey: billingKeys.outstanding,
     invalidateKey: billingKeys.all,
     fetch: (params: Record<string, unknown>) => {
       const userId = typeof params.userId === "string" ? params.userId : "";
       if (!userId) return Promise.resolve(null);
-      return billingsService.outstanding(userId, Number(params.limit ?? 5));
+      return billingsService.outstanding(userId);
     },
     auto: false,
   },
@@ -131,6 +133,11 @@ export const billingsOpsCore = {
       billingsService.list({
         page: Number(params.page ?? 1),
         limit: Number(params.limit ?? 30),
+        // Set by detail pages that scope the list to one recipient.
+        recipientUserId:
+          typeof params.recipientUserId === "string" && params.recipientUserId
+            ? params.recipientUserId
+            : undefined,
         search:
           typeof params.search === "string" ? params.search : undefined,
         status:
@@ -154,6 +161,7 @@ export const billingsOpsCore = {
     auto: true,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "listBillings");
+      refetchOp(ops, "getOutstandingBillings");
       invalidateQueriesKey(billingKeys.lists());
     },
   },
@@ -188,11 +196,20 @@ export const billingsOpsCore = {
     initialParams: { page: 1, limit: 10 },
     queryKey: billingBackupKeys.list,
     invalidateKey: billingBackupKeys.lists(),
-    fetch: (params: Record<string, unknown>) =>
-      billingBackupsService.list({
+    /** `userId` scopes the panel to one recipient (detail pages); otherwise all. */
+    fetch: (params: Record<string, unknown>) => {
+      const query = {
         page: Number(params.page ?? 1),
         limit: Number(params.limit ?? 10),
-      }),
+        search: typeof params.search === "string" ? params.search : undefined,
+        status: typeof params.status === "string" ? params.status : undefined,
+      } as Parameters<typeof billingBackupsService.list>[0];
+      const userId =
+        typeof params.userId === "string" ? params.userId : "";
+      return userId
+        ? billingBackupsService.listForUser(userId, query)
+        : billingBackupsService.list(query);
+    },
     component: BillingBackupsPanel,
     auto: false,
   },
@@ -204,7 +221,9 @@ export const billingsOpsCore = {
     },
     mutate: (vars: unknown) =>
       billingBackupsService.create((vars ?? {}) as TCreateBillingBackupData),
-    auto: false,
+    // Filter dialog — opened from the backups panel with `{ userId? }`.
+    component: CreateBillingBackupModal,
+    auto: true,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "listBillingBackups");
     },

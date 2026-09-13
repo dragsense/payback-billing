@@ -264,6 +264,38 @@ export const createSubscriptionSchema = z.object({
 
 export const updateSubscriptionSchema = createSubscriptionSchema.partial();
 
+/** Platform plan list filters — status, billing shape and price band. */
 export const subscriptionListQuerySchema = querySchema.extend({
-  status: z.nativeEnum(ESubscriptionStatus).optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Plan title or description",
+    order: 1,
+  }),
+  status: field(z.nativeEnum(ESubscriptionStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 2,
+  }),
+  billingCurrency: field(z.nativeEnum(ESubscriptionBillingCurrency).optional(), {
+    type: "select",
+    label: "Currency",
+    filter: "eq",
+    order: 3,
+  }),
+  priceMin: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Min price",
+    filter: "gte",
+    filterColumn: "price",
+    order: 4,
+  }),
+  priceMax: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Max price",
+    filter: "lte",
+    filterColumn: "price",
+    order: 5,
+  }),
 });

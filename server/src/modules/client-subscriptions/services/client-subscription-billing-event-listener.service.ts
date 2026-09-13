@@ -9,6 +9,7 @@ import {
   EBillingType,
   EClientSubscriptionBillingFrequency,
   EScheduleFrequency,
+  EScheduleTargetType,
   ESubscriptionBillingCurrency,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
@@ -310,6 +311,7 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     includeSignupFee: boolean,
   ): Promise<void> {
     const timezone = row.timezone ?? "UTC";
+    const clientName = this.clientName(row);
     const scheduleFrequency = this.mapToScheduleFrequency(
       plan.billingFrequency!,
     );
@@ -325,8 +327,13 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     }
 
     await this.schedules.createSchedule({
-      title: `Client Subscription Billing - ${plan.title}`,
-      description: `Recurring billing for client subscription ${plan.title}`,
+      // Client name in the title so a schedule row is identifiable on its own.
+      title: clientName
+        ? `Client Subscription Billing - ${clientName} - ${plan.title}`
+        : `Client Subscription Billing - ${plan.title}`,
+      description: clientName
+        ? `Recurring billing for ${clientName} on ${plan.title}`
+        : `Recurring billing for client subscription ${plan.title}`,
       action: PROCESS_CLIENT_SUBSCRIPTION_BILLING,
       entityId: row.id,
       frequency: scheduleFrequency,
@@ -341,6 +348,11 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       data: {
         clientSubscriptionId: row.id,
         clientId: row.clientId,
+        // Names alongside the ids, so the schedules screen can say which
+        // client and plan a run belongs to without another lookup.
+        targetType: EScheduleTargetType.CLIENT,
+        targetName: clientName,
+        subscriptionName: plan.title,
         frequency: plan.billingFrequency,
         lastBillingDate: billingStartDate.toISOString(),
         currentUserId,
@@ -411,7 +423,6 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       dueDate: due,
       type: EBillingType.SALE_INVOICE,
       billingCurrency: plan.billingCurrency ?? ESubscriptionBillingCurrency.USD,
-      isCashable: true,
       recipientUserId: client.userId,
       saleType: plan.saleType ?? "Services",
       uoM: plan.uoM ?? "Numbers, pieces, units",
@@ -520,6 +531,14 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
         break;
     }
     return next;
+  }
+
+  /** Client's display name from its portal user — empty when not loaded. */
+  private clientName(row: ClientSubscriptionEntity): string | undefined {
+    const user = row.client?.user;
+    if (!user) return undefined;
+    const full = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
+    return full || user.email || undefined;
   }
 
   private mapToScheduleFrequency(

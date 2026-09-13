@@ -1,9 +1,12 @@
 import { Module } from "@nestjs/common";
+import { TypeOrmModule } from "@nestjs/typeorm";
+import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
 import {
   BaseBusinessModule,
   BaseUsersModule,
   RolesModule,
 } from "../../common/base";
+import { ScheduleModule } from "../../common/schedule";
 import { CompanyInformationModule } from "../company-information";
 import { UsersModule } from "../users/users.module";
 import { BusinessController } from "./business.controller";
@@ -18,6 +21,9 @@ import { BusinessEventListener } from "./services/business-event-listener.servic
     BaseUsersModule,
     UsersModule,
     RolesModule,
+    ScheduleModule,
+    // Read-only: deactivate/delete policy checks for an active subscription.
+    TypeOrmModule.forFeature([BusinessSubscriptionEntity]),
   ],
   controllers: [BusinessController],
   providers: [

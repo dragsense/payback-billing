@@ -228,11 +228,10 @@ export class BillingIntegrationSubmissionService {
       );
     }
 
-    const items = billing.lineItems.filter(
-      (item) => (item.taxAuthority as string) === type,
-    );
+    // Lines only say in or out — this submission's authority is `type`.
+    const items = billing.lineItems.filter((item) => item.isTaxable);
     if (!items.length) {
-      return this.skipped(`No line items are marked for ${type}`);
+      return this.skipped("No line items are marked taxable");
     }
 
     const buyer = await this.buyer(billing, type);

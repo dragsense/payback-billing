@@ -124,6 +124,7 @@ export function FieldControl<TFieldValues extends FieldValues>({
               onChange={(date) => field.onChange(date ?? null)}
               placeholder={meta.placeholder}
               disabled={disabled}
+              className="h-11 w-full"
             />
           )}
         />
@@ -147,6 +148,7 @@ export function FieldControl<TFieldValues extends FieldValues>({
               }
               placeholder={meta.placeholder}
               disabled={disabled}
+              className="h-11 w-full"
             />
           )}
         />
@@ -170,7 +172,7 @@ export function FieldControl<TFieldValues extends FieldValues>({
             >
               <SelectTrigger
                 id={name}
-                className="w-full"
+                className="w-full data-[size=default]:h-11"
                 aria-invalid={Boolean(error)}
               >
                 <SelectValue placeholder={meta.placeholder ?? "Select…"} />

@@ -113,9 +113,9 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
         },
       }),
 
-      this.subscriptionBillings
-        .createQueryBuilder("bsb")
-        .innerJoin("bsb.billing", "billing")
+      // Every paid billing counts toward revenue, not only subscription ones.
+      this.billings
+        .createQueryBuilder("billing")
         .where("billing.status = :status", { status: EBillingStatus.PAID })
         .andWhere('billing."createdAt" BETWEEN :start AND :end', {
           start: startDate,

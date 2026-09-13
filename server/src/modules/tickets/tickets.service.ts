@@ -2,6 +2,8 @@ import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nest
 import {
   ETicketStatus,
   EUserLevels,
+  filtersFromListSchema,
+  ticketListQuerySchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type ITicket,
@@ -31,14 +33,15 @@ const TICKET_IMAGE_FOLDER = "tickets";
 export const TICKET_QUERY: EntityQueryConfig = {
   alias: "ticket",
   restrictedFields: ["createdBy.password", "assignedTo.password"],
-  searchable: ["title", "description", "createdBy.email", "createdBy.firstName"],
+  searchable: [
+    "title",
+    "description",
+    "createdBy.email",
+    "createdBy.fullName",
+  ],
   sortable: ["createdAt", "updatedAt", "status", "priority"],
   defaultSort: { field: "createdAt", order: "DESC" },
-  filters: {
-    status: { type: "eq", column: "status" },
-    priority: { type: "eq", column: "priority" },
-    category: { type: "eq", column: "category" },
-  },
+  filters: filtersFromListSchema(ticketListQuerySchema),
 };
 
 const TICKET_REPLY_QUERY: EntityQueryConfig = {

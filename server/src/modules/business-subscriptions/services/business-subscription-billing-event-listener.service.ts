@@ -8,6 +8,7 @@ import { OnEvent } from "@nestjs/event-emitter";
 import {
   EBillingType,
   EScheduleFrequency,
+  EScheduleTargetType,
   ESubscriptionBillingCurrency,
   ESubscriptionFrequency,
   ESubscriptionAssignmentStatus,
@@ -274,6 +275,7 @@ export class BusinessSubscriptionBillingEventListener
     const subscription = businessSubscription.subscription;
     if (!subscription) return;
     const timezone = businessSubscription.timezone ?? "UTC";
+    const businessName = businessSubscription.business?.name;
 
     const scheduleFrequency =
       this.mapSubscriptionFrequencyToScheduleFrequency(frequency);
@@ -285,8 +287,13 @@ export class BusinessSubscriptionBillingEventListener
     }
 
     await this.schedules.createSchedule({
-      title: `Business Subscription Billing - ${subscription.title}`,
-      description: `Recurring billing for business subscription ${subscription.title}`,
+      // Business name in the title so a schedule row is identifiable on its own.
+      title: businessName
+        ? `Business Subscription Billing - ${businessName} - ${subscription.title}`
+        : `Business Subscription Billing - ${subscription.title}`,
+      description: businessName
+        ? `Recurring billing for ${businessName} on ${subscription.title}`
+        : `Recurring billing for business subscription ${subscription.title}`,
       action: PROCESS_BUSINESS_SUBSCRIPTION_BILLING,
       entityId: businessSubscription.id,
       frequency: scheduleFrequency,
@@ -301,6 +308,11 @@ export class BusinessSubscriptionBillingEventListener
         businessSubscriptionId: businessSubscription.id,
         businessId: businessSubscription.businessId,
         subscriptionId: subscription.id,
+        // Names alongside the ids, so the schedules screen can say which
+        // business and plan a run belongs to without another lookup.
+        targetType: EScheduleTargetType.BUSINESS,
+        targetName: businessName,
+        subscriptionName: subscription.title,
         frequency,
         lastBillingDate: billingStartDate.toISOString(),
         currentUserId,
@@ -410,7 +422,6 @@ export class BusinessSubscriptionBillingEventListener
       type: EBillingType.SALE_INVOICE,
       billingCurrency:
         subscription.billingCurrency ?? ESubscriptionBillingCurrency.USD,
-      isCashable: true,
       recipientUserId: business.userId,
       saleType: subscription.saleType ?? "Services",
       uoM: subscription.uoM ?? "Numbers, pieces, units",

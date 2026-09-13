@@ -39,4 +39,12 @@ export class BillingBackupEntity extends GeneralBaseEntity {
 
   @Column({ type: "text", nullable: true })
   message!: string | null;
+
+  /**
+   * Billing filters applied when the backup was built — `status`, `type`,
+   * `billingCurrency`, and ISO `issueDateFrom/To`, `dueDateFrom/To`.
+   * `null` = every billing in scope.
+   */
+  @Column({ type: "jsonb", nullable: true })
+  filters!: Record<string, string> | null;
 }

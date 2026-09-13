@@ -94,6 +94,24 @@ export class BusinessController {
     return this.businesses.remove(id);
   }
 
+  @Patch(":id/deactivate")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  deactivate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businesses.setActive(id, false);
+  }
+
+  @Patch(":id/activate")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  activate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businesses.setActive(id, true);
+  }
+
   @Patch(":id/restore")
   @RequirePermissions({
     resource: EResource.BUSINESS,

@@ -19,6 +19,10 @@ class SchedulesService extends BaseService<ISchedule> {
     }) as Promise<IPaginatedResponse<ISchedule>>;
   }
 
+  getById(id: string) {
+    return this.getSingle<ISchedule>(undefined, `/${id}`);
+  }
+
   cancel(id: string) {
     return this.patch<IMessageResponse>(
       {} as never,

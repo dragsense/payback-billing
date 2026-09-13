@@ -58,7 +58,7 @@ function buildDefaults(
     BULL_BOARD_USER: "admin",
     BULL_BOARD_PASSWORD: "admin",
     STORAGE_DRIVER: "local",
-    UPLOAD_LOCAL_ROOT: "uploads",
+    UPLOAD_LOCAL_ROOT: `${process.cwd()}/public`,
     APP_MODE: "single_user",
     DB_MODE: "single",
     MAIL_ENABLED: true,

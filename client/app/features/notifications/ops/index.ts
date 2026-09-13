@@ -2,11 +2,22 @@ import { createOps, pickOps, patchOp } from "~/ops";
 import { NotificationsList } from "../list/notifications-list";
 import { notificationsOpsCore } from "./core";
 
-/** Global notifications — mount in AppShell via OpsProvider (bell). */
-export const notificationsOps = createOps({
-  id: "notifications",
-  scope: "global",
-  ops: notificationsOpsCore,
+/**
+ * The header bell's own pack — page-scoped, mounted by the OpsProvider that
+ * wraps <NotificationBell/> in the app shell. Nothing else reads it, so there
+ * is no reason for a global store.
+ */
+export const notificationsBellOps = createOps({
+  id: "notifications-bell",
+  scope: "page",
+  ops: {
+    listNotifications: patchOp(notificationsOpsCore.listNotifications, {
+      auto: true,
+      initialParams: { page: 1, limit: 20 },
+    }),
+    unreadCount: patchOp(notificationsOpsCore.unreadCount, { auto: true }),
+    ...pickOps(notificationsOpsCore, { markRead: true, markAllRead: true }),
+  },
 });
 
 /** Full notifications page. */
@@ -27,4 +38,5 @@ export const notificationsPageOps = createOps({
   },
 });
 
-export { notificationKeys, notificationsOpsCore } from "./core";
+export { notificationsOpsCore } from "./core";
+export { notificationKeys } from "../query-keys";

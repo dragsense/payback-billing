@@ -13,12 +13,14 @@ import {
 import { getAppConfig } from "~/config";
 import { useSession } from "~/features/auth";
 import { globalSearchOps } from "~/features/global-search";
-import { notificationsOps } from "~/features/notifications";
+import {
+  NotificationBell,
+  notificationsBellOps,
+} from "~/features/notifications";
 import { SettingsPrefsSync } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { GlobalHeader, UserMenu } from "~/layouts/global/header";
 import { GlobalSearch } from "~/layouts/global/global-search";
-import { NotificationBell } from "~/layouts/global/notification-bell";
 import { OpsProvider } from "~/ops";
 import { cn } from "~/lib/utils";
 
@@ -37,7 +39,6 @@ export function AppShell({ user, children, className }: AppShellProps) {
   return (
     <>
       <SettingsPrefsSync />
-      <OpsProvider store={notificationsOps} />
       <OpsProvider store={globalSearchOps} />
       <SidebarProvider className="min-h-0 flex-1 overflow-hidden">
         <AppSidebar
@@ -66,7 +67,10 @@ export function AppShell({ user, children, className }: AppShellProps) {
             actions={
               <>
                 <GlobalSearch />
-                <NotificationBell />
+                {/* The bell brings its own ops — nothing global to mount. */}
+                <OpsProvider store={notificationsBellOps}>
+                  {({ store }) => <NotificationBell store={store} />}
+                </OpsProvider>
                 <LanguageToggle />
                 <ThemeToggle />
                 <UserMenu user={user} />

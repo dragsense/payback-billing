@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { userSchema } from "../user/schema.js";
 import { ETicketCategory, ETicketPriority, ETicketStatus } from "./enum.js";
@@ -52,10 +56,38 @@ export const updateTicketSchema = createTicketSchema.partial().extend({
   assignedToUserId: z.string().uuid().nullable().optional(),
 });
 
+/** Ticket list filters — state, urgency, subject area and when it was opened. */
 export const ticketListQuerySchema = querySchema.extend({
-  status: z.nativeEnum(ETicketStatus).optional(),
-  priority: z.nativeEnum(ETicketPriority).optional(),
-  category: z.nativeEnum(ETicketCategory).optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Title, description or reporter",
+    order: 1,
+  }),
+  status: field(z.nativeEnum(ETicketStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 2,
+  }),
+  priority: field(z.nativeEnum(ETicketPriority).optional(), {
+    type: "select",
+    label: "Priority",
+    filter: "eq",
+    order: 3,
+  }),
+  category: field(z.nativeEnum(ETicketCategory).optional(), {
+    type: "select",
+    label: "Category",
+    filter: "eq",
+    order: 4,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Opened",
+    filter: "between",
+    order: 5,
+  }),
 });
 
 /** One message on a ticket; `isInternal` notes are platform-only. */

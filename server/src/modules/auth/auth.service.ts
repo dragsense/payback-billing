@@ -79,19 +79,28 @@ export class AuthService {
       return this.users.findByEmail(email, { withPassword: true });
     }
     const subdomain = RequestContext.get("subdomain");
-    return subdomain
-      ? this.users.findByEmailAndLevel(email, EUserLevels.ADMIN, {
-          withPassword: true,
-        })
-      : this.users.findByEmailExcludingLevel(email, EUserLevels.ADMIN, {
-          withPassword: true,
-        });
+    const opts = { withPassword: true };
+
+    if (!subdomain) {
+      // Main domain: users without a tenant first (platform owner, business
+      // owners), then the previous non-ADMIN lookup for tenant users.
+      return (
+        (await this.users.findByEmailInTenant(email, null, opts)) ??
+        this.users.findByEmailExcludingLevel(email, EUserLevels.ADMIN, opts)
+      );
+    }
+
+    // Business subdomain: the host gives the tenant; email is unique within
+    // it (see `UserEntity`), so (email, tenantId) is exactly one user.
+    const business = await this.businesses.findBySubdomain(subdomain);
+    if (!business?.tenantId) return null;
+    return this.users.findByEmailInTenant(email, business.tenantId, opts);
   }
 
   async emailLogin(
     input: TEmailLoginData,
   ): Promise<IOtpChallenge | IMessageResponse> {
-    const user = await this.users.findByEmail(input.email);
+    const user = await this.resolveLoginUser(input.email);
     if (!user || !user.isActive) return EMAIL_ACK;
     return this.otp.createChallenge(user, EOtpPurpose.EMAIL_LOGIN);
   }
@@ -103,7 +112,7 @@ export class AuthService {
   async forgotPassword(
     input: TForgotPasswordData,
   ): Promise<IOtpChallenge | IMessageResponse> {
-    const user = await this.users.findByEmail(input.email);
+    const user = await this.resolveLoginUser(input.email);
     if (!user || !user.isActive) return FORGOT_ACK;
     return this.otp.createChallenge(user, EOtpPurpose.PASSWORD_RESET);
   }
@@ -157,6 +166,31 @@ export class AuthService {
       throw new BadRequestException("Business not found");
     }
     return this.buildImpersonationLink(business);
+  }
+
+  /**
+   * Platform owner sets a business owner's login password — no current
+   * password, no OTP. The paired ADMIN row moves with it, and every session
+   * either account holds is revoked so the old password can't stay alive.
+   */
+  async resetBusinessOwnerPassword(
+    businessId: string,
+    newPassword: string,
+  ): Promise<IMessageResponse> {
+    const business = await this.businesses.findById(businessId);
+    if (!business?.userId) {
+      throw new BadRequestException("Business not found");
+    }
+    const owner = await this.users.findById(business.userId);
+    if (!owner || owner.level !== EUserLevels.SUPER_ADMIN) {
+      throw new BadRequestException("Business owner not found");
+    }
+    const changed = await this.users.updatePasswordWithPaired(
+      owner.id,
+      newPassword,
+    );
+    await Promise.all(changed.map((id) => this.tokens.revokeAllForUser(id)));
+    return { message: "Business owner password updated" };
   }
 
   /** Landing half of "open business" — runs on the business's own host. */

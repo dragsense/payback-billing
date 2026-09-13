@@ -1,7 +1,13 @@
 import { Download, Trash2 } from "lucide-react";
-import type { IBillingBackup, IPaginatedResponse } from "@payback-billing/contracts";
+import {
+  billingBackupListQuerySchema,
+  type IBillingBackup,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
 import { useMemo } from "react";
+import { ListFilters } from "~/components/form-ui";
 import { DataTable, type TableColumnDef } from "~/components/layout-ui";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
@@ -24,12 +30,16 @@ export function BillingBackupsPanel({
   isPending,
   isError,
   error,
+  params,
+  setParams,
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
   const create = useOp(store, "createBillingBackup");
   const remove = useOp(store, "deleteBillingBackup");
+  /** Set on detail pages — the backup is then taken for that recipient only. */
+  const userId = typeof params.userId === "string" ? params.userId : "";
 
   const page = data as IPaginatedResponse<IBillingBackup> | undefined;
   const rows = page?.data ?? [];
@@ -40,8 +50,11 @@ export function BillingBackupsPanel({
         ? t("billings.backups.title")
         : null;
 
-  const columns = useMemo<TableColumnDef<IBillingBackup>[]>(
-    () => [
+  const columns = useMemo<TableColumnDef<IBillingBackup>[]>(() => {
+    const dateRange = (from?: string, to?: string) =>
+      [from ? formatDate(from) : "…", to ? formatDate(to) : "…"].join(" – ");
+
+    return [
       {
         accessorKey: "fileName",
         header: t("billings.backups.fileName"),
@@ -51,6 +64,37 @@ export function BillingBackupsPanel({
         accessorKey: "status",
         header: t("common.fields.status"),
         meta: { className: "text-muted-foreground" },
+      },
+      {
+        id: "filters",
+        header: t("billings.backups.filtersColumn"),
+        cell: ({ row }) => {
+          const f = row.original.filters ?? {};
+          const chips = [
+            f.status,
+            f.type,
+            f.billingCurrency,
+            f.issueDateFrom || f.issueDateTo
+              ? `${t("billings.backups.filters.issueDate")}: ${dateRange(f.issueDateFrom, f.issueDateTo)}`
+              : null,
+            f.dueDateFrom || f.dueDateTo
+              ? `${t("billings.backups.filters.dueDate")}: ${dateRange(f.dueDateFrom, f.dueDateTo)}`
+              : null,
+          ].filter(Boolean) as string[];
+          return chips.length ? (
+            <div className="flex max-w-80 flex-wrap gap-1">
+              {chips.map((chip) => (
+                <Badge key={chip} variant="secondary" className="font-normal">
+                  {chip.replaceAll("_", " ")}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">
+              {t("billings.backups.filters.allBillings")}
+            </span>
+          );
+        },
       },
       {
         id: "size",
@@ -95,9 +139,8 @@ export function BillingBackupsPanel({
           </div>
         ),
       },
-    ],
-    [t, formatDate, remove],
-  );
+    ];
+  }, [t, formatDate, remove]);
 
   if (create.kind !== "mutation" || remove.kind !== "mutation") return null;
 
@@ -115,23 +158,27 @@ export function BillingBackupsPanel({
             type="button"
             size="sm"
             variant="secondary"
-            disabled={create.isPending}
-            onClick={() => void create.run({}).catch(() => {})}
+            onClick={() => create.open(userId ? { userId } : {})}
           >
-            {create.isPending
-              ? t("billings.backups.creating")
-              : t("billings.backups.create")}
+            {t("billings.backups.create")}
           </Button>
         ) : null}
       </div>
 
-      {create.isError ? (
-        <p className="text-sm text-destructive">
-          {create.error instanceof Error
-            ? create.error.message
-            : t("billings.backups.createFailed")}
-        </p>
-      ) : null}
+      <ListFilters
+        schema={billingBackupListQuerySchema}
+        params={params}
+        setParams={setParams}
+        showTrashToggle={false}
+        names={["search", "status"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("billings.backups.searchPlaceholder"),
+          },
+          status: { label: t("common.fields.status") },
+        }}
+      />
 
       <DataTable
         columns={columns}

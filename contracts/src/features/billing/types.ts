@@ -2,12 +2,13 @@ import type { z } from "zod";
 import type { IMessageResponse } from "../../common/interface.js";
 import type { EIntegrationSubmissionStatus } from "../integration/enum.js";
 import type {
+  billingAdditionalInformationSchema,
+  billingInvoiceSettingsSchema,
   billingBackupListQuerySchema,
   billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
   billingImportSchema,
   billingListQuerySchema,
-  billingOutstandingQuerySchema,
   billingStatusChangeSchema,
   createBillingBackupSchema,
   createBillingFormSchema,
@@ -20,6 +21,12 @@ import type {
 } from "./schema.js";
 
 export type TCreateBillingData = z.input<typeof createBillingSchema>;
+export type TBillingAdditionalInformation = z.infer<
+  typeof billingAdditionalInformationSchema
+>;
+export type TBillingInvoiceSettings = z.infer<
+  typeof billingInvoiceSettingsSchema
+>;
 export type TCreateBillingFormData = z.infer<typeof createBillingFormSchema>;
 export type TCreateBillingLineItemData = z.input<
   typeof createBillingLineItemSchema
@@ -41,9 +48,6 @@ export type TBillingHistoryListQuery = z.infer<
 
 export type TBillingStatusChangeData = z.infer<
   typeof billingStatusChangeSchema
->;
-export type TBillingOutstandingQuery = z.infer<
-  typeof billingOutstandingQuerySchema
 >;
 export type TBillingCollectedQuery = z.infer<
   typeof billingCollectedQuerySchema

@@ -20,7 +20,6 @@ import {
   billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
   billingListQuerySchema,
-  billingOutstandingQuerySchema,
   billingStatusChangeSchema,
   createBillingSchema,
   payBillingSchema,
@@ -40,7 +39,6 @@ import {
   type TBillingCollectedQuery,
   type TBillingHistoryListQuery,
   type TBillingListQuery,
-  type TBillingOutstandingQuery,
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
@@ -81,7 +79,14 @@ export class BillingsController {
     @Query(new ZodValidationPipe(billingListQuerySchema))
     query: TBillingListQuery,
   ): Promise<IPaginatedResponse<IBilling>> {
-    return this.billings.list(query);
+    // Rows carry computed totals so the table can show total and due amounts.
+    return this.billings.list(query).then((page) => ({
+      ...page,
+      data: page.data.map((row) => ({
+        ...row,
+        totals: this.billings.computeTotals(row as never),
+      })),
+    }));
   }
 
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
@@ -99,13 +104,9 @@ export class BillingsController {
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
   })
-  myOutstanding(
-    @Query(new ZodValidationPipe(billingOutstandingQuerySchema))
-    query: TBillingOutstandingQuery,
-  ): Promise<IBillingOutstandingSummary> {
+  myOutstanding(): Promise<IBillingOutstandingSummary> {
     return this.billings.getOutstandingSummary(
       RequestContext.get("userId") ?? "",
-      query,
     );
   }
 
@@ -116,10 +117,8 @@ export class BillingsController {
   })
   userOutstanding(
     @Param("userId", ParseUUIDPipe) userId: string,
-    @Query(new ZodValidationPipe(billingOutstandingQuerySchema))
-    query: TBillingOutstandingQuery,
   ): Promise<IBillingOutstandingSummary> {
-    return this.billings.getOutstandingSummary(userId, query);
+    return this.billings.getOutstandingSummary(userId);
   }
 
   @Get("collected/me")

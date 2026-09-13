@@ -1,12 +1,16 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
+import { IsNull, Repository } from "typeorm";
 import {
   EResource,
+  ESubscriptionAssignmentStatus,
   EUserLevels,
   type IMessageResponse,
   type TBusinessListQuery,
@@ -24,8 +28,10 @@ import {
   UserEntity,
 } from "../../common/base";
 import { DomainEventRegistry, EventService } from "../../common/events";
+import { ScheduleService } from "../../common/schedule";
 import { CompanyInformationService } from "../company-information";
 import { UsersService } from "../users/users.service";
+import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
 
 @Injectable()
 export class BusinessService implements OnModuleInit {
@@ -37,6 +43,9 @@ export class BusinessService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly permissions: PermissionsService,
     private readonly events: EventService,
+    private readonly schedules: ScheduleService,
+    @InjectRepository(BusinessSubscriptionEntity)
+    private readonly businessSubscriptions: Repository<BusinessSubscriptionEntity>,
   ) { }
 
   async onModuleInit() {
@@ -109,7 +118,8 @@ export class BusinessService implements OnModuleInit {
           password = created.password;
           // Paired ADMIN account (same email/password, same tenant) — logs
           // in on this business's subdomain to manage clients/billing, while
-          // the SUPER_ADMIN owner stays on the main domain.
+          // the SUPER_ADMIN owner stays on the main domain. Email is unique
+          // per tenant, so the owner (no tenant) and this row can share it.
           await this.users.createUser({
             ...input.user,
             password,
@@ -185,12 +195,68 @@ export class BusinessService implements OnModuleInit {
     return { message: "Business updated successfully" };
   }
 
-  /** Soft delete — the owner (and paired subdomain admin) can't log in until restored. */
+  /**
+   * Delete / deactivate policy: a business with an ACTIVE subscription must
+   * have it suspended (or cancelled) first, so billing never stops silently.
+   */
+  private async assertNoActiveSubscription(
+    businessId: string,
+    action: "deactivate" | "delete",
+  ): Promise<void> {
+    const active = await this.businessSubscriptions.exist({
+      where: {
+        businessId,
+        status: ESubscriptionAssignmentStatus.ACTIVE,
+        deletedAt: IsNull(),
+      },
+    });
+    if (active) {
+      throw new ConflictException(
+        `This business has an active subscription. Suspend the subscription first, then ${action} the business.`,
+      );
+    }
+  }
+
+  /**
+   * Soft delete — the owner (and paired subdomain admin) can't log in until
+   * restored, and every active schedule in the tenant is cancelled.
+   */
   async remove(id: string): Promise<IMessageResponse> {
+    await this.assertNoActiveSubscription(id, "delete");
     const row = await this.businesses.remove(id);
     if (row.userId) await this.users.setActive(row.userId, false);
-    this.logger.log(`Business removed: ${id}`);
-    return { message: "Business removed successfully" };
+    const cancelled = row.tenantId
+      ? await this.schedules.cancelActiveByTenant(row.tenantId)
+      : 0;
+    this.logger.log(`Business removed: ${id} (${cancelled} schedules cancelled)`);
+    return {
+      message: `Business removed successfully. ${cancelled} schedule(s) cancelled.`,
+    };
+  }
+
+  /**
+   * Deactivate blocks the owner's login (`users.isActive`) and cancels every
+   * active schedule in the business's tenant. Activate only restores login —
+   * cancelled schedules stay cancelled.
+   */
+  async setActive(id: string, active: boolean): Promise<IMessageResponse> {
+    if (!active) await this.assertNoActiveSubscription(id, "deactivate");
+    const business = await this.businesses.get(id);
+    if (business.userId) await this.users.setActive(business.userId, active);
+
+    let cancelled = 0;
+    if (!active && business.tenantId) {
+      cancelled = await this.schedules.cancelActiveByTenant(business.tenantId);
+    }
+
+    this.logger.log(
+      `Business ${active ? "activated" : "deactivated"}: ${id}${active ? "" : ` (${cancelled} schedules cancelled)`}`,
+    );
+    return {
+      message: active
+        ? "Business activated successfully"
+        : `Business deactivated successfully. ${cancelled} schedule(s) cancelled.`,
+    };
   }
 
   async restore(id: string): Promise<IMessageResponse> {

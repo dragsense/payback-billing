@@ -6,6 +6,7 @@ import type {
   verifyOtpSchema,
   resendOtpSchema,
   resetPasswordWithOtpSchema,
+  resetBusinessPasswordSchema,
   impersonationExchangeSchema,
 } from "./schema";
 
@@ -16,6 +17,9 @@ export type TVerifyOtpData = z.infer<typeof verifyOtpSchema>;
 export type TResendOtpData = z.infer<typeof resendOtpSchema>;
 export type TResetPasswordWithOtpData = z.infer<
   typeof resetPasswordWithOtpSchema
+>;
+export type TResetBusinessPasswordData = z.infer<
+  typeof resetBusinessPasswordSchema
 >;
 export type TImpersonationExchangeData = z.infer<
   typeof impersonationExchangeSchema

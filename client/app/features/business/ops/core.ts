@@ -10,6 +10,7 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { opT } from "~/locales";
 import { businessesService } from "../api";
 import { businessKeys } from "../query-keys";
 import { BusinessFormModal } from "../form/business-form-modal";
@@ -101,7 +102,47 @@ export const businessOpsCore = {
     },
     mutate: (vars: unknown) =>
       businessesService.remove((vars as { id: string }).id),
-    confirm: { tone: "destructive" as const },
+    confirm: {
+      tone: "destructive" as const,
+      title: () => opT("businesses.deleteConfirm.title"),
+      description: () => opT("businesses.deleteConfirm.description"),
+      confirmLabel: () => opT("businesses.deleteConfirm.confirmLabel"),
+    },
+    auto: false,
+    onSuccess,
+  },
+  /** Blocks the owner's login and cancels every schedule in the tenant. */
+  deactivateBusiness: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      businessesService.deactivate((vars as { id: string }).id),
+    confirm: {
+      tone: "destructive" as const,
+      title: () => opT("businesses.deactivate.confirmTitle"),
+      description: () => opT("businesses.deactivate.confirmDescription"),
+      confirmLabel: () => opT("businesses.deactivate.action"),
+    },
+    auto: false,
+    onSuccess,
+  },
+  activateBusiness: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      businessesService.activate((vars as { id: string }).id),
+    confirm: {
+      tone: "default" as const,
+      title: () => opT("businesses.activate.confirmTitle"),
+      description: () => opT("businesses.activate.confirmDescription"),
+      confirmLabel: () => opT("businesses.activate.action"),
+    },
     auto: false,
     onSuccess,
   },

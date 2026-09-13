@@ -9,10 +9,10 @@ import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useSession } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-import { LOOKUP_TABS, type LookupKind } from "../kinds";
+import { LOOKUP_TABS, lookupTabMeta, type LookupKind } from "../kinds";
 import { isLookupKind } from "../api";
 
-export function LookupsPage({
+export function LookupsList({
   data,
   isPending,
   isError,
@@ -24,6 +24,7 @@ export function LookupsPage({
   const { t } = useI18n();
   const session = useSession();
   const canDelete = session?.user.level === EUserLevels.PLATFORM_OWNER;
+  const createOp = useOp(store, "createLookup");
   const deleteOp = useOp(store, "deleteLookup");
   const restoreOp = useOp(store, "restoreLookup");
   const showDeleted = params.deleted === true;
@@ -80,6 +81,15 @@ export function LookupsPage({
           }
         />
         {canDelete ? <TrashToggle params={params} setParams={setParams} /> : null}
+        {createOp.kind === "mutation" && createOp.allowed ? (
+          <Button
+            type="button"
+            className="sm:ms-auto"
+            onClick={() => createOp.open({ kind })}
+          >
+            {t("lookups.newKind", { kind: t(lookupTabMeta(kind).valueLabelKey) })}
+          </Button>
+        ) : null}
       </div>
 
       {isPending ? (

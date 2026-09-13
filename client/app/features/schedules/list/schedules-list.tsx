@@ -1,9 +1,11 @@
 import {
   EScheduleStatus,
+  scheduleListQuerySchema,
   type IPaginatedResponse,
   type ISchedule,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
+import { ListFilters } from "~/components/form-ui";
 import {
   DataTable,
   ListPagination,
@@ -12,16 +14,8 @@ import {
 import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import type { TranslationKey } from "~/locales";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-
-const SCHEDULE_STATUS_KEYS: Partial<Record<EScheduleStatus, TranslationKey>> = {
-  [EScheduleStatus.ACTIVE]: "schedules.status.active",
-  [EScheduleStatus.PAUSED]: "schedules.status.paused",
-  [EScheduleStatus.COMPLETED]: "schedules.status.completed",
-  [EScheduleStatus.FAILED]: "schedules.status.failed",
-  [EScheduleStatus.CANCELLED]: "schedules.status.cancelled",
-};
+import { SCHEDULE_STATUS_KEYS, scheduleTarget } from "../labels";
 
 export function SchedulesList({
   data,
@@ -35,6 +29,7 @@ export function SchedulesList({
   const { t } = useI18n();
   const { formatDateTime } = useDateFormat();
   const cancelOp = useOp(store, "cancelSchedule");
+  const detailOp = useOp(store, "getSchedule");
   const page = data as IPaginatedResponse<ISchedule> | undefined;
   const rows = page?.data ?? [];
   const errorMessage =
@@ -50,16 +45,32 @@ export function SchedulesList({
         id: "title",
         header: t("common.fields.title"),
         meta: { className: "font-medium" },
-        cell: ({ row }) => (
-          <>
-            {row.original.title || row.original.action}
-            {row.original.entityId ? (
-              <span className="ml-1 text-xs text-muted-foreground">
-                {row.original.entityId.slice(0, 8)}…
+        cell: ({ row }) => row.original.title || row.original.action,
+      },
+      {
+        // Names the creator stored on the schedule — no raw ids in the table.
+        id: "target",
+        header: t("schedules.fields.target"),
+        cell: ({ row }) => {
+          const target = scheduleTarget(row.original);
+          if (!target.name && !target.subscription) {
+            return (
+              <span className="text-muted-foreground">
+                {t("common.status.dash")}
               </span>
-            ) : null}
-          </>
-        ),
+            );
+          }
+          return (
+            <div className="grid">
+              <span>{target.name ?? t("common.status.dash")}</span>
+              {target.subscription ? (
+                <span className="text-xs text-muted-foreground">
+                  {target.subscription}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "frequency",
@@ -73,6 +84,15 @@ export function SchedulesList({
         cell: ({ row }) =>
           row.original.nextRunDate
             ? formatDateTime(row.original.nextRunDate)
+            : t("common.status.dash"),
+      },
+      {
+        id: "lastRun",
+        header: t("schedules.fields.lastRun"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.lastRunAt
+            ? formatDateTime(row.original.lastRunAt)
             : t("common.status.dash"),
       },
       {
@@ -93,27 +113,62 @@ export function SchedulesList({
           const canCancel =
             cancelOp.kind === "mutation" &&
             cancelOp.allowed &&
-            row.original.status === ("active" as EScheduleStatus);
-          if (!canCancel) return null;
+            row.original.status === EScheduleStatus.ACTIVE;
           return (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={cancelOp.isPending}
-              onClick={() => void cancelOp.run(row.original.id)}
-            >
-              {t("common.actions.cancel")}
-            </Button>
+            <div className="flex items-center justify-end gap-2">
+              {detailOp.kind === "query" && detailOp.allowed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => detailOp.open({ id: row.original.id })}
+                >
+                  {t("common.actions.view")}
+                </Button>
+              ) : null}
+              {canCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={cancelOp.isPending}
+                  onClick={() => void cancelOp.run(row.original.id)}
+                >
+                  {t("common.actions.cancel")}
+                </Button>
+              ) : null}
+            </div>
           );
         },
       },
     ],
-    [t, formatDateTime, cancelOp],
+    [t, formatDateTime, cancelOp, detailOp],
   );
 
   return (
     <>
+      <ListFilters
+        schema={scheduleListQuerySchema}
+        params={params}
+        setParams={setParams}
+        showTrashToggle={false}
+        names={["search", "status", "frequency", "nextRunDate", "lastRunAt"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("schedules.searchPlaceholder"),
+          },
+          status: {
+            label: t("common.fields.status"),
+            options: Object.entries(SCHEDULE_STATUS_KEYS).map(
+              ([value, key]) => ({ label: key ? t(key) : value, value }),
+            ),
+          },
+          frequency: { label: t("schedules.fields.frequency") },
+          nextRunDate: { label: t("schedules.fields.nextRun") },
+          lastRunAt: { label: t("schedules.fields.lastRun") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

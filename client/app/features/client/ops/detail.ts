@@ -13,6 +13,8 @@ import {
   clientSubscriptionOpsCore,
 } from "~/features/client-subscription";
 import { clientSubscriptionPlanOpsCore } from "~/features/client-subscription-plan";
+import { filesOpsCore } from "~/features/files";
+import { lookupsOpsCore } from "~/features/lookups";
 import { companyInformationOpsCore } from "~/features/company-information";
 import { clientOpsCore } from "./core";
 
@@ -41,12 +43,38 @@ export const clientDetailOps = createOps({
       "updateClientCompany",
       "listClientCompanyProfileOptions",
     ]),
+    ...pickOps(clientOpsCore, {
+      deactivateClient: { onSuccess: refreshDetail },
+      activateClient: { onSuccess: refreshDetail },
+    }),
     ...pickOps(companyInformationOpsCore, [
       "getCompanyInformationForUser",
       "getCompanyProfilesForUser",
     ]),
-    ...pickOps(billingsOpsCore, ["getOutstandingBillings"]),
-    // Plan cards in the assign-subscription modal.
+    // Billing section: totals plus the billings module's own list, scoped to
+    // this client's portal user as recipient. Row actions and the create form
+    // are the same ops the billings page uses.
+    ...pickOps(billingsOpsCore, [
+      "getOutstandingBillings",
+      "listBillings",
+      "createBilling",
+      "importBillingsExcel",
+      // Backups panel, scoped to this client's portal user.
+      "listBillingBackups",
+      "createBillingBackup",
+      "deleteBillingBackup",
+      "payBilling",
+      "sendBillingEmail",
+      "getBillingIntegrations",
+      "sendBillingIntegration",
+      "restoreBilling",
+    ]),
+    // Billing create form: tax selects (company profile options are picked
+    // from client's core above) and pay-modal payment proofs.
+    ...pickOps(lookupsOpsCore, ["getTaxLookups"]),
+    ...pickOps(filesOpsCore, ["uploadFile"]),
+    // Plan picker in the assign-subscription modal — the op carries its own
+    // card UI, so the modal just mounts it.
     ...pickOps(clientSubscriptionPlanOpsCore, [
       "listClientSubscriptionPlanOptions",
     ]),

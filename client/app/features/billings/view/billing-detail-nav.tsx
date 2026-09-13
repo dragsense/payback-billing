@@ -3,6 +3,7 @@ import { useI18n } from "~/hooks";
 
 const SECTIONS = [
   { id: "overview", labelKey: "billings.detail.overview" },
+  { id: "tax", labelKey: "invoiceTax.title" },
   { id: "lineItems", labelKey: "billings.detail.lineItems" },
   { id: "totals", labelKey: "billings.detail.totals" },
   { id: "history", labelKey: "billings.detail.history" },

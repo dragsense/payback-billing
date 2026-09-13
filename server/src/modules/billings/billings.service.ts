@@ -7,9 +7,9 @@ import {
 } from "@nestjs/common";
 import {
   EBillingStatus,
-  EIntegrationType,
-  ETaxAuthority,
   EInventoryMovementType,
+  billingListQuerySchema,
+  filtersFromListSchema,
   EResource,
   EUserLevels,
   type IBilling,
@@ -19,7 +19,6 @@ import {
   type IMessageResponse,
   type IPaginatedResponse,
   type TBillingListQuery,
-  type TBillingOutstandingQuery,
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
@@ -45,15 +44,18 @@ import { BillingHistoryService } from "./services/billing-history.service";
 
 export const BILLING_QUERY: EntityQueryConfig = {
   alias: "billing",
-  searchable: ["title", "description", "invoiceRef"],
+  // The recipient join lets one search box cover "who was invoiced" too.
+  searchable: [
+    "title",
+    "description",
+    "invoiceRef",
+    "externalRef",
+    "recipientUser.fullName",
+    "recipientUser.email",
+  ],
   sortable: ["createdAt", "updatedAt", "issueDate", "dueDate", "amount", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
-  filters: {
-    status: { type: "eq", column: "status" },
-    type: { type: "eq", column: "type" },
-    recipientUserId: { type: "eq", column: "recipientUserId" },
-    collectedByUserId: { type: "eq", column: "collectedByUserId" },
-  },
+  filters: filtersFromListSchema(billingListQuerySchema),
 };
 
 /** One row of the receivable-aging report (raw SQL projection). */
@@ -139,7 +141,7 @@ export class BillingsService implements OnModuleInit {
   }
 
   async create(input: TCreateBillingData): Promise<TCreateBillingResponse> {
-    await this.assertLineAuthorities(input.lineItems ?? []);
+    await this.assertTaxableLinesFilable(input.lineItems ?? []);
     const row = await this.entity.create({
       title: input.title,
       description: input.description ?? null,
@@ -153,7 +155,6 @@ export class BillingsService implements OnModuleInit {
       billingCurrency: input.billingCurrency,
       conversionRate: input.conversionRate ?? null,
       notes: input.notes ?? null,
-      isCashable: input.isCashable ?? false,
       recipientUserId: input.recipientUserId,
       hsCode: input.hsCode ?? null,
       uoM: input.uoM ?? null,
@@ -164,6 +165,8 @@ export class BillingsService implements OnModuleInit {
       furtherTax: input.furtherTax ?? null,
       stWithheldAtSource: input.stWithheldAtSource ?? null,
       bedTax: input.bedTax ?? null,
+      additionalInformation: input.additionalInformation ?? null,
+      invoiceSettings: input.invoiceSettings ?? null,
     });
 
     for (const item of input.lineItems ?? []) {
@@ -173,7 +176,7 @@ export class BillingsService implements OnModuleInit {
         quantity: item.quantity ?? 1,
         unitPrice: item.unitPrice,
         notes: item.notes ?? null,
-        taxAuthority: item.taxAuthority,
+        isTaxable: item.isTaxable ?? false,
         productId: item.productId ?? null,
       });
 
@@ -200,7 +203,13 @@ export class BillingsService implements OnModuleInit {
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
-    const { amount, taxRate, bedTax, ...rest } = input;
+    const { amount, taxRate, bedTax, invoiceSettings, ...rest } = input;
+
+    // `invoiceSettings` is one jsonb column — merge with the stored toggles so
+    // keys the request leaves out keep their value.
+    const stored = invoiceSettings
+      ? await this.entity.require(id, { access: [] })
+      : null;
 
     const row = await this.entity.update(
       id,
@@ -209,6 +218,9 @@ export class BillingsService implements OnModuleInit {
         ...(amount !== undefined && { amount }),
         ...(taxRate !== undefined && { taxRate }),
         ...(bedTax !== undefined && { bedTax: bedTax ?? null }),
+        ...(invoiceSettings && {
+          invoiceSettings: { ...(stored?.invoiceSettings ?? {}), ...invoiceSettings },
+        }),
       },
       undefined,
       { access: [] },
@@ -426,14 +438,14 @@ export class BillingsService implements OnModuleInit {
   }
 
   /**
-   * What a recipient still owes: the N most recent unsettled billings plus
-   * per-currency totals. Ports `getOutstandingBillingSummary`. This is the
-   * one billing summary — business and client detail pages call it with the
-   * owner's / client's user as recipient.
+   * What a recipient still owes: per-currency totals of every unsettled
+   * billing. Ports `getOutstandingBillingSummary`. This is the one billing
+   * summary — business and client detail pages call it with the owner's /
+   * client's user as recipient, and list the rows themselves through
+   * `listBillings` filtered by `recipientUserId`.
    */
   async getOutstandingSummary(
     userId: string,
-    query: TBillingOutstandingQuery,
   ): Promise<IBillingOutstandingSummary> {
     const statuses = [
       EBillingStatus.PENDING,
@@ -465,17 +477,6 @@ export class BillingsService implements OnModuleInit {
         (this.computeTotals(row).payable - (Number(row.paidAmount) || 0)) * 100,
       ) / 100;
 
-    const recentBillings = page.data.slice(0, query.limit).map((row) => ({
-      id: row.id,
-      type: row.type,
-      invoiceRef: row.invoiceRef,
-      title: row.title,
-      status: row.status,
-      billingCurrency: row.billingCurrency,
-      amount: remaining(row),
-      dueDate: new Date(row.dueDate).toISOString(),
-    }));
-
     const grouped = new Map<
       string,
       { billingCurrency: string; totalAmount: number; totalCount: number }
@@ -498,7 +499,6 @@ export class BillingsService implements OnModuleInit {
     }));
 
     return {
-      recentBillings,
       totalOutstanding,
       totalOutstandingCount: totalOutstanding.reduce(
         (sum, item) => sum + item.totalCount,
@@ -580,12 +580,13 @@ export class BillingsService implements OnModuleInit {
       billingCurrency: source.billingCurrency,
       conversionRate: source.conversionRate,
       notes: source.notes,
-      isCashable: source.isCashable,
       recipientUserId: source.recipientUserId,
       extraTax: source.extraTax,
       furtherTax: source.furtherTax,
       stWithheldAtSource: source.stWithheldAtSource,
       bedTax: source.bedTax,
+      additionalInformation: source.additionalInformation,
+      invoiceSettings: source.invoiceSettings,
     });
 
     for (const item of lineItems.data) {
@@ -595,7 +596,7 @@ export class BillingsService implements OnModuleInit {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         notes: item.notes,
-        taxAuthority: item.taxAuthority,
+        isTaxable: item.isTaxable ?? false,
         productId: null,
       });
     }
@@ -639,27 +640,20 @@ export class BillingsService implements OnModuleInit {
   }
 
   /**
-   * A line may only name a tax authority the business has an enabled
-   * integration for — otherwise it could never be submitted.
+   * Lines may only be marked taxable if the business can file at all — the
+   * authority itself is chosen per billing when it is sent, not per line.
    */
-  private async assertLineAuthorities(
-    lineItems: { taxAuthority?: ETaxAuthority }[],
+  private async assertTaxableLinesFilable(
+    lineItems: { isTaxable?: boolean }[],
   ): Promise<void> {
-    const authorities = new Set(
-      lineItems
-        .map((item) => item.taxAuthority)
-        .filter((a): a is ETaxAuthority => !!a && a !== ETaxAuthority.NONE),
-    );
-    if (authorities.size === 0) return;
+    if (!lineItems.some((item) => item.isTaxable)) return;
     const enabled = await this.businessIntegrations.listEnabledTypesForTenant(
       RequestContext.get("tenantId") ?? null,
     );
-    for (const authority of authorities) {
-      if (!enabled.includes(authority as unknown as EIntegrationType)) {
-        throw new BadRequestException(
-          `Line items can't use ${authority} — the business has no enabled ${authority} integration`,
-        );
-      }
+    if (!enabled.length) {
+      throw new BadRequestException(
+        "Line items can't be marked taxable — the business has no enabled tax integration",
+      );
     }
   }
 

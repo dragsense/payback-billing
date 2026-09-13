@@ -3,7 +3,8 @@ import { useI18n } from "~/hooks";
 
 const SECTIONS = [
   { id: "billing", labelKey: "clients.detail.billing" },
-  { id: "company", labelKey: "clients.detail.company" },
+  // Default company profile is in the sidebar; FBR / PRA profiles are here.
+  { id: "integrations", labelKey: "clients.detail.integrationProfiles" },
   { id: "subscriptions", labelKey: "clientSubscriptions.card.title" },
 ] as const;
 

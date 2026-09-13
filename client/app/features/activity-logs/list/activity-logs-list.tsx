@@ -1,6 +1,7 @@
 import {
   EActivityStatus,
   EActivityType,
+  activityLogListQuerySchema,
   type IActivityLog,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
@@ -37,6 +38,7 @@ import {
   TimelineItem,
   type TimelineTone,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -212,6 +214,24 @@ export function ActivityLogsList({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {/* Status and type live on the bar above; the rest come from the schema. */}
+        <ListFilters
+          schema={activityLogListQuerySchema}
+          params={params}
+          setParams={setParams}
+          showTrashToggle={false}
+          className="mb-0"
+          names={["search", "method", "createdAt"]}
+          fieldConfig={{
+            search: {
+              label: t("common.actions.search"),
+              placeholder: t("activityLogs.searchPlaceholder"),
+            },
+            method: { label: t("activityLogs.view.method") },
+            createdAt: { label: t("common.fields.createdAt") },
+          }}
+        />
 
         {errorMessage ? (
           <p className="text-sm text-destructive">{errorMessage}</p>

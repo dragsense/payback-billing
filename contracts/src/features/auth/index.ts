@@ -6,6 +6,7 @@ export {
   verifyOtpSchema,
   resendOtpSchema,
   resetPasswordWithOtpSchema,
+  resetBusinessPasswordSchema,
   authUserSchema,
   loginResponseSchema,
   otpChallengeSchema,
@@ -27,5 +28,6 @@ export type {
   TVerifyOtpData,
   TResendOtpData,
   TResetPasswordWithOtpData,
+  TResetBusinessPasswordData,
   TImpersonationExchangeData,
 } from "./types";

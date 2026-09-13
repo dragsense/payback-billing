@@ -49,6 +49,13 @@ export { AppErrorScreen, type AppErrorScreenProps } from "./error";
 export { DetailStat, type DetailStatProps } from "./detail-stat";
 
 export {
+  DetailField,
+  DetailBoolean,
+  type DetailFieldProps,
+  type DetailBooleanProps,
+} from "./detail-field";
+
+export {
   DataTable,
   AppTable,
   TableShell,

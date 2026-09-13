@@ -125,9 +125,9 @@ class BillingsService extends BaseService<IBilling> {
   }
 
   /** `userId` omitted → the caller's own outstanding summary. */
-  outstanding(userId?: string, limit = 5) {
+  outstanding(userId?: string) {
     return this.getSingle<IBillingOutstandingSummary>(
-      { limit },
+      undefined,
       userId ? `/user/${userId}/outstanding` : "/me/outstanding",
     );
   }
@@ -174,6 +174,11 @@ export const billingDownloadUrls = {
   backup: (id: string) => `${API_BASE_URL}/billings-backups/${id}/download`,
 };
 
+export type IBillingBackupPreview = {
+  count: number;
+  totals: { currency: string; count: number; amount: number }[];
+};
+
 class BillingBackupsService extends BaseService<IBillingBackup> {
   constructor() {
     super("/billings-backups");
@@ -196,6 +201,11 @@ class BillingBackupsService extends BaseService<IBillingBackup> {
 
   create(body: TCreateBillingBackupData) {
     return this.post(body) as Promise<IMessageResponse & { id: string }>;
+  }
+
+  /** How many billings (and per-currency totals) these filters would back up. */
+  preview(body: TCreateBillingBackupData) {
+    return this.post(body, undefined, "/preview") as Promise<IBillingBackupPreview>;
   }
 
   remove(id: string) {

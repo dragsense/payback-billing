@@ -1,13 +1,17 @@
-import type { IPaginatedResponse, ISubscription } from "@payback-billing/contracts";
+import {
+  subscriptionListQuerySchema,
+  type IPaginatedResponse,
+  type ISubscription,
+} from "@payback-billing/contracts";
 import { useMemo } from "react";
 import {
   DataTable,
   DeleteRowButton,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -119,9 +123,22 @@ export function SubscriptionList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={subscriptionListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "status", "billingCurrency", "priceMin", "priceMax"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("subscriptions.searchPlaceholder"),
+          },
+          status: { label: t("common.fields.status") },
+          billingCurrency: { label: t("common.fields.currency") },
+          priceMin: { label: t("subscriptions.filters.priceMin") },
+          priceMax: { label: t("subscriptions.filters.priceMax") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

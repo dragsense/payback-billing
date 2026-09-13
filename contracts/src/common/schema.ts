@@ -44,6 +44,14 @@ export const querySchema = z.object({
 });
 
 
+/**
+ * `?createdAt=2026-01-01&createdAt=2026-01-31` (or comma-separated) → the
+ * `[from, to]` pair the server's `between` filter reads. Pair it with
+ * `field({ type: "dateRange", filter: "between" })` so the same key drives the
+ * range picker in the UI.
+ */
+export const queryDateRangeSchema = queryStringArraySchema;
+
 export const paginationMetaSchema = z.object({
   total: z.number().int().nonnegative(),
   page: z.number().int().positive(),

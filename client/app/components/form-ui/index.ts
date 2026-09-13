@@ -26,6 +26,7 @@ export {
 } from "./schema-form";
 export {
   SchemaFilters,
+  ListFilters,
   type SchemaFiltersProps,
   type SchemaFiltersRenderCtx,
 } from "./schema-filters";

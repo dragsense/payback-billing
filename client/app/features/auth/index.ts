@@ -21,5 +21,10 @@ export {
   clearOtpChallenge,
   type OtpChallengeState,
 } from "./session";
-export { LoginForm, EmailLoginForm, VerifyOtpForm } from "./form";
+export {
+  LoginForm,
+  EmailLoginForm,
+  VerifyOtpForm,
+  ResetBusinessPasswordModal,
+} from "./form";
 export { LogoutAllCard } from "./view/logout-all-card";

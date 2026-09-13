@@ -45,6 +45,8 @@ export const userSchema = z.object({
   gender: z.nativeEnum(EUserGender).nullable(),
   /** `date` column — `YYYY-MM-DD`. */
   dateOfBirth: z.string().nullable(),
+  /** `false` blocks login (deactivated business owner, removed user). */
+  isActive: z.boolean().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });

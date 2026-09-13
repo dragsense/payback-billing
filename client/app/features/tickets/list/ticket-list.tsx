@@ -1,16 +1,17 @@
-import type {
-  ETicketStatus,
-  IPaginatedResponse,
-  ITicket,
+import {
+  ticketListQuerySchema,
+  type ETicketStatus,
+  type IPaginatedResponse,
+  type ITicket,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
 import { Link } from "react-router";
+import { ListFilters } from "~/components/form-ui";
 import {
   DataTable,
   DeleteRowButton,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
@@ -120,28 +121,42 @@ export function TicketList({
     [t, formatDate, toRoute, remove, restore, showDeleted],
   );
 
-  const statusFilter = typeof params.status === "string" ? params.status : "";
-
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <select
-          className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm"
-          value={statusFilter}
-          aria-label={t("tickets.fields.status")}
-          onChange={(e) =>
-            setParams({ ...params, page: 1, status: e.target.value || undefined })
-          }
-        >
-          <option value="">{t("tickets.fields.status")}</option>
-          {(Object.keys(TICKET_STATUS_KEYS) as ETicketStatus[]).map((status) => (
-            <option key={status} value={status}>
-              {t(TICKET_STATUS_KEYS[status])}
-            </option>
-          ))}
-        </select>
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={ticketListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "status", "priority", "category", "createdAt"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("tickets.searchPlaceholder"),
+          },
+          status: {
+            label: t("tickets.fields.status"),
+            options: (Object.keys(TICKET_STATUS_KEYS) as ETicketStatus[]).map(
+              (status) => ({
+                label: t(TICKET_STATUS_KEYS[status]),
+                value: status,
+              }),
+            ),
+          },
+          priority: {
+            label: t("tickets.fields.priority"),
+            options: Object.entries(TICKET_PRIORITY_KEYS).map(
+              ([value, key]) => ({ label: t(key), value }),
+            ),
+          },
+          category: {
+            label: t("tickets.fields.category"),
+            options: Object.entries(TICKET_CATEGORY_KEYS).map(
+              ([value, key]) => ({ label: t(key), value }),
+            ),
+          },
+          createdAt: { label: t("common.fields.createdAt") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

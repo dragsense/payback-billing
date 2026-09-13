@@ -25,6 +25,17 @@ export enum EDayOfWeek {
   SATURDAY = 6,
 }
 
+/** What a schedule runs for — stored in `data.targetType` by its creator. */
+export enum EScheduleTargetType {
+  BUSINESS = "business",
+  CLIENT = "client",
+}
+
+export enum EScheduleExecutionStatus {
+  SUCCESS = "success",
+  FAILED = "failed",
+}
+
 export enum EIntervalUnit {
   MINUTES = "minutes",
   HOURS = "hours",

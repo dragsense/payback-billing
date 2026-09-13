@@ -21,6 +21,8 @@ export const companyInformationSchema = z.object({
    */
   integrationType: z.nativeEnum(EIntegrationType).nullable(),
   ntn: z.string().max(50).nullable(),
+  /** Sales Tax Registration Number. */
+  strn: z.string().max(50).nullable().optional(),
   companyName: z.string().max(255).nullable(),
   companyAddress: z.string().nullable(),
   companyPhoneNumber: z.string().max(20).nullable(),
@@ -42,6 +44,11 @@ export const createCompanyInformationSchema = z.object({
     type: "text",
     label: "NTN / CNIC",
     order: 2,
+  }),
+  strn: field(z.string().max(50).nullable().optional().default(null), {
+    type: "text",
+    label: "STRN",
+    order: 2.5,
   }),
   companyName: field(z.string().min(1).max(255).optional(), {
     type: "text",
@@ -159,6 +166,11 @@ export const companyInformationFormSchema = z.object({
     type: "text",
     label: "NTN / CNIC",
     order: 2,
+  }),
+  strn: field(z.string().max(50).optional().default(""), {
+    type: "text",
+    label: "STRN",
+    order: 2.5,
   }),
   companyAddress: field(z.string().max(5000).optional().default(""), {
     type: "text",

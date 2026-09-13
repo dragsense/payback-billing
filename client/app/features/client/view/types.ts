@@ -5,5 +5,7 @@ export type ClientDetailRow = IClient & {
     email?: string;
     firstName?: string;
     lastName?: string;
+    /** `false` = deactivated (login blocked). */
+    isActive?: boolean;
   } | null;
 };

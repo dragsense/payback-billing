@@ -8,6 +8,7 @@ export {
   querySchema,
   paginationMetaSchema,
   queryStringArraySchema,
+  queryDateRangeSchema,
   timestampSchema,
 } from "./schema";
 export type { TQuery } from "./types";

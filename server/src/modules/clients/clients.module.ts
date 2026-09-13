@@ -7,10 +7,12 @@ import { UsersModule } from "../users/users.module";
 import { ClientsController } from "./clients.controller";
 import { ClientsService } from "./clients.service";
 import { ClientEntity } from "./entities";
+import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ClientEntity]),
+    // ClientSubscriptionEntity: read-only, for the deactivate/delete policy.
+    TypeOrmModule.forFeature([ClientEntity, ClientSubscriptionEntity]),
     RolesModule,
     BaseUsersModule,
     CompanyInformationModule,

@@ -1,6 +1,7 @@
-import type {
-  IClientSubscriptionPlan,
-  IPaginatedResponse,
+import {
+  clientSubscriptionPlanListQuerySchema,
+  type IClientSubscriptionPlan,
+  type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
 import {
@@ -8,9 +9,9 @@ import {
   DeleteRowButton,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -106,9 +107,32 @@ export function ClientSubscriptionPlanList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={clientSubscriptionPlanListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={[
+          "search",
+          "enabled",
+          "billingFrequency",
+          "billingCurrency",
+          "priceMin",
+          "priceMax",
+        ]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("clientSubscriptionPlans.searchPlaceholder"),
+          },
+          enabled: { label: t("clientSubscriptionPlans.enabledOnly") },
+          billingFrequency: {
+            label: t("clientSubscriptionPlans.fields.billingFrequency"),
+          },
+          billingCurrency: { label: t("common.fields.currency") },
+          priceMin: { label: t("clientSubscriptionPlans.filters.priceMin") },
+          priceMax: { label: t("clientSubscriptionPlans.filters.priceMax") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

@@ -1,14 +1,18 @@
 import { Pencil, PackagePlus } from "lucide-react";
-import type { IPaginatedResponse, IProduct } from "@payback-billing/contracts";
+import {
+  productListQuerySchema,
+  type IPaginatedResponse,
+  type IProduct,
+} from "@payback-billing/contracts";
 import { useMemo } from "react";
 import {
   DataTable,
   DeleteRowButton,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useCurrencyFormat } from "~/features/settings";
@@ -143,9 +147,22 @@ export function ProductList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={productListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "isActive", "lowStock", "priceMin", "priceMax"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("products.searchPlaceholder"),
+          },
+          isActive: { label: t("products.filters.activeOnly") },
+          lowStock: { label: t("products.filters.lowStockOnly") },
+          priceMin: { label: t("products.filters.priceMin") },
+          priceMax: { label: t("products.filters.priceMax") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

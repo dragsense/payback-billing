@@ -120,6 +120,35 @@ export class BaseUsersService {
       .getOne();
   }
 
+  /**
+   * Email lookup inside one tenant (`null` = users without a tenant). Email is
+   * unique per tenant (see `UserEntity`), so this returns at most one row.
+   */
+  findByEmailInTenant(
+    email: string,
+    tenantId: string | null,
+    opts?: { withPassword?: boolean },
+  ): Promise<UserEntity | null> {
+    const qb = this.emailQuery(email, opts);
+    if (tenantId) {
+      qb.andWhere("user.tenantId = :tenantId", { tenantId });
+    } else {
+      qb.andWhere("user.tenantId IS NULL");
+    }
+    return qb.getOne();
+  }
+
+  /** By id with the password hash loaded — for current-password checks. */
+  findByIdWithPassword(id: string): Promise<UserEntity | null> {
+    return this.entity
+      .getRepository()
+      .createQueryBuilder("user")
+      .addSelect("user.password")
+      .where("user.id = :id", { id })
+      .andWhere("user.deletedAt IS NULL")
+      .getOne();
+  }
+
   /** Email lookup that skips one level — the main-domain counterpart. */
   findByEmailExcludingLevel(
     email: string,
@@ -184,21 +213,66 @@ export class BaseUsersService {
     return this.entity.update(userId, { password });
   }
 
+  /**
+   * Password set by an operator (no current-password check): hashes it on the
+   * target user, then mirrors the resulting hash onto any account paired
+   * through `refUserId` — a business owner's subdomain ADMIN shares the
+   * owner's hash (see `UserEntity.hashPassword`), so both must move together.
+   * Returns every user id whose password changed.
+   */
+  async updatePasswordWithPaired(
+    userId: string,
+    password: string,
+  ): Promise<string[]> {
+    await this.updatePassword(userId, password);
+    const repo = this.entity.getRepository();
+    const paired = await repo.find({
+      where: { refUserId: userId },
+      select: { id: true },
+    });
+    if (!paired.length) return [userId];
+    const stored = await repo
+      .createQueryBuilder("user")
+      .addSelect("user.password")
+      .where("user.id = :id", { id: userId })
+      .getOne();
+    if (stored?.password) {
+      // `repo.update` skips the @BeforeUpdate hook, so the hash is copied
+      // as-is rather than hashed a second time.
+      await repo.update({ refUserId: userId }, { password: stored.password });
+    }
+    return [userId, ...paired.map((row) => row.id)];
+  }
+
   /** Patch a user's profile (email / name / gender / dateOfBirth). */
   async updateUser(
     userId: string,
     input: Partial<TUpdateUserData>,
   ): Promise<UserEntity> {
-    await this.entity.require(userId, { access: [] });
-    if (input.email != null) {
-      const email = input.email.toLowerCase().trim();
-      const existingEmail = await this.findByEmail(email);
+    const current = await this.entity.require(userId, { access: [] });
+    const email =
+      input.email != null ? input.email.toLowerCase().trim() : null;
+    if (email) {
+      // Unique per tenant — only another user in the same tenant conflicts.
+      const existingEmail = await this.findByEmailInTenant(
+        email,
+        current.tenantId ?? null,
+      );
       if (existingEmail && existingEmail.id !== userId) {
         throw new ConflictException("Email already registered");
       }
     }
 
-    return this.entity.update(userId, toUserColumns(input));
+    const updated = await this.entity.update(userId, toUserColumns(input));
+
+    // Paired ADMIN rows (`refUserId`) share the owner's email — keep them on it.
+    if (email) {
+      await this.entity
+        .getRepository()
+        .update({ refUserId: userId }, { email });
+    }
+
+    return updated;
   }
 
   /**
@@ -220,7 +294,12 @@ export class BaseUsersService {
     manager?: EntityManager,
   ): Promise<UserEntity> {
     const email = input.email.toLowerCase().trim();
-    const existingEmail = await this.findByEmail(email);
+    // Unique per tenant — a business's paired ADMIN (tenant) may reuse its
+    // owner's email (no tenant); a duplicate inside one tenant may not.
+    const existingEmail = await this.findByEmailInTenant(
+      email,
+      input.tenantId ?? null,
+    );
     if (existingEmail) {
       throw new ConflictException("Email already registered");
     }

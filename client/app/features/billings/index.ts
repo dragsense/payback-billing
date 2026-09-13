@@ -2,6 +2,7 @@ export { billingsService, billingBackupsService, billingDownloadUrls } from "./a
 export type { IBillingWithDetails } from "./api";
 export { billingKeys } from "./query-keys";
 export { formatMoney } from "./format";
+export { OutstandingBillingsSection } from "./view/outstanding-billings-section";
 export {
   billingsOpsCore,
   billingsPageOps,

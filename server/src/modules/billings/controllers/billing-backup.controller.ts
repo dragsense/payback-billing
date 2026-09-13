@@ -27,6 +27,7 @@ import { SkipEncryption } from "../../../common/security";
 import { ZodValidationPipe } from "../../../common/validation";
 import { BillingBackupEntity } from "../entities";
 import { BillingBackupService } from "../services";
+import type { TBillingBackupPreview } from "../services/billing-backup.service";
 
 @ApiTags("Billing Backups")
 @ApiBearerAuth("access-token")
@@ -85,6 +86,20 @@ export class BillingBackupController {
       `attachment; filename="${backup.fileName}"`,
     );
     stream.pipe(res);
+  }
+
+  /** Count + per-currency totals of the billings these filters would back up. */
+  @Post("preview")
+  @HttpCode(200)
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  preview(
+    @Body(new ZodValidationPipe(createBillingBackupSchema))
+    body: TCreateBillingBackupData,
+  ): Promise<TBillingBackupPreview> {
+    return this.backups.preview(body);
   }
 
   @Post()

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
+  queryDateRangeSchema,
   querySchema,
   timestampSchema,
 } from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import { EFileType } from "./enum.js";
 
 export const createFileUploadSchema = z.object({
@@ -32,9 +34,32 @@ export const fileUploadSchema = z.object({
   updatedAt: timestampSchema,
 });
 
+/** File list filters — kind, folder and upload window. */
 export const fileListQuerySchema = querySchema.extend({
-  type: z.nativeEnum(EFileType).optional(),
-  folder: z.string().optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "File or folder name",
+    order: 1,
+  }),
+  type: field(z.nativeEnum(EFileType).optional(), {
+    type: "select",
+    label: "Type",
+    filter: "eq",
+    order: 2,
+  }),
+  folder: field(z.string().optional(), {
+    type: "text",
+    label: "Folder",
+    filter: "eqi",
+    order: 3,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Uploaded",
+    filter: "between",
+    order: 4,
+  }),
 });
 
 export const fileFolderSummarySchema = z.object({

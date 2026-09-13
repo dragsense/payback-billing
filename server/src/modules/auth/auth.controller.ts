@@ -16,6 +16,7 @@ import {
   forgotPasswordSchema,
   impersonationExchangeSchema,
   loginSchema,
+  resetBusinessPasswordSchema,
   resetPasswordWithOtpSchema,
   verifyOtpSchema,
   resendOtpSchema,
@@ -25,6 +26,7 @@ import {
   type TForgotPasswordData,
   type TImpersonationExchangeData,
   type TLoginData,
+  type TResetBusinessPasswordData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
   type TResendOtpData,
@@ -187,6 +189,23 @@ export class AuthController {
   @Post("impersonate-my-business")
   impersonateMyBusiness(@CurrentUser() user: UserEntity) {
     return this.authService.impersonateOwnBusiness(user);
+  }
+
+  /**
+   * Platform owner resets a business owner's password — the owner and its
+   * paired subdomain ADMIN share one password, and both are signed out.
+   */
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Post("businesses/:businessId/reset-password")
+  resetBusinessPassword(
+    @Param("businessId", new ParseUUIDPipe()) businessId: string,
+    @Body(new ZodValidationPipe(resetBusinessPasswordSchema))
+    body: TResetBusinessPasswordData,
+  ): Promise<IMessageResponse> {
+    return this.authService.resetBusinessOwnerPassword(
+      businessId,
+      body.newPassword,
+    );
   }
 
   @Public()

@@ -22,7 +22,11 @@ export type TQueryFilterKind =
   | "in"
   | "eqi"
   | "between"
-  | "bool";
+  | "bool"
+  /** `column >= value` — one half of a min/max pair (amount, price, date). */
+  | "gte"
+  /** `column <= value`. */
+  | "lte";
 
 export type TListFilterSpec = {
   type: TQueryFilterKind;

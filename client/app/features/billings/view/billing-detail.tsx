@@ -6,6 +6,7 @@ import { BillingDetailSidebar } from "./billing-detail-sidebar";
 import { HistorySection } from "./sections/history-section";
 import { LineItemsSection } from "./sections/line-items-section";
 import { OverviewSection } from "./sections/overview-section";
+import { TaxSection } from "./sections/tax-section";
 import { TotalsSection } from "./sections/totals-section";
 import type { BillingDetailRow } from "./types";
 
@@ -96,6 +97,7 @@ export function BillingDetail({
       <div className="min-w-0 space-y-6">
         <BillingDetailNav />
         <OverviewSection billing={billing} />
+        <TaxSection billing={billing} />
         <LineItemsSection
           lineItems={billing.lineItems ?? []}
           currency={billing.billingCurrency}

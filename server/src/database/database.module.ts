@@ -1,8 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { migrations } from "../migrations";
-import { MigrationsRunnerService } from "./migrations-runner.service";
 import { ActivityLogEntity } from "../common/activity-logs/entities";
 import { BusinessEntity } from "../common/base/business/entities/business.entity";
 import { CompanyInformationEntity } from "../modules/company-information/entities";
@@ -123,14 +121,10 @@ import {
           ],
           autoLoadEntities: true,
           synchronize,
-          migrations,
-          migrationsTableName: "migrations",
-          migrationsRun: false,
           logging: config.get("NODE_ENV") === "development" ? ["error"] : false,
         };
       },
     }),
   ],
-  providers: [MigrationsRunnerService],
 })
 export class DatabaseModule {}

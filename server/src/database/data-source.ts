@@ -2,11 +2,19 @@ import "reflect-metadata";
 import "../load-env";
 import { DataSource, type DataSourceOptions } from "typeorm";
 import { join } from "path";
+import { migrations } from "../migrations";
+
+/** Running from TypeScript (ts-node CLI) vs. the bundled `dist/data-source.js`. */
+const fromSource = __filename.endsWith(".ts");
 
 const shared = {
   type: "postgres" as const,
-  entities: [join(__dirname, "../**/*.entity{.ts,.js}")],
-  migrations: [join(__dirname, "../migrations/*{.ts,.js}")],
+  // Entities only matter for `migration:generate` (source). The bundle only
+  // runs migrations, and a glob from `dist` would sweep the whole server dir.
+  entities: fromSource ? [join(__dirname, "../**/*.entity.ts")] : [],
+  // The registered list (`migrations/index.ts`), not a folder glob — one
+  // source of truth for what exists and the order it runs in.
+  migrations,
   migrationsTableName: "migrations",
   synchronize: false,
   logging: false,

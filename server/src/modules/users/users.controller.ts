@@ -3,9 +3,11 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Patch,
 } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type {
   IAuthUser,
   IMessageResponse,
@@ -13,16 +15,19 @@ import type {
   TUpdateUserData,
 } from "@payback-billing/contracts";
 import {
+  EPermissionAction,
+  EResource,
   changePasswordSchema,
   updateUserSchema,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
-import { CurrentUser } from "../../common/auth";
+import { CurrentUser, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { toAuthUser } from "../auth/types";
 import { UsersService } from "./users.service";
 
 @ApiTags("Users")
+@ApiBearerAuth("access-token")
 @Controller("users")
 export class UsersController {
   constructor(private readonly users: UsersService) {}
@@ -30,6 +35,16 @@ export class UsersController {
   @Get("me")
   getMe(@CurrentUser() user: UserEntity): IAuthUser {
     return toAuthUser(user);
+  }
+
+  /** Owner / recipient panels on detail pages read one user by id. */
+  @Get(":id")
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.READ,
+  })
+  async getOne(@Param("id", ParseUUIDPipe) id: string): Promise<IAuthUser> {
+    return toAuthUser(await this.users.get(id));
   }
 
   @Patch("me")

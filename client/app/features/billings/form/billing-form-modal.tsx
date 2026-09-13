@@ -1,45 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   createBillingFormSchema,
-  updateBillingSchema,
-  ETaxAuthority,
+  updateBillingFormSchema,
   type IClient,
   type IPaginatedResponse,
+  type TBillingInvoiceSettings,
   type TCreateBillingLineItemData,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import type { TTaxLookups } from "~/features/lookups";
-import { useOp, type MutationOpComponentProps } from "~/ops";
+import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
+import {
+  LineItemsInput,
+  emptyLineItem,
+  type LineItemDraft,
+} from "./line-items-input";
+import {
+  AdditionalInformationInput,
+  InvoiceSettingsInput,
+  toAdditionalInformation,
+  type AdditionalInformationDraft,
+} from "./invoice-options-input";
 
 /** Picked into the page store from client and lookups. */
 const CLIENTS_OP = "listClients";
 const TAX_LOOKUPS_OP = "getTaxLookups";
-/** The business's enabled integration types — what a line may file with. */
-const AUTHORITIES_OP = "listClientCompanyProfileOptions";
-
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]";
-
-type LineItemDraft = {
-  description: string;
-  quantity: string;
-  unitPrice: string;
-  notes: string;
-  taxAuthority: ETaxAuthority;
-};
-
-const emptyLineItem = (): LineItemDraft => ({
-  description: "",
-  quantity: "1",
-  unitPrice: "0",
-  notes: "",
-  taxAuthority: ETaxAuthority.NONE,
-});
 
 const CREATE_COPY = {
   title: "billings.create.title",
@@ -74,29 +63,38 @@ export function BillingFormModal({
   const { t } = useI18n();
   const row = (payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
   const isEdit = Boolean(row.id);
+  // Opened from a business / client detail page: the recipient is already
+  // known, so the picker is hidden and `listClients` never runs.
+  const lockedRecipient = !isEdit && Boolean(row.recipientUserId);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-billing-form" : "create-billing-form";
 
   // Recipients and tax-select values come from ops picked into the page
   // store (client's `listClients`, lookups' `getTaxLookups`) — this module
   // never calls those APIs itself.
-  const clientsOp = useOp(store, CLIENTS_OP);
+  // Absent on business / client detail stores, where the recipient is fixed.
+  const clientsOp = useMaybeOp(store, CLIENTS_OP);
   const lookupsOp = useOp(store, TAX_LOOKUPS_OP);
-  const authoritiesOp = useOp(store, AUTHORITIES_OP);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
   ]);
+  // Edited outside SchemaForm: a list and a group of toggles, not flat fields.
+  const [additionalInformation, setAdditionalInformation] = useState<
+    AdditionalInformationDraft[]
+  >([]);
+  const [invoiceSettings, setInvoiceSettings] =
+    useState<TBillingInvoiceSettings>({});
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
-    if (clientsOp.kind === "query") clientsOp.setParams({ page: 1, limit: 200 });
+    if (!lockedRecipient && clientsOp?.kind === "query")
+      clientsOp.setParams({ page: 1, limit: 200 });
     if (lookupsOp.kind === "query") lookupsOp.setParams({});
-    if (authoritiesOp.kind === "query") authoritiesOp.setParams({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isEdit]);
+  }, [isOpen, isEdit, lockedRecipient]);
 
   const clients =
-    clientsOp.kind === "query"
+    clientsOp?.kind === "query"
       ? ((clientsOp.data as IPaginatedResponse<IClient> | undefined)?.data ?? [])
       : [];
   const taxLookups =
@@ -108,29 +106,25 @@ export function BillingFormModal({
   const saleTypes = taxLookups?.saleType ?? [];
   const sros = taxLookups?.sroNo ?? [];
   const itemNos = taxLookups?.itemNo ?? [];
-  // "None" plus each integration the business has enabled.
-  const lineAuthorities: ETaxAuthority[] = [
-    ETaxAuthority.NONE,
-    ...((authoritiesOp.kind === "query"
-      ? (authoritiesOp.data as string[] | undefined)
-      : undefined) ?? []
-    ).map((type) => type as ETaxAuthority),
-  ];
   // Only the create form loads these; edit mode never starts the queries.
   const loading =
     !isEdit &&
-    ((clientsOp.kind === "query" && clientsOp.isPending) ||
+    ((!lockedRecipient && clientsOp?.kind === "query" && clientsOp.isPending) ||
       (lookupsOp.kind === "query" && lookupsOp.isPending));
   const loadError =
     !isEdit &&
-    ((clientsOp.kind === "query" && clientsOp.isError) ||
+    ((!lockedRecipient && clientsOp?.kind === "query" && clientsOp.isError) ||
       (lookupsOp.kind === "query" && lookupsOp.isError))
       ? t("billings.create.loadFailed")
       : null;
 
   useEffect(() => {
-    if (isOpen) setLineItems([emptyLineItem()]);
-  }, [isOpen]);
+    if (!isOpen) return;
+    setLineItems([emptyLineItem()]);
+    setAdditionalInformation(row.additionalInformation ?? []);
+    setInvoiceSettings(row.invoiceSettings ?? {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, row.id]);
 
   const recipientOptions = useMemo(
     () =>
@@ -151,19 +145,6 @@ export function BillingFormModal({
     { label: t("billings.create.none"), value: "" },
     ...values.map((v) => ({ label: v, value: v })),
   ];
-
-  const updateLineItem = (index: number, patch: Partial<LineItemDraft>) => {
-    setLineItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
-    );
-  };
-
-  const addLineItem = () => setLineItems((prev) => [...prev, emptyLineItem()]);
-
-  const removeLineItem = (index: number) =>
-    setLineItems((prev) =>
-      prev.length > 1 ? prev.filter((_, i) => i !== index) : prev,
-    );
 
   if (!isOpen) return null;
 
@@ -201,7 +182,7 @@ export function BillingFormModal({
         <SchemaForm
           key={row.id ?? "create"}
           id={formId}
-          schema={isEdit ? updateBillingSchema : createBillingFormSchema}
+          schema={isEdit ? updateBillingFormSchema : createBillingFormSchema}
           defaultValues={{
             title: row.title ?? "",
             description: row.description ?? "",
@@ -221,11 +202,10 @@ export function BillingFormModal({
             saleType: "",
             sroNo: "",
             itemNo: "",
-            isCashable: false,
             notes: row.notes ?? "",
           }}
           fieldConfig={
-            isEdit
+            isEdit || lockedRecipient
               ? { recipientUserId: { hidden: true } }
               : {
                   recipientUserId: {
@@ -241,8 +221,14 @@ export function BillingFormModal({
           }
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={async (values) => {
+            const extras = {
+              additionalInformation: toAdditionalInformation(
+                additionalInformation,
+              ),
+              invoiceSettings,
+            };
             if (isEdit) {
-              await submit({ id: row.id, ...values });
+              await submit({ id: row.id, ...values, ...extras });
               close();
               return;
             }
@@ -253,9 +239,9 @@ export function BillingFormModal({
                 quantity: Number(li.quantity || 0),
                 unitPrice: Number(li.unitPrice || 0),
                 notes: li.notes.trim() ? li.notes.trim() : null,
-                taxAuthority: li.taxAuthority,
+                isTaxable: li.isTaxable,
               }));
-            await submit({ ...values, lineItems: items });
+            await submit({ ...values, ...extras, lineItems: items });
             close();
           }}
         >
@@ -268,7 +254,7 @@ export function BillingFormModal({
               </div>
               <div />
               {fields.title}
-              {isEdit ? null : fields.recipientUserId}
+              {isEdit || lockedRecipient ? null : fields.recipientUserId}
               {fields.type}
               {fields.billingCurrency}
               {fields.issueDate}
@@ -305,94 +291,31 @@ export function BillingFormModal({
                     <h3 className="text-sm font-semibold mb-3 mt-2">
                       {t("billings.create.sections.lineItems")}
                     </h3>
-                    <div className="space-y-3">
-                      {lineItems.map((item, index) => (
-                        <div
-                          key={index}
-                          className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 p-3 sm:grid-cols-6"
-                        >
-                          <div className="sm:col-span-2">
-                            <Input
-                              placeholder={t(
-                                "billings.create.lineItem.description",
-                              )}
-                              value={item.description}
-                              onChange={(e) =>
-                                updateLineItem(index, {
-                                  description: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                          <Input
-                            type="number"
-                            placeholder={t("billings.fields.quantity")}
-                            value={item.quantity}
-                            onChange={(e) =>
-                              updateLineItem(index, { quantity: e.target.value })
-                            }
-                          />
-                          <Input
-                            type="number"
-                            placeholder={t("billings.fields.unitPrice")}
-                            value={item.unitPrice}
-                            onChange={(e) =>
-                              updateLineItem(index, {
-                                unitPrice: e.target.value,
-                              })
-                            }
-                          />
-                          <select
-                            className={selectClass}
-                            aria-label={t("billings.fields.taxAuthority")}
-                            title={t("billings.fields.taxAuthority")}
-                            value={item.taxAuthority}
-                            onChange={(e) =>
-                              updateLineItem(index, {
-                                taxAuthority: e.target.value as ETaxAuthority,
-                              })
-                            }
-                          >
-                            {lineAuthorities.map((authority) => (
-                              <option key={authority} value={authority}>
-                                {authority}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="flex items-center gap-2">
-                            <Input
-                              placeholder={t("billings.create.lineItem.notes")}
-                              value={item.notes}
-                              onChange={(e) =>
-                                updateLineItem(index, { notes: e.target.value })
-                              }
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => removeLineItem(index)}
-                              disabled={lineItems.length <= 1}
-                            >
-                              {t("common.actions.delete")}
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={addLineItem}
-                      >
-                        {t("billings.create.lineItem.add")}
-                      </Button>
-                    </div>
+                    <LineItemsInput items={lineItems} onChange={setLineItems} />
                   </div>
                 </>
               )}
 
-              {fields.isCashable}
+              <div className="sm:col-span-2">
+                <h3 className="text-sm font-semibold mb-3 mt-2">
+                  {t("billings.create.additionalInformation.title")}
+                </h3>
+                <AdditionalInformationInput
+                  entries={additionalInformation}
+                  onChange={setAdditionalInformation}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <h3 className="text-sm font-semibold mb-3 mt-2">
+                  {t("billings.create.invoiceSettings.title")}
+                </h3>
+                <InvoiceSettingsInput
+                  value={invoiceSettings}
+                  onChange={setInvoiceSettings}
+                />
+              </div>
+
               <div className="sm:col-span-2">{fields.notes}</div>
             </>
           )}

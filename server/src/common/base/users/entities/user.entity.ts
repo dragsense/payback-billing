@@ -16,13 +16,21 @@ import { EUserGender } from "@payback-billing/contracts";
 /**
  * Production `users` table — match Payback `User` columns / relations.
  *
- * Email is unique per `(email, level)`, not globally: a business's
- * SUPER_ADMIN and its paired ADMIN row (see `refUserId`) intentionally share
- * one email/password so the owner can log in as either role depending on
- * which host they hit (main domain vs. the business's own subdomain).
+ * Email is unique per tenant, not globally: users without a tenant (platform
+ * owner, business owners) are unique by email; inside a tenant each email
+ * appears once. So a business's SUPER_ADMIN (no tenant) and its paired ADMIN
+ * row (see `refUserId`, same tenant as the business) share one email/password,
+ * and login picks the row by resolving the tenant from the host first.
  */
 @Entity("users")
-@Index(["email", "level"], { unique: true })
+@Index("UQ_users_email_no_tenant", ["email"], {
+  unique: true,
+  where: '"tenantId" IS NULL AND "deletedAt" IS NULL',
+})
+@Index("UQ_users_email_tenant", ["email", "tenantId"], {
+  unique: true,
+  where: '"tenantId" IS NOT NULL AND "deletedAt" IS NULL',
+})
 export class UserEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 255 })
   email!: string;

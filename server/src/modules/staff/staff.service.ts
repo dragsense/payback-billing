@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
   EUserLevels,
+  filtersFromListSchema,
+  staffListQuerySchema,
   type IMessageResponse,
   type IPaginatedResponse,
   type TCreateStaffData,
@@ -26,9 +28,16 @@ type TGrantor = { id: string; level: EUserLevels };
 export const STAFF_QUERY: EntityQueryConfig = {
   alias: "staff",
   restrictedFields: ["user.password"],
-  searchable: ["user.email", "user.fullName", "specialization"],
+  searchable: [
+    "user.email",
+    "user.fullName",
+    "user.firstName",
+    "user.lastName",
+    "specialization",
+  ],
   sortable: ["createdAt", "updatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  filters: filtersFromListSchema(staffListQuerySchema),
 };
 
 @Injectable()

@@ -1,6 +1,8 @@
 import { Injectable, Logger, NotFoundException, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
+  clientSubscriptionPlanListQuerySchema,
+  filtersFromListSchema,
   type IClientSubscriptionPlan,
   type IPaginatedResponse,
   type TClientSubscriptionPlanListQuery,
@@ -23,9 +25,7 @@ export const CLIENT_SUBSCRIPTION_PLAN_QUERY: EntityQueryConfig = {
   searchable: ["title", "description"],
   sortable: ["createdAt", "updatedAt", "title", "price", "sortOrder"],
   defaultSort: { field: "sortOrder", order: "ASC" },
-  filters: {
-    enabled: { type: "eq", column: "enabled" },
-  },
+  filters: filtersFromListSchema(clientSubscriptionPlanListQuerySchema),
 };
 
 const DECIMAL_FIELDS = [

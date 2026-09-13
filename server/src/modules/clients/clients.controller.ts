@@ -107,6 +107,24 @@ export class ClientsController {
     return this.clients.remove(id);
   }
 
+  @Patch(":id/deactivate")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.UPDATE,
+  })
+  deactivate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.clients.setActive(id, false);
+  }
+
+  @Patch(":id/activate")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.UPDATE,
+  })
+  activate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.clients.setActive(id, true);
+  }
+
   @Patch(":id/restore")
   @RequirePermissions({
     resource: EResource.CLIENTS,

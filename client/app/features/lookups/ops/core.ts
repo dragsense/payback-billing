@@ -8,7 +8,7 @@ import {
 import { isLookupKind, lookupsService } from "../api";
 import { CreateLookupModal } from "../form/create-lookup-modal";
 import type { LookupKind } from "../kinds";
-import { LookupsPage } from "../list/lookups-page";
+import { LookupsList } from "../list/lookups-list";
 import { lookupKeys } from "../query-keys";
 
 const onSuccess = (_r: unknown, vars: unknown, ops: OpsBag) => {
@@ -73,7 +73,7 @@ export const lookupsOpsCore = {
         deleted: params.deleted === true || undefined,
       });
     },
-    component: LookupsPage,
+    component: LookupsList,
     auto: false,
   },
   createLookup: {

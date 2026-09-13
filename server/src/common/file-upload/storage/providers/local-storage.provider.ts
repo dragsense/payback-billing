@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createReadStream, existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { Readable } from "node:stream";
 import type { StorageConfig } from "../../../../config/storage.config";
 import type { StorageProvider } from "../interfaces/storage-provider.interface";
@@ -13,7 +13,10 @@ export class LocalStorageProvider implements StorageProvider {
 
   constructor(config: ConfigService) {
     const storage = config.getOrThrow<StorageConfig>("storage");
-    this.publicRoot = storage.localRoot;
+    this.publicRoot = isAbsolute(storage.localRoot)
+      ? storage.localRoot
+      : resolve(process.cwd(), storage.localRoot);
+    mkdirSync(this.publicRoot, { recursive: true });
     this.publicBaseUrl = storage.publicBaseUrl;
   }
 

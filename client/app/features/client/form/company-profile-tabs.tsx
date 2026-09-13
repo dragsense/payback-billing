@@ -20,6 +20,7 @@ export type CompanyProfileKey = typeof DEFAULT_PROFILE_KEY | EIntegrationType;
 export type CompanyProfileValues = {
   companyName: string;
   ntn: string;
+  strn: string;
   companyAddress: string;
   companyPhoneNumber: string;
   companyProvince: string;
@@ -31,6 +32,7 @@ export type CompanyProfileValues = {
 const EMPTY_PROFILE: CompanyProfileValues = {
   companyName: "",
   ntn: "",
+  strn: "",
   companyAddress: "",
   companyPhoneNumber: "",
   companyProvince: "",
@@ -42,6 +44,7 @@ const EMPTY_PROFILE: CompanyProfileValues = {
 const toValues = (row: ICompanyInformation): CompanyProfileValues => ({
   companyName: row.companyName ?? "",
   ntn: row.ntn ?? "",
+  strn: row.strn ?? "",
   companyAddress: row.companyAddress ?? "",
   companyPhoneNumber: row.companyPhoneNumber ?? "",
   companyProvince: row.companyProvince ?? "",
@@ -54,6 +57,7 @@ const toValues = (row: ICompanyInformation): CompanyProfileValues => ({
 const isBlank = (values: CompanyProfileValues): boolean =>
   !values.companyName.trim() &&
   !values.ntn.trim() &&
+  !values.strn.trim() &&
   !values.companyAddress.trim() &&
   !values.companyPhoneNumber.trim() &&
   !values.companyProvince.trim() &&
@@ -120,6 +124,7 @@ export function useCompanyProfiles(
             integrationType: key === DEFAULT_PROFILE_KEY ? null : key,
             companyName: v.companyName.trim() || undefined,
             ntn: v.ntn.trim() || null,
+            strn: v.strn.trim() || null,
             companyAddress: v.companyAddress.trim() || null,
             companyPhoneNumber: v.companyPhoneNumber.trim() || null,
             companyProvince: v.companyProvince.trim() || null,
@@ -193,6 +198,14 @@ export function CompanyProfileTabs({
             id={id("ntn")}
             value={values.ntn}
             onChange={(e) => set({ ntn: e.target.value })}
+          />
+        </FieldShell>
+
+        <FieldShell name={id("strn")} label={t("clients.fields.strn")}>
+          <Input
+            id={id("strn")}
+            value={values.strn}
+            onChange={(e) => set({ strn: e.target.value })}
           />
         </FieldShell>
 

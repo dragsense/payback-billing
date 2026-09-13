@@ -1,7 +1,9 @@
 import { ConflictException, Injectable } from "@nestjs/common";
-import type {
-  TCreateBusinessData,
-  TUpdateBusinessData,
+import {
+  businessListQuerySchema,
+  filtersFromListSchema,
+  type TCreateBusinessData,
+  type TUpdateBusinessData,
 } from "@payback-billing/contracts";
 import { IsNull, type EntityManager } from "typeorm";
 import {
@@ -13,10 +15,20 @@ import type { EntityQueryConfig, ListQueryInput } from "../../query";
 import { BusinessEntity } from "./entities";
 
 export const BUSINESS_QUERY: EntityQueryConfig = {
+  // One search box covers the business and its owner — name, subdomain,
+  // owner's full name and email (the owner join is added automatically).
   alias: "business",
-  searchable: ["name", "subdomain"],
+  searchable: [
+    "name",
+    "subdomain",
+    "user.fullName",
+    "user.firstName",
+    "user.lastName",
+    "user.email",
+  ],
   sortable: ["createdAt", "updatedAt", "name", "subdomain"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  filters: filtersFromListSchema(businessListQuerySchema),
 };
 
 type CreateBusinessInput = TCreateBusinessData & {

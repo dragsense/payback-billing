@@ -351,6 +351,14 @@ function applyFilter<Entity extends ObjectLiteral>(
       }
       return;
     }
+    // Min/max halves of a range — two query keys pointing at one column
+    // (`amountMin` / `amountMax` both with `filterColumn: "amount"`).
+    case "gte":
+      qb.andWhere(`${column} >= :${param}`, { [param]: raw });
+      return;
+    case "lte":
+      qb.andWhere(`${column} <= :${param}`, { [param]: raw });
+      return;
     case "bool": {
       const truthy =
         raw === true || raw === "true" || raw === "1" || raw === 1;

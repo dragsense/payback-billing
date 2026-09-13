@@ -26,6 +26,20 @@ export enum ESubscriptionBillingCurrency {
   USD = "USD",
   AED = "AED",
   PKR = "PKR",
+  EUR = "EUR",
+  GBP = "GBP",
+  SAR = "SAR",
+  QAR = "QAR",
+  KWD = "KWD",
+  OMR = "OMR",
+  BHD = "BHD",
+  CAD = "CAD",
+  AUD = "AUD",
+  CNY = "CNY",
+  INR = "INR",
+  TRY = "TRY",
+  MYR = "MYR",
+  SGD = "SGD",
 }
 
 /** State of a plan assigned to a business or client (replaces `isActive`). */

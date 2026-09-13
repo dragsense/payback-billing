@@ -17,23 +17,29 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { APP_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
+import { useLevelRoute } from "~/lib/level-route";
 import { useNotificationSocket } from "~/hooks/use-notification-socket";
-import { useOp } from "~/ops";
-import { notificationsOps } from "~/features/notifications";
+import { useOp, type OpsStore } from "~/ops";
 import { useSession } from "~/features/auth";
 import { ensureSocketConnected, socketEmit } from "~/lib/socket";
 import { cn } from "~/lib/utils";
 import { useEffect } from "react";
 
-export function NotificationBell() {
+/**
+ * Bell + dropdown for the header. The ops come from the store the caller
+ * provides (app shell wraps it in its own OpsProvider), so notifications
+ * need no global op pack.
+ */
+export function NotificationBell({ store }: { store: OpsStore }) {
   const { t } = useI18n();
   const session = useSession();
+  const toRoute = useLevelRoute();
   const preferences = DEFAULT_USER_PREFERENCES.notifications;
 
-  const listOp = useOp(notificationsOps, "listNotifications");
-  const unreadOp = useOp(notificationsOps, "unreadCount");
-  const markReadOp = useOp(notificationsOps, "markRead");
-  const markAllReadOp = useOp(notificationsOps, "markAllRead");
+  const listOp = useOp(store, "listNotifications");
+  const unreadOp = useOp(store, "unreadCount");
+  const markReadOp = useOp(store, "markRead");
+  const markAllReadOp = useOp(store, "markAllRead");
 
   const notifications: INotification[] =
     listOp.kind === "query"
@@ -121,7 +127,7 @@ export function NotificationBell() {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to={APP_ROUTES.NOTIFICATIONS}>{t("notifications.bell.viewAll")}</Link>
+          <Link to={toRoute(APP_ROUTES.NOTIFICATIONS)}>{t("notifications.bell.viewAll")}</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

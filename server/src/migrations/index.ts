@@ -8,6 +8,8 @@ import { ThemeSecondaryColor1778408293368 } from "./1778408293368-theme-secondar
 import { CompanyCountry1778692921930 } from "./1778692921930-company-country";
 import { UpdateUnitPricePrecision1782228732489 } from "./1782228732489-update-unit-price-precision";
 import { BillingBedTax1782500000000 } from "./1782500000000-billing-bedTax";
+import { InvoiceFormatUpdates1782600000000 } from "./1782600000000-invoice-format-updates";
+import { BillingInvoiceSettings1782700000000 } from "./1782700000000-billing-invoice-settings";
 import { BusinessIncludeExcludeFeatures1783000000000 } from "./1783000000000-business-include-exclude-features";
 import { LookupsCatalogTables1783100000000 } from "./1783100000000-lookups-catalog-tables";
 import { DropPaymentAndAiProcessors1783200000000 } from "./1783200000000-drop-payment-and-ai-processors";
@@ -39,11 +41,18 @@ import { DropClientSubscriptionBusinessIntegration1785700000000 } from "./178570
 import { DropClientPlanAccessHours1785800000000 } from "./1785800000000-drop-client-plan-access-hours";
 import { SubscriptionAssignmentStatus1785900000000 } from "./1785900000000-subscription-assignment-status";
 import { DropBusinessSubscriptionBusinessIntegration1786000000000 } from "./1786000000000-drop-business-subscription-business-integration";
+import { BillingLineItemIsTaxable1786100000000 } from "./1786100000000-billing-line-item-is-taxable";
+import { BillingHistoryStatusColumns1786200000000 } from "./1786200000000-billing-history-status-columns";
+import { BillingCurrenciesExpanded1786300000000 } from "./1786300000000-billing-currencies-expanded";
+import { BillingBackupFilters1786400000000 } from "./1786400000000-billing-backup-filters";
+import { DropBillingIsCashable1786500000000 } from "./1786500000000-drop-billing-is-cashable";
+import { UsersEmailUniquePerTenant1786600000000 } from "./1786600000000-users-email-unique-per-tenant";
 
 /**
- * Explicit list (not a filesystem glob) so webpack bundles these into
- * dist/main.js — the production image ships no `src`, so a `__dirname`
- * glob resolves to nothing there.
+ * Every migration, in run order. Read by `src/database/data-source.ts`
+ * (also bundled as `dist/data-source.js` for built images). The app itself
+ * never migrates — run them explicitly: locally `pnpm migrate`, on a deploy
+ * the deploy's migrate option. Add new migrations here.
  */
 export const migrations: Array<new () => MigrationInterface> = [
   Initial1777750285459,
@@ -55,6 +64,8 @@ export const migrations: Array<new () => MigrationInterface> = [
   CompanyCountry1778692921930,
   UpdateUnitPricePrecision1782228732489,
   BillingBedTax1782500000000,
+  InvoiceFormatUpdates1782600000000,
+  BillingInvoiceSettings1782700000000,
   BusinessIncludeExcludeFeatures1783000000000,
   LookupsCatalogTables1783100000000,
   DropPaymentAndAiProcessors1783200000000,
@@ -86,4 +97,10 @@ export const migrations: Array<new () => MigrationInterface> = [
   DropClientPlanAccessHours1785800000000,
   SubscriptionAssignmentStatus1785900000000,
   DropBusinessSubscriptionBusinessIntegration1786000000000,
+  BillingLineItemIsTaxable1786100000000,
+  BillingHistoryStatusColumns1786200000000,
+  BillingCurrenciesExpanded1786300000000,
+  BillingBackupFilters1786400000000,
+  DropBillingIsCashable1786500000000,
+  UsersEmailUniquePerTenant1786600000000,
 ];

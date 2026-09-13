@@ -14,6 +14,7 @@ import {
 import { Inject } from "@nestjs/common";
 import { CompanyInformationService } from "../../company-information";
 import { BillingEntity, BillingLineItemEntity } from "../entities";
+import { applyBackupScope } from "./billing-backup-scope";
 import {
   BILLING_QUEUE,
   BillingBackupService,
@@ -102,24 +103,13 @@ export class BillingBackupProcessor {
     });
 
     const repo = this.entityService.getRepository(BillingEntity);
-    const scope = () => {
-      const qb = repo
-        .createQueryBuilder("billing")
-        .where("billing.deletedAt IS NULL");
-      if (backup.tenantId) {
-        qb.andWhere("billing.tenantId = :tenantId", {
-          tenantId: backup.tenantId,
-        });
-      } else {
-        qb.andWhere("billing.tenantId IS NULL");
-      }
-      if (backup.userId) {
-        qb.andWhere("billing.recipientUserId = :userId", {
-          userId: backup.userId,
-        });
-      }
-      return qb;
-    };
+    // Tenant, recipient and the filters chosen when the backup was created.
+    const scope = () =>
+      applyBackupScope(repo.createQueryBuilder("billing"), {
+        tenantId: backup.tenantId ?? null,
+        userId: backup.userId,
+        filters: backup.filters,
+      });
 
     const years = await scope()
       .select('DISTINCT EXTRACT(YEAR FROM billing."issueDate")', "year")

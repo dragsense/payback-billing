@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import {
   EBillingStatus,
-  ETaxAuthority,
   type IBillingTotals,
+  type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
 import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -10,12 +10,6 @@ import { FileUploadService } from "../../common/file-upload";
 import { CompanyInformationService } from "../company-information";
 import { BillingsService } from "./billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "./entities";
-
-const AUTHORITY_COLOR: Record<ETaxAuthority, string> = {
-  [ETaxAuthority.FBR]: "#1d4ed8",
-  [ETaxAuthority.PRA]: "#15803d",
-  [ETaxAuthority.NONE]: "#6b7280",
-};
 
 const STATUS_COLOR: Record<EBillingStatus, string> = {
   [EBillingStatus.PENDING]: "#b45309",
@@ -31,16 +25,16 @@ type Party = {
   name: string;
   companyName: string | null;
   ntn: string | null;
+  strn: string | null;
   address: string | null;
   phone: string | null;
-  province: string | null;
-  country: string | null;
   email: string | null;
 };
 
 /**
- * Full-color, letterhead-style HTML invoice — served as raw `text/html`
- * (print-to-PDF from the browser). No PDF-generation dependency added.
+ * Letterhead-style HTML invoice, laid out as the Payback invoice and
+ * coloured with the Payback Billing brand — served as raw `text/html`
+ * (print-to-PDF from the browser).
  */
 @Injectable()
 export class InvoiceService {
@@ -66,25 +60,21 @@ export class InvoiceService {
 
     const recipient = details.recipientUser;
     const seller: Party = {
-      name: business?.name ?? sellerCompany?.companyName ?? "—",
+      name: sellerCompany?.companyName ?? business?.name ?? "Company",
       companyName: sellerCompany?.companyName ?? null,
       ntn: sellerCompany?.ntn ?? null,
+      strn: sellerCompany?.strn ?? null,
       address: sellerCompany?.companyAddress ?? null,
       phone: sellerCompany?.companyPhoneNumber ?? null,
-      province: sellerCompany?.companyProvince ?? null,
-      country: sellerCompany?.companyCountry ?? null,
       email: null,
     };
     const buyer: Party = {
-      name:
-        `${recipient?.firstName ?? ""} ${recipient?.lastName ?? ""}`.trim() ||
-        "—",
+      name: `${recipient?.firstName ?? ""} ${recipient?.lastName ?? ""}`.trim(),
       companyName: buyerCompany?.companyName ?? null,
       ntn: buyerCompany?.ntn ?? null,
+      strn: buyerCompany?.strn ?? null,
       address: buyerCompany?.companyAddress ?? null,
       phone: buyerCompany?.companyPhoneNumber ?? null,
-      province: buyerCompany?.companyProvince ?? null,
-      country: buyerCompany?.companyCountry ?? null,
       email: recipient?.email ?? null,
     };
 
@@ -120,382 +110,390 @@ export class InvoiceService {
   ): string {
     const { seller, buyer, logoUrl, bankNotes } = context;
     const currency = billing.billingCurrency;
+    const fmt = (value: number | string) => money(value, currency);
+    const settings: TBillingInvoiceSettings = billing.invoiceSettings ?? {};
+
     const paid = Number(billing.paidAmount) || 0;
     const remaining = Math.round((totals.payable - paid) * 100) / 100;
     const statusColor = STATUS_COLOR[billing.status] ?? "#6b7280";
+    const statusLabel = billing.status.replaceAll("_", " ");
+    const hasTaxableItems = lineItems.some((item) => item.isTaxable);
+    const invoiceTitle = hasTaxableItems ? "Sales Tax Invoice" : "Commercial Invoice";
+    const invoiceNo = billing.invoiceRef || billing.id.slice(0, 8).toUpperCase();
 
-    const lineRows = lineItems
-      .map(
-        (item) => `
-        <tr>
-          <td>${esc(item.description)}</td>
-          <td class="num">${esc(String(item.quantity))}</td>
-          <td class="num">${money(item.unitPrice, currency)}</td>
-          <td class="num">${money(
-            Number(item.quantity) * Number(item.unitPrice),
-            currency,
-          )}</td>
-          <td>
-            <span class="badge" style="background:${AUTHORITY_COLOR[item.taxAuthority]}1a;color:${AUTHORITY_COLOR[item.taxAuthority]};border-color:${AUTHORITY_COLOR[item.taxAuthority]}55">
-              ${esc(item.taxAuthority)}
-            </span>
-          </td>
-        </tr>`,
-      )
+    // ── Line items ──────────────────────────────────────────────────────────
+    const lineItemsHtml = lineItems.length
+      ? lineItems
+          .map(
+            (item, index) => `
+          <tr class="${item.isTaxable ? "row-fbr" : index % 2 ? "row-alt" : ""}">
+            <td class="c-num">${index + 1}</td>
+            <td>
+              <div class="item-desc">${esc(item.description) || "-"}</div>
+              ${item.notes ? `<div class="item-notes">${esc(item.notes)}</div>` : ""}
+            </td>
+            <td class="c-center">${esc(String(Number(item.quantity) || 0))}</td>
+            <td class="c-right">${fmt(item.unitPrice)}</td>
+            <td class="c-right c-strong">${fmt((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}</td>
+          </tr>`,
+          )
+          .join("")
+      : '<tr><td colspan="5" class="c-empty">No line items</td></tr>';
+
+    // ── Tax rows ────────────────────────────────────────────────────────────
+    const taxRate = Number(billing.taxRate) || 0;
+    const taxRowsHtml = [
+      hasTaxableItems
+        ? `<div class="t-row"><span>Sales Tax (${taxRate}%)</span><span>${fmt(totals.taxAmount)}</span></div>`
+        : `<div class="t-row t-muted"><span>Sales Tax (${taxRate}%)</span><span>${fmt(0)}</span></div>`,
+      Number(billing.bedTax) > 0
+        ? `<div class="t-row"><span>Bed Tax (${Number(billing.bedTax)}%)</span><span>${fmt(totals.bedTax)}</span></div>`
+        : "",
+      totals.extraTax
+        ? `<div class="t-row"><span>Extra Tax</span><span>${fmt(totals.extraTax)}</span></div>`
+        : "",
+      totals.furtherTax
+        ? `<div class="t-row"><span>Further Tax</span><span>${fmt(totals.furtherTax)}</span></div>`
+        : "",
+      totals.withheld
+        ? `<div class="t-row"><span>Withheld at Source</span><span>-${fmt(totals.withheld)}</span></div>`
+        : "",
+    ].join("");
+
+    // ── Invoice meta rows (right-hand panel) ────────────────────────────────
+    const metaRows: [string, string][] = [
+      ["Invoice No", invoiceNo],
+      ["Issue Date", dateStr(billing.issueDate)],
+      ...(settings.hideDueDate ? [] : [["Due Date", dateStr(billing.dueDate)] as [string, string]]),
+    ];
+    const metaHtml = metaRows
+      .map(([label, value]) => `<div class="meta-row"><span>${label}</span><strong>${esc(value)}</strong></div>`)
       .join("");
 
-    const partyLines = (party: Party) =>
-      [
-        party.companyName ? `<p class="strong">${esc(party.companyName)}</p>` : "",
-        party.address ? `<p class="muted">${esc(party.address)}</p>` : "",
-        [party.province, party.country].filter(Boolean).length
-          ? `<p class="muted">${[party.province, party.country]
-              .filter(Boolean)
-              .map(esc)
-              .join(", ")}</p>`
-          : "",
-        party.phone ? `<p class="muted">Ph: ${esc(party.phone)}</p>` : "",
-        party.email ? `<p class="muted">${esc(party.email)}</p>` : "",
-        party.ntn ? `<p class="tag">NTN ${esc(party.ntn)}</p>` : "",
-      ].join("");
+    // ── Additional information (full width, 4 columns) ─────────────────────
+    // An entry without a value adds nothing to the invoice, so drop it; when
+    // nothing is left the whole section is omitted.
+    const additionalInformation = (billing.additionalInformation ?? [])
+      .map((entry) => ({
+        label: String(entry?.label ?? "").trim(),
+        value: String(entry?.value ?? "").trim(),
+      }))
+      .filter((entry) => entry.value);
+    const additionalInfoHtml =
+      additionalInformation.length && !settings.hideAdditionalInformation
+        ? `<div class="extra-info"><div class="label">Additional Information</div><div class="extra-grid">${additionalInformation
+            .map(({ label, value }) => `<div class="extra-item"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`)
+            .join("")}</div></div>`
+        : "";
 
-    // Only the classification fields that carry a value get a row.
-    const classification = [
-      ["HS code", billing.hsCode],
-      ["Sale type", billing.saleType],
+    // ── FBR details strip (independent of the line items table) ─────────────
+    const itemSpecs = [
+      ["HS Code", billing.hsCode],
       ["UoM", billing.uoM],
-      ["SRO no.", billing.sroNo],
-      ["Item no.", billing.itemNo],
-      ["External ref.", billing.externalRef],
+      ["Sale Type", billing.saleType],
+      ["SRO", billing.sroNo],
+      ["Item S. No.", billing.itemNo],
     ].filter(([, value]) => Boolean(value)) as [string, string][];
+    const itemSpecsHtml =
+      itemSpecs.length && !settings.hideFbrDetails
+        ? `<div class="items"><div class="item-specs">${itemSpecs
+            .map(([label, value]) => `<div class="spec"><span>${label}</span><strong>${esc(value)}</strong></div>`)
+            .join("")}</div></div>`
+        : "";
 
-    return `
-<!DOCTYPE html>
+    const partyLine = (label: string | null, value: string | null) =>
+      value ? `<div class="party-line">${label ? `${label}: ` : ""}${esc(value)}</div>` : "";
+
+    return `<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<title>Invoice ${esc(billing.invoiceRef ?? billing.id.slice(0, 8))}</title>
-<style>
-  :root {
-    --brand: #4f46e5;
-    --brand-2: #7c3aed;
-    --brand-light: #eef2ff;
-    --accent: #0e7490;
-    --ink: #111827;
-    --muted: #6b7280;
-    --border: #e5e7eb;
-  }
-  * { box-sizing: border-box; }
-  body {
-    font-family: "Segoe UI", system-ui, sans-serif;
-    color: var(--ink);
-    margin: 0;
-    padding: 32px;
-    background: #f3f4f6;
-  }
-  .sheet {
-    max-width: 860px;
-    margin: 0 auto;
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  .letterhead {
-    background: linear-gradient(135deg, var(--brand), var(--brand-2));
-    color: #fff;
-    padding: 26px 36px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 24px;
-  }
-  .letterhead .identity { display: flex; gap: 14px; align-items: flex-start; }
-  .letterhead .logo {
-    width: 56px; height: 56px; border-radius: 10px;
-    object-fit: contain; background: rgba(255,255,255,0.92); padding: 4px;
-    flex: none;
-  }
-  .letterhead h1 { margin: 0; font-size: 24px; letter-spacing: 0.4px; }
-  .letterhead .biz { font-size: 13px; opacity: 0.92; margin-top: 5px; line-height: 1.5; }
-  .letterhead .invoice-meta { text-align: right; font-size: 13px; }
-  .letterhead .invoice-meta .kind { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
-  .letterhead .invoice-meta .ref { font-size: 20px; font-weight: 700; margin-top: 2px; }
-  .status {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-  .body { padding: 26px 36px 8px; }
-  .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .boxes.triple { grid-template-columns: 1fr 1fr 1fr; }
-  .box {
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--brand);
-    border-radius: 10px;
-    padding: 14px 16px;
-    background: #fafafa;
-  }
-  .box.accent { border-top-color: var(--accent); }
-  .box h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--brand);
-  }
-  .box.accent h3 { color: var(--accent); }
-  .box p { margin: 2px 0; font-size: 13px; }
-  .box p.strong { font-weight: 600; }
-  .box p.muted { color: var(--muted); }
-  .box p.tag {
-    display: inline-block;
-    margin-top: 6px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--brand-light);
-    color: var(--brand);
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 3px 0; }
-  .kv span:first-child { color: var(--muted); }
-  .section-title {
-    margin: 22px 0 6px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--brand);
-  }
-  .subject { padding: 12px 16px; border-radius: 10px; background: var(--brand-light); margin-bottom: 8px; }
-  .subject h2 { margin: 0; font-size: 16px; }
-  .subject p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  thead th {
-    text-align: left;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #fff;
-    background: var(--brand);
-    padding: 10px 12px;
-  }
-  thead th.num, td.num { text-align: right; }
-  tbody td {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-    font-size: 13px;
-  }
-  tbody tr:nth-child(even) { background: #fbfbfd; }
-  .badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    border: 1px solid;
-  }
-  .summary { display: grid; grid-template-columns: 1fr 340px; gap: 20px; margin-top: 20px; align-items: start; }
-  .totals-box {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  .totals-box .row {
-    display: flex;
-    justify-content: space-between;
-    padding: 8px 16px;
-    font-size: 13px;
-    border-bottom: 1px solid var(--border);
-  }
-  .totals-box .row.total {
-    background: var(--brand-light);
-    font-weight: 700;
-    font-size: 15px;
-    color: var(--brand);
-  }
-  .totals-box .row.paid { color: #15803d; font-weight: 600; }
-  .totals-box .row.remaining { color: #c2410c; font-weight: 600; }
-  .totals-box .row.payable {
-    background: var(--brand);
-    color: #fff;
-    font-weight: 700;
-    font-size: 15px;
-    border-bottom: none;
-  }
-  .bank {
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--accent);
-    border-radius: 10px;
-    padding: 14px 16px;
-    background: #f0fdfa;
-  }
-  .bank h3 {
-    margin: 0 0 6px;
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
-  .bank pre {
-    margin: 0;
-    font-family: inherit;
-    font-size: 13px;
-    line-height: 1.6;
-    white-space: pre-line;
-    color: #334155;
-  }
-  .notes { margin-top: 16px; }
-  .footer {
-    margin-top: 20px;
-    padding: 16px 36px 26px;
-    font-size: 11px;
-    color: var(--muted);
-    border-top: 1px dashed var(--border);
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  @media print {
-    body { background: #fff; padding: 0; }
-    .sheet { box-shadow: none; border: none; }
-  }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${invoiceTitle} #${esc(invoiceNo)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Geist:wght@100..900&display=swap"
+  />
+  <style>
+    /* Payback Billing brand: royal blue #1800a0 + logo orange #fca014 */
+    :root {
+      --ink: #1c1936;
+      --accent: #1800a0;
+      --accent-2: #fca014;
+      --rule: #8b88a6;
+      --rule-soft: #c8c5dc;
+      --text: #1c1936;
+      --muted: #1c1936;
+      --band: #f6f5fb;
+      --band-accent: #fff4e2;
+      --band-blue: #edebf9;
+      --font: Inter, Geist, 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font);
+      background: #fff;
+      color: var(--text);
+      font-size: 14.5px;
+      line-height: 1.5;
+      padding: 24px 16px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .invoice {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid var(--rule);
+      position: relative;
+    }
+    /* Letterhead */
+    .letterhead {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 24px;
+      padding: 22px 28px 18px;
+      background: var(--band-blue);
+      color: var(--ink);
+      border-bottom: 2px solid var(--accent);
+    }
+    .company { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
+    .company-logo { width: 58px; height: 58px; flex-shrink: 0; object-fit: contain; }
+    .company-name { font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+    .company-line { font-size: 13px; color: var(--ink); margin-top: 1px; }
+    .company-line b { color: var(--ink); font-weight: 700; }
+    .doc-title { text-align: right; flex-shrink: 0; }
+    .doc-title h1 {
+      font-size: 21px; font-weight: 700; color: var(--accent); text-transform: uppercase;
+      letter-spacing: 0.12em; line-height: 1.2;
+    }
+    .doc-ref { font-size: 14px; color: var(--ink); margin-top: 6px; }
+    .doc-ref strong { color: var(--ink); font-weight: 700; }
+    .status {
+      display: inline-block; margin-top: 8px; padding: 2px 10px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    }
+
+    /* Parties + meta */
+    .parties { display: flex; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+    .card { flex: 1 1 280px; padding: 16px 28px; min-width: 0; }
+    .bill-to { background: var(--band-accent); }
+    .meta { background: var(--band-blue); border-left: 1px solid var(--rule); flex: 0 1 320px; }
+    .label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--ink); margin-bottom: 8px;
+    }
+    .party-name { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .party-line { font-size: 13.5px; color: var(--muted); margin-top: 1px; }
+    .party-company { font-size: 14.5px; font-weight: 600; color: var(--ink); margin-top: 6px; }
+    .meta-row {
+      display: flex; justify-content: space-between; gap: 16px; padding: 4px 0;
+      border-bottom: 1px solid var(--rule-soft); font-size: 13.5px;
+    }
+    .meta-row:last-child { border-bottom: 0; }
+    .meta-row span { color: var(--muted); }
+    .meta-row strong { color: var(--ink); font-weight: 600; text-align: right; word-break: break-word; }
+    .meta-row.paid strong { color: #15803d; }
+
+    /* Additional information (full width, 4 columns) */
+    .extra-info { padding: 16px 28px; border-bottom: 1px solid var(--rule); }
+    .extra-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px;
+    }
+    .extra-item {
+      min-width: 0; padding: 7px 0;
+      border-bottom: 1px solid var(--rule-soft);
+    }
+    .extra-item span {
+      display: block; font-size: 13.5px; font-weight: 700; color: var(--ink);
+    }
+    .extra-item strong {
+      display: block; font-size: 13.5px; font-weight: 400; color: var(--ink);
+      word-break: break-word;
+    }
+
+    /* Subject */
+    .subject { padding: 14px 28px 0; }
+    .subject-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+    .subject-desc { font-size: 13.5px; color: var(--muted); margin-top: 1px; }
+
+    /* Items table */
+    .items { padding: 14px 28px 0; }
+    .item-specs {
+      display: flex; flex-wrap: wrap; gap: 4px 24px;
+      padding: 8px 12px; margin-bottom: 8px;
+      border: 1px solid var(--rule); background: var(--band-blue);
+    }
+    .item-specs .spec { font-size: 13px; display: flex; gap: 6px; align-items: baseline; }
+    .item-specs .spec span { color: var(--ink); font-weight: 700; font-size: 13px; }
+    .item-specs .spec strong { color: var(--ink); font-weight: 400; font-size: 13px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--rule); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead th {
+      background: var(--band-accent); color: var(--ink);
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; padding: 9px 12px;
+      text-align: left; white-space: nowrap; border-right: 1px solid var(--rule);
+      border-bottom: 2px solid var(--accent-2);
+    }
+    thead th:last-child { border-right: 0; }
+    tbody td {
+      padding: 9px 12px; border-top: 1px solid var(--rule-soft);
+      border-right: 1px solid var(--rule-soft); vertical-align: top; color: var(--text);
+    }
+    tbody td:last-child { border-right: 0; }
+    .row-alt td { background: #fffaf1; }
+    .row-fbr td { background: #fff; }
+    .c-num { width: 36px; color: var(--muted); }
+    .c-center { text-align: center; white-space: nowrap; width: 80px; }
+    .c-right { text-align: right; white-space: nowrap; width: 140px; }
+    thead th.c-center { text-align: center; }
+    thead th.c-right { text-align: right; }
+    .c-strong { font-weight: 700; color: var(--ink); }
+    .c-empty { text-align: center; color: var(--muted); padding: 20px; }
+    .item-desc { color: var(--ink); font-weight: 600; }
+    .item-notes { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+    /* Totals */
+    .summary { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 18px 28px; flex-wrap: wrap; }
+    .bank { flex: 1 1 260px; max-width: 400px; }
+    .bank-box { border: 1px solid var(--rule); padding: 12px 14px; background: var(--band-blue); }
+    .bank-text { font-size: 13.5px; line-height: 1.55; color: var(--text); white-space: pre-line; }
+    .totals { flex: 0 1 330px; margin-left: auto; border: 1px solid var(--rule); }
+    .t-row { display: flex; justify-content: space-between; gap: 16px; padding: 7px 14px; font-size: 14px; border-bottom: 1px solid var(--rule-soft); }
+    .t-row span:first-child { color: var(--muted); }
+    .t-row span:last-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+    .t-muted span { color: var(--muted) !important; }
+    .t-paid span:last-child { color: #15803d; }
+    .t-remaining span:last-child { color: #b45309; }
+    .t-total {
+      background: var(--band-accent); border-bottom: 0; padding: 11px 14px;
+      border-top: 2px solid var(--accent-2);
+    }
+    .t-total span:first-child {
+      color: var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+      font-size: 12px; align-self: center;
+    }
+    .t-total span:last-child { color: var(--accent); font-size: 18px; font-weight: 700; }
+
+    /* Closing */
+    .auto-note {
+      margin: 0 28px 18px; padding: 8px 0;
+      border-top: 1px solid var(--rule);
+      font-size: 12.5px; color: var(--muted); text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .letterhead { flex-direction: column; }
+      .doc-title { text-align: left; }
+      .meta { border-left: 0; border-top: 1px solid var(--rule); }
+      .letterhead, .parties .card, .subject, .items, .summary,
+      .extra-info { padding-left: 16px; padding-right: 16px; }
+      .auto-note { margin-left: 16px; margin-right: 16px; }
+      .extra-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    /* Zero page margin leaves the browser no room to print its own header/footer
+       (date, page title, URL, page numbers); spacing comes from body padding. */
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background: #fff; padding: 12mm; }
+      .invoice { border: 1px solid var(--rule); max-width: 100%; }
+      tr, .totals, .bank-box, .extra-info { page-break-inside: avoid; }
+    }
+  </style>
 </head>
 <body>
-  <div class="sheet">
+  <div class="invoice">
+    <!-- Letterhead -->
     <div class="letterhead">
-      <div class="identity">
-        ${logoUrl ? `<img class="logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" onerror="this.style.display='none'" />` : ""}
+      <div class="company">
+        ${logoUrl ? `<img class="company-logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" crossorigin="anonymous" onerror="this.style.display='none'" />` : ""}
         <div>
-          <h1>${esc(seller.name)}</h1>
-          <div class="biz">
-            ${seller.address ? esc(seller.address) + "<br/>" : ""}
-            ${[seller.province, seller.country].filter(Boolean).map(esc).join(", ")}
-            ${seller.phone ? `<br/>Ph: ${esc(seller.phone)}` : ""}
-            ${seller.ntn ? `<br/>NTN: ${esc(seller.ntn)}` : ""}
-          </div>
+          <div class="company-name">${esc(seller.name)}</div>
+          ${seller.address ? `<div class="company-line">${esc(seller.address)}</div>` : ""}
+          ${seller.phone ? `<div class="company-line"><b>Ph:</b> ${esc(seller.phone)}</div>` : ""}
+          ${seller.ntn ? `<div class="company-line"><b>NTN:</b> ${esc(seller.ntn)}</div>` : ""}
+          ${seller.strn ? `<div class="company-line"><b>STRN:</b> ${esc(seller.strn)}</div>` : ""}
         </div>
       </div>
-      <div class="invoice-meta">
-        <div class="kind">${esc(billing.type)}</div>
-        <div class="ref">${esc(billing.invoiceRef ?? billing.id.slice(0, 8).toUpperCase())}</div>
-        <div class="status" style="color:${statusColor}">${esc(billing.status.replaceAll("_", " "))}</div>
+      <div class="doc-title">
+        <h1>${invoiceTitle}</h1>
+        <div class="doc-ref">No. <strong>#${esc(invoiceNo)}</strong></div>
+        <span class="status" style="background:${statusColor}1a;color:${statusColor};border:1px solid ${statusColor}40;">${esc(statusLabel)}</span>
       </div>
     </div>
 
-    <div class="body">
-      <div class="boxes${classification.length > 0 ? " triple" : ""}">
-        <div class="box">
-          <h3>From (Seller)</h3>
-          <p class="strong">${esc(seller.name)}</p>
-          ${partyLines(seller)}
-        </div>
-        <div class="box accent">
-          <h3>Bill To</h3>
-          <p class="strong">${esc(buyer.name)}</p>
-          ${partyLines(buyer)}
-        </div>
-        ${
-          classification.length > 0
-            ? `<div class="box">
-                 <h3>Classification</h3>
-                 ${classification
-                   .map(
-                     ([label, value]) =>
-                       `<div class="kv"><span>${esc(label)}</span><span>${esc(value)}</span></div>`,
-                   )
-                   .join("")}
-               </div>`
-            : ""
-        }
+    <!-- Bill To + Invoice details -->
+    <div class="parties">
+      <div class="card bill-to">
+        <div class="label">Bill To</div>
+        <div class="party-name">${esc(buyer.name) || "-"}</div>
+        ${partyLine(null, buyer.email)}
+        ${buyer.companyName ? `<div class="party-company">${esc(buyer.companyName)}</div>` : ""}
+        ${partyLine(null, buyer.address)}
+        ${partyLine("Ph", buyer.phone)}
+        ${partyLine("NTN", buyer.ntn)}
+        ${partyLine("STRN", buyer.strn)}
       </div>
-
-      <div class="boxes">
-        <div class="box">
-          <h3>Invoice Details</h3>
-          <div class="kv"><span>Issue date</span><span>${dateStr(billing.issueDate)}</span></div>
-          <div class="kv"><span>Due date</span><span>${dateStr(billing.dueDate)}</span></div>
-          <div class="kv"><span>Currency</span><span>${esc(currency)}</span></div>
-          ${billing.conversionRate ? `<div class="kv"><span>Conversion rate</span><span>${esc(String(billing.conversionRate))}</span></div>` : ""}
-        </div>
-        <div class="box accent">
-          <h3>Payment Status</h3>
-          <div class="kv"><span>Status</span><span style="color:${statusColor};font-weight:600">${esc(billing.status.replaceAll("_", " "))}</span></div>
-          <div class="kv"><span>Paid to date</span><span>${money(paid, currency)}</span></div>
-          <div class="kv"><span>Remaining</span><span>${money(remaining > 0 ? remaining : 0, currency)}</span></div>
-          ${billing.attemptedAt ? `<div class="kv"><span>Last updated</span><span>${dateStr(billing.attemptedAt)}</span></div>` : ""}
-        </div>
-      </div>
-
-      <div class="subject">
-        <h2>${esc(billing.title)}</h2>
-        ${billing.description ? `<p>${esc(billing.description)}</p>` : ""}
-      </div>
-
-      <div class="section-title">Items</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Description</th>
-            <th class="num">Qty</th>
-            <th class="num">Unit price</th>
-            <th class="num">Amount</th>
-            <th>Authority</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            lineRows ||
-            `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">${esc(billing.title)}</td></tr>`
-          }
-        </tbody>
-      </table>
-
-      <div class="summary">
-        <div>
-          ${
-            bankNotes
-              ? `<div class="bank">
-                   <h3>Banking Account Details</h3>
-                   <pre>${esc(bankNotes)}</pre>
-                 </div>`
-              : ""
-          }
-          ${
-            billing.notes
-              ? `<div class="box notes">
-                   <h3>Notes</h3>
-                   <p class="muted">${esc(billing.notes)}</p>
-                 </div>`
-              : ""
-          }
-        </div>
-        <div class="totals-box">
-          <div class="row"><span>Subtotal</span><span>${money(totals.subtotal, currency)}</span></div>
-          <div class="row"><span>Tax (${esc(String(billing.taxRate ?? 0))}%)</span><span>${money(totals.taxAmount, currency)}</span></div>
-          ${totals.extraTax ? `<div class="row"><span>Extra tax</span><span>${money(totals.extraTax, currency)}</span></div>` : ""}
-          ${totals.furtherTax ? `<div class="row"><span>Further tax</span><span>${money(totals.furtherTax, currency)}</span></div>` : ""}
-          ${totals.bedTax ? `<div class="row"><span>Bed tax</span><span>${money(totals.bedTax, currency)}</span></div>` : ""}
-          <div class="row total"><span>Total</span><span>${money(totals.total, currency)}</span></div>
-          ${totals.withheld ? `<div class="row"><span>Withheld at source</span><span>-${money(totals.withheld, currency)}</span></div>` : ""}
-          ${paid > 0 ? `<div class="row paid"><span>Paid</span><span>-${money(paid, currency)}</span></div>` : ""}
-          ${paid > 0 && remaining > 0 ? `<div class="row remaining"><span>Remaining</span><span>${money(remaining, currency)}</span></div>` : ""}
-          <div class="row payable"><span>Payable</span><span>${money(totals.payable, currency)}</span></div>
-        </div>
+      <div class="card meta">
+        <div class="label">Invoice Details</div>
+        ${metaHtml}
+        ${billing.attemptedAt ? `<div class="meta-row paid"><span>Status Updated At</span><strong>${dateStr(billing.attemptedAt)}</strong></div>` : ""}
       </div>
     </div>
 
-    <div class="footer">
-      <span>&copy; ${new Date().getFullYear()} ${esc(seller.companyName ?? seller.name)}</span>
-      <span>Generated by Payback Billing — thank you for your business.</span>
+    <!-- Additional Information -->
+    ${additionalInfoHtml}
+
+    <!-- Title / Description -->
+    ${billing.title ? `
+    <div class="subject">
+      <div class="subject-title">${esc(billing.title)}</div>
+      ${billing.description ? `<div class="subject-desc">${esc(billing.description)}</div>` : ""}
+    </div>` : ""}
+
+    <!-- FBR details -->
+    ${itemSpecsHtml}
+
+    <!-- Line Items -->
+    <div class="items"${settings.hideLineItems ? ' style="display:none"' : ""}>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="c-num">#</th>
+              <th>Description</th>
+              <th class="c-center">Qty</th>
+              <th class="c-right">Unit Price</th>
+              <th class="c-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lineItemsHtml}
+          </tbody>
+        </table>
+      </div>
     </div>
+
+    <!-- Bank details + Totals -->
+    <div class="summary">
+      <div class="bank">
+        ${bankNotes && !settings.hideBankDetails ? `
+        <div class="label">Banking Account Details</div>
+        <div class="bank-box"><div class="bank-text">${esc(bankNotes.trim())}</div></div>` : ""}
+      </div>
+
+      <div class="totals">
+        <div class="t-row"><span>Subtotal</span><span>${fmt(totals.subtotal)}</span></div>
+        ${taxRowsHtml}
+        ${paid > 0 ? `<div class="t-row t-paid"><span>Paid Amount</span><span>${fmt(paid)}</span></div>` : ""}
+        ${remaining > 0 && paid > 0 ? `<div class="t-row t-remaining"><span>Remaining</span><span>${fmt(remaining)}</span></div>` : ""}
+        <div class="t-row t-total"><span>Total</span><span>${fmt(totals.payable)}</span></div>
+      </div>
+    </div>
+
+    <!-- Auto-generated note -->
+    ${settings.hideAutoNote ? "" : '<div class="auto-note">This is a system-generated invoice and does not require a signature.</div>'}
   </div>
 </body>
 </html>`;

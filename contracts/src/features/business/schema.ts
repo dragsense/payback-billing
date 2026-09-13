@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import {
   createCompanyInformationSchema,
@@ -76,4 +80,22 @@ export const updateBusinessSchema = createBusinessSchema.partial().extend({
   companyInformation: updateCompanyInformationSchema.optional(),
 });
 
-export const businessListQuerySchema = querySchema;
+/**
+ * Business list filters. `search` spans name, subdomain and the owner's name
+ * and email (see `BUSINESS_QUERY.searchable`); the rest narrow by portal
+ * setup and when the business was added.
+ */
+export const businessListQuerySchema = querySchema.extend({
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Name, subdomain, owner name or email",
+    order: 1,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Added",
+    filter: "between",
+    order: 4,
+  }),
+});

@@ -32,6 +32,7 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { SubscriptionsService } from "../subscriptions";
+import { BusinessIntegrationsService } from "../business-integrations";
 // Direct file import, not the `./services` barrel — the barrel re-exports the
 // event listener, which injects this service (circular → DI sees `Object`).
 import { BusinessSubscriptionHistoryService } from "./services/business-subscription-history.service";
@@ -60,6 +61,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     private readonly history: BusinessSubscriptionHistoryService,
     private readonly events: EventService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly integrations: BusinessIntegrationsService,
     private readonly businesses: BaseBusinessService,
     private readonly users: BaseUsersService,
   ) {
@@ -132,6 +134,12 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     const isUpgrade =
       existing?.status === ESubscriptionAssignmentStatus.ACTIVE &&
       existing.subscriptionId !== plan.id;
+
+    // Enable the plan's integration types, disable the ones it excludes.
+    await this.integrations.syncWithPlan(
+      input.businessId,
+      plan.integrationTypes ?? [],
+    );
 
     await this.history.append({
       businessSubscriptionId: row.id,
@@ -301,6 +309,8 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       undefined,
       { access: [] },
     );
+    // No active plan — no integration may stay enabled.
+    await this.integrations.syncWithPlan(row.businessId, []);
     await this.history.append({
       businessSubscriptionId: id,
       status: ESubscriptionStatus.INACTIVE,

@@ -158,6 +158,9 @@ export function BusinessFormModal({
                 label: t("businesses.fields.ntn"),
                 placeholder: t("businesses.fields.ntnPlaceholder"),
               },
+              "companyInformation.strn": {
+                label: t("businesses.fields.strn"),
+              },
               "companyInformation.companyAddress": {
                 label: t("businesses.fields.address"),
               },
@@ -217,6 +220,7 @@ export function BusinessFormModal({
                   </legend>
                   {fields["companyInformation.companyName"]}
                   {fields["companyInformation.ntn"]}
+                  {fields["companyInformation.strn"]}
                   {fields["companyInformation.companyAddress"]}
                   {fields["companyInformation.companyPhoneNumber"]}
                   <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">

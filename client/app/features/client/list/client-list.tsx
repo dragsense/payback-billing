@@ -1,13 +1,18 @@
-import type { IClient, IPaginatedResponse } from "@payback-billing/contracts";
+import {
+  clientListQuerySchema,
+  type IClient,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import {
   DataTable,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
+  notify,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
@@ -90,7 +95,14 @@ export function ClientList({
                 variant="destructive"
                 size="sm"
                 disabled={remove.isPending}
-                onClick={() => remove.run({ id: row.original.id })}
+                onClick={() =>
+                  void remove
+                    .run({ id: row.original.id })
+                    .catch((error: unknown) => {
+                      // e.g. "active subscription — suspend it first"
+                      if (error instanceof Error) notify.error(error.message);
+                    })
+                }
               >
                 {t("common.actions.delete")}
               </Button>
@@ -104,9 +116,20 @@ export function ClientList({
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <TrashToggle params={params} setParams={setParams} />
-      </div>
+      <ListFilters
+        schema={clientListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={["search", "isActive", "createdAt"]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("clients.searchPlaceholder"),
+          },
+          isActive: { label: t("clients.activeOnly") },
+          createdAt: { label: t("common.fields.createdAt") },
+        }}
+      />
       <DataTable
         columns={columns}
         items={rows}

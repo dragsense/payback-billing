@@ -51,6 +51,14 @@ class BusinessesService extends BaseService<
     return this.delete(undefined, `/${id}`);
   }
 
+  deactivate(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/deactivate`);
+  }
+
+  activate(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/activate`);
+  }
+
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
   }

@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import {
   EPermissionAction,
   EResource,
+  activityLogListQuerySchema,
+  filtersFromListSchema,
   type IPaginatedResponse,
   type TActivityLogListQuery,
   type TCreateActivityLogData,
@@ -30,10 +32,7 @@ export const ACTIVITY_LOG_QUERY: EntityQueryConfig = {
   ],
   sortable: ["createdAt", "updatedAt", "statusCode", "type", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
-  filters: {
-    type: { type: "eq", column: "type" },
-    status: { type: "eq", column: "status" },
-  },
+  filters: filtersFromListSchema(activityLogListQuerySchema),
 };
 
 @Injectable()

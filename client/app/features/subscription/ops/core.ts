@@ -15,6 +15,7 @@ import { subscriptionsService } from "../api";
 import { subscriptionKeys } from "../query-keys";
 import { SubscriptionFormModal } from "../form/subscription-form-modal";
 import { SubscriptionList } from "../list/subscription-list";
+import { SubscriptionPlanField } from "../view/subscription-plan-field";
 
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listSubscriptions");
@@ -43,8 +44,9 @@ export const subscriptionOpsCore = {
     auto: false,
   },
   /**
-   * Active plans as data only — no component. Other modules pick this and
-   * render it themselves (e.g. `SubscriptionPlanCards` in the activate modal).
+   * Active plans plus their picker UI. Other modules pick this op and mount
+   * `SubscriptionPlanField` through `OpsComponent` — they never import the
+   * cards or fetch plans themselves (e.g. the activate-subscription modal).
    */
   listSubscriptionPlans: {
     kind: "query" as const,
@@ -61,6 +63,7 @@ export const subscriptionOpsCore = {
         limit: Number(params.limit ?? 100),
         status: ESubscriptionStatus.ACTIVE,
       }),
+    component: SubscriptionPlanField,
     auto: false,
   },
   createSubscription: {

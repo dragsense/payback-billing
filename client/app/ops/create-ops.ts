@@ -115,6 +115,11 @@ export type OpFieldProps<T = unknown> = {
     label: string;
     description?: string;
   };
+  /**
+   * Called alongside `onChange` with the full record behind the chosen value,
+   * for owners that need more than the id (e.g. the plan's integration fee).
+   */
+  onSelectRecord?: (record: unknown) => void;
 };
 
 /**

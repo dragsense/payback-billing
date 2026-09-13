@@ -9,6 +9,7 @@ import type {
   TForgotPasswordData,
   TImpersonationExchangeData,
   TLoginData,
+  TResetBusinessPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
@@ -79,6 +80,15 @@ class AuthService extends BaseService<
       {},
       undefined,
       `/impersonate/${businessId}`,
+    );
+  }
+
+  /** Platform owner resets a business owner's login password. */
+  resetBusinessPassword(businessId: string, body: TResetBusinessPasswordData) {
+    return this.post<IMessageResponse>(
+      body,
+      undefined,
+      `/businesses/${businessId}/reset-password`,
     );
   }
 

@@ -51,6 +51,20 @@ export const CURRENCY_LABEL_KEYS: Record<
   [ESubscriptionBillingCurrency.USD]: "subscriptions.currency.usd",
   [ESubscriptionBillingCurrency.AED]: "subscriptions.currency.aed",
   [ESubscriptionBillingCurrency.PKR]: "subscriptions.currency.pkr",
+  [ESubscriptionBillingCurrency.EUR]: "subscriptions.currency.eur",
+  [ESubscriptionBillingCurrency.GBP]: "subscriptions.currency.gbp",
+  [ESubscriptionBillingCurrency.SAR]: "subscriptions.currency.sar",
+  [ESubscriptionBillingCurrency.QAR]: "subscriptions.currency.qar",
+  [ESubscriptionBillingCurrency.KWD]: "subscriptions.currency.kwd",
+  [ESubscriptionBillingCurrency.OMR]: "subscriptions.currency.omr",
+  [ESubscriptionBillingCurrency.BHD]: "subscriptions.currency.bhd",
+  [ESubscriptionBillingCurrency.CAD]: "subscriptions.currency.cad",
+  [ESubscriptionBillingCurrency.AUD]: "subscriptions.currency.aud",
+  [ESubscriptionBillingCurrency.CNY]: "subscriptions.currency.cny",
+  [ESubscriptionBillingCurrency.INR]: "subscriptions.currency.inr",
+  [ESubscriptionBillingCurrency.TRY]: "subscriptions.currency.try",
+  [ESubscriptionBillingCurrency.MYR]: "subscriptions.currency.myr",
+  [ESubscriptionBillingCurrency.SGD]: "subscriptions.currency.sgd",
 };
 
 export function toggleInList<T extends string>(

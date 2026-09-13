@@ -8,7 +8,6 @@ import {
   EBillingType,
   EIntegrationType,
   ESubscriptionBillingCurrency,
-  ETaxAuthority,
   type IBillingImportResult,
   type TBillingImportData,
   type TCreateBillingData,
@@ -120,15 +119,14 @@ export class BillingImportService {
         integrationType,
       );
     }
-    // The sheet is an FBR DSI template: lines file with the chosen
-    // integration, else FBR when the business has it, else no authority.
-    const lineAuthority: ETaxAuthority = integrationType
-      ? (integrationType as unknown as ETaxAuthority)
-      : (await this.businessIntegrations.listEnabledTypesForTenant(tenantId)).includes(
-            EIntegrationType.FBR,
-          )
-        ? ETaxAuthority.FBR
-        : ETaxAuthority.NONE;
+    // The sheet is an FBR DSI template, so imported lines are taxable as
+    // long as the business can file at all — which authority they go to is
+    // decided per billing when it is sent.
+    const linesTaxable = integrationType
+      ? true
+      : (
+          await this.businessIntegrations.listEnabledTypesForTenant(tenantId)
+        ).includes(EIntegrationType.FBR);
 
     const result: IBillingImportResult = {
       success: 0,
@@ -212,7 +210,6 @@ export class BillingImportService {
             : EBillingType.SALE_INVOICE,
           billingCurrency: ESubscriptionBillingCurrency.PKR,
           recipientUserId,
-          isCashable: true,
           hsCode,
           uoM: cell(row, COL.uom),
           saleType: cell(row, COL.saleType),
@@ -230,7 +227,7 @@ export class BillingImportService {
                     description,
                     quantity,
                     unitPrice: saleValue,
-                    taxAuthority: lineAuthority,
+                    isTaxable: linesTaxable,
                   },
                 ]
               : [],

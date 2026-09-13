@@ -7,7 +7,9 @@ export {
   deleteNotification,
 } from "./api";
 export {
-  notificationsOps,
+  notificationsBellOps,
   notificationsPageOps,
-  notificationKeys,
+  notificationsOpsCore,
 } from "./ops";
+export { notificationKeys } from "./query-keys";
+export { NotificationBell } from "./view/notification-bell";

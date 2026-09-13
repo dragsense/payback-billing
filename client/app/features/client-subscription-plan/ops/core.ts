@@ -14,6 +14,7 @@ import { clientSubscriptionPlansService } from "../api";
 import { clientSubscriptionPlanKeys } from "../query-keys";
 import { ClientSubscriptionPlanFormModal } from "../form/client-subscription-plan-form-modal";
 import { ClientSubscriptionPlanList } from "../list/client-subscription-plan-list";
+import { ClientSubscriptionPlanField } from "../view/client-subscription-plan-field";
 
 /** Every op the client-plan catalog owns. Pages pick what they need. */
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
@@ -43,8 +44,9 @@ export const clientSubscriptionPlanOpsCore = {
     auto: false,
   },
   /**
-   * Enabled plans as data only — no component. Other modules pick this and
-   * render it themselves (e.g. `ClientSubscriptionPlanCards` when assigning).
+   * Enabled plans plus their picker UI. Other modules pick this op and mount
+   * `ClientSubscriptionPlanField` through `OpsComponent` — they never import
+   * the cards or fetch plans themselves (e.g. the assign-subscription modal).
    */
   listClientSubscriptionPlanOptions: {
     kind: "query" as const,
@@ -61,6 +63,7 @@ export const clientSubscriptionPlanOpsCore = {
         limit: Number(params.limit ?? 100),
         enabled: true,
       }),
+    component: ClientSubscriptionPlanField,
     auto: false,
   },
   createClientSubscriptionPlan: {

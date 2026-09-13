@@ -21,8 +21,8 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 500 })
   description!: string;
 
-  /** `bigint` per production (via 1782228732489) — pg returns it as a string. */
-  @Column({ type: "bigint", transformer: numericTransformer })
+  /** `numeric(20,2)` (via 1782600000000) — decimal quantities such as weights. */
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
   quantity!: number;
 
   @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
@@ -30,6 +30,15 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
 
   @Column({ type: "text", nullable: true })
   notes!: string | null;
+
+  /**
+   * Whether this line goes to the tax authority with the invoice. A billing
+   * is filed with one authority at a time (chosen when it is sent), so the
+   * line only says in or out. `taxAuthority` below is the legacy per-line
+   * column, kept for historical rows.
+   */
+  @Column({ type: "boolean", default: false })
+  isTaxable!: boolean;
 
   @Column({
     type: "enum",

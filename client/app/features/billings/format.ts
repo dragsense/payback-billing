@@ -28,6 +28,31 @@ export const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.FAILED]: "billings.status.failed",
 };
 
+/** Badge colors for each billing status — list + detail pages. */
+export const BILLING_STATUS_VARIANTS: Record<
+  EBillingStatus,
+  "default" | "secondary" | "outline" | "success" | "destructive" | "warning"
+> = {
+  [EBillingStatus.PENDING]: "warning",
+  [EBillingStatus.PAID]: "success",
+  [EBillingStatus.PARTIALLY_PAID]: "default",
+  [EBillingStatus.OVERDUE]: "destructive",
+  [EBillingStatus.CANCELLED]: "secondary",
+  [EBillingStatus.REFUNDED]: "outline",
+  [EBillingStatus.FAILED]: "destructive",
+};
+
+/** A due date counts as overdue once it has passed and money is still owed. */
+export function isBillingOverdue(
+  dueDate: string | Date | null | undefined,
+  status: EBillingStatus,
+): boolean {
+  if (!dueDate || !isBillingPayable(status)) return false;
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return false;
+  return due.getTime() < Date.now();
+}
+
 export const BILLING_TYPE_KEYS: Record<EBillingType, TranslationKey> = {
   [EBillingType.SALE_INVOICE]: "billings.type.saleInvoice",
   [EBillingType.CREDIT_NOTE]: "billings.type.creditNote",

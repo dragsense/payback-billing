@@ -1,30 +1,34 @@
 import {
   EBillingStatus,
+  billingListQuerySchema,
   type IBilling,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
-import { FileText, Landmark, Mail, Wallet } from "lucide-react";
+import { FileText, Landmark, Wallet } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
+import { ListFilters } from "~/components/form-ui";
 import {
   DataTable,
   ListPagination,
   RestoreRowButton,
-  TrashToggle,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { API_BASE_URL } from "~/lib/api";
 import { useLevelRoute } from "~/lib/level-route";
 import { useOp, type QueryOpComponentProps } from "~/ops";
-import { BILLING_STATUS_KEYS, formatMoney, isBillingPayable } from "../format";
-
-const selectClass =
-  "flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]";
+import {
+  BILLING_STATUS_KEYS,
+  BILLING_STATUS_VARIANTS,
+  formatMoney,
+  isBillingOverdue,
+  isBillingPayable,
+} from "../format";
 
 export function BillingsList({
   data,
@@ -39,7 +43,6 @@ export function BillingsList({
   const { formatDate } = useDateFormat();
   const toRoute = useLevelRoute();
   const pay = useOp(store, "payBilling");
-  const sendEmail = useOp(store, "sendBillingEmail");
   const sendIntegration = useOp(store, "sendBillingIntegration");
   const restore = useOp(store, "restoreBilling");
   const showDeleted = params.deleted === true;
@@ -51,7 +54,6 @@ export function BillingsList({
       : isError
         ? t("billings.loadFailed")
         : null;
-  const statusFilter = typeof params.status === "string" ? params.status : "";
 
   const columns = useMemo<TableColumnDef<IBilling>[]>(
     () => [
@@ -63,11 +65,16 @@ export function BillingsList({
       {
         id: "status",
         header: t("common.fields.status"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          BILLING_STATUS_KEYS[row.original.status as EBillingStatus]
-            ? t(BILLING_STATUS_KEYS[row.original.status as EBillingStatus])
-            : row.original.status.replaceAll("_", " "),
+        cell: ({ row }) => {
+          const status = row.original.status as EBillingStatus;
+          return (
+            <Badge variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}>
+              {BILLING_STATUS_KEYS[status]
+                ? t(BILLING_STATUS_KEYS[status])
+                : row.original.status.replaceAll("_", " ")}
+            </Badge>
+          );
+        },
       },
       {
         id: "amount",
@@ -80,25 +87,72 @@ export function BillingsList({
             intlLocale,
           ),
       },
-       {
-        id: "amount",
-        header: t("common.fields.amount"),
+      {
+        id: "taxRate",
+        header: t("billings.fields.taxRate"),
         meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => `${Number(row.original.taxRate ?? 0)}%`,
+      },
+      {
+        id: "bedTax",
+        header: t("billings.fields.bedTax"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => `${Number(row.original.bedTax ?? 0)}%`,
+      },
+      {
+        id: "total",
+        header: t("billings.fields.totalAmount"),
+        meta: { className: "font-medium" },
         cell: ({ row }) =>
           formatMoney(
-            Number(row.original.amount),
+            row.original.totals?.payable ?? Number(row.original.amount),
             row.original.billingCurrency,
             intlLocale,
           ),
+      },
+      {
+        id: "due",
+        header: t("billings.fields.dueAmount"),
+        cell: ({ row }) => {
+          const payable =
+            row.original.totals?.payable ?? Number(row.original.amount);
+          const due = Math.max(
+            0,
+            Math.round((payable - (Number(row.original.paidAmount) || 0)) * 100) /
+              100,
+          );
+          return (
+            <span className={due > 0 ? "font-medium" : "text-muted-foreground"}>
+              {formatMoney(due, row.original.billingCurrency, intlLocale)}
+            </span>
+          );
+        },
       },
       {
         id: "dueDate",
         header: t("billings.fields.dueDate"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          row.original.dueDate
-            ? formatDate(row.original.dueDate)
-            : t("common.status.dash"),
+        cell: ({ row }) => {
+          if (!row.original.dueDate) {
+            return (
+              <span className="text-muted-foreground">
+                {t("common.status.dash")}
+              </span>
+            );
+          }
+          const overdue = isBillingOverdue(
+            row.original.dueDate,
+            row.original.status as EBillingStatus,
+          );
+          return (
+            <span
+              className={
+                overdue ? "font-medium text-destructive" : "text-muted-foreground"
+              }
+            >
+              {formatDate(row.original.dueDate)}
+            </span>
+          );
+        },
       },
       {
         id: "issuedAt",
@@ -156,21 +210,6 @@ export function BillingsList({
                 <FileText className="size-4" />
               </a>
             </Button>
-            {sendEmail.kind === "mutation" && sendEmail.allowed ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                title={t("billings.actions.sendEmail")}
-                aria-label={t("billings.actions.sendEmail")}
-                disabled={sendEmail.isPending}
-                onClick={() =>
-                  void sendEmail.run({ id: row.original.id }).catch(() => {})
-                }
-              >
-                <Mail className="size-4" />
-              </Button>
-            ) : null}
             {sendIntegration.allowed ? (
               <Button
                 type="button"
@@ -187,53 +226,51 @@ export function BillingsList({
           ),
       },
     ],
-    [t, intlLocale, formatDate, toRoute, pay, sendEmail, sendIntegration, restore, showDeleted],
+    [t, intlLocale, formatDate, toRoute, pay, sendIntegration, restore, showDeleted],
   );
 
-  if (
-    pay.kind !== "mutation" ||
-    sendEmail.kind !== "mutation" ||
-    sendIntegration.kind !== "mutation"
-  ) {
+  if (pay.kind !== "mutation" || sendIntegration.kind !== "mutation") {
     return null;
   }
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select
-          className={selectClass}
-          value={statusFilter}
-          onChange={(e) =>
-            setParams({
-              ...params,
-              page: 1,
-              status: e.target.value || undefined,
-            })
-          }
-        >
-          <option value="">{t("billings.allStatuses")}</option>
-          {Object.values(EBillingStatus).map((status) => (
-            <option key={status} value={status}>
-              {t(BILLING_STATUS_KEYS[status])}
-            </option>
-          ))}
-        </select>
-        <TrashToggle params={params} setParams={setParams} />
-        <Input
-          className="w-48"
-          placeholder={t("billings.searchPlaceholder")}
-          defaultValue={typeof params.search === "string" ? params.search : ""}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            setParams({
-              ...params,
-              page: 1,
-              search: (e.target as HTMLInputElement).value.trim() || undefined,
-            });
-          }}
-        />
-      </div>
+      <ListFilters
+        schema={billingListQuerySchema}
+        params={params}
+        setParams={setParams}
+        names={[
+          "search",
+          "status",
+          "type",
+          "billingCurrency",
+          "amountMin",
+          "amountMax",
+          "issueDate",
+          "dueDate",
+        ]}
+        groups={[["amountMin", "amountMax"]]}
+        fieldConfig={{
+          search: {
+            label: t("common.actions.search"),
+            placeholder: t("billings.searchPlaceholder"),
+          },
+          status: {
+            label: t("common.fields.status"),
+            placeholder: t("billings.allStatuses"),
+            options: Object.values(EBillingStatus).map((status) => ({
+              label: t(BILLING_STATUS_KEYS[status]),
+              value: status,
+            })),
+          },
+          type: { label: t("common.fields.type") },
+          billingCurrency: { label: t("common.fields.currency") },
+          amountMin: { label: t("billings.filters.amountMin") },
+          amountMax: { label: t("billings.filters.amountMax") },
+          issueDate: { label: t("billings.fields.issuedAt") },
+          dueDate: { label: t("common.fields.dueDate") },
+        }}
+      />
 
       <DataTable
         columns={columns}

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
+import { field } from "../../lib/field-meta.js";
 import { userSchema } from "../user/schema.js";
 import { EActivityStatus, EActivityType } from "./enum.js";
 
@@ -51,7 +56,40 @@ export const activityLogSchema = z.object({
   updatedAt: timestampSchema.or(z.string()).optional(),
 });
 
+/** Activity log filters — kind, outcome, HTTP method and time window. */
 export const activityLogListQuerySchema = querySchema.extend({
-  type: z.nativeEnum(EActivityType).optional(),
-  status: z.nativeEnum(EActivityStatus).optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Description, endpoint, user or error",
+    order: 1,
+  }),
+  type: field(z.nativeEnum(EActivityType).optional(), {
+    type: "select",
+    label: "Type",
+    filter: "eq",
+    order: 2,
+  }),
+  status: field(z.nativeEnum(EActivityStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 3,
+  }),
+  method: field(z.string().optional(), {
+    type: "select",
+    label: "Method",
+    filter: "eqi",
+    options: ["GET", "POST", "PATCH", "PUT", "DELETE"].map((value) => ({
+      label: value,
+      value,
+    })),
+    order: 4,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "When",
+    filter: "between",
+    order: 5,
+  }),
 });

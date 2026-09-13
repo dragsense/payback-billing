@@ -4,4 +4,3 @@ export {
   clientSubscriptionPlanOpsCore,
   clientSubscriptionPlansListOps,
 } from "./ops";
-export { ClientSubscriptionPlanCards } from "./view/client-subscription-plan-cards";

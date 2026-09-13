@@ -13,6 +13,8 @@ import {
   EBillingType,
   EScheduleFrequency,
   ESubscriptionBillingCurrency,
+  type TBillingAdditionalInformation,
+  type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
@@ -103,9 +105,6 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 255, nullable: true })
   paymentIntentId!: string | null;
 
-  @Column({ type: "boolean", default: false })
-  isCashable!: boolean;
-
   @Column({ type: "varchar", length: 50, nullable: true })
   hsCode!: string | null;
 
@@ -132,6 +131,14 @@ export class BillingEntity extends GeneralBaseEntity {
 
   @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, transformer: numericTransformer })
   bedTax!: number | null;
+
+  /** Free-form label/value pairs shown on the invoice. */
+  @Column({ type: "jsonb", nullable: true })
+  additionalInformation!: TBillingAdditionalInformation | null;
+
+  /** Per-invoice display toggles for sections of the generated invoice. */
+  @Column({ type: "jsonb", nullable: true })
+  invoiceSettings!: TBillingInvoiceSettings | null;
 
   @Column({ type: "uuid", nullable: true })
   recipientUserId!: string | null;

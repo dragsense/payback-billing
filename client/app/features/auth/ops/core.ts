@@ -12,6 +12,7 @@ import type {
   TEmailLoginData,
   TForgotPasswordData,
   TLoginData,
+  TResetBusinessPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
@@ -21,6 +22,7 @@ import { queryClient } from "~/lib/query";
 import { opT } from "~/locales";
 import { invalidateQueriesKey, type OpConfig } from "~/ops";
 import { authService } from "../api";
+import { ResetBusinessPasswordModal } from "../form/reset-business-password-modal";
 
 import { authKeys } from "../query-keys";
 
@@ -157,6 +159,24 @@ export const authOpsCore = {
     },
     onError: (error: Error) => {
       console.error("[auth.impersonateBusiness]", error.message);
+    },
+  },
+  /**
+   * Platform owner resets a business owner's password — the modal collects
+   * the new password; the server signs that owner out everywhere.
+   */
+  resetBusinessPassword: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) => {
+      const { businessId, ...body } = vars as TResetBusinessPasswordData & {
+        businessId: string;
+      };
+      return authService.resetBusinessPassword(businessId, body);
+    },
+    component: ResetBusinessPasswordModal,
+    auto: true,
+    onError: (error: Error) => {
+      console.error("[auth.resetBusinessPassword]", error.message);
     },
   },
   /** Business owner "open business" — no form, confirm + direct action. */

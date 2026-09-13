@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
 import { userSchema } from "../user/schema.js";
@@ -19,7 +23,7 @@ import {
 const emptyToNull = (v: unknown) =>
   v === "" || v === undefined || v === null ? null : v;
 
-/** Production `billing_line_items` (Payback) + `taxAuthority`/`productId` deltas. */
+/** Production `billing_line_items` (Payback) + `isTaxable`/`productId` deltas. */
 export const billingLineItemSchema = z.object({
   id: z.string().uuid(),
   billingId: z.string().uuid(),
@@ -27,7 +31,10 @@ export const billingLineItemSchema = z.object({
   quantity: z.number(),
   unitPrice: z.number(),
   notes: z.string().nullable(),
-  taxAuthority: z.nativeEnum(ETaxAuthority),
+  /** Include this line when the invoice is filed with the tax authority. */
+  isTaxable: z.boolean(),
+  /** Legacy — superseded by `isTaxable` — a billing files with one authority. */
+  taxAuthority: z.nativeEnum(ETaxAuthority).optional(),
   productId: z.string().uuid().nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
@@ -38,7 +45,7 @@ export const createBillingLineItemSchema = z.object({
   quantity: z.coerce.number().min(0).optional().default(1),
   unitPrice: z.coerce.number().min(0),
   notes: z.string().max(2000).nullable().optional(),
-  taxAuthority: z.nativeEnum(ETaxAuthority).optional().default(ETaxAuthority.NONE),
+  isTaxable: z.coerce.boolean().optional().default(false),
   /** When set, billing creation deducts this quantity from product stock. */
   productId: z.string().uuid().nullable().optional(),
 });
@@ -53,6 +60,26 @@ export const billingTotalsSchema = z.object({
   withheld: z.number(),
   total: z.number(),
   payable: z.number(),
+});
+
+/** Free-form label/value pairs printed in the invoice's additional information grid. */
+export const billingAdditionalInformationSchema = z
+  .array(
+    z.object({
+      label: z.string().trim().min(1).max(100),
+      value: z.string().trim().min(1).max(500),
+    }),
+  )
+  .max(20);
+
+/** Per-invoice display toggles — each key hides one section of the invoice. */
+export const billingInvoiceSettingsSchema = z.object({
+  hideLineItems: z.boolean().optional(),
+  hideFbrDetails: z.boolean().optional(),
+  hideBankDetails: z.boolean().optional(),
+  hideAutoNote: z.boolean().optional(),
+  hideAdditionalInformation: z.boolean().optional(),
+  hideDueDate: z.boolean().optional(),
 });
 
 export const billingSchema = z.object({
@@ -75,6 +102,19 @@ export const billingSchema = z.object({
   furtherTax: z.string().nullable().optional(),
   stWithheldAtSource: z.string().nullable().optional(),
   bedTax: z.number().nullable().optional(),
+  /** Source-system document number (Excel import dedup key). */
+  externalRef: z.string().nullable().optional(),
+  otherType: z.string().nullable().optional(),
+  conversionRate: z.number().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  /** Filing fields — sent to the tax authority with the invoice. */
+  hsCode: z.string().nullable().optional(),
+  uoM: z.string().nullable().optional(),
+  saleType: z.string().nullable().optional(),
+  sroNo: z.string().nullable().optional(),
+  itemNo: z.string().nullable().optional(),
+  additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
+  invoiceSettings: billingInvoiceSettingsSchema.nullable().optional(),
   lineItems: z.array(billingLineItemSchema).optional(),
   totals: billingTotalsSchema.optional(),
   createdAt: timestampSchema,
@@ -84,11 +124,72 @@ export const billingSchema = z.object({
   documents: z.array(fileUploadSchema).optional(),
 });
 
+/**
+ * Billing list filters. `search` covers title, description, invoice ref and
+ * the recipient's name / email; the money filters are a min/max pair on
+ * `amount`, and the date ranges cover issue and due dates.
+ */
 export const billingListQuerySchema = querySchema.extend({
-  status: z.nativeEnum(EBillingStatus).optional(),
-  type: z.nativeEnum(EBillingType).optional(),
-  recipientUserId: z.string().uuid().optional(),
-  collectedByUserId: z.string().uuid().optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Title, invoice ref, recipient",
+    order: 1,
+  }),
+  status: field(z.nativeEnum(EBillingStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 2,
+  }),
+  type: field(z.nativeEnum(EBillingType).optional(), {
+    type: "select",
+    label: "Type",
+    filter: "eq",
+    order: 3,
+  }),
+  billingCurrency: field(z.nativeEnum(ESubscriptionBillingCurrency).optional(), {
+    type: "select",
+    label: "Currency",
+    filter: "eq",
+    order: 4,
+  }),
+  /** Outstanding-balance filters — the amount invoiced, not the paid part. */
+  amountMin: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Min amount",
+    filter: "gte",
+    filterColumn: "amount",
+    order: 5,
+  }),
+  amountMax: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Max amount",
+    filter: "lte",
+    filterColumn: "amount",
+    order: 6,
+  }),
+  issueDate: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Issued",
+    filter: "between",
+    order: 7,
+  }),
+  dueDate: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Due",
+    filter: "between",
+    order: 8,
+  }),
+  /** Set by detail pages, not by the filter bar. */
+  recipientUserId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+  }),
+  collectedByUserId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+  }),
 });
 
 export const createBillingSchema = z.object({
@@ -106,7 +207,6 @@ export const createBillingSchema = z.object({
     .default(ESubscriptionBillingCurrency.USD),
   conversionRate: z.number().nullable().optional(),
   notes: z.string().nullable().optional(),
-  isCashable: z.boolean().optional().default(false),
   recipientUserId: z.string().uuid(),
   hsCode: z.string().max(50).nullable().optional(),
   uoM: z.string().max(100).nullable().optional(),
@@ -117,6 +217,8 @@ export const createBillingSchema = z.object({
   furtherTax: z.string().max(50).nullable().optional(),
   stWithheldAtSource: z.string().max(50).nullable().optional(),
   bedTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
+  invoiceSettings: billingInvoiceSettingsSchema.nullable().optional(),
   /** Optional — creating with line items deducts stock for any with a productId. */
   lineItems: z.array(createBillingLineItemSchema).optional(),
 });
@@ -276,11 +378,6 @@ export const createBillingFormSchema = z.object({
     required: true,
     order: 13,
   }),
-  isCashable: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "Cashable",
-    order: 14,
-  }),
   notes: field(
     z.preprocess(emptyToNull, z.string().max(5000).nullable().optional()),
     {
@@ -291,8 +388,17 @@ export const createBillingFormSchema = z.object({
   ),
 });
 
-/** PATCH /billings/:id — same flat shape as create, all optional. Line items are not edited here. */
-export const updateBillingSchema = createBillingFormSchema.partial();
+/** Edit-billing UI schema (SchemaForm-ready) — the flat create fields, all optional. */
+export const updateBillingFormSchema = createBillingFormSchema.partial();
+
+/**
+ * PATCH /billings/:id — the flat edit fields plus the invoice extras, which
+ * the form edits outside SchemaForm. Line items are not edited here.
+ */
+export const updateBillingSchema = updateBillingFormSchema.extend({
+  additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
+  invoiceSettings: billingInvoiceSettingsSchema.optional(),
+});
 
 /** PATCH /billings/:id/pay body. */
 export const payBillingSchema = z.object({
@@ -406,26 +512,9 @@ export const billingOutstandingTotalSchema = z.object({
   totalCount: z.number().int().nonnegative(),
 });
 
-export const billingOutstandingBillingSchema = z.object({
-  id: z.string().uuid(),
-  type: z.nativeEnum(EBillingType),
-  invoiceRef: z.string().nullable(),
-  title: z.string(),
-  status: z.nativeEnum(EBillingStatus),
-  billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-  /** Remaining (total - paid), not the original amount. */
-  amount: z.number(),
-  dueDate: timestampSchema,
-});
-
 export const billingOutstandingSummarySchema = z.object({
-  recentBillings: z.array(billingOutstandingBillingSchema),
   totalOutstanding: z.array(billingOutstandingTotalSchema),
   totalOutstandingCount: z.number().int().nonnegative(),
-});
-
-export const billingOutstandingQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(5),
 });
 
 /** `?from=&to=` window for the collected-by-staff report (defaults to last 30 days). */
@@ -482,19 +571,73 @@ export const billingBackupSchema = z.object({
   endDate: z.string().nullable().optional(),
   status: z.nativeEnum(EBillingBackupStatus),
   message: z.string().nullable().optional(),
+  /** Billing filters the backup was built with; `null` = all billings. */
+  filters: z.record(z.string()).nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
 
+/** Select sentinel for "no filter" (Radix selects can't hold an empty value). */
+export const BACKUP_FILTER_ALL = "__all__";
+
+const allToUndefined = (v: unknown) =>
+  v === "" || v === null || v === BACKUP_FILTER_ALL ? undefined : v;
+
+/** `[from, to]` from the date-range picker (either end may be null). */
+const backupDateRangeSchema = z
+  .array(z.union([z.null(), z.coerce.date()]))
+  .max(2)
+  .optional();
+
+/**
+ * `POST /billings-backups` — which billings go into the backup. Every filter
+ * is optional; none set backs up every billing in scope.
+ */
 export const createBillingBackupSchema = z.object({
+  /** Set by detail pages — the backup is then taken for that recipient only. */
   userId: field(z.string().uuid().optional(), {
-    type: "select",
-    label: "Recipient (optional)",
-    order: 1,
+    type: "hidden",
+    order: 0,
+  }),
+  status: field(
+    z.preprocess(allToUndefined, z.nativeEnum(EBillingStatus).optional()),
+    { type: "select", label: "Billing status", order: 1 },
+  ),
+  type: field(
+    z.preprocess(allToUndefined, z.nativeEnum(EBillingType).optional()),
+    { type: "select", label: "Type", order: 2 },
+  ),
+  billingCurrency: field(
+    z.preprocess(
+      allToUndefined,
+      z.nativeEnum(ESubscriptionBillingCurrency).optional(),
+    ),
+    { type: "select", label: "Currency", order: 3 },
+  ),
+  issueDate: field(backupDateRangeSchema, {
+    type: "dateRange",
+    label: "Issue date",
+    order: 4,
+  }),
+  dueDate: field(backupDateRangeSchema, {
+    type: "dateRange",
+    label: "Due date",
+    order: 5,
   }),
 });
 
 export const billingBackupListQuerySchema = querySchema.extend({
-  status: z.nativeEnum(EBillingBackupStatus).optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "File name or message",
+    order: 1,
+  }),
+  status: field(z.nativeEnum(EBillingBackupStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 2,
+  }),
   userId: z.string().uuid().optional(),
 });

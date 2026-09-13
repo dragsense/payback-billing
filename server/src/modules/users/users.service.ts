@@ -35,6 +35,11 @@ export class UsersService implements OnModuleInit {
 
 
 
+  /** One user by id — detail pages showing an owner / recipient. */
+  get(id: string): Promise<UserEntity> {
+    return this.baseUsers.get(id);
+  }
+
   async createPlatformOwner(
     input: TCreateUserData & { password: string },
   ): Promise<UserEntity> {
@@ -104,9 +109,8 @@ export class UsersService implements OnModuleInit {
 
   async changePassword(user: UserEntity, currentPassword: string, newPassword: string): Promise<UserEntity> {
 
-    const full = await this.baseUsers.findByEmail(user.email, {
-      withPassword: true,
-    });
+    // By id — an email can belong to several rows (one per tenant).
+    const full = await this.baseUsers.findByIdWithPassword(user.id);
     if (!full || !(await full.comparePassword(currentPassword))) {
       throw new UnauthorizedException("Current password is incorrect");
     }

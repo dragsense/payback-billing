@@ -60,10 +60,17 @@ function unwrapObject(schema: z.ZodTypeAny): z.ZodObject<z.ZodRawShape> {
 
 function inferMeta(schema: z.ZodTypeAny): IFieldMeta {
   const attached = getFieldMeta(schema) ?? getFieldMeta(unwrap(schema));
-  if (attached) return attached;
-
   const inner = unwrap(schema);
   const typeName = inner._def?.typeName as string | undefined;
+
+  if (attached) {
+    // A labelled enum select without explicit options still lists the enum.
+    if (attached.type === "select" && !attached.options) {
+      const options = enumOptions(inner);
+      if (options) return { ...attached, options };
+    }
+    return attached;
+  }
 
   if (typeName === "ZodBoolean") {
     return { type: "switch", required: !schema.isOptional() };
@@ -71,21 +78,27 @@ function inferMeta(schema: z.ZodTypeAny): IFieldMeta {
   if (typeName === "ZodNumber") {
     return { type: "number", required: !schema.isOptional() };
   }
-  if (typeName === "ZodEnum" || typeName === "ZodNativeEnum") {
-    const values =
-      typeName === "ZodEnum"
-        ? ((inner._def.values as string[]) ?? [])
-        : Object.values(inner._def.values as Record<string, string>).filter(
-            (v) => typeof v === "string",
-          );
-    return {
-      type: "select",
-      required: !schema.isOptional(),
-      options: values.map((value) => ({ label: value, value })),
-    };
+  const options = enumOptions(inner);
+  if (options) {
+    return { type: "select", required: !schema.isOptional(), options };
   }
 
   return { type: "text", required: !schema.isOptional() };
+}
+
+/** `{ label, value }` per member of a `z.enum` / `z.nativeEnum`; else `undefined`. */
+function enumOptions(
+  inner: z.ZodTypeAny,
+): { label: string; value: string }[] | undefined {
+  const typeName = inner._def?.typeName as string | undefined;
+  if (typeName !== "ZodEnum" && typeName !== "ZodNativeEnum") return undefined;
+  const values =
+    typeName === "ZodEnum"
+      ? ((inner._def.values as string[]) ?? [])
+      : Object.values(inner._def.values as Record<string, string>).filter(
+          (v) => typeof v === "string",
+        );
+  return values.map((value) => ({ label: value, value }));
 }
 
 /** Nested `field()` groups can label a whole section; leaves keep dot-paths. */

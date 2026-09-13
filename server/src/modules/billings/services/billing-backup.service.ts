@@ -25,7 +25,15 @@ import {
   type IBoundEntityService,
 } from "../../../common/database";
 import type { EntityQueryConfig } from "../../../common/query";
-import { BillingBackupEntity } from "../entities";
+import { BillingBackupEntity, BillingEntity } from "../entities";
+import { applyBackupScope } from "./billing-backup-scope";
+
+/** What a backup with the given filters would contain, before creating it. */
+export type TBillingBackupPreview = {
+  count: number;
+  /** Per-currency billing count and summed `amount`. */
+  totals: { currency: string; count: number; amount: number }[];
+};
 
 export const BILLING_BACKUP_QUERY: EntityQueryConfig = {
   alias: "billingBackup",
@@ -37,6 +45,26 @@ export const BILLING_BACKUP_QUERY: EntityQueryConfig = {
     userId: { type: "eq", column: "userId" },
   },
 };
+
+/** Create body → the flat filter map stored on the row (`null` when none set). */
+function toBackupFilters(
+  input: TCreateBillingBackupData,
+): Record<string, string> | null {
+  const iso = (value: Date | null | undefined) =>
+    value ? new Date(value).toISOString() : undefined;
+  const [issueFrom, issueTo] = input.issueDate ?? [];
+  const [dueFrom, dueTo] = input.dueDate ?? [];
+  const entries = Object.entries({
+    status: input.status,
+    type: input.type,
+    billingCurrency: input.billingCurrency,
+    issueDateFrom: iso(issueFrom),
+    issueDateTo: iso(issueTo),
+    dueDateFrom: iso(dueFrom),
+    dueDateTo: iso(dueTo),
+  }).filter((entry): entry is [string, string] => Boolean(entry[1]));
+  return entries.length ? Object.fromEntries(entries) : null;
+}
 
 /** Same cap as the old system — deleting is the only way past it. */
 const MAX_BACKUPS = 10;
@@ -50,7 +78,7 @@ export class BillingBackupService {
   private readonly entity: IBoundEntityService<BillingBackupEntity>;
 
   constructor(
-    entityService: EntityService,
+    private readonly entityService: EntityService,
     @InjectQueue(BILLING_QUEUE) private readonly queue: Queue,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {
@@ -65,6 +93,34 @@ export class BillingBackupService {
 
   get(id: string): Promise<BillingBackupEntity> {
     return this.entity.require(id, { access: [], _relations: ["user"] });
+  }
+
+  /** Counts the billings a backup with these filters would contain. */
+  async preview(input: TCreateBillingBackupData): Promise<TBillingBackupPreview> {
+    const rows = await applyBackupScope(
+      this.entityService.getRepository(BillingEntity).createQueryBuilder("billing"),
+      {
+        tenantId: RequestContext.get("tenantId") ?? null,
+        userId: input.userId ?? null,
+        filters: toBackupFilters(input),
+      },
+    )
+      .select('billing."billingCurrency"', "currency")
+      .addSelect("COUNT(*)", "count")
+      .addSelect("COALESCE(SUM(billing.amount), 0)", "amount")
+      .groupBy('billing."billingCurrency"')
+      .orderBy("count", "DESC")
+      .getRawMany<{ currency: string; count: string; amount: string }>();
+
+    const totals = rows.map((row) => ({
+      currency: row.currency,
+      count: Number(row.count),
+      amount: Number(row.amount),
+    }));
+    return {
+      count: totals.reduce((sum, row) => sum + row.count, 0),
+      totals,
+    };
   }
 
   /** Creates the PENDING row and hands the heavy work to the billing queue. */
@@ -84,6 +140,7 @@ export class BillingBackupService {
       fileSize: 0,
       status: EBillingBackupStatus.PENDING,
       userId: input.userId ?? null,
+      filters: toBackupFilters(input),
     });
 
     await this.queue.add(

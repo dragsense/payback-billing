@@ -8,6 +8,7 @@ import {
 import { EventsModule } from "../../common/events";
 import { ScheduleModule } from "../../common/schedule";
 import { BillingsModule } from "../billings";
+import { BusinessIntegrationsModule } from "../business-integrations";
 import { SubscriptionsModule } from "../subscriptions";
 import { BusinessSubscriptionHistoryController } from "./business-subscription-history.controller";
 import { BusinessSubscriptionsController } from "./business-subscriptions.controller";
@@ -38,6 +39,7 @@ import {
     SubscriptionsModule,
     ScheduleModule,
     BillingsModule,
+    BusinessIntegrationsModule,
   ],
   controllers: [
     BusinessSubscriptionsController,

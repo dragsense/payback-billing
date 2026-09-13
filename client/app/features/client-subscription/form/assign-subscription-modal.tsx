@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   activateClientSubscriptionSchema,
   type IClient,
@@ -10,13 +10,16 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import { ClientSubscriptionPlanCards } from "~/features/client-subscription-plan";
-import { useOp, type MutationOpComponentProps } from "~/ops";
+import { OpsComponent, useOp, type MutationOpComponentProps } from "~/ops";
 
 /** Supplies the client dropdown when the caller has no `clientId`. */
 const CLIENT_LIST_OP = "listClients";
 
-/** Plans for the cards — picked from client-subscription-plan into the store. */
+/**
+ * client-subscription-plan's plans op. Picked into the page store, it brings
+ * its own picker UI with it — this module mounts that op component and never
+ * fetches plans or imports the cards itself.
+ */
 const PLANS_OP = "listClientSubscriptionPlanOptions";
 
 type AssignPayload = {
@@ -134,38 +137,9 @@ function AssignForm({
   clientOptions?: ClientOption[];
 }) {
   const { t } = useI18n();
-  // Plans come from client-subscription-plan's `listClientSubscriptionPlanOptions`,
-  // picked into the page store — this module never calls the plans API itself.
-  const plansOp = useOp(store, PLANS_OP);
-
-  useEffect(() => {
-    if (plansOp.kind === "query") plansOp.setParams({ page: 1, limit: 100 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const plans =
-    plansOp.kind === "query"
-      ? ((
-          plansOp.data as IPaginatedResponse<IClientSubscriptionPlan> | undefined
-        )?.data ?? [])
-      : [];
-  const loading = plansOp.kind === "query" && plansOp.isPending;
-  const loadError =
-    plansOp.kind === "query" && plansOp.isError
-      ? t("clientSubscriptions.assign.plansFailed")
-      : null;
-
-  if (loading) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("clientSubscriptions.assign.loadingPlans")}
-      </p>
-    );
-  }
-
-  if (loadError) {
-    return <p className="text-sm text-destructive">{loadError}</p>;
-  }
+  /** Handed over by the plans op's picker; only the signup fee is read. */
+  const [selectedPlan, setSelectedPlan] =
+    useState<IClientSubscriptionPlan | null>(null);
 
   return (
     <SchemaForm
@@ -191,10 +165,18 @@ function AssignForm({
         clientSubscriptionId: {
           label: t("clientSubscriptions.assign.plan"),
           render: ({ field }) => (
-            <ClientSubscriptionPlanCards
-              plans={plans}
-              value={field.value ?? ""}
-              onChange={field.onChange}
+            <OpsComponent
+              store={store}
+              name={PLANS_OP}
+              field={{
+                name: field.name,
+                value: field.value ?? "",
+                onChange: field.onChange,
+                onSelectRecord: (plan) =>
+                  setSelectedPlan(
+                    (plan as IClientSubscriptionPlan | null) ?? null,
+                  ),
+              }}
             />
           ),
         },
@@ -208,9 +190,6 @@ function AssignForm({
       }}
     >
       {({ fields, form }) => {
-        const selected = plans.find(
-          (p) => p.id === form.watch("clientSubscriptionId"),
-        );
         const includeSignupFee = form.watch("includeSignupFee");
 
         return (
@@ -221,7 +200,7 @@ function AssignForm({
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeSignupFee)}
-                disabled={!selected?.signupFee}
+                disabled={!selectedPlan?.signupFee}
                 onCheckedChange={(checked) =>
                   form.setValue("includeSignupFee", checked, {
                     shouldValidate: true,
@@ -229,8 +208,8 @@ function AssignForm({
                 }
               />
               {t("clientSubscriptions.assign.includeSignupFee")}
-              {selected?.signupFee != null
-                ? ` (${Number(selected.signupFee).toFixed(2)} ${selected.billingCurrency})`
+              {selectedPlan?.signupFee != null
+                ? ` (${Number(selectedPlan.signupFee).toFixed(2)} ${selectedPlan.billingCurrency})`
                 : ` (${t("clientSubscriptions.assign.noFeeOnPlan")})`}
             </label>
           </>

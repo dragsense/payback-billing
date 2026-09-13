@@ -92,9 +92,42 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = createProductSchema.partial();
 
+/**
+ * Product list filters. `lowStock` is applied by the service (it compares two
+ * columns), the rest map straight onto columns.
+ */
 export const productListQuerySchema = querySchema.extend({
-  isActive: z.coerce.boolean().optional(),
-  lowStock: z.coerce.boolean().optional(),
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Name, SKU or description",
+    order: 1,
+  }),
+  isActive: field(z.coerce.boolean().optional(), {
+    type: "switch",
+    label: "Active only",
+    filter: "bool",
+    order: 2,
+  }),
+  lowStock: field(z.coerce.boolean().optional(), {
+    type: "switch",
+    label: "Low stock only",
+    order: 3,
+  }),
+  priceMin: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Min price",
+    filter: "gte",
+    filterColumn: "unitPrice",
+    order: 4,
+  }),
+  priceMax: field(z.coerce.number().optional(), {
+    type: "number",
+    label: "Max price",
+    filter: "lte",
+    filterColumn: "unitPrice",
+    order: 5,
+  }),
 });
 
 /** Manual stock correction — recorded as an ADJUSTMENT movement. */

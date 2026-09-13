@@ -20,17 +20,8 @@ export function LineItemsSection({
       {
         id: "description",
         header: t("common.fields.description"),
-        meta: { className: "min-w-0" },
-        cell: ({ row }) => (
-          <>
-            <p className="truncate font-medium">{row.original.description}</p>
-            {row.original.notes ? (
-              <p className="truncate text-xs text-muted-foreground">
-                {row.original.notes}
-              </p>
-            ) : null}
-          </>
-        ),
+        meta: { className: "min-w-0 font-medium" },
+        cell: ({ row }) => row.original.description,
       },
       {
         accessorKey: "quantity",
@@ -45,9 +36,23 @@ export function LineItemsSection({
           formatMoney(Number(row.original.unitPrice), currency, locale),
       },
       {
-        accessorKey: "taxAuthority",
-        header: t("billings.fields.taxAuthority"),
+        id: "notes",
+        header: t("common.fields.notes"),
         meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => (
+          <span className="whitespace-pre-wrap">
+            {row.original.notes || t("common.status.dash")}
+          </span>
+        ),
+      },
+      {
+        id: "isTaxable",
+        header: t("billings.fields.taxable"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) =>
+          row.original.isTaxable
+            ? t("common.status.yes")
+            : t("common.status.no"),
       },
       {
         id: "amount",

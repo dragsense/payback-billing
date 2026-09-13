@@ -278,7 +278,14 @@ export class ScheduleService implements OnModuleInit {
   list(
     query: TScheduleListQuery,
   ): Promise<IPaginatedResponse<ScheduleEntity>> {
-    return this.entity.list(query);
+    // Default order: active first ("active" sorts first alphabetically among
+    // the statuses), then the soonest next run. An explicit sort still wins.
+    const hasSort = Boolean(query.sortFields?.length || query.sortBy);
+    return this.entity.list(
+      hasSort
+        ? query
+        : { ...query, sortFields: ["status:asc", "nextRunDate:asc"] },
+    );
   }
 
   async cancel(id: string): Promise<ScheduleEntity> {
@@ -299,6 +306,19 @@ export class ScheduleService implements OnModuleInit {
         row.status = EScheduleStatus.CANCELLED;
       },
     });
+  }
+
+  /** Cancel every active schedule in a tenant (business deactivated). */
+  async cancelActiveByTenant(tenantId: string): Promise<number> {
+    const result = await this.entity
+      .getRepository()
+      .update(
+        { tenantId, status: EScheduleStatus.ACTIVE, deletedAt: IsNull() },
+        { status: EScheduleStatus.CANCELLED },
+      );
+    const count = result.affected ?? 0;
+    this.logger.log(`Cancelled ${count} schedule(s) for tenant ${tenantId}`);
+    return count;
   }
 
   /**

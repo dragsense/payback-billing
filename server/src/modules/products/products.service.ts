@@ -7,6 +7,8 @@ import {
 import {
   EInventoryMovementType,
   EResource,
+  filtersFromListSchema,
+  productListQuerySchema,
   type IPaginatedResponse,
   type IProduct,
   type TAdjustProductStockData,
@@ -32,9 +34,7 @@ export const PRODUCT_QUERY: EntityQueryConfig = {
   searchable: ["name", "sku", "description"],
   sortable: ["createdAt", "updatedAt", "name", "quantityOnHand", "unitPrice"],
   defaultSort: { field: "name", order: "ASC" },
-  filters: {
-    isActive: { type: "eq", column: "isActive" },
-  },
+  filters: filtersFromListSchema(productListQuerySchema),
 };
 
 @Injectable()
