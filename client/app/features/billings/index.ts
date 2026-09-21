@@ -5,6 +5,10 @@ export { formatMoney } from "./format";
 export { OutstandingBillingsSection } from "./view/outstanding-billings-section";
 export {
   billingsOpsCore,
+  billingFormOps,
+  billingsSectionOps,
+  billingsForRecipientOps,
+  billingDetailSectionOps,
   billingsPageOps,
   billingDetailOps,
 } from "./ops";

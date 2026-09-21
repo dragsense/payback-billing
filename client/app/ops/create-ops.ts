@@ -5,6 +5,9 @@ import type {
 } from "@tanstack/react-query";
 import type { OpPermission } from "~/lib/permissions";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
+// Runtime-only edge: compose.ts imports types from here, which erase, so this
+// does not form an import cycle.
+import { mergeOps } from "./compose";
 
 /** Per-op React Query overrides (queryKey / queryFn are owned by OpsProvider). */
 export type QueryOpQueryOptions<TResult = unknown> = Omit<
@@ -238,6 +241,22 @@ export type CreateOpsConfig = {
    * Named ops only — UI lives on each op’s `component`
    * (e.g. `listTasks.component = TaskList`).
    */
+  /**
+   * Prefer a list of maps (bundles and `pickOps` results) over spreading them
+   * into one object: the list is merged with `mergeOps`, which rejects an op
+   * registered twice under two different configs instead of silently keeping
+   * whichever came last.
+   */
+  ops: OpsMapInput;
+};
+
+/** One map of ops, or several to merge (bundles compose this way). */
+export type OpsMapInput =
+  | Record<string, OpConfig>
+  | ReadonlyArray<Record<string, OpConfig> | null | undefined>;
+
+/** The pack's ops after merging — what `store.config.ops` exposes. */
+export type ResolvedCreateOpsConfig = Omit<CreateOpsConfig, "ops"> & {
   ops: Record<string, OpConfig>;
 };
 
@@ -279,7 +298,7 @@ export type OpsStore = UseBoundStore<StoreApi<OpsStoreState>> &
   StoreApi<OpsStoreState> & {
     id: string;
     scope: "page" | "global";
-    config: CreateOpsConfig;
+    config: ResolvedCreateOpsConfig;
   };
 
 function emptyQuerySlot(): OpsQuerySlot {
@@ -322,11 +341,16 @@ export function normalizeConfirmConfig(
  */
 export function createOps(config: CreateOpsConfig): OpsStore {
   const scope = config.scope ?? "page";
+  // Merge here rather than at the call site, so duplicate registrations are
+  // caught instead of collapsing into a spread.
+  const ops: Record<string, OpConfig> = Array.isArray(config.ops)
+    ? mergeOps(...config.ops)
+    : mergeOps(config.ops as Record<string, OpConfig>);
   const params: Record<string, Record<string, unknown>> = {};
   const query: Record<string, OpsQuerySlot> = {};
   const mutation: Record<string, OpsMutationSlot> = {};
 
-  for (const [name, op] of Object.entries(config.ops)) {
+  for (const [name, op] of Object.entries(ops)) {
     if (op.kind === "query") {
       params[name] = {
         ...((op.initialParams as Record<string, unknown> | undefined) ?? {}),
@@ -369,7 +393,7 @@ export function createOps(config: CreateOpsConfig): OpsStore {
         if (!openName) {
           return { ui: { open: null, payload: null } };
         }
-        const op = config.ops[openName];
+        const op = ops[openName];
         const nextParams =
           op?.kind === "query"
             ? {
@@ -416,7 +440,7 @@ export function createOps(config: CreateOpsConfig): OpsStore {
   const store = Object.assign(base, {
     id: config.id,
     scope,
-    config,
+    config: { ...config, ops },
   }) as OpsStore;
 
   return store;

@@ -5,8 +5,8 @@ import { businessOpsCore } from "./core";
 export const businessesListOps = createOps({
   id: "businesses-list",
   scope: "page",
-  ops: {
-    ...pickOps(businessOpsCore, ["listBusinesses", "createBusiness", "deleteBusiness", "restoreBusiness"]),
-    ...pickOps(authOpsCore, ["impersonateBusiness"]),
-  },
+  ops: [
+    pickOps(businessOpsCore, ["listBusinesses", "createBusiness", "deleteBusiness", "restoreBusiness"]),
+    pickOps(authOpsCore, ["impersonateBusiness"]),
+  ],
 });

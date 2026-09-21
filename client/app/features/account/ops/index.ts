@@ -13,12 +13,12 @@ import { accountOpsCore } from "./core";
 export const accountPageOps = createOps({
   id: "account-page",
   scope: "page",
-  ops: {
-    ...pickOps(accountOpsCore, ["myProfile", "changePassword"]),
+  ops: [
+    pickOps(accountOpsCore, ["myProfile", "changePassword"]),
     // "Sign out of all devices" — owned by auth.
-    ...pickOps(authOpsCore, ["logoutAll"]),
+    pickOps(authOpsCore, ["logoutAll"]),
     // The session carries the user's name/email — refresh it after an edit.
-    ...pickOps(accountOpsCore, {
+    pickOps(accountOpsCore, {
       updateMe: {
         onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
           refetchOp(ops, "myProfile");
@@ -26,5 +26,5 @@ export const accountPageOps = createOps({
         },
       },
     }),
-  },
+  ],
 });

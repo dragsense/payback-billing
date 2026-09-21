@@ -5,9 +5,9 @@ import { roleOpsCore } from "./core";
 export const rolesListOps = createOps({
   id: "roles-list",
   scope: "page",
-  ops: {
-    ...pickOps(roleOpsCore, ["listRoles", "createRole", "updateRole", "deleteRole"]),
+  ops: [
+    pickOps(roleOpsCore, ["listRoles", "createRole", "updateRole", "deleteRole"]),
     // Permissions dropdown in the role form.
-    ...pickOps(permissionOpsCore, ["listPermissionOptions"]),
-  },
+    pickOps(permissionOpsCore, ["listPermissionOptions"]),
+  ],
 });

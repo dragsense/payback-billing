@@ -5,9 +5,9 @@ import { customizationOpsCore } from "./core";
 export const brandingPageOps = createOps({
   id: "branding-page",
   scope: "page",
-  ops: {
-    ...pickOps(customizationOpsCore, ["getBranding", "updateBranding"]),
+  ops: [
+    pickOps(customizationOpsCore, ["getBranding", "updateBranding"]),
     // Logo / favicon uploads — owned by files.
-    ...pickOps(filesOpsCore, ["uploadFile"]),
-  },
+    pickOps(filesOpsCore, ["uploadFile"]),
+  ],
 });

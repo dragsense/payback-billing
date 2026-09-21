@@ -96,3 +96,50 @@ export function composeSuccess(
     }
   };
 }
+
+type OpsMap = Record<string, OpConfig>;
+
+/**
+ * Merge op maps into one pack, rejecting duplicate registrations.
+ *
+ * Spreading maps (`{ ...a, ...b }`) lets a later map silently replace an op an
+ * earlier one already registered — with bundles that is a real hazard, because
+ * the two sources are written far apart. This keeps the same last-wins result
+ * so ordering stays predictable, but tells you when it happened:
+ *
+ * - the **same** config object registered twice (two bundles both carrying
+ *   `uploadFile`, say) is the normal case and passes silently;
+ * - two **different** configs under one name is a conflict — it throws in dev
+ *   so it surfaces on first render, and warns in production rather than
+ *   breaking the page.
+ *
+ * Pass a deliberate override through `pickOps` on the *last* map and it still
+ * conflicts by design; patch the bundle's op instead, or drop the duplicate.
+ */
+export function mergeOps(
+  ...maps: Array<OpsMap | null | undefined>
+): OpsMap {
+  const result: OpsMap = {};
+  const conflicts: string[] = [];
+
+  for (const map of maps) {
+    if (!map) continue;
+    for (const [name, op] of Object.entries(map)) {
+      const existing = result[name];
+      // Same op registered by two bundles — expected, nothing is lost.
+      if (existing && existing !== op) conflicts.push(name);
+      result[name] = op;
+    }
+  }
+
+  if (conflicts.length > 0) {
+    const message =
+      `Duplicate ops: ${[...new Set(conflicts)].join(", ")}. ` +
+      `Each op may be registered once per pack — the last one wins. ` +
+      `Drop the extra pick, or patch the bundle's op instead of re-adding it.`;
+    if (import.meta.env?.DEV) throw new Error(message);
+    console.warn(`[ops] ${message}`);
+  }
+
+  return result;
+}

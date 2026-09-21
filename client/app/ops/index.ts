@@ -17,6 +17,22 @@
  *     viewTask: true,
  *   })
  *
+ * A feature that owns a UI block exports a **bundle** from its ops folder
+ * (`ops/bundles.ts`) — the block's own ops plus the ops its modals depend on:
+ *   billingsForRecipientOps()            // list + row actions + form deps
+ *   businessSubscriptionSectionOps(onChange)  // + the plan picker
+ * Host pages list the bundle instead of picking another module's ops
+ * directly. Rule of thumb: a page only picks an op it uses itself; an op used
+ * inside another feature's component travels with that feature's bundle.
+ *
+ * Give createOps a *list* of maps, not one spread object — the list goes
+ * through mergeOps, so an op registered twice under two different configs is
+ * reported instead of silently overwritten:
+ *   ops: [
+ *     pickOps(businessOpsCore, ["getBusiness"]),
+ *     billingsForRecipientOps(),
+ *   ]
+ *
  * Validation schemas live on SchemaForm / contracts — not on ops.
  *
  * Form pickers: mount an op as a control with optional `field`:
@@ -53,6 +69,7 @@ export {
   type QueryOpComponentProps,
   type MutationOpComponentProps,
   type OpFieldProps,
+  type OpsMapInput,
   type OpsStore,
   type OpsStoreState,
   type OpsBag,
@@ -62,7 +79,7 @@ export {
   type QueryOpQueryOptions,
   type MutationOpMutationOptions,
 } from "./create-ops";
-export { patchOp, pickOps, refetchOp, invalidateQueriesKey, refreshDomain, composeSuccess } from "./compose";
+export { patchOp, pickOps, mergeOps, refetchOp, invalidateQueriesKey, refreshDomain, composeSuccess } from "./compose";
 export {
   OpsProvider,
   OpsComponent,

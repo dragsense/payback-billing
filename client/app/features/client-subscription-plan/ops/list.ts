@@ -5,8 +5,8 @@ import { clientSubscriptionPlanOpsCore } from "./core";
 export const clientSubscriptionPlansListOps = createOps({
   id: "client-subscription-plans-list",
   scope: "page",
-  ops: {
-    ...pickOps(clientSubscriptionPlanOpsCore, [
+  ops: [
+    pickOps(clientSubscriptionPlanOpsCore, [
       "listClientSubscriptionPlans",
       "createClientSubscriptionPlan",
       "updateClientSubscriptionPlan",
@@ -14,6 +14,6 @@ export const clientSubscriptionPlansListOps = createOps({
       "restoreClientSubscriptionPlan",
     ]),
     // Invoice-tax selects in the plan form.
-    ...pickOps(lookupsOpsCore, ["getTaxLookups"]),
-  },
+    pickOps(lookupsOpsCore, ["getTaxLookups"]),
+  ],
 });

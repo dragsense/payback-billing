@@ -10,32 +10,36 @@ import { notificationsOpsCore } from "./core";
 export const notificationsBellOps = createOps({
   id: "notifications-bell",
   scope: "page",
-  ops: {
-    listNotifications: patchOp(notificationsOpsCore.listNotifications, {
-      auto: true,
-      initialParams: { page: 1, limit: 20 },
-    }),
-    unreadCount: patchOp(notificationsOpsCore.unreadCount, { auto: true }),
-    ...pickOps(notificationsOpsCore, { markRead: true, markAllRead: true }),
-  },
+  ops: [
+    {
+      listNotifications: patchOp(notificationsOpsCore.listNotifications, {
+        auto: true,
+        initialParams: { page: 1, limit: 20 },
+      }),
+      unreadCount: patchOp(notificationsOpsCore.unreadCount, { auto: true }),
+    },
+    pickOps(notificationsOpsCore, { markRead: true, markAllRead: true }),
+  ],
 });
 
 /** Full notifications page. */
 export const notificationsPageOps = createOps({
   id: "notifications-page",
   scope: "page",
-  ops: {
-    listNotifications: patchOp(notificationsOpsCore.listNotifications, {
-      component: NotificationsList,
-      auto: false,
-      initialParams: { page: 1, limit: 30 },
-    }),
-    ...pickOps(notificationsOpsCore, {
+  ops: [
+    {
+      listNotifications: patchOp(notificationsOpsCore.listNotifications, {
+        component: NotificationsList,
+        auto: false,
+        initialParams: { page: 1, limit: 30 },
+      }),
+    },
+    pickOps(notificationsOpsCore, {
       markRead: true,
       markAllRead: true,
       deleteNotification: true,
     }),
-  },
+  ],
 });
 
 export { notificationsOpsCore } from "./core";

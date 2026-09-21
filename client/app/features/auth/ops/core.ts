@@ -89,6 +89,7 @@ export const authOpsCore = {
     onError: (error: Error) => {
       console.error("[auth.login]", error.message);
     },
+    
   },
   emailLogin: {
     kind: "mutation" as const,

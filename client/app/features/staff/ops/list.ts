@@ -6,8 +6,8 @@ import { staffOpsCore } from "./core";
 export const staffListOps = createOps({
   id: "staff-list",
   scope: "page",
-  ops: {
-    ...pickOps(staffOpsCore, [
+  ops: [
+    pickOps(staffOpsCore, [
       "listStaff",
       "createStaff",
       "updateStaff",
@@ -15,7 +15,7 @@ export const staffListOps = createOps({
       "restoreStaff",
     ]),
     // Roles / permissions dropdowns in the staff form.
-    ...pickOps(roleOpsCore, ["listRoleOptions"]),
-    ...pickOps(permissionOpsCore, ["listPermissionOptions"]),
-  },
+    pickOps(roleOpsCore, ["listRoleOptions"]),
+    pickOps(permissionOpsCore, ["listPermissionOptions"]),
+  ],
 });

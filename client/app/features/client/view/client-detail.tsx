@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import type { ICompanyInformation } from "@payback-billing/contracts";
 import { DetailField } from "~/components/layout-ui";
-import { OutstandingBillingsSection } from "~/features/billings";
-import { ClientSubscriptionsCard } from "~/features/client-subscription";
+// Deep import — see the note in business-detail.tsx.
+import { OutstandingBillingsSection } from "~/features/billings/view/outstanding-billings-section";
+import { ClientSubscriptionsCard } from "~/features/client-subscription/view/client-subscriptions-card";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useOp, type QueryOpComponentProps } from "~/ops";
 import { ClientDetailNav } from "./client-detail-nav";

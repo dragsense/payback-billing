@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import type { ICompanyInformation } from "@payback-billing/contracts";
 import { ApiKeysSection } from "~/features/api-key";
-import { OutstandingBillingsSection } from "~/features/billings";
+// Deep import: the billings barrel also exports ops packs, and those packs
+// pick client/business ops — going through the barrel from a view would
+// close an import cycle.
+import { OutstandingBillingsSection } from "~/features/billings/view/outstanding-billings-section";
 import { IntegrationsSection } from "~/features/business-integration";
 import { CompanyInformationSection } from "~/features/company-information";
 import { UserSummarySection } from "~/features/user";
-import { ActiveSubscriptionCard } from "~/features/business-subscription";
+import { ActiveSubscriptionCard } from "~/features/business-subscription/view/active-subscription-card";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useOp, type QueryOpComponentProps } from "~/ops";
 import { BusinessDetailNav } from "./business-detail-nav";

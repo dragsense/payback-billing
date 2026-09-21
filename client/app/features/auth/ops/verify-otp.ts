@@ -6,8 +6,8 @@ import { VerifyOtpForm } from "../form";
 export const verifyOtpPageOps = createOps({
   id: "auth-verify-otp",
   scope: "page",
-  ops: {
-    ...pickOps(authOpsCore, { verifyOtp: { component: VerifyOtpForm } }),
-    ...pickOps(authOpsCore, ["resendOtp"]),
-  },
+  ops: [
+    pickOps(authOpsCore, { verifyOtp: { component: VerifyOtpForm } }),
+    pickOps(authOpsCore, ["resendOtp"]),
+  ],
 });
