@@ -34,7 +34,40 @@ export const createUserSchema = z.object({
   }),
 });
 
-export const updateUserSchema = createUserSchema.partial();
+/**
+ * PATCH /users/:id — the person's own fields.
+ *
+ * `isActive` is here rather than on a separate route: blocking a login is an
+ * edit of the user, and it is what "deactivate" means for an owner or a client.
+ */
+export const updateUserSchema = createUserSchema.partial().extend({
+  isActive: field(z.boolean().optional(), {
+    type: "switch",
+    label: "Active",
+    order: 10,
+  }),
+});
+
+/**
+ * "Pick an existing user, or create a new one" — the shared shape behind the
+ * owner picker on business create, client create and inline company create.
+ *
+ * `mode: "existing"` carries only the id; the server loads and validates that
+ * user. `mode: "new"` carries the full create payload and goes through
+ * `UsersService.createUser` exactly as before, generating a temp password.
+ */
+export const ownerRefSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("existing"),
+    userId: field(z.string().uuid(), {
+      type: "combobox",
+      label: "User",
+      required: true,
+      order: 1,
+    }),
+  }),
+  z.object({ mode: z.literal("new") }).merge(createUserSchema),
+]);
 
 export const userSchema = z.object({
   id: z.string().uuid(),
@@ -71,6 +104,33 @@ export const changePasswordSchema = z
       label: "Confirm password",
       required: true,
       order: 3,
+    }),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+/**
+ * PATCH /users/:id/password — an admin or the platform owner sets someone
+ * else's login password. No current password and no OTP: the caller is
+ * already trusted by permission, not by knowing the old secret. Same shape
+ * as the business-owner reset, but addressed by user id, so it serves a
+ * client's portal user and a staff account just as well.
+ */
+export const setUserPasswordSchema = z
+  .object({
+    newPassword: field(z.string().min(8), {
+      type: "password",
+      label: "New password",
+      required: true,
+      order: 1,
+    }),
+    confirmPassword: field(z.string().min(8), {
+      type: "password",
+      label: "Confirm password",
+      required: true,
+      order: 2,
     }),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {

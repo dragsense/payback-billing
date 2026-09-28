@@ -20,6 +20,13 @@
     "strictPropertyInitialization": false
   },
   "ts-node": {
+    // contracts is consumed as TypeScript source and uses ESM-style "./x.js"
+    // specifiers; the default CJS resolver cannot map those to .ts, which
+    // breaks the entity glob that migration:run / migration:generate load.
+    "experimentalResolver": true,
+    // Migrations only need the code to run, not the whole app to typecheck —
+    // otherwise an unrelated type error anywhere blocks migration:run.
+    "transpileOnly": true,
     "moduleTypes": {
       "../contracts/**/*": "cjs",
       "**/contracts/src/**/*": "cjs"

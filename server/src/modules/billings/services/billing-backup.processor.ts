@@ -12,7 +12,6 @@ import {
   type StorageProvider,
 } from "../../../common/file-upload";
 import { Inject } from "@nestjs/common";
-import { CompanyInformationService } from "../../company-information";
 import { BillingEntity, BillingLineItemEntity } from "../entities";
 import { applyBackupScope } from "./billing-backup-scope";
 import {
@@ -70,7 +69,6 @@ export class BillingBackupProcessor {
   constructor(
     private readonly backups: BillingBackupService,
     private readonly entityService: EntityService,
-    private readonly companyInformation: CompanyInformationService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
@@ -132,7 +130,8 @@ export class BillingBackupProcessor {
     for (const row of years) {
       const year = parseInt(row.year, 10);
       const billings = await scope()
-        .leftJoinAndSelect("billing.recipientUser", "recipientUser")
+        .leftJoinAndSelect("billing.company", "company")
+        .leftJoinAndSelect("company.user", "companyUser")
         .andWhere('EXTRACT(YEAR FROM billing."issueDate") = :year', { year })
         .orderBy('billing."issueDate"', "ASC")
         .getMany();
@@ -181,23 +180,6 @@ export class BillingBackupProcessor {
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const lineItemRepo = this.entityService.getRepository(BillingLineItemEntity);
-    const companyCache = new Map<string, { ntn: string | null; isRegistered: boolean; companyProvince: string | null; companyAddress: string | null } | null>();
-
-    const getCompany = async (userId?: string | null) => {
-      if (!userId) return null;
-      if (companyCache.has(userId)) return companyCache.get(userId) ?? null;
-      const found = await this.companyInformation.findByUserId(userId);
-      const mapped = found
-        ? {
-            ntn: found.ntn ?? null,
-            isRegistered: Boolean(found.isRegistered),
-            companyProvince: found.companyProvince ?? null,
-            companyAddress: found.companyAddress ?? null,
-          }
-        : null;
-      companyCache.set(userId, mapped);
-      return mapped;
-    };
 
     const byMonth = new Map<number, BillingEntity[]>();
     for (const billing of billings) {
@@ -214,7 +196,9 @@ export class BillingBackupProcessor {
 
       let rowIndex = 2;
       for (const billing of byMonth.get(month) ?? []) {
-        const company = await getCompany(billing.recipientUserId);
+        // The billed company travels with the billing, so no lookup and no
+        // per-user cache: each invoice reports the company it actually names.
+        const company = billing.company ?? null;
         const taxRate = Number(billing.taxRate) || 0;
         const effectiveTaxRate = taxRate > 1 ? taxRate / 100 : taxRate;
 
@@ -237,8 +221,8 @@ export class BillingBackupProcessor {
           const row = worksheet.getRow(rowIndex);
           row.getCell(1).value = rowIndex - 1;
           row.getCell(2).value = company?.ntn ?? "";
-          row.getCell(3).value = `${billing.recipientUser?.firstName ?? ""} ${
-            billing.recipientUser?.lastName ?? ""
+          row.getCell(3).value = `${billing.company?.user?.firstName ?? ""} ${
+            billing.company?.user?.lastName ?? ""
           }`.trim();
           row.getCell(4).value = company?.isRegistered
             ? "Registered"
@@ -265,7 +249,7 @@ export class BillingBackupProcessor {
           row.getCell(24).value = billing.itemNo ?? "";
           row.getCell(25).value = billing.billingCurrency ?? "";
           row.getCell(26).value = item.description || billing.description || "";
-          row.getCell(27).value = billing.recipientUser?.email ?? "";
+          row.getCell(27).value = billing.company?.user?.email ?? "";
           row.getCell(28).value = billing.dueDate
             ? new Date(billing.dueDate)
             : null;

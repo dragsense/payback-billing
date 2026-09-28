@@ -10,6 +10,7 @@ import type {
   TImpersonationExchangeData,
   TLoginData,
   TResetBusinessPasswordData,
+  TSetUserPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
@@ -89,6 +90,15 @@ class AuthService extends BaseService<
       body,
       undefined,
       `/businesses/${businessId}/reset-password`,
+    );
+  }
+
+  /** An operator sets one account's login password, addressed by user id. */
+  setUserPassword(userId: string, body: TSetUserPasswordData) {
+    return this.post<IMessageResponse>(
+      body,
+      undefined,
+      `/users/${userId}/reset-password`,
     );
   }
 

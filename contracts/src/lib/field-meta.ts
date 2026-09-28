@@ -64,12 +64,26 @@ function inferMeta(schema: z.ZodTypeAny): IFieldMeta {
   const typeName = inner._def?.typeName as string | undefined;
 
   if (attached) {
-    // A labelled enum select without explicit options still lists the enum.
-    if (attached.type === "select" && !attached.options) {
-      const options = enumOptions(inner);
+    // A labelled enum select/multi-select without explicit options still lists
+    // the enum. For a multi-select the enum is on the array's element.
+    if (
+      (attached.type === "select" || attached.type === "multiSelect") &&
+      !attached.options
+    ) {
+      const source =
+        inner._def?.typeName === "ZodArray"
+          ? unwrap((inner as z.ZodArray<z.ZodTypeAny>)._def.type)
+          : inner;
+      const options = enumOptions(source);
       if (options) return { ...attached, options };
     }
     return attached;
+  }
+
+  if (typeName === "ZodArray") {
+    const element = unwrap((inner as z.ZodArray<z.ZodTypeAny>)._def.type);
+    const options = enumOptions(element);
+    if (options) return { type: "multiSelect", options };
   }
 
   if (typeName === "ZodBoolean") {
@@ -158,16 +172,84 @@ function collectFormFields(
   const branch = new Set(seen).add(objectSchema);
 
   return entries.flatMap(({ name, zodField, meta }) => {
-    if (
-      remaining > 0 &&
-      !getFieldMeta(zodField) &&
-      !getFieldMeta(unwrap(zodField)) &&
-      isObjectSchema(zodField)
-    ) {
-      return collectFormFields(unwrap(zodField), remaining - 1, name, branch);
+    const labelled =
+      Boolean(getFieldMeta(zodField)) || Boolean(getFieldMeta(unwrap(zodField)));
+
+    if (remaining > 0 && !labelled) {
+      if (isObjectSchema(zodField)) {
+        return collectFormFields(unwrap(zodField), remaining - 1, name, branch);
+      }
+
+      const branches = unionBranches(zodField);
+      if (branches) {
+        return collectUnionFields(branches, remaining - 1, name, branch);
+      }
     }
+
     return [{ name, schema: zodField, meta }];
   });
+}
+
+/**
+ * The object branches of a union, or `null` if this is not one.
+ *
+ * A discriminated union is how an "either/or" group is modelled — an owner that
+ * is either an existing user id or a new user's details. Without this the whole
+ * group collapsed into one unusable leaf field and every input inside it went
+ * missing from the form.
+ */
+function unionBranches(schema: z.ZodTypeAny): z.ZodTypeAny[] | null {
+  const inner = unwrap(schema);
+  const typeName = inner._def?.typeName as string | undefined;
+  if (typeName !== "ZodDiscriminatedUnion" && typeName !== "ZodUnion") {
+    return null;
+  }
+
+  const raw = (inner._def as { options?: unknown }).options;
+  const options = Array.isArray(raw)
+    ? raw
+    : raw instanceof Map
+      ? [...raw.values()]
+      : [];
+  const objects = (options as z.ZodTypeAny[]).filter((option) =>
+    isObjectSchema(option),
+  );
+  return objects.length > 0 ? objects : null;
+}
+
+/**
+ * Every branch's fields, flattened into one list under the union's own path, so
+ * a form can render whichever branch is active. The caller decides what to show;
+ * this only makes the inputs reachable by name.
+ *
+ * Two things are dropped: the discriminant itself (a `ZodLiteral` — it is state,
+ * not an input the user types), and any name a previous branch already claimed,
+ * so a field common to several branches is emitted once.
+ */
+function collectUnionFields(
+  branches: z.ZodTypeAny[],
+  remaining: number,
+  prefix: string,
+  seen: Set<z.ZodTypeAny>,
+): IFormFieldConfig[] {
+  const claimed = new Set<string>();
+  const out: IFormFieldConfig[] = [];
+
+  for (const option of branches) {
+    for (const config of collectFormFields(
+      unwrap(option),
+      remaining,
+      prefix,
+      seen,
+    )) {
+      if (claimed.has(config.name)) continue;
+      if (unwrap(config.schema)._def?.typeName === "ZodLiteral") continue;
+      claimed.add(config.name);
+      out.push(config);
+    }
+  }
+
+  return out;
 }
 
 function isObjectSchema(schema: z.ZodTypeAny): boolean {

@@ -23,10 +23,7 @@ export function ClientCredentialModal({
 }: ClientCredentialModalProps) {
   const { t } = useI18n();
   const loginPath = withAppBasename(PUBLIC_ROUTES.LOGIN);
-  const loginUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${loginPath}`
-      : loginPath;
+  const loginUrl = `${window.location.origin}${loginPath}`;
 
   const entries = useMemo<CredentialEntry[]>(
     () => [

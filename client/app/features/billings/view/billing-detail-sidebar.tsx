@@ -84,14 +84,16 @@ export function BillingDetailSidebar({
         <p className="text-xs text-muted-foreground">
           {t("billings.detail.recipient")}
         </p>
-        {billing.recipientUser ? (
+        {billing.company ? (
           <p className="text-sm">
-            {[billing.recipientUser.firstName, billing.recipientUser.lastName]
-              .filter(Boolean)
-              .join(" ") || t("common.status.dash")}
-            {billing.recipientUser.email ? (
+            {billing.company.companyName ||
+              [billing.company.user?.firstName, billing.company.user?.lastName]
+                .filter(Boolean)
+                .join(" ") ||
+              t("common.status.dash")}
+            {billing.company.user?.email ? (
               <span className="block text-xs text-muted-foreground">
-                {billing.recipientUser.email}
+                {billing.company.user.email}
               </span>
             ) : null}
           </p>

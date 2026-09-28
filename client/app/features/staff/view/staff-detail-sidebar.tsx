@@ -1,8 +1,8 @@
 import { UserRound } from "lucide-react";
 import { useI18n } from "~/hooks";
-import type { StaffDetailRow } from "./types";
+import type { IStaff } from "@payback-billing/contracts";
 
-export function StaffDetailSidebar({ staff }: { staff: StaffDetailRow }) {
+export function StaffDetailSidebar({ staff }: { staff: IStaff }) {
   const { t } = useI18n();
   const name = staff.user
     ? `${staff.user.firstName ?? ""} ${staff.user.lastName ?? ""}`.trim()

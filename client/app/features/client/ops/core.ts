@@ -31,8 +31,7 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
 
 const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "getClient");
-  refetchOp(ops, "getCompanyInformationForUser");
-  refetchOp(ops, "getCompanyProfilesForUser");
+  refetchOp(ops, "getClientCompanies");
   invalidateQueriesKey(clientKeys.all);
 };
 
@@ -56,23 +55,6 @@ export const clientOpsCore = {
         _relations: ["user"],
       }),
     component: ClientList,
-    auto: false,
-  },
-  /**
-   * Integration types this business's clients may hold a company profile for
-   * — drives the tabs in the client form. Served by `clients`, so it needs no
-   * `BUSINESS_INTEGRATIONS` permission.
-   */
-  listClientCompanyProfileOptions: {
-    kind: "query" as const,
-    permission: {
-      resource: EResource.CLIENTS,
-      action: EPermissionAction.READ,
-    },
-    initialParams: {},
-    queryKey: () => clientKeys.companyProfileOptions(),
-    invalidateKey: clientKeys.companyProfileOptions(),
-    fetch: () => clientsService.listCompanyProfileOptions(),
     auto: false,
   },
   createClient: {

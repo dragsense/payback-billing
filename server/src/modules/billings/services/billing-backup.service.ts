@@ -43,6 +43,7 @@ export const BILLING_BACKUP_QUERY: EntityQueryConfig = {
   filters: {
     status: { type: "eq", column: "status" },
     userId: { type: "eq", column: "userId" },
+    companyId: { type: "eq", column: "companyId" },
   },
 };
 
@@ -102,6 +103,7 @@ export class BillingBackupService {
       {
         tenantId: RequestContext.get("tenantId") ?? null,
         userId: input.userId ?? null,
+        companyId: input.companyId ?? null,
         filters: toBackupFilters(input),
       },
     )
@@ -140,6 +142,7 @@ export class BillingBackupService {
       fileSize: 0,
       status: EBillingBackupStatus.PENDING,
       userId: input.userId ?? null,
+      companyId: input.companyId ?? null,
       filters: toBackupFilters(input),
     });
 

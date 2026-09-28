@@ -1,5 +1,6 @@
 import {
   businessListQuerySchema,
+  EBusinessStatus,
   type IBusiness,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
@@ -13,6 +14,7 @@ import {
   RestoreRowButton,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
@@ -75,29 +77,30 @@ export function BusinessList({
           ),
       },
       {
-        id: "subdomain",
-        header: t("businesses.fields.subdomain"),
+        id: "domain",
+        header: t("businesses.fields.domain"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
-          row.original.subdomain ?? t("businesses.noSubdomain"),
+          row.original.domain ?? t("businesses.noSubdomain"),
       },
       {
-        id: "includeFeatures",
-        header: t("businesses.fields.includeFeatures"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          row.original.includeFeatures?.length
-            ? row.original.includeFeatures.join(", ")
-            : t("common.status.dash"),
-      },
-      {
-        id: "excludeFeatures",
-        header: t("businesses.fields.excludeFeatures"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          row.original.excludeFeatures?.length
-            ? row.original.excludeFeatures.join(", ")
-            : t("common.status.dash"),
+        id: "status",
+        header: t("businesses.fields.status"),
+        cell: ({ row }) => (
+          <Badge
+            variant={
+              row.original.status === EBusinessStatus.ACTIVE
+                ? "secondary"
+                : "destructive"
+            }
+          >
+            {t(
+              row.original.status === EBusinessStatus.ACTIVE
+                ? "businesses.status.active"
+                : "businesses.status.suspended",
+            )}
+          </Badge>
+        ),
       },
       {
         id: "actions",

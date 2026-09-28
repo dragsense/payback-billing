@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -100\")",
-      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -60\")"
+      "Bash(wsl.exe -d Ubuntu -- bash -lc \"cd /home/linux_admin/projects/payback-billing && pnpm --filter @payback-billing/client typecheck 2>&1 | tail -60\")",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\" && sed -n 200,230p contracts/src/features/index.ts)",
+      "Read(///wsl.localhost/Ubuntu/home/linux_admin/projects/**)",
+      "Bash(cd \"//wsl.localhost/Ubuntu/home/linux_admin/projects/payback-billing\" && grep -n \"TCreateUserData\\\\|TUpdateUserData\\\\|TUserCredentials\" contracts/src/index.ts | head)"
     ],
     "additionalDirectories": [
       "\\home\\linux_admin\\projects\\payback-billing\\server\\src\\migrations",

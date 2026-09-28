@@ -18,6 +18,8 @@ const ADMIN_PERMS = [
   `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.CLIENTS}:${EPermissionAction.MANAGE}`,
+  // Editing a client user's personal details from the client detail page.
+  `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
   `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.MANAGE}`,
   `${EResource.CLIENT_SUBSCRIPTION_PLANS}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
@@ -31,6 +33,7 @@ const SUPER_ADMIN_PREM = [
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.MANAGE}`,
+  `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
 ] as const;
 

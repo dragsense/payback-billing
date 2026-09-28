@@ -4,6 +4,7 @@ import {
   type ISubscription,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
+import { Eye } from "lucide-react";
 import {
   DataTable,
   DeleteRowButton,
@@ -28,6 +29,7 @@ export function SubscriptionList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const updateOp = useOp(store, "updateSubscription");
+  const viewOp = useOp(store, "getSubscription");
   const remove = useOp(store, "deleteSubscription");
   const restore = useOp(store, "restoreSubscription");
   const showDeleted = params.deleted === true;
@@ -99,6 +101,17 @@ export function SubscriptionList({
             <RestoreRowButton op={restore} id={row.original.id} />
           ) : (
             <div className="flex justify-end gap-2">
+              {viewOp.allowed ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => viewOp.open({ id: row.original.id })}
+                >
+                  <Eye className="size-3.5" />
+                  {t("common.actions.view")}
+                </Button>
+              ) : null}
               {updateOp.allowed ? (
                 <Button
                   type="button"
@@ -114,7 +127,7 @@ export function SubscriptionList({
           ),
       },
     ],
-    [t, updateOp, remove, restore, showDeleted],
+    [t, updateOp, viewOp, remove, restore, showDeleted],
   );
 
   if (updateOp.kind !== "mutation") {

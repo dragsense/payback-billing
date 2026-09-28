@@ -301,6 +301,10 @@ export const en = {
     dashboard: "Dashboard",
     businesses: "Businesses",
     business: "Business",
+    client: "Client",
+    staffMember: "Staff member",
+    owner: "Owner",
+    company: "Company",
     clients: "Clients",
     staff: "Staff",
     roles: "Roles",
@@ -549,6 +553,19 @@ export const en = {
     searchPlaceholder: "Name, subdomain, or owner email",
     new: "New business",
     noSubdomain: "No subdomain",
+    customDomain: {
+      title: 'Point "{{domain}}" at this app',
+      description:
+        "Add one of these records at your DNS provider. Until it resolves, the business stays reachable at its platform address.",
+      loading: "Loading DNS details…",
+      type: "Type",
+      host: "Host",
+      target: "Points to",
+      nameservers: "Or delegate the zone to these nameservers",
+      notConfigured:
+        "No DNS target is configured for this deployment yet — ask an administrator for the record to add.",
+      propagation: "DNS changes can take up to 48 hours to propagate.",
+    },
     notFound: "Business not found",
     impersonate: {
       action: "Impersonate",
@@ -590,6 +607,7 @@ export const en = {
     status: {
       active: "Active",
       inactive: "Inactive",
+      suspended: "Suspended",
     },
     deactivate: {
       action: "Deactivate",
@@ -607,6 +625,7 @@ export const en = {
       businessName: "Business name",
       owner: "Owner",
       subdomain: "Subdomain",
+      domain: "Subdomain or custom domain",
       companyName: "Company name",
       ntn: "NTN",
       strn: "STRN",
@@ -621,6 +640,9 @@ export const en = {
       ownerFirstName: "Owner first name",
       ownerLastName: "Owner last name",
       ownerEmail: "Owner email",
+      status: "Status",
+      ownerGender: "Gender",
+      ownerDateOfBirth: "Date of birth",
       firstName: "First name",
       lastName: "Last name",
       email: "Email",
@@ -635,6 +657,7 @@ export const en = {
       title: "New business",
       description: "Create a business with its owner account and company details.",
       companyInformation: "Company information",
+      features: "Features",
       submit: "Create business",
       submitting: "Creating…",
       failed: "Create failed",
@@ -673,6 +696,7 @@ export const en = {
       notAllowedByPlan:
         "The active subscription does not include any integration. Activate a plan that allows FBR or PRA first.",
       title: "Integrate provider",
+      add: "Add integration",
       description: "Attach FBR or PRA credentials to this business.",
       provider: "Provider",
       editTitle: "Edit integration",
@@ -712,6 +736,7 @@ export const en = {
       description: "Share these credentials with the owner — the password is shown once.",
       business: "Business",
       subdomain: "Subdomain",
+      domain: "Address",
       loginUrl: "Login URL",
       email: "Email",
       password: "Password",
@@ -756,6 +781,23 @@ export const en = {
   },
 
   companyInformation: {
+    detail: {
+      title: "Company",
+      loading: "Loading…",
+      loadFailed: "Failed to load the company",
+      notFound: "Company not found",
+      noNtn: "No NTN on file",
+      open: "Open company",
+      billings: "Billings",
+    },
+    edit: {
+      title: "Edit company",
+      description:
+        "The company on this record's invoices. Its NTN must stay unique.",
+      submit: "Save company",
+      submitting: "Saving…",
+      failed: "Failed to save the company",
+    },
     fields: {
       companyName: "Company name",
       ntnOrCnic: "NTN / CNIC",
@@ -782,6 +824,8 @@ export const en = {
       firstName: "First name",
       lastName: "Last name",
       email: "Email",
+      gender: "Gender",
+      dateOfBirth: "Date of birth",
       companyName: "Company name",
       ntn: "NTN / CNIC",
       strn: "STRN",
@@ -841,8 +885,8 @@ export const en = {
       owner: "Owner",
       name: "Name",
       email: "Email",
-      integrationProfiles: "Integration profiles",
-      noIntegrationProfiles: "No FBR / PRA company profiles on file.",
+      otherCompanies: "Other companies",
+      noOtherCompanies: "No other companies on file.",
       deactivate: "Deactivate",
       activate: "Activate",
       deactivateConfirmTitle: "Deactivate this client?",
@@ -865,9 +909,12 @@ export const en = {
     taxRate: "Tax rate (%)",
     sroNo: "SRO no.",
     itemNo: "Item no.",
-    extraTax: "Extra tax",
-    furtherTax: "Further tax",
-    stWithheldAtSource: "Withheld at source",
+    extraTax: "Extra tax (%)",
+    furtherTax: "Further tax (%)",
+    stWithheldAtSource: "ST withheld at source (%)",
+    fedPayable: "FED payable (%)",
+    discount: "Discount (%)",
+    bedTax: "Bed tax (%)",
   },
 
   clientSubscriptionPlans: {
@@ -908,7 +955,7 @@ export const en = {
       price: "Price",
       signupFee: "Signup fee",
       cancellationFee: "Cancellation fee",
-      discount: "Discount %",
+      discount: "Plan discount %",
       trialDays: "Trial days",
       billingFrequency: "Billing frequency",
       expiry: "Expiry",
@@ -1095,7 +1142,7 @@ export const en = {
       price: "Price",
       billingCurrency: "Billing currency",
       frequency: "Frequency",
-      discount: "Discount %",
+      discount: "Plan discount %",
       yearlyDiscount: "Yearly discount %",
       integrationFee: "Integration fee",
       trialDays: "Trial days",
@@ -1105,6 +1152,7 @@ export const en = {
       status: "Status",
       features: "Features",
       autoRenewal: "Auto renewal",
+      supportsCustomDomain: "Custom domain",
     },
     noFeatures: "no features",
     features: {
@@ -1148,6 +1196,16 @@ export const en = {
       submit: "Create plan",
       submitting: "Saving…",
       failed: "Create failed",
+    },
+    view: {
+      title: "Plan details",
+      sections: {
+        plan: "Plan",
+        pricing: "Pricing",
+        modules: "Modules & integrations",
+        invoiceTax: "Invoice tax defaults",
+        record: "Record",
+      },
     },
     edit: {
       title: "Edit plan",
@@ -1318,6 +1376,56 @@ export const en = {
     },
   },
 
+  /** Shared by the owner block on business and client create. */
+  businessFeatures: {
+    edit: {
+      title: "Edit features",
+      description:
+        "Overrides on top of the plan: granted extras, and anything withheld.",
+      submit: "Save features",
+      submitting: "Saving…",
+      failed: "Failed to save the features",
+    },
+  },
+  users: {
+    detail: {
+      title: "Person",
+      loading: "Loading…",
+      loadFailed: "Failed to load the person",
+      notFound: "Person not found",
+      activate: "Activate login",
+      deactivate: "Deactivate login",
+      open: "Open person",
+    },
+    fields: {
+      firstName: "First name",
+      lastName: "Last name",
+      email: "Email",
+      gender: "Gender",
+      dateOfBirth: "Date of birth",
+    },
+    edit: {
+      title: "Edit user",
+      description: "The person behind this record.",
+      submit: "Save user",
+      submitting: "Saving…",
+      failed: "Failed to save the user",
+    },
+    owner: {
+      legend: "Owner",
+      hint: "Search for the user this belongs to, or create a new one from the top of the list.",
+      createNew: "Create new user",
+      createNewHint: "We generate a password and show it once.",
+      creatingNew: "New user details",
+      pickLabel: "User",
+      age: "Age: {{age}}",
+    },
+    picker: {
+      placeholder: "Search or select a user…",
+      searchPlaceholder: "Search by name or email",
+      noMatches: "No users match",
+    },
+  },
   lookups: {
     title: "Lookups",
     description: "Global FBR / tax catalog values (HS, rates, items, SROs, UOMs)",
@@ -1327,6 +1435,21 @@ export const en = {
     searchPlaceholder: "Search…",
     new: "Add lookup value",
     newKind: "Add {{kind}}",
+    editKind: "Edit {{kind}}",
+    edit: {
+      description: "Changing a value updates it everywhere it is referenced.",
+      submit: "Save changes",
+      submitting: "Saving…",
+      failed: "Failed to save the value",
+    },
+    combobox: { create: 'Add "{{value}}" to the list' },
+    picker: { placeholder: "Search or select…" },
+    serials: { registered: "Reg", unregistered: "Unreg" },
+    province: {
+      pickCountryFirst: "Pick a country first",
+      pickerUnavailable:
+        "Provinces can only be added from the Lookups page, where the country list is available.",
+    },
     kinds: {
       hsCodes: "HS codes",
       rates: "Rates",
@@ -1334,6 +1457,8 @@ export const en = {
       sros: "SROs",
       uoms: "UOMs",
       saleTypes: "Sale types",
+      countries: "Countries",
+      provinces: "Provinces",
     },
     kindValues: {
       hsCode: "HS code",
@@ -1342,6 +1467,8 @@ export const en = {
       sro: "SRO",
       uom: "UOM",
       saleType: "Sale type",
+      country: "Country",
+      province: "Province",
     },
     create: {
       title: "Add lookup value",
@@ -1449,7 +1576,10 @@ export const en = {
       furtherTax: "Further tax",
       bedTax: "Bed tax",
       withheld: "Withheld at source",
+      discount: "Discount",
+      subTotal: "Sub total",
       total: "Total",
+      grandTotal: "Grand total",
       payable: "Payable",
     },
     history: {
@@ -1484,6 +1614,9 @@ export const en = {
     },
     create: {
       title: "New billing",
+      sendToTaxAuthority: "File with the buyer's tax authority",
+      sendToTaxAuthorityHint:
+        "Filed with whichever authority the buyer's company is registered with. Buyers with none set are never filed.",
       description: "Create an invoice with recipient, amount, and line items.",
       submit: "Create billing",
       submitting: "Creating…",
@@ -1516,12 +1649,45 @@ export const en = {
       },
       invoiceSettings: {
         title: "Invoice settings",
+        groups: {
+          sections: "Sections",
+          buyer: "Buyer details",
+          seller: "Seller details",
+          filing: "Filing details",
+          totals: "Totals rows",
+          layout: "Layout",
+        },
+        // Whole sections
         hideLineItems: "Hide line items",
-        hideFbrDetails: "Hide FBR details (HS Code, UoM, Sale Type, SRO, Item S. No.)",
+        hideFbrDetails: "Hide the whole filing strip",
         hideBankDetails: "Hide bank account details",
         hideAutoNote: "Hide system-generated note",
         hideAdditionalInformation: "Hide additional information",
         hideDueDate: "Hide due date",
+        // Buyer
+        hideClientEmail: "Hide buyer email",
+        hideClientPhone: "Hide buyer phone",
+        hideClientAddress: "Hide buyer address",
+        hideClientNtn: "Hide buyer NTN",
+        hideClientStrn: "Hide buyer STRN",
+        // Seller
+        hideSellerAddress: "Hide seller address",
+        hideSellerPhone: "Hide seller phone",
+        hideSellerNtn: "Hide seller NTN",
+        hideSellerStrn: "Hide seller STRN",
+        // Individual filing-strip entries
+        hideHsCode: "Hide HS code",
+        hideUoM: "Hide unit of measurement",
+        hideSaleType: "Hide sale type",
+        hideSroNo: "Hide SRO no.",
+        hideItemNo: "Hide item S. no.",
+        // Totals rows — the amount still counts toward the total
+        hideFedPayable: "Hide FED payable row",
+        hideDiscount: "Hide discount row",
+        hideExtraTax: "Hide extra tax row",
+        hideFurtherTax: "Hide further tax row",
+        hideStWithheld: "Hide ST withheld row",
+        topSpacing: "Space above invoice (px)",
       },
     },
     editNotes: {
@@ -1857,6 +2023,33 @@ export const en = {
     },
   },
 
+
+  profile: {
+    title: "Personal details",
+    description: "Phone, address and where you're based.",
+    loading: "Loading details…",
+    empty: "No personal details on file.",
+    submit: "Save details",
+    submitting: "Saving…",
+    failed: "Save failed",
+    editTitle: "Edit personal details",
+    editDescription: "Phone, address and location for this account.",
+    setPassword: "Set password",
+    setPasswordTitle: "Set a new password",
+    setPasswordDescription: "Choose a new sign-in password for this account.",
+    setPasswordDescriptionFor: "Choose a new sign-in password for {email}.",
+    setPasswordNote:
+      "The account is signed out everywhere once the password changes.",
+    setPasswordFailed: "Could not set the password",
+    fields: {
+      phoneNumber: "Phone number",
+      address: "Address",
+      city: "City",
+      state: "State",
+      zipCode: "Zip code",
+      country: "Country",
+    },
+  },
   settings: {
     title: "Settings",
     description: "Appearance, time, and notifications",

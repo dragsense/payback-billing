@@ -299,6 +299,10 @@ export const ur: EnDict = {
     dashboard: "ڈیش بورڈ",
     businesses: "کاروبار",
     business: "کاروبار",
+    client: "کلائنٹ",
+    staffMember: "عملے کا رکن",
+    owner: "مالک",
+    company: "کمپنی",
     clients: "کلائنٹس",
     staff: "عملہ",
     roles: "کردار",
@@ -547,6 +551,19 @@ export const ur: EnDict = {
     searchPlaceholder: "نام، سب ڈومین، یا مالک کا ای میل",
     new: "نیا کاروبار",
     noSubdomain: "کوئی سب ڈومین نہیں",
+    customDomain: {
+      title: '"{{domain}}" کو اس ایپ سے جوڑیں',
+      description:
+        "اپنے DNS پرووائیڈر پر ان میں سے ایک ریکارڈ شامل کریں۔ جب تک یہ فعال نہ ہو، بزنس اپنے پلیٹ فارم پتے پر دستیاب رہے گا۔",
+      loading: "DNS تفصیلات لوڈ ہو رہی ہیں…",
+      type: "قسم",
+      host: "ہوسٹ",
+      target: "کی طرف اشارہ",
+      nameservers: "یا زون ان نیم سرورز کو سونپیں",
+      notConfigured:
+        "اس ڈیپلائمنٹ کے لیے ابھی کوئی DNS ٹارگٹ سیٹ نہیں ہے — ایڈمنسٹریٹر سے ریکارڈ پوچھیں۔",
+      propagation: "DNS تبدیلیاں مکمل ہونے میں 48 گھنٹے تک لگ سکتے ہیں۔",
+    },
     notFound: "کاروبار نہیں ملا",
     impersonate: {
       action: "بطور ایڈمن کھولیں",
@@ -588,6 +605,7 @@ export const ur: EnDict = {
     status: {
       active: "فعال",
       inactive: "غیر فعال",
+      suspended: "معطل",
     },
     deactivate: {
       action: "غیر فعال کریں",
@@ -605,6 +623,7 @@ export const ur: EnDict = {
       businessName: "کاروبار کا نام",
       owner: "مالک",
       subdomain: "سب ڈومین",
+      domain: "سب ڈومین یا کسٹم ڈومین",
       companyName: "کمپنی کا نام",
       ntn: "NTN",
       strn: "STRN",
@@ -619,6 +638,9 @@ export const ur: EnDict = {
       ownerFirstName: "مالک کا پہلا نام",
       ownerLastName: "مالک کا آخری نام",
       ownerEmail: "مالک کا ای میل",
+      status: "حالت",
+      ownerGender: "جنس",
+      ownerDateOfBirth: "تاریخ پیدائش",
       firstName: "پہلا نام",
       lastName: "آخری نام",
       email: "ای میل",
@@ -633,6 +655,7 @@ export const ur: EnDict = {
       title: "نیا کاروبار",
       description: "مالک کے اکاؤنٹ اور کمپنی کی تفصیلات کے ساتھ کاروبار بنائیں۔",
       companyInformation: "کمپنی کی معلومات",
+      features: "خصوصیات",
       submit: "کاروبار بنائیں",
       submitting: "بن رہا ہے…",
       failed: "کاروبار نہیں بن سکا",
@@ -671,6 +694,7 @@ export const ur: EnDict = {
       notAllowedByPlan:
         "فعال سبسکرپشن میں کوئی انٹیگریشن شامل نہیں۔ پہلے ایسا پلان فعال کریں جو FBR یا PRA کی اجازت دے۔",
       title: "فراہم کنندہ منسلک کریں",
+      add: "انٹیگریشن شامل کریں",
       description: "اس کاروبار کے ساتھ FBR یا PRA کی اسناد منسلک کریں۔",
       provider: "فراہم کنندہ",
       editTitle: "انٹیگریشن میں ترمیم",
@@ -710,6 +734,7 @@ export const ur: EnDict = {
       description: "یہ اسناد مالک کو دے دیں — پاس ورڈ صرف ایک بار دکھایا جائے گا۔",
       business: "کاروبار",
       subdomain: "سب ڈومین",
+      domain: "پتہ",
       loginUrl: "لاگ ان لنک",
       email: "ای میل",
       password: "پاس ورڈ",
@@ -754,6 +779,23 @@ export const ur: EnDict = {
   },
 
   companyInformation: {
+    detail: {
+      title: "کمپنی",
+      loading: "لوڈ ہو رہا ہے…",
+      loadFailed: "کمپنی لوڈ نہیں ہو سکی",
+      notFound: "کمپنی نہیں ملی",
+      noNtn: "کوئی NTN درج نہیں",
+      open: "کمپنی کھولیں",
+      billings: "بلنگز",
+    },
+    edit: {
+      title: "کمپنی میں تبدیلی",
+      description:
+        "اس ریکارڈ کی انوائسز پر آنے والی کمپنی۔ اس کا NTN منفرد رہنا چاہیے۔",
+      submit: "کمپنی محفوظ کریں",
+      submitting: "محفوظ ہو رہا ہے…",
+      failed: "کمپنی محفوظ نہیں ہو سکی",
+    },
     fields: {
       companyName: "کمپنی کا نام",
       ntnOrCnic: "NTN / شناختی کارڈ نمبر",
@@ -780,6 +822,8 @@ export const ur: EnDict = {
       firstName: "پہلا نام",
       lastName: "آخری نام",
       email: "ای میل",
+      gender: "جنس",
+      dateOfBirth: "تاریخ پیدائش",
       companyName: "کمپنی کا نام",
       ntn: "این ٹی این / شناختی کارڈ",
       strn: "STRN",
@@ -839,8 +883,8 @@ export const ur: EnDict = {
       owner: "مالک",
       name: "نام",
       email: "ای میل",
-      integrationProfiles: "انٹیگریشن پروفائلز",
-      noIntegrationProfiles: "FBR / PRA کی کوئی کمپنی پروفائل درج نہیں۔",
+      otherCompanies: "دیگر کمپنیاں",
+      noOtherCompanies: "کوئی اور کمپنی درج نہیں۔",
       deactivate: "غیر فعال کریں",
       activate: "فعال کریں",
       deactivateConfirmTitle: "کیا یہ کلائنٹ غیر فعال کریں؟",
@@ -866,6 +910,9 @@ export const ur: EnDict = {
     extraTax: "اضافی ٹیکس",
     furtherTax: "مزید ٹیکس",
     stWithheldAtSource: "ماخذ پر روکا گیا",
+    fedPayable: "ایف ای ڈی قابل ادائیگی (%)",
+    discount: "رعایت (%)",
+    bedTax: "بیڈ ٹیکس (%)",
   },
 
   clientSubscriptionPlans: {
@@ -1102,6 +1149,7 @@ export const ur: EnDict = {
       status: "حیثیت",
       features: "خصوصیات",
       autoRenewal: "خودکار تجدید",
+      supportsCustomDomain: "کسٹم ڈومین",
     },
     noFeatures: "کوئی خصوصیت نہیں",
     features: {
@@ -1145,6 +1193,16 @@ export const ur: EnDict = {
       submit: "پلان بنائیں",
       submitting: "محفوظ ہو رہا ہے…",
       failed: "پلان نہیں بن سکا",
+    },
+    view: {
+      title: "پلان کی تفصیل",
+      sections: {
+        plan: "پلان",
+        pricing: "قیمت",
+        modules: "ماڈیولز اور انٹیگریشنز",
+        invoiceTax: "انوائس ٹیکس ڈیفالٹس",
+        record: "ریکارڈ",
+      },
     },
     edit: {
       title: "پلان میں ترمیم",
@@ -1315,6 +1373,56 @@ export const ur: EnDict = {
     },
   },
 
+  /** Shared by the owner block on business and client create. */
+  businessFeatures: {
+    edit: {
+      title: "فیچرز میں تبدیلی",
+      description:
+        "پلان کے علاوہ اضافی اجازتیں، اور وہ جو روکی گئی ہیں۔",
+      submit: "فیچرز محفوظ کریں",
+      submitting: "محفوظ ہو رہا ہے…",
+      failed: "فیچرز محفوظ نہیں ہو سکے",
+    },
+  },
+  users: {
+    detail: {
+      title: "شخص",
+      loading: "لوڈ ہو رہا ہے…",
+      loadFailed: "شخص لوڈ نہیں ہو سکا",
+      notFound: "شخص نہیں ملا",
+      activate: "لاگ ان فعال کریں",
+      deactivate: "لاگ ان غیر فعال کریں",
+      open: "شخص کھولیں",
+    },
+    fields: {
+      firstName: "پہلا نام",
+      lastName: "آخری نام",
+      email: "ای میل",
+      gender: "جنس",
+      dateOfBirth: "تاریخ پیدائش",
+    },
+    edit: {
+      title: "صارف میں تبدیلی",
+      description: "اس ریکارڈ سے منسلک شخص۔",
+      submit: "صارف محفوظ کریں",
+      submitting: "محفوظ ہو رہا ہے…",
+      failed: "صارف محفوظ نہیں ہو سکا",
+    },
+    owner: {
+      legend: "مالک",
+      hint: "جس صارف سے یہ منسلک ہے اسے تلاش کریں، یا فہرست کے اوپر سے نیا بنائیں۔",
+      createNew: "نیا صارف بنائیں",
+      createNewHint: "ہم پاس ورڈ بنا کر ایک بار دکھائیں گے۔",
+      creatingNew: "نئے صارف کی تفصیلات",
+      pickLabel: "صارف",
+      age: "عمر: {{age}}",
+    },
+    picker: {
+      placeholder: "صارف تلاش یا منتخب کریں…",
+      searchPlaceholder: "نام یا ای میل سے تلاش کریں",
+      noMatches: "کوئی صارف نہیں ملا",
+    },
+  },
   lookups: {
     title: "لک اپ فہرستیں",
     description: "عالمی FBR / ٹیکس کیٹلاگ اقدار (HS، ریٹس، آئٹمز، SROs، UOMs)",
@@ -1324,6 +1432,21 @@ export const ur: EnDict = {
     searchPlaceholder: "تلاش کریں…",
     new: "لک اپ قدر شامل کریں",
     newKind: "{{kind}} شامل کریں",
+    editKind: "{{kind}} میں تبدیلی",
+    edit: {
+      description: "قدر تبدیل کرنے سے وہ ہر جگہ تبدیل ہو جائے گی جہاں استعمال ہو رہی ہے۔",
+      submit: "تبدیلیاں محفوظ کریں",
+      submitting: "محفوظ ہو رہا ہے…",
+      failed: "قدر محفوظ نہیں ہو سکی",
+    },
+    combobox: { create: '"{{value}}" فہرست میں شامل کریں' },
+    picker: { placeholder: "تلاش کریں یا منتخب کریں…" },
+    serials: { registered: "رجسٹرڈ", unregistered: "غیر رجسٹرڈ" },
+    province: {
+      pickCountryFirst: "پہلے ملک منتخب کریں",
+      pickerUnavailable:
+        "صوبے صرف لک اپ صفحے سے شامل کیے جا سکتے ہیں، جہاں ممالک کی فہرست دستیاب ہوتی ہے۔",
+    },
     kinds: {
       hsCodes: "HS کوڈز",
       rates: "ریٹس",
@@ -1331,6 +1454,8 @@ export const ur: EnDict = {
       sros: "SROs",
       uoms: "UOMs",
       saleTypes: "سیل کی اقسام",
+      countries: "ممالک",
+      provinces: "صوبے",
     },
     kindValues: {
       hsCode: "HS کوڈ",
@@ -1339,6 +1464,8 @@ export const ur: EnDict = {
       sro: "SRO",
       uom: "UOM",
       saleType: "سیل کی قسم",
+      country: "ملک",
+      province: "صوبہ",
     },
     create: {
       title: "لک اپ قدر شامل کریں",
@@ -1447,6 +1574,9 @@ export const ur: EnDict = {
       bedTax: "بیڈ ٹیکس",
       withheld: "ماخذ پر روکی گئی رقم",
       total: "کل رقم",
+      discount: "رعایت",
+      subTotal: "ذیلی میزان",
+      grandTotal: "کل میزان",
       payable: "قابل ادائیگی",
     },
     history: {
@@ -1481,6 +1611,9 @@ export const ur: EnDict = {
     },
     create: {
       title: "نئی بلنگ",
+      sendToTaxAuthority: "خریدار کے ٹیکس ادارے کے پاس جمع کریں",
+      sendToTaxAuthorityHint:
+        "اسی ادارے کے پاس جمع ہوگی جس کے ساتھ خریدار کی کمپنی رجسٹرڈ ہے۔ جن کا کوئی ادارہ درج نہیں، ان کی بلنگ جمع نہیں ہوتی۔",
       description: "وصول کنندہ، رقم اور لائن آئٹمز کے ساتھ انوائس بنائیں۔",
       submit: "بلنگ بنائیں",
       submitting: "بنایا جا رہا ہے…",
@@ -1513,12 +1646,40 @@ export const ur: EnDict = {
       },
       invoiceSettings: {
         title: "انوائس کی ترتیبات",
+        groups: {
+          sections: "حصے",
+          buyer: "خریدار کی تفصیلات",
+          seller: "بیچنے والے کی تفصیلات",
+          filing: "فائلنگ کی تفصیلات",
+          totals: "میزان کی سطریں",
+          layout: "لے آؤٹ",
+        },
         hideLineItems: "لائن آئٹمز چھپائیں",
-        hideFbrDetails: "FBR تفصیلات چھپائیں (HS کوڈ، UoM، سیل ٹائپ، SRO، آئٹم نمبر)",
+        hideFbrDetails: "فائلنگ کی پوری پٹی چھپائیں",
         hideBankDetails: "بینک اکاؤنٹ کی تفصیلات چھپائیں",
         hideAutoNote: "سسٹم سے تیار کردہ نوٹ چھپائیں",
         hideAdditionalInformation: "اضافی معلومات چھپائیں",
         hideDueDate: "آخری تاریخ چھپائیں",
+        hideClientEmail: "خریدار کا ای میل چھپائیں",
+        hideClientPhone: "خریدار کا فون چھپائیں",
+        hideClientAddress: "خریدار کا پتہ چھپائیں",
+        hideClientNtn: "خریدار کا NTN چھپائیں",
+        hideClientStrn: "خریدار کا STRN چھپائیں",
+        hideSellerAddress: "بیچنے والے کا پتہ چھپائیں",
+        hideSellerPhone: "بیچنے والے کا فون چھپائیں",
+        hideSellerNtn: "بیچنے والے کا NTN چھپائیں",
+        hideSellerStrn: "بیچنے والے کا STRN چھپائیں",
+        hideHsCode: "HS کوڈ چھپائیں",
+        hideUoM: "پیمائش کی اکائی چھپائیں",
+        hideSaleType: "سیل ٹائپ چھپائیں",
+        hideSroNo: "SRO نمبر چھپائیں",
+        hideItemNo: "آئٹم نمبر چھپائیں",
+        hideFedPayable: "FED قابل ادائیگی کی سطر چھپائیں",
+        hideDiscount: "رعایت کی سطر چھپائیں",
+        hideExtraTax: "اضافی ٹیکس کی سطر چھپائیں",
+        hideFurtherTax: "مزید ٹیکس کی سطر چھپائیں",
+        hideStWithheld: "ST روکے گئے کی سطر چھپائیں",
+        topSpacing: "انوائس کے اوپر جگہ (px)",
       },
     },
     editNotes: {
@@ -1854,6 +2015,33 @@ export const ur: EnDict = {
     },
   },
 
+
+  profile: {
+    title: "ذاتی تفصیلات",
+    description: "فون، پتہ اور مقام۔",
+    loading: "تفصیلات لوڈ ہو رہی ہیں…",
+    empty: "کوئی ذاتی تفصیل درج نہیں۔",
+    submit: "تفصیلات محفوظ کریں",
+    submitting: "محفوظ ہو رہا ہے…",
+    failed: "محفوظ نہیں ہو سکا",
+    editTitle: "ذاتی تفصیلات میں ترمیم",
+    editDescription: "اس اکاؤنٹ کا فون، پتہ اور مقام۔",
+    setPassword: "پاس ورڈ مقرر کریں",
+    setPasswordTitle: "نیا پاس ورڈ مقرر کریں",
+    setPasswordDescription: "اس اکاؤنٹ کے لیے نیا سائن اِن پاس ورڈ منتخب کریں۔",
+    setPasswordDescriptionFor: "{email} کے لیے نیا سائن اِن پاس ورڈ منتخب کریں۔",
+    setPasswordNote:
+      "پاس ورڈ تبدیل ہوتے ہی اکاؤنٹ ہر جگہ سے سائن آؤٹ ہو جائے گا۔",
+    setPasswordFailed: "پاس ورڈ مقرر نہیں ہو سکا",
+    fields: {
+      phoneNumber: "فون نمبر",
+      address: "پتہ",
+      city: "شہر",
+      state: "صوبہ",
+      zipCode: "زپ کوڈ",
+      country: "ملک",
+    },
+  },
   settings: {
     title: "ترتیبات",
     description: "ظاہری شکل، وقت، اور اطلاعات",

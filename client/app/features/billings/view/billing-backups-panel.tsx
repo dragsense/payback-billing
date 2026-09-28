@@ -40,6 +40,8 @@ export function BillingBackupsPanel({
   const remove = useOp(store, "deleteBillingBackup");
   /** Set on detail pages — the backup is then taken for that recipient only. */
   const userId = typeof params.userId === "string" ? params.userId : "";
+  const companyId =
+    typeof params.companyId === "string" ? params.companyId : "";
 
   const page = data as IPaginatedResponse<IBillingBackup> | undefined;
   const rows = page?.data ?? [];
@@ -158,7 +160,12 @@ export function BillingBackupsPanel({
             type="button"
             size="sm"
             variant="secondary"
-            onClick={() => create.open(userId ? { userId } : {})}
+            onClick={() =>
+              create.open({
+                ...(companyId ? { companyId } : {}),
+                ...(userId ? { userId } : {}),
+              })
+            }
           >
             {t("billings.backups.create")}
           </Button>

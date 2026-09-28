@@ -105,7 +105,7 @@ export function BillingsList({
         meta: { className: "font-medium" },
         cell: ({ row }) =>
           formatMoney(
-            row.original.totals?.payable ?? Number(row.original.amount),
+            row.original.totals?.grandTotal ?? Number(row.original.amount),
             row.original.billingCurrency,
             intlLocale,
           ),
@@ -115,7 +115,7 @@ export function BillingsList({
         header: t("billings.fields.dueAmount"),
         cell: ({ row }) => {
           const payable =
-            row.original.totals?.payable ?? Number(row.original.amount);
+            row.original.totals?.grandTotal ?? Number(row.original.amount);
           const due = Math.max(
             0,
             Math.round((payable - (Number(row.original.paidAmount) || 0)) * 100) /

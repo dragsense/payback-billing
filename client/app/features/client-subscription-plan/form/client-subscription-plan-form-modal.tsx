@@ -10,24 +10,13 @@ import {
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
-import type { TTaxLookups } from "~/features/lookups";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
+import { taxLookupFields } from "~/features/lookups";
+import { FormSection } from "~/components/form-ui/form-section";
 
 const DEFAULT_COLOR = "#3366ff";
 
-/** Tax-select values — lookups' `getTaxLookups`, picked into the page store. */
-const TAX_LOOKUPS_OP = "getTaxLookups";
-
-type LookupKey = keyof TTaxLookups;
-
-const EMPTY_LOOKUPS: TTaxLookups = {
-  saleType: [],
-  uoM: [],
-  hsCode: [],
-  sroNo: [],
-  itemNo: [],
-};
 
 /** Optional text fields the form holds as "" — sent as null. */
 const NULLABLE_TEXT = [
@@ -37,9 +26,6 @@ const NULLABLE_TEXT = [
   "hsCode",
   "sroNo",
   "itemNo",
-  "extraTax",
-  "furtherTax",
-  "stWithheldAtSource",
   "termsAndConditions",
 ] as const;
 
@@ -70,29 +56,6 @@ export function ClientSubscriptionPlanFormModal({
   const row = isPlan(payload) ? payload : null;
   const copy = row ? "edit" : "create";
   const formId = row ? "edit-client-plan-form" : "create-client-plan-form";
-  const lookupsOp = useOp(store, TAX_LOOKUPS_OP);
-
-  useEffect(() => {
-    if (isOpen && lookupsOp.kind === "query") lookupsOp.setParams({});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-
-  const lookups =
-    (lookupsOp.kind === "query"
-      ? (lookupsOp.data as TTaxLookups | undefined)
-      : undefined) ?? EMPTY_LOOKUPS;
-
-  /** Keeps the saved value selectable even if it is no longer in the lookup. */
-  const lookupOptions = (key: LookupKey, current?: string | null) => {
-    const values = lookups[key];
-    const all =
-      current && !values.includes(current) ? [current, ...values] : values;
-    return [
-      { label: t("common.status.dash"), value: "" },
-      ...all.map((v) => ({ label: v, value: v })),
-    ];
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -153,9 +116,10 @@ export function ClientSubscriptionPlanFormModal({
           taxRate: row?.taxRate ?? 5,
           sroNo: row?.sroNo ?? "",
           itemNo: row?.itemNo ?? "",
-          extraTax: row?.extraTax ?? "",
-          furtherTax: row?.furtherTax ?? "",
-          stWithheldAtSource: row?.stWithheldAtSource ?? "",
+          extraTax: row?.extraTax ?? null,
+          furtherTax: row?.furtherTax ?? null,
+          stWithheldAtSource: row?.stWithheldAtSource ?? null,
+          fedPayable: row?.fedPayable ?? null,
         }}
         fieldConfig={{
           title: { label: t("clientSubscriptionPlans.fields.title") },
@@ -207,35 +171,16 @@ export function ClientSubscriptionPlanFormModal({
             type: "textarea",
             label: t("clientSubscriptionPlans.fields.termsAndConditions"),
           },
-          saleType: {
-            type: "select",
-            label: t("invoiceTax.saleType"),
-            options: lookupOptions("saleType", row?.saleType ?? "Services"),
+          // Percentages of the subtotal, seeded onto every invoice the plan raises.
+          extraTax: { type: "number", label: t("invoiceTax.extraTax") },
+          furtherTax: { type: "number", label: t("invoiceTax.furtherTax") },
+          stWithheldAtSource: {
+            type: "number",
+            label: t("invoiceTax.stWithheldAtSource"),
           },
-          uoM: {
-            type: "select",
-            label: t("invoiceTax.uoM"),
-            options: lookupOptions("uoM", row?.uoM ?? "Numbers, pieces, units"),
-          },
-          hsCode: {
-            type: "select",
-            label: t("invoiceTax.hsCode"),
-            options: lookupOptions("hsCode", row?.hsCode ?? "9807.0000"),
-          },
-          taxRate: { type: "number", label: t("invoiceTax.taxRate") },
-          sroNo: {
-            type: "select",
-            label: t("invoiceTax.sroNo"),
-            options: lookupOptions("sroNo", row?.sroNo),
-          },
-          itemNo: {
-            type: "select",
-            label: t("invoiceTax.itemNo"),
-            options: lookupOptions("itemNo", row?.itemNo),
-          },
-          extraTax: { label: t("invoiceTax.extraTax") },
-          furtherTax: { label: t("invoiceTax.furtherTax") },
-          stWithheldAtSource: { label: t("invoiceTax.stWithheldAtSource") },
+          // The six catalogue pickers, defined once in the lookups feature.
+          ...taxLookupFields(store, t),
+          fedPayable: { type: "number", label: t("invoiceTax.fedPayable") },
           // Stored but not edited here.
           pricePeriod: { hidden: true },
           calculatedPrice: { hidden: true },
@@ -254,7 +199,7 @@ export function ClientSubscriptionPlanFormModal({
           close();
         }}
       >
-        {({ fields }) => {
+        {({ fields, form }) => {
           return (
             <>
               {fields.title}
@@ -282,22 +227,44 @@ export function ClientSubscriptionPlanFormModal({
               </div>
               {fields.prorate}
 
-              <fieldset className="grid gap-4 rounded-lg border p-4">
-                <legend className="px-1 text-sm font-medium">
-                  {t("invoiceTax.title")}
-                </legend>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {fields.saleType}
-                  {fields.taxRate}
-                  {fields.hsCode}
-                  {fields.uoM}
-                  {fields.sroNo}
-                  {fields.itemNo}
-                  {fields.extraTax}
-                  {fields.furtherTax}
-                  {fields.stWithheldAtSource}
-                </div>
-              </fieldset>
+              {/* Split in two: the filing identifiers, and the rates that
+                  seed every invoice this plan raises. */}
+              <FormSection
+                title={t("billings.create.sections.filingDetails")}
+                form={form}
+                names={[
+                  "saleType",
+                  "hsCode",
+                  "uoM",
+                  "sroNo",
+                  "itemNo",
+                ]}
+              >
+                {fields.saleType}
+                {fields.hsCode}
+                {fields.uoM}
+                {fields.sroNo}
+                {fields.itemNo}
+              </FormSection>
+
+              <FormSection
+                title={t("billings.create.sections.amountAndTax")}
+                form={form}
+                names={[
+                  "taxRate",
+                  "extraTax",
+                  "furtherTax",
+                  "fedPayable",
+                  "stWithheldAtSource",
+                ]}
+              >
+                {fields.taxRate}
+                {fields.extraTax}
+                {fields.furtherTax}
+                {/* FED replaces sales tax when set above zero. */}
+                {fields.fedPayable}
+                {fields.stWithheldAtSource}
+              </FormSection>
 
               {fields.termsAndConditions}
             </>

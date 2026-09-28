@@ -1,15 +1,18 @@
-import { useEffect } from "react";
-import type { ICompanyInformation } from "@payback-billing/contracts";
-import { DetailField } from "~/components/layout-ui";
+import { useEffect, useState } from "react";
+import type { IClient, ICompany } from "@payback-billing/contracts";
 // Deep import — see the note in business-detail.tsx.
-import { OutstandingBillingsSection } from "~/features/billings/view/outstanding-billings-section";
 import { ClientSubscriptionsCard } from "~/features/client-subscription/view/client-subscriptions-card";
+import { UserSummarySection } from "~/features/user";
 import { useI18n } from "~/hooks";
-import { OpsComponent, useOp, type QueryOpComponentProps } from "~/ops";
-import { ClientDetailNav } from "./client-detail-nav";
+import {
+  OpsComponent,
+  useMaybeOp,
+  useOp,
+  type QueryOpComponentProps,
+} from "~/ops";
 import { ClientDetailSidebar } from "./client-detail-sidebar";
-import { CompanyInformationSection } from "./sections/company-information-section";
-import type { ClientDetailRow } from "./types";
+import { ClientDetailNav, type ClientTab } from "./client-detail-nav";
+import { CompaniesSection } from "~/features/company";
 
 export function ClientDetail({
   data,
@@ -19,37 +22,22 @@ export function ClientDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const companyInfoOp = useOp(store, "getCompanyInformationForUser");
-  const companyProfilesOp = useOp(store, "getCompanyProfilesForUser");
+  const [tab, setTab] = useState<ClientTab>("company");
+  const companiesOp = useOp(store, "getClientCompanies");
   const editCompany = useOp(store, "updateClientCompany");
-  const billingsListOp = useOp(store, "listBillings");
-  const backupsOp = useOp(store, "listBillingBackups");
+  const editOwner = useMaybeOp(store, "updateUser");
   const deactivate = useOp(store, "deactivateClient");
   const activate = useOp(store, "activateClient");
 
-  const client = data as ClientDetailRow | null | undefined;
+  const client = data as IClient | null | undefined;
 
   useEffect(() => {
-    if (client?.userId && companyInfoOp.kind === "query") {
-      companyInfoOp.setParams({ userId: client.userId });
-    }
-    if (client?.userId && companyProfilesOp.kind === "query") {
-      companyProfilesOp.setParams({ userId: client.userId });
-    }
-    // The billings list and backups panel are billings own components —
-    // scope both to this client's portal user.
-    if (client?.userId && billingsListOp.kind === "query") {
-      billingsListOp.setParams({
-        page: 1,
-        limit: 10,
-        recipientUserId: client.userId,
-      });
-    }
-    if (client?.userId && backupsOp.kind === "query") {
-      backupsOp.setParams({ page: 1, limit: 10, userId: client.userId });
+    // Scoped by the client, not its user: an NTN may repeat across owners.
+    if (client?.id && companiesOp.kind === "query") {
+      companiesOp.setParams({ clientId: client.id });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client?.userId]);
+  }, [client?.id]);
 
   if (deactivate.kind !== "mutation" || activate.kind !== "mutation") {
     return null;
@@ -62,12 +50,14 @@ export function ClientDetail({
         ? t("clients.detail.loadFailed")
         : null;
 
-  const companyProfiles =
-    companyProfilesOp.kind === "query" && Array.isArray(companyProfilesOp.data)
-      ? (companyProfilesOp.data as ICompanyInformation[])
+  const companies =
+    companiesOp.kind === "query" && Array.isArray(companiesOp.data)
+      ? (companiesOp.data as ICompany[])
       : [];
-  const defaultProfiles = companyProfiles.filter((p) => !p.integrationType);
-  const integrationProfiles = companyProfiles.filter((p) => p.integrationType);
+  // First is the client's main company; any further registrations — which may
+  // each carry their own NTN — get their own block in the main column.
+  const defaultCompanies = companies.slice(0, 1);
+  const otherCompanies = companies.slice(1);
 
   if (isPending && !client) {
     return (
@@ -85,14 +75,12 @@ export function ClientDetail({
     );
   }
 
+  /** The form edits one company, so the row being edited travels with the id. */
   const onEditCompany =
     editCompany.kind === "mutation" && editCompany.allowed
-      ? () => editCompany.open({ id: client.id, userId: client.userId })
+      ? (company: ICompany) =>
+          editCompany.open({ id: client.id, company })
       : undefined;
-
-  const ownerName = client.user
-    ? `${client.user.firstName ?? ""} ${client.user.lastName ?? ""}`.trim()
-    : "";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
@@ -101,52 +89,55 @@ export function ClientDetail({
         deactivate={deactivate}
         activate={activate}
       >
-        <section id="owner" className="scroll-mt-20 space-y-2">
-          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            {t("clients.detail.owner")}
-          </h2>
-          <div className="grid gap-3 rounded-xl border border-border/70 bg-background p-4">
-            <DetailField label={t("clients.detail.name")} value={ownerName} />
-            <DetailField label={t("clients.detail.email")} value={client.user?.email} />
-          </div>
-        </section>
-        {/* The default company profile — FBR / PRA profiles sit in the main column. */}
-        <CompanyInformationSection
-          profiles={defaultProfiles}
-          onEdit={onEditCompany}
-          title={t("clients.detail.company")}
-          emptyText={t("clients.detail.noCompanyInfo")}
-          compact
-        />
+        {/* Which section is open; its content sits on the right, under the
+            person — the same arrangement as the business page. */}
+        <ClientDetailNav value={tab} onChange={setTab} />
       </ClientDetailSidebar>
 
       <div className="min-w-0 space-y-6">
-        <ClientDetailNav />
-        {/*
-          All three owned by billings: the totals card, billings own list, and
-          the backups panel — each scoped to this client's portal user.
-        */}
-        <OutstandingBillingsSection
+        {/* Pinned above every tab. The link leads to the owner page, where the
+            profile and login state live, keyed on `userId`. */}
+        <UserSummarySection
           store={store}
           userId={client.userId}
-          title={t("clients.detail.billing")}
+          title={t("clients.detail.owner")}
+          fallback={client.user}
+          onEdit={
+            editOwner?.kind === "mutation" && editOwner.allowed
+              ? (user) => editOwner.open({ user })
+              : undefined
+          }
         />
-        <OpsComponent store={store} name="listBillings" />
-        <OpsComponent store={store} name="listBillingBackups" />
-        {integrationProfiles.length ? (
-          <CompanyInformationSection
-            id="integrations"
-            profiles={integrationProfiles}
-            onEdit={onEditCompany}
-            title={t("clients.detail.integrationProfiles")}
-            emptyText={t("clients.detail.noIntegrationProfiles")}
-          />
+
+        {tab === "company" ? (
+          <>
+            {/* Each company links through to its own page, where its billings
+                are — `billings.companyId` is what ties them together. */}
+            <CompaniesSection
+              companies={defaultCompanies}
+              onEdit={onEditCompany}
+              title={t("clients.detail.company")}
+              emptyText={t("clients.detail.noCompanyInfo")}
+            />
+            {otherCompanies.length ? (
+              <CompaniesSection
+                id="other-companies"
+                companies={otherCompanies}
+                onEdit={onEditCompany}
+                title={t("clients.detail.otherCompanies")}
+                emptyText={t("clients.detail.noOtherCompanies")}
+              />
+            ) : null}
+          </>
         ) : null}
+
         {/*
           Owned by client-subscription — the card brings its own ops, actions
           and history modals, so nothing about subscriptions is built here.
         */}
-        <ClientSubscriptionsCard store={store} clientId={client.id} />
+        {tab === "subscription" ? (
+          <ClientSubscriptionsCard store={store} clientId={client.id} />
+        ) : null}
       </div>
     </div>
   );

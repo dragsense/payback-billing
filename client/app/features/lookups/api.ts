@@ -7,6 +7,10 @@ import type {
   TCreateRateData,
   TCreateSaleTypeData,
   TLookupListQuery,
+  TUpdateLookupValueData,
+  TUpdateProvinceData,
+  TUpdateRateData,
+  TUpdateSaleTypeData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 import type { LookupKind } from "./kinds";
@@ -34,6 +38,22 @@ class LookupCatalogService extends BaseService<
     return this.post(body) as Promise<TCreateLookupValueResponse>;
   }
 
+  /** PATCH is partial: only the keys passed are written. */
+  update(
+    id: string,
+    body:
+      | TUpdateLookupValueData
+      | TUpdateRateData
+      | TUpdateSaleTypeData
+      | TUpdateProvinceData,
+  ) {
+    return this.patch<TCreateLookupValueResponse>(
+      body as never,
+      undefined,
+      `/${id}`,
+    );
+  }
+
   remove(id: string) {
     return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
   }
@@ -50,6 +70,8 @@ const catalogs: Record<LookupKind, LookupCatalogService> = {
   sros: new LookupCatalogService("/sros"),
   uoms: new LookupCatalogService("/uoms"),
   "sale-types": new LookupCatalogService("/sale-types"),
+  countries: new LookupCatalogService("/countries"),
+  provinces: new LookupCatalogService("/provinces"),
 };
 
 export function lookupsService(kind: LookupKind) {

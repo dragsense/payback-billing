@@ -21,9 +21,9 @@ import {
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessIntegrationListQuery,
-  type TCreateBusinessIntegrationData,
+  type TCreateBusinessIntegrationInput,
   type TCreateBusinessIntegrationResponse,
-  type TUpdateBusinessIntegrationData,
+  type TUpdateBusinessIntegrationInput,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -56,7 +56,7 @@ export class BusinessIntegrationsController {
   })
   create(
     @Body(new ZodValidationPipe(createBusinessIntegrationSchema))
-    body: TCreateBusinessIntegrationData,
+    body: TCreateBusinessIntegrationInput,
   ): Promise<TCreateBusinessIntegrationResponse> {
     return this.businessIntegrations.create(body);
   }
@@ -69,7 +69,7 @@ export class BusinessIntegrationsController {
   update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateBusinessIntegrationSchema))
-    body: TUpdateBusinessIntegrationData,
+    body: TUpdateBusinessIntegrationInput,
   ): Promise<IMessageResponse> {
     return this.businessIntegrations.update(id, body);
   }

@@ -44,6 +44,7 @@ export {
   type SchemaStepsProps,
 } from "./schema-steps";
 export { FieldControl, type FieldControlProps } from "./field-control";
+export { FormSection, type FormSectionProps } from "./form-section";
 export { FieldError } from "./field-error";
 export {
   DatePicker,

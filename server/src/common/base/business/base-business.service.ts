@@ -37,7 +37,7 @@ type CreateBusinessInput = TCreateBusinessData & {
 };
 
 type UpdateBusinessFieldsInput = Partial<
-  Omit<TUpdateBusinessData, "user" | "companyInformation">
+  Omit<TUpdateBusinessData, "user" | "company" | "features">
 >;
 
 @Injectable()
@@ -60,15 +60,18 @@ export class BaseBusinessService {
     input: CreateBusinessInput,
     callbacks?: ICreateEntityCallbacks<BusinessEntity>,
   ): Promise<BusinessEntity> {
-    const taken = await this.findBySubdomain(input.subdomain);
+    const taken = await this.findByDomain(input.domain);
     if (taken) {
-      throw new ConflictException(
-        "Business with this subdomain already exists",
-      );
+      throw new ConflictException("That subdomain or domain is already taken");
     }
 
-    // `user` / `companyInformation` are nested create payloads, not columns.
-    const { user: _user, companyInformation: _company, ...columns } = input;
+    // `user` / `company` / `features` are nested create payloads, not columns.
+    const {
+      user: _user,
+      company: _company,
+      features: _features,
+      ...columns
+    } = input;
 
     return this.entity.create(
       {
@@ -106,12 +109,10 @@ export class BaseBusinessService {
     input: UpdateBusinessFieldsInput,
   ): Promise<BusinessEntity> {
     await this.get(id);
-    if (input.subdomain) {
-      const taken = await this.findBySubdomain(input.subdomain);
+    if (input.domain) {
+      const taken = await this.findByDomain(input.domain);
       if (taken && taken.id !== id) {
-        throw new ConflictException(
-          "Business with this subdomain already exists",
-        );
+        throw new ConflictException("That subdomain or domain is already taken");
       }
     }
     return this.entity.update(id, input);
@@ -144,15 +145,16 @@ export class BaseBusinessService {
     });
   }
 
-  findBySubdomain(
-    subdomain: string,
+  /** By stored `domain` — a bare label or a whole custom domain. */
+  findByDomain(
+    domain: string,
     manager?: EntityManager,
   ): Promise<BusinessEntity | null> {
     const repo = manager
       ? manager.getRepository(BusinessEntity)
       : this.entity.getRepository();
     return repo.findOne({
-      where: { subdomain, deletedAt: IsNull() },
+      where: { domain, deletedAt: IsNull() },
     });
   }
 

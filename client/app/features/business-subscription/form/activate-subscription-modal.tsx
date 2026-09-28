@@ -121,8 +121,8 @@ function ActivateFormWithBusinessPicker(props: MutationOpComponentProps) {
 
   const businessOptions: BusinessOption[] = (page?.data ?? []).map(
     (business) => ({
-      label: business.subdomain
-        ? `${business.name} (${business.subdomain})`
+      label: business.domain
+        ? `${business.name} (${business.domain})`
         : business.name,
       value: business.id,
     }),

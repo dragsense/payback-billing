@@ -3,8 +3,14 @@ import type { BillingEntity } from "../entities";
 
 export type BillingBackupScope = {
   tenantId: string | null;
-  /** Recipient filter (detail pages). */
+  /** Recipient filter (detail pages) — the owner of the billed company. */
   userId: string | null;
+  /**
+   * One company (its own detail page). Narrower than `userId`, which covers
+   * every company that owner holds — a company page should back up its own
+   * billings and nobody else's.
+   */
+  companyId?: string | null;
   /** Stored backup filters — see `BillingBackupEntity.filters`. */
   filters: Record<string, string> | null;
 };
@@ -26,8 +32,16 @@ export function applyBackupScope(
   } else {
     qb.andWhere("billing.tenantId IS NULL");
   }
-  if (scope.userId) {
-    qb.andWhere("billing.recipientUserId = :userId", { userId: scope.userId });
+  if (scope.companyId) {
+    qb.andWhere('billing."companyId" = :companyId', {
+      companyId: scope.companyId,
+    });
+  } else if (scope.userId) {
+    // Covers every company that user owns, not just one.
+    qb.leftJoin("billing.company", "scopeCompany").andWhere(
+      "scopeCompany.userId = :userId",
+      { userId: scope.userId },
+    );
   }
 
   const f = scope.filters ?? {};

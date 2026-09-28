@@ -133,8 +133,13 @@ export const billingsOpsCore = {
       billingsService.list({
         page: Number(params.page ?? 1),
         limit: Number(params.limit ?? 30),
-        // Set by detail pages that scope the list to one recipient.
-        recipientUserId:
+        /**
+         * Set by detail pages that scope the list to one recipient. Billings
+         * point at a company now, so the filter is on the company's owner —
+         * which keeps one portal user's billings together even when they hold
+         * several companies.
+         */
+        companyUserId:
           typeof params.recipientUserId === "string" && params.recipientUserId
             ? params.recipientUserId
             : undefined,
@@ -173,14 +178,17 @@ export const billingsOpsCore = {
       action: EPermissionAction.CREATE,
     },
     mutate: (vars: unknown) => {
-      const { file, createClient, integrationType } = vars as {
-        file: File;
-        createClient?: boolean;
-        integrationType?: string;
-      };
+      const { file, createClient, integrationType, sendToTaxAuthority } =
+        vars as {
+          file: File;
+          createClient?: boolean;
+          integrationType?: string;
+          sendToTaxAuthority?: boolean;
+        };
       return billingsService.importExcel(file, {
         createClient,
         integrationType,
+        sendToTaxAuthority,
       });
     },
     component: ImportBillingsModal,

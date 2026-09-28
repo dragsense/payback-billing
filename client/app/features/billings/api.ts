@@ -147,6 +147,8 @@ class BillingsService extends BaseService<IBilling> {
       createClient?: boolean;
       /** Company profile the sheet's NTNs match; omitted = the default one. */
       integrationType?: string;
+      /** File each imported row with its own buyer's tax authority. */
+      sendToTaxAuthority?: boolean;
     },
   ) {
     const form = new FormData();
@@ -154,6 +156,10 @@ class BillingsService extends BaseService<IBilling> {
     if (body.recipientUserId) form.append("recipientUserId", body.recipientUserId);
     if (body.integrationType) form.append("integrationType", body.integrationType);
     form.append("createClient", String(Boolean(body.createClient)));
+    form.append(
+      "sendToTaxAuthority",
+      String(Boolean(body.sendToTaxAuthority)),
+    );
     return apiRequest<IBillingImportResult>("/billings/import/excel", {
       method: "POST",
       data: form,

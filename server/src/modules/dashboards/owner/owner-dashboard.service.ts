@@ -42,7 +42,7 @@ export class OwnerDashboardService implements OnModuleInit {
       ? {
           id: row.id,
           name: row.name,
-          subdomain: row.subdomain,
+          domain: row.domain,
           tenantId: row.tenantId ?? tenantId,
           createdAt: row.createdAt.toISOString(),
         }

@@ -32,6 +32,21 @@ export type FieldUiConfig<TValues extends FieldValues = FieldValues> = {
    * return the full field UI (label + input + error) or just the control.
    */
   render?: (props: FieldRenderProps<TValues>) => ReactNode;
+  /**
+   * Content pinned inside the input, before the text — an icon, a currency
+   * symbol, a fixed prefix. The input is padded to make room.
+   *
+   * `email` and `password` fields get an icon here automatically; set this to
+   * override it, or to `null` to remove it.
+   */
+  startAdornment?: ReactNode | null;
+  /**
+   * Content pinned inside the input, after the text — a unit, a hint, a button.
+   *
+   * `password` fields get a show/hide toggle here automatically; set this to
+   * override it, or to `null` to remove it.
+   */
+  endAdornment?: ReactNode | null;
 };
 
 /**
@@ -48,6 +63,8 @@ export type ResolvedFieldMeta = IFieldMeta & {
   placeholder?: string;
   type: TFieldUiType;
   options?: IFieldOption[];
+  startAdornment?: ReactNode | null;
+  endAdornment?: ReactNode | null;
 };
 
 export type FieldRenderProps<TValues extends FieldValues> = {
@@ -59,6 +76,14 @@ export type FieldRenderProps<TValues extends FieldValues> = {
   register: UseFormRegister<TValues>;
   /** Controllers: value / onChange / onBlur / ref for controlled components. */
   field: ControllerRenderProps<TValues, Path<TValues>>;
+  /**
+   * The form's current values, already watched by the field shell.
+   *
+   * A control that depends on a sibling field — a province list narrowed to the
+   * country above it — reads it from here. Calling `useWatch` inside `render`
+   * instead would be a hook in a callback that React may not run every render.
+   */
+  values: TValues;
 };
 
 export function resolveCondition<TValues extends FieldValues>(
@@ -82,13 +107,22 @@ export function resolveOptions<TValues extends FieldValues>(
 /** Merge schema meta with static (non-value) overrides from fieldConfig. */
 export function mergeFieldMeta(
   base: IFieldMeta,
-  ui?: Pick<FieldUiConfig, "label" | "placeholder" | "type">,
+  ui?: Pick<
+    FieldUiConfig,
+    "label" | "placeholder" | "type" | "startAdornment" | "endAdornment"
+  >,
 ): ResolvedFieldMeta {
   return {
     ...base,
     ...(ui?.label !== undefined ? { label: ui.label } : null),
     ...(ui?.placeholder !== undefined ? { placeholder: ui.placeholder } : null),
     ...(ui?.type !== undefined ? { type: ui.type } : null),
+    // `null` is meaningful here — it opts out of the automatic adornment — so
+    // both slots are carried through whenever the key is present at all.
+    ...(ui && "startAdornment" in ui
+      ? { startAdornment: ui.startAdornment }
+      : null),
+    ...(ui && "endAdornment" in ui ? { endAdornment: ui.endAdornment } : null),
     type: ui?.type ?? base.type,
   };
 }

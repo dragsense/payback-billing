@@ -4,7 +4,7 @@ import { pickOps, type OpConfig } from "~/ops";
 // billings ops, and billings' forms need client ops).
 import { clientOpsCore } from "~/features/client/ops/core";
 import { filesOpsCore } from "~/features/files/ops/core";
-import { lookupsOpsCore } from "~/features/lookups/ops/core";
+import { taxLookupPickerOps } from "~/features/lookups/ops/bundles";
 import { billingsOpsCore } from "./core";
 
 type BillingFormOptions = {
@@ -25,12 +25,10 @@ type BillingFormOptions = {
 export const billingFormOps = (
   opts: BillingFormOptions = {},
 ): Record<string, OpConfig> => ({
-  // Billing form: tax selects and filing authorities.
-  ...pickOps(lookupsOpsCore, ["getTaxLookups"]),
+  // Billing form: the invoice-tax catalogue pickers.
+  ...taxLookupPickerOps(),
   // Pay modal: payment proof images.
   ...pickOps(filesOpsCore, ["uploadFile"]),
-  // Invoice header: which company profile the billing is issued against.
-  ...pickOps(clientOpsCore, ["listClientCompanyProfileOptions"]),
   ...(opts.recipientPicker
     ? pickOps(clientOpsCore, ["listClients"])
     : {}),

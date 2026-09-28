@@ -75,14 +75,17 @@ export class ClientDashboardService implements OnModuleInit {
       : null;
 
     const billings = this.entityService.getRepository(BillingEntity);
+    // Billings name a company, and a client may own several, so both reads
+    // scope by "companies owned by this user" rather than a single id.
     const recent = await billings.find({
-      where: { recipientUserId: userId },
+      where: { company: { userId } },
       order: { createdAt: "DESC" },
       take: 5,
     });
     const pendingRow = await billings
       .createQueryBuilder("billing")
-      .where("billing.recipientUserId = :userId", { userId })
+      .leftJoin("billing.company", "company")
+      .where("company.userId = :userId", { userId })
       .andWhere("billing.status IN (:...statuses)", { statuses: OUTSTANDING })
       .select(
         "COALESCE(SUM(billing.amount - COALESCE(billing.paidAmount, 0)), 0)",

@@ -17,6 +17,7 @@ import {
   impersonationExchangeSchema,
   loginSchema,
   resetBusinessPasswordSchema,
+  setUserPasswordSchema,
   resetPasswordWithOtpSchema,
   verifyOtpSchema,
   resendOtpSchema,
@@ -27,6 +28,7 @@ import {
   type TImpersonationExchangeData,
   type TLoginData,
   type TResetBusinessPasswordData,
+  type TSetUserPasswordData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
   type TResendOtpData,
@@ -206,6 +208,26 @@ export class AuthController {
       businessId,
       body.newPassword,
     );
+  }
+
+  /**
+   * An operator sets any single user's login password — a client's portal
+   * user, a staff account, or one of their own admins. Addressed by user id,
+   * so it serves every account type; the business-owner route above stays
+   * separate because it also has to move the paired subdomain ADMIN.
+   */
+  @RequireUserLevels(
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+  )
+  @Post("users/:userId/reset-password")
+  setUserPassword(
+    @Param("userId", new ParseUUIDPipe()) userId: string,
+    @Body(new ZodValidationPipe(setUserPasswordSchema))
+    body: TSetUserPasswordData,
+  ): Promise<IMessageResponse> {
+    return this.authService.setUserPassword(userId, body.newPassword);
   }
 
   @Public()

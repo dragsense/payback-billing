@@ -34,6 +34,8 @@ import { ProductsModule } from "./modules/products";
 import { PurchasesModule } from "./modules/purchases";
 import { InventoryMovementsModule } from "./modules/inventory-movements";
 import { ClientsModule } from "./modules/clients";
+import { BusinessFeaturesModule } from "./modules/business-features";
+import { CompaniesModule } from "./modules/companies";
 import { ClientSubscriptionPlansModule } from "./modules/client-subscription-plans";
 import { ClientSubscriptionsModule } from "./modules/client-subscriptions";
 import { BusinessThemesModule } from "./modules/business-themes";
@@ -48,6 +50,7 @@ import { ExchangeRatesModule } from "./modules/exchange-rates";
 import { SearchModule } from "./modules/search";
 import { SubscriptionsModule } from "./modules/subscriptions";
 import { UsersModule } from "./modules/users";
+import { ProfilesModule } from "./modules/profiles";
 import { DashboardsModule } from "./modules/dashboards";
 import { HealthController } from "./health.controller";
 
@@ -77,6 +80,7 @@ import { HealthController } from "./health.controller";
     ScheduleModule,
     ApiKeysModule,
     UsersModule,
+    ProfilesModule,
     BusinessModule,
     SubscriptionsModule,
     BusinessSubscriptionsModule,
@@ -87,6 +91,8 @@ import { HealthController } from "./health.controller";
     ProductsModule,
     PurchasesModule,
     ClientsModule,
+    BusinessFeaturesModule,
+    CompaniesModule,
     ClientSubscriptionPlansModule,
     ClientSubscriptionsModule,
     BusinessThemesModule,

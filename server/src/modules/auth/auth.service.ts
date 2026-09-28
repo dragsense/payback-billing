@@ -92,7 +92,7 @@ export class AuthService {
 
     // Business subdomain: the host gives the tenant; email is unique within
     // it (see `UserEntity`), so (email, tenantId) is exactly one user.
-    const business = await this.businesses.findBySubdomain(subdomain);
+    const business = await this.businesses.findByDomain(subdomain);
     if (!business?.tenantId) return null;
     return this.users.findByEmailInTenant(email, business.tenantId, opts);
   }
@@ -193,6 +193,28 @@ export class AuthService {
     return { message: "Business owner password updated" };
   }
 
+  /**
+   * Same thing for any single account, addressed by user id: a client's portal
+   * user, a staff member, an admin. Goes through `updatePasswordWithPaired`
+   * too, so if the target happens to have a paired row it still moves with it,
+   * and every session the account holds is revoked.
+   */
+  async setUserPassword(
+    userId: string,
+    newPassword: string,
+  ): Promise<IMessageResponse> {
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new BadRequestException("User not found");
+    }
+    const changed = await this.users.updatePasswordWithPaired(
+      user.id,
+      newPassword,
+    );
+    await Promise.all(changed.map((id) => this.tokens.revokeAllForUser(id)));
+    return { message: "Password updated" };
+  }
+
   /** Landing half of "open business" — runs on the business's own host. */
   async exchangeImpersonationToken(token: string): Promise<AuthSession> {
     const userId = await this.tokens.verifyImpersonationToken(token);
@@ -216,7 +238,7 @@ export class AuthService {
    */
   private async buildImpersonationLink(business: {
     tenantId: string | null;
-    subdomain?: string | null;
+    domain?: string | null;
   }): Promise<IImpersonationLink> {
     const admin = business.tenantId
       ? await this.users.findAdminForTenant(business.tenantId)
@@ -227,7 +249,7 @@ export class AuthService {
 
     const tenant = this.config.getOrThrow<TenantConfig>("tenant");
     const isSubdomainMode = tenant.appMode === EAppMode.SUBDOMAIN_TENANT;
-    if (isSubdomainMode && !business.subdomain) {
+    if (isSubdomainMode && !business.domain) {
       throw new BadRequestException(
         "Business does not have a subdomain configured",
       );
@@ -235,7 +257,7 @@ export class AuthService {
 
     const { appUrl } = this.config.getOrThrow<AppConfig>("app");
     const url = new URL(`${appUrl.replace(/\/$/, "")}${IMPERSONATE_PAGE_PATH}`);
-    const label = isSubdomainMode ? business.subdomain : IMPERSONATE_HOST_LABEL;
+    const label = isSubdomainMode ? business.domain : IMPERSONATE_HOST_LABEL;
     url.hostname = `${label}.${url.hostname.replace(/^www\./, "")}`;
     url.searchParams.set(
       "token",

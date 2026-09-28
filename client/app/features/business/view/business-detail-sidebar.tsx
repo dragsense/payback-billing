@@ -1,19 +1,17 @@
 import {
   Building2,
-  KeyRound,
   Palette,
   Pencil,
   Power,
   PowerOff,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ICompanyInformation } from "@payback-billing/contracts";
+import type { IBusiness, ICompany } from "@payback-billing/contracts";
 import { notify } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import type { OpView } from "~/ops";
-import type { BusinessDetailRow } from "./types";
 
 type MutationOp = Extract<OpView, { kind: "mutation" }>;
 
@@ -25,24 +23,20 @@ export function BusinessDetailSidebar({
   business,
   companyInformation,
   editBusiness,
-  resetPassword,
   deactivate,
   activate,
-  createApiKey,
   onCustomize,
   children,
 }: {
   /** Opens the business's portal customization; omitted when not allowed. */
   onCustomize?: () => void;
-  /** Summary panels (owner, company, features) rendered under the actions. */
+  /** The section nav and any summary panels, rendered under the actions. */
   children?: ReactNode;
-  business: BusinessDetailRow;
-  companyInformation: ICompanyInformation | null | undefined;
+  business: IBusiness;
+  companyInformation: ICompany | null | undefined;
   editBusiness: MutationOp;
-  resetPassword: MutationOp;
   deactivate: MutationOp;
   activate: MutationOp;
-  createApiKey: MutationOp;
 }) {
   const { t } = useI18n();
   // Activity lives on the owner's login — `users.isActive`.
@@ -50,7 +44,7 @@ export function BusinessDetailSidebar({
   const statusOp = isActive ? deactivate : activate;
 
   return (
-    <aside className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
+    <aside className="space-y-4 self-start rounded-xl border border-border/70 bg-muted/20 p-4 lg:sticky lg:top-4">
       <div className="flex items-center gap-3">
         <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
           <Building2 className="size-6 text-primary" />
@@ -58,7 +52,7 @@ export function BusinessDetailSidebar({
         <div className="min-w-0">
           <p className="truncate font-medium">{business.name}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {business.subdomain ?? t("common.status.dash")}
+            {business.domain ?? t("common.status.dash")}
           </p>
         </div>
         <Badge
@@ -75,26 +69,12 @@ export function BusinessDetailSidebar({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => editBusiness.open({ ...business, companyInformation })}
+            onClick={() =>
+              editBusiness.open({ ...business, company: companyInformation })
+            }
           >
             <Pencil className="size-3.5" />
             {t("businesses.detail.editBusiness")}
-          </Button>
-        ) : null}
-        {resetPassword.allowed ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              resetPassword.open({
-                businessId: business.id,
-                email: business.user?.email,
-              })
-            }
-          >
-            <KeyRound className="size-3.5" />
-            {t("businesses.resetPassword.action")}
           </Button>
         ) : null}
         {statusOp.allowed ? (
@@ -127,17 +107,6 @@ export function BusinessDetailSidebar({
       </div>
 
       <div className="space-y-2 border-t border-border/60 pt-4">
-        {createApiKey.allowed && business.userId ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            onClick={() => createApiKey.open({ userId: business.userId })}
-          >
-            <KeyRound className="size-4" />
-            {t("businesses.detail.createApiKey")}
-          </Button>
-        ) : null}
         {onCustomize ? (
           <Button
             type="button"

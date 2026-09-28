@@ -6,7 +6,7 @@ import {
 } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
-import { userSchema } from "../user/schema.js";
+import { companySchema } from "../company/schema.js";
 import { fileUploadSchema } from "../file-upload/schema.js";
 import {
   EIntegrationSubmissionStatus,
@@ -50,16 +50,39 @@ export const createBillingLineItemSchema = z.object({
   productId: z.string().uuid().nullable().optional(),
 });
 
-/** Computed, not stored — same formula the invoice renderer uses. */
+/**
+ * Computed, never stored. The runtime mirror of `IBillingTotals` in
+ * `contracts/src/lib/billing-totals.ts` — `calculateBillingTotals` there is the
+ * single formula the server, the invoice renderer and the client all use, so
+ * keep the two in step.
+ */
 export const billingTotalsSchema = z.object({
   subtotal: z.number(),
-  taxAmount: z.number(),
-  extraTax: z.number(),
-  furtherTax: z.number(),
-  bedTax: z.number(),
-  withheld: z.number(),
+  taxableSubtotal: z.number(),
+  nonTaxableSubtotal: z.number(),
+  discountRate: z.number(),
+  discountAmount: z.number(),
+  base: z.number(),
+  taxableBase: z.number(),
+  usesFed: z.boolean(),
+  mainTaxRate: z.number(),
+  mainTaxAmount: z.number(),
+  salesTaxAmount: z.number(),
+  fedPayableAmount: z.number(),
+  extraTaxRate: z.number(),
+  extraTaxAmount: z.number(),
+  furtherTaxRate: z.number(),
+  furtherTaxAmount: z.number(),
+  bedTaxRate: z.number(),
+  bedTaxAmount: z.number(),
+  withholdingRate: z.number(),
+  withholdingAmount: z.number(),
+  /** Subtotal + taxes — the figure the tax authority is told about. */
+  subTotal: z.number(),
+  /** Sub total after ST withheld at source. */
   total: z.number(),
-  payable: z.number(),
+  /** After discount and bed tax — what is actually payable. */
+  grandTotal: z.number(),
 });
 
 /** Free-form label/value pairs printed in the invoice's additional information grid. */
@@ -74,12 +97,44 @@ export const billingAdditionalInformationSchema = z
 
 /** Per-invoice display toggles — each key hides one section of the invoice. */
 export const billingInvoiceSettingsSchema = z.object({
+  // Whole sections
   hideLineItems: z.boolean().optional(),
+  /** The whole FBR strip: HS code, UoM, sale type, SRO, item S. No. */
   hideFbrDetails: z.boolean().optional(),
   hideBankDetails: z.boolean().optional(),
   hideAutoNote: z.boolean().optional(),
   hideAdditionalInformation: z.boolean().optional(),
   hideDueDate: z.boolean().optional(),
+
+  // Buyer fields
+  hideClientEmail: z.boolean().optional(),
+  hideClientPhone: z.boolean().optional(),
+  hideClientAddress: z.boolean().optional(),
+  hideClientNtn: z.boolean().optional(),
+  hideClientStrn: z.boolean().optional(),
+
+  // Seller fields
+  hideSellerAddress: z.boolean().optional(),
+  hideSellerPhone: z.boolean().optional(),
+  hideSellerNtn: z.boolean().optional(),
+  hideSellerStrn: z.boolean().optional(),
+
+  // Individual FBR strip entries, for hiding one without hiding the strip
+  hideHsCode: z.boolean().optional(),
+  hideUoM: z.boolean().optional(),
+  hideSaleType: z.boolean().optional(),
+  hideSroNo: z.boolean().optional(),
+  hideItemNo: z.boolean().optional(),
+
+  // Totals rows. Each hides the row only — the total still counts the amount.
+  hideFedPayable: z.boolean().optional(),
+  hideDiscount: z.boolean().optional(),
+  hideExtraTax: z.boolean().optional(),
+  hideFurtherTax: z.boolean().optional(),
+  hideStWithheld: z.boolean().optional(),
+
+  /** Space above the invoice in px, 0–200. Defaults to 72. */
+  topSpacing: z.coerce.number().min(0).max(200).optional(),
 });
 
 export const billingSchema = z.object({
@@ -96,12 +151,16 @@ export const billingSchema = z.object({
   dueDate: timestampSchema,
   type: z.nativeEnum(EBillingType),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-  recipientUserId: z.string().uuid().nullable(),
+  companyId: z.string().uuid().nullable(),
   collectedByUserId: z.string().uuid().nullable().optional(),
-  extraTax: z.string().nullable().optional(),
-  furtherTax: z.string().nullable().optional(),
-  stWithheldAtSource: z.string().nullable().optional(),
+  /** Percentages (0–100), not flat amounts. */
+  extraTax: z.number().nullable().optional(),
+  furtherTax: z.number().nullable().optional(),
+  stWithheldAtSource: z.number().nullable().optional(),
   bedTax: z.number().nullable().optional(),
+  /** When above zero it replaces sales tax. */
+  fedPayable: z.number().nullable().optional(),
+  discount: z.number().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().nullable().optional(),
   otherType: z.string().nullable().optional(),
@@ -119,14 +178,15 @@ export const billingSchema = z.object({
   totals: billingTotalsSchema.optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
-  recipientUser: userSchema.nullable().optional(),
+  /** The company billed. Its `user` is the portal account that receives it. */
+  company: companySchema.nullable().optional(),
   /** Payment proof / receipts uploaded when paying (Payback `billing_documents`). */
   documents: z.array(fileUploadSchema).optional(),
 });
 
 /**
  * Billing list filters. `search` covers title, description, invoice ref and
- * the recipient's name / email; the money filters are a min/max pair on
+ * the company name and its owner's name / email; the money filters are a min/max pair on
  * `amount`, and the date ranges cover issue and due dates.
  */
 export const billingListQuerySchema = querySchema.extend({
@@ -182,9 +242,19 @@ export const billingListQuerySchema = querySchema.extend({
     order: 8,
   }),
   /** Set by detail pages, not by the filter bar. */
-  recipientUserId: field(z.string().uuid().optional(), {
+  companyId: field(z.string().uuid().optional(), {
     type: "hidden",
     filter: "eq",
+  }),
+  /**
+   * Every billing across all companies one user owns — what the business and
+   * client detail pages and the client dashboard scope on, now that a person
+   * may own several companies.
+   */
+  companyUserId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+    filterColumn: "company.userId",
   }),
   collectedByUserId: field(z.string().uuid().optional(), {
     type: "hidden",
@@ -194,6 +264,14 @@ export const billingListQuerySchema = querySchema.extend({
 
 export const createBillingSchema = z.object({
   title: z.string().min(1).max(255),
+  /**
+   * File this billing with a tax authority once it is created.
+   *
+   * Only the opt-in: *which* authority comes from the buyer company's
+   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
+   * registered nowhere is not filed at all.
+   */
+  sendToTaxAuthority: z.boolean().optional().default(false),
   description: z.string().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().max(100).nullable().optional(),
@@ -207,16 +285,18 @@ export const createBillingSchema = z.object({
     .default(ESubscriptionBillingCurrency.USD),
   conversionRate: z.number().nullable().optional(),
   notes: z.string().nullable().optional(),
-  recipientUserId: z.string().uuid(),
+  companyId: z.string().uuid(),
   hsCode: z.string().max(50).nullable().optional(),
   uoM: z.string().max(100).nullable().optional(),
   saleType: z.string().max(100).nullable().optional(),
   sroNo: z.string().max(100).nullable().optional(),
   itemNo: z.string().max(50).nullable().optional(),
-  extraTax: z.string().max(50).nullable().optional(),
-  furtherTax: z.string().max(50).nullable().optional(),
-  stWithheldAtSource: z.string().max(50).nullable().optional(),
+  extraTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  furtherTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  stWithheldAtSource: z.coerce.number().min(0).max(100).nullable().optional(),
   bedTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  fedPayable: z.coerce.number().min(0).max(100).nullable().optional(),
+  discount: z.coerce.number().min(0).max(100).nullable().optional(),
   additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
   invoiceSettings: billingInvoiceSettingsSchema.nullable().optional(),
   /** Optional — creating with line items deducts stock for any with a productId. */
@@ -232,6 +312,18 @@ export const createBillingSchema = z.object({
  * `fieldConfig` options.
  */
 export const createBillingFormSchema = z.object({
+  /**
+   * File this billing with a tax authority once it is created.
+   *
+   * Only the opt-in: *which* authority comes from the buyer company's
+   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
+   * registered nowhere is not filed at all.
+   */
+  sendToTaxAuthority: field(z.boolean().optional().default(false), {
+    type: "switch",
+    label: "File with tax authority",
+    order: 95,
+  }),
   title: field(z.string().min(1).max(255), {
     type: "text",
     label: "Title",
@@ -246,9 +338,9 @@ export const createBillingFormSchema = z.object({
       order: 2,
     },
   ),
-  recipientUserId: field(z.string().uuid(), {
-    type: "select",
-    label: "Recipient",
+  companyId: field(z.string().uuid(), {
+    type: "combobox",
+    label: "Company",
     required: true,
     order: 3,
   }),
@@ -303,27 +395,44 @@ export const createBillingFormSchema = z.object({
     },
   ),
   extraTax: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    z.preprocess(emptyToNull, z.coerce.number().min(0).max(100).nullable().optional()),
     {
-      type: "text",
-      label: "Extra tax",
+      type: "number",
+      label: "Extra tax (%)",
       order: 9,
     },
   ),
   furtherTax: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    z.preprocess(emptyToNull, z.coerce.number().min(0).max(100).nullable().optional()),
     {
-      type: "text",
-      label: "Further tax",
+      type: "number",
+      label: "Further tax (%)",
       order: 10,
     },
   ),
   stWithheldAtSource: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    z.preprocess(emptyToNull, z.coerce.number().min(0).max(100).nullable().optional()),
     {
-      type: "text",
-      label: "Withheld at source",
+      type: "number",
+      label: "Withheld at source (%)",
       order: 11,
+    },
+  ),
+  fedPayable: field(
+    z.preprocess(emptyToNull, z.coerce.number().min(0).max(100).nullable().optional()),
+    {
+      type: "number",
+      label: "FED payable (%)",
+      placeholder: "Replaces sales tax when set",
+      order: 11.5,
+    },
+  ),
+  discount: field(
+    z.preprocess(emptyToNull, z.coerce.number().min(0).max(100).nullable().optional()),
+    {
+      type: "number",
+      label: "Discount (%)",
+      order: 11.6,
     },
   ),
   hsCode: field(
@@ -536,18 +645,20 @@ export const billingCollectedSummarySchema = z.object({
 
 /** `POST /billings/import/excel` — multipart body beside the `file` part. */
 export const billingImportSchema = z.object({
-  recipientUserId: z.string().uuid().optional(),
-  /**
-   * Which client company profile the sheet's NTNs are matched against.
-   * Omitted means the default profile — the only choice for a business with
-   * no integrations. A value requires that integration on the business.
-   */
-  integrationType: z
-    .preprocess(
-      (v) => (v === "" || v === "DEFAULT" ? undefined : v),
-      z.nativeEnum(EIntegrationType).optional(),
-    ),
+  /** Pins every row to one company; otherwise each row resolves by its NTN. */
+  companyId: z.string().uuid().optional(),
   createClient: z
+    .preprocess((v) => (v === "true" ? true : v === "false" ? false : v),
+      z.boolean().optional().default(false),
+    ),
+  /**
+   * File this billing with a tax authority once it is created.
+   *
+   * Only the opt-in: *which* authority comes from the buyer company's
+   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
+   * registered nowhere is not filed at all.
+   */
+  sendToTaxAuthority: z
     .preprocess((v) => (v === "true" ? true : v === "false" ? false : v),
       z.boolean().optional().default(false),
     ),
@@ -596,6 +707,11 @@ const backupDateRangeSchema = z
 export const createBillingBackupSchema = z.object({
   /** Set by detail pages — the backup is then taken for that recipient only. */
   userId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    order: 0,
+  }),
+  /** Set by a company's own page — narrower than `userId`. */
+  companyId: field(z.string().uuid().optional(), {
     type: "hidden",
     order: 0,
   }),

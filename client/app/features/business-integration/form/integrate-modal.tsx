@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { z } from "zod";
 import {
+  companyFieldsSchema,
   createBusinessIntegrationFormSchema,
   ESubscriptionAssignmentStatus,
   type EIntegrationType,
   type IBusinessIntegration,
   type IBusinessSubscription,
+  type ICompany,
   field,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { FileUpload, SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
 import { useOp, type MutationOpComponentProps, type OpsStore } from "~/ops";
 
 /** The business's active plan decides which integrations it may add. */
@@ -19,8 +22,19 @@ const ACTIVE_SUBSCRIPTION_OP = "getBusinessSubscription";
 /** Company logo upload — files' `uploadFile`, picked into the page store. */
 const UPLOAD_OP = "uploadFile";
 
+/**
+ * The integrate form: the provider and token, plus the seller company it files
+ * under.
+ *
+ * The company carries no tax-authority field — a seller profile's authority is
+ * the integration it belongs to, so the server sets it from `type`.
+ */
+const FORM_SCHEMA = createBusinessIntegrationFormSchema.extend({
+  company: companyFieldsSchema,
+});
+
 /** Create needs a token; edit keeps the stored one when left blank. */
-const CREATE_SCHEMA = createBusinessIntegrationFormSchema.extend({
+const CREATE_SCHEMA = FORM_SCHEMA.extend({
   token: field(z.string().min(1).max(512), {
     type: "password",
     label: "Token",
@@ -30,6 +44,8 @@ const CREATE_SCHEMA = createBusinessIntegrationFormSchema.extend({
 });
 
 /** Create: `{ businessId }`. Edit: the integration row (has `id`). */
+/** Create: `{ businessId }`. Edit: the integration row, whose `company` is
+ * the seller profile the panel already loaded. */
 type IntegratePayload = { businessId: string } & Partial<IBusinessIntegration>;
 
 type IntegrationFieldKey =
@@ -141,21 +157,27 @@ function IntegrateForm({
   return (
     <SchemaForm
       id="integrate-form"
-      schema={isEdit ? createBusinessIntegrationFormSchema : CREATE_SCHEMA}
+      schema={isEdit ? FORM_SCHEMA : CREATE_SCHEMA}
+      depth={1}
       defaultValues={{
         businessId: row.businessId,
         type: row.type ?? allowedTypes?.[0],
         token: "",
-        ntn: row.ntn ?? "",
-        companyName: row.companyName ?? "",
-        companyPhoneNumber: row.companyPhoneNumber ?? "",
-        companyProvince: row.companyProvince ?? "",
-        companyCountry: row.companyCountry ?? "",
-        companyAddress: row.companyAddress ?? "",
-        companyLogoId: row.companyLogoId ?? null,
-        bankNotes: row.bankNotes ?? "",
-        isRegistered: row.isRegistered ?? false,
         isEnabled: row.isEnabled ?? true,
+        company: {
+          ntn: row.company?.ntn ?? null,
+          strn: row.company?.strn ?? null,
+          companyName: row.company?.companyName ?? "",
+          companyPhoneNumber: row.company?.companyPhoneNumber ?? null,
+          companyProvince: row.company?.companyProvince ?? null,
+          companyCountry: row.company?.companyCountry ?? null,
+          companyAddress: row.company?.companyAddress ?? null,
+          companyLogoId: row.company?.companyLogoId ?? null,
+          bankNotes: row.company?.bankNotes ?? null,
+          isRegistered: row.company?.isRegistered ?? false,
+          // Overwritten server-side from the integration's provider.
+          integrationType: row.company?.integrationType ?? null,
+        },
       }}
       fieldConfig={{
         type: {
@@ -171,23 +193,39 @@ function IntegrateForm({
           label: t("businesses.integrate.token"),
           placeholder: isEdit ? t("businesses.integrate.tokenKeep") : undefined,
         },
-        ntn: { label: f("ntn") },
-        companyName: { label: f("companyName") },
-        companyPhoneNumber: { label: f("companyPhoneNumber") },
-        companyProvince: { label: f("companyProvince") },
-        companyCountry: { label: f("companyCountry") },
-        companyAddress: { label: f("companyAddress") },
-        bankNotes: { label: f("bankNotes") },
-        isRegistered: { label: f("isRegistered") },
+        "company.ntn": { label: f("ntn") },
+        "company.strn": { label: t("businesses.fields.strn") },
+        "company.companyName": { label: f("companyName") },
+        "company.companyPhoneNumber": { label: f("companyPhoneNumber") },
+        "company.companyAddress": {
+          type: "textarea",
+          label: f("companyAddress"),
+        },
+        "company.bankNotes": { type: "textarea", label: f("bankNotes") },
+        "company.isRegistered": { label: f("isRegistered") },
+        "company.companyLogoId": { hidden: true },
+        // Set from the integration's provider, so it is never asked for.
+        "company.integrationType": { hidden: true },
         isEnabled: { label: f("isEnabled") },
+        ...lookupPickerFieldAt(
+          store,
+          "company.companyCountry",
+          "pickCountry",
+          { label: f("companyCountry") },
+        ),
+        // A province is meaningless before a country, so it waits for one.
+        ...lookupPickerFieldAt(store, "company.companyProvince", "pickProvince", {
+          label: f("companyProvince"),
+          disabled: (values) => !(values.company as Record<string, unknown> | undefined)?.companyCountry,
+        }),
       }}
       className="grid gap-4"
       onSubmit={async (values) => {
-        const { businessId, type, token, ...profile } = values;
+        const { businessId, type, token, company, isEnabled } = values;
         await submit(
           isEdit
-            ? { id: row.id, ...profile, ...(token ? { token } : {}) }
-            : { businessId, type, token, ...profile },
+            ? { id: row.id, company, isEnabled, ...(token ? { token } : {}) }
+            : { businessId, type, token, isEnabled, company },
         );
         close();
       }}
@@ -198,27 +236,38 @@ function IntegrateForm({
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.type}
             {fields.token}
-            {fields.ntn}
-            {fields.companyName}
-            {fields.companyPhoneNumber}
-            {fields.companyProvince}
-            {fields.companyCountry}
+            {fields["company.ntn"]}
+            {fields["company.strn"]}
+            {fields["company.companyName"]}
+            {fields["company.companyPhoneNumber"]}
+            {fields["company.companyCountry"]}
+            {/* The field is generated like any other; this only keeps the
+                catalogue scoped to the country above. */}
+            <ProvinceScope
+              form={form}
+              store={store}
+              prefix="company."
+            >
+              {fields["company.companyProvince"]}
+            </ProvinceScope>
           </div>
-          {fields.companyAddress}
+          {fields["company.companyAddress"]}
           {canUpload ? (
             <LogoField
               store={store}
               label={f("companyLogo")}
-              initialUrl={row.companyLogo?.url ?? null}
-              value={form.watch("companyLogoId") ?? null}
+              initialUrl={null}
+              value={form.watch("company.companyLogoId") ?? null}
               onChange={(id) =>
-                form.setValue("companyLogoId", id, { shouldDirty: true })
+                form.setValue("company.companyLogoId", id, {
+                  shouldDirty: true,
+                })
               }
             />
           ) : null}
-          {fields.bankNotes}
+          {fields["company.bankNotes"]}
           <div className="flex flex-wrap gap-6">
-            {fields.isRegistered}
+            {fields["company.isRegistered"]}
             {fields.isEnabled}
           </div>
         </>

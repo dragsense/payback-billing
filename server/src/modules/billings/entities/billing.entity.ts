@@ -17,7 +17,7 @@ import {
   type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
-import { UserEntity } from "../../../common/base/users/entities/user.entity";
+import { CompanyEntity } from "../../companies/entities";
 import type { BillingIntegrationStatusEntity } from "../../business-integrations/entities/billing-integration-status.entity";
 
 /** Production `billings` table (Payback) — no FBR status columns. */
@@ -120,17 +120,31 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true })
   itemNo!: string | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  extraTax!: string | null;
+  /**
+   * Tax rates, all percentages (0–100) of the subtotal — never flat amounts.
+   * `calculateBillingTotals` in contracts is the one place they are applied.
+   */
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  extraTax!: number | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  furtherTax!: string | null;
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  furtherTax!: number | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  stWithheldAtSource!: string | null;
+  /** % of the sales-tax (or FED) amount, deducted from the total. */
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  stWithheldAtSource!: number | null;
 
+  /** % of the subtotal. Shown on the invoice, never sent to the authority. */
   @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, transformer: numericTransformer })
   bedTax!: number | null;
+
+  /** % that **replaces** sales tax when set above zero. */
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  fedPayable!: number | null;
+
+  /** % of the subtotal, taken off the grand total. */
+  @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  discount!: number | null;
 
   /** Free-form label/value pairs shown on the invoice. */
   @Column({ type: "jsonb", nullable: true })
@@ -140,12 +154,24 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "jsonb", nullable: true })
   invoiceSettings!: TBillingInvoiceSettings | null;
 
+  /**
+   * The company billed. This replaced `recipientUserId`: an invoice names a
+   * company, not a person. Anything needing the portal account — the paid
+   * email, the "can't pay your own invoice" check, the client dashboard —
+   * hops through `company.userId`.
+   */
   @Column({ type: "uuid", nullable: true })
-  recipientUserId!: string | null;
+  companyId!: string | null;
 
-  @ManyToOne(() => UserEntity, { eager: true, nullable: true })
-  @JoinColumn({ name: "recipientUserId" })
-  recipientUser?: UserEntity | null;
+  // SET NULL: deleting a company must not cascade away its invoices, and must
+  // not block the delete either — the invoice keeps its own stored amounts.
+  @ManyToOne(() => CompanyEntity, {
+    eager: true,
+    nullable: true,
+    onDelete: "SET NULL",
+  })
+  @JoinColumn({ name: "companyId" })
+  company?: CompanyEntity | null;
 
   /** Staff user who recorded the payment (`pay()`) — for "collected amount" reporting. */
   @Column({ type: "uuid", nullable: true })

@@ -1,6 +1,7 @@
 export { accountOpsCore } from "./core";
 
 import { authKeys, authOpsCore } from "~/features/auth";
+import { profileOpsCore } from "~/features/profile";
 import {
   createOps,
   invalidateQueriesKey,
@@ -15,6 +16,9 @@ export const accountPageOps = createOps({
   scope: "page",
   ops: [
     pickOps(accountOpsCore, ["myProfile", "changePassword"]),
+    // Personal details (phone, address) — owned by profile, edited through
+    // `/profiles/me`, which needs no permission beyond being signed in.
+    pickOps(profileOpsCore, ["myProfileDetails", "updateMyProfileDetails"]),
     // "Sign out of all devices" — owned by auth.
     pickOps(authOpsCore, ["logoutAll"]),
     // The session carries the user's name/email — refresh it after an edit.

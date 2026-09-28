@@ -32,7 +32,7 @@ export class BusinessEmailService {
       greeting: `Hi ${escapeHtml(name)}`,
       content: `
         <p>Your business <strong>${escapeHtml(business.name)}</strong> has been created on ${escapeHtml(app.name)}.</p>
-        <p>Subdomain: <code>${escapeHtml(business.subdomain ?? "—")}</code></p>
+        <p>Address: <code>${escapeHtml(business.domain ?? "—")}</code></p>
         <p><strong>Login email:</strong> ${escapeHtml(owner.email)}</p>
         <p><strong>Temporary password:</strong> <code>${escapeHtml(password)}</code></p>
         <p>Please change your password after signing in.</p>
@@ -42,7 +42,7 @@ export class BusinessEmailService {
     const text = this.templates.generateText({
       title: `${business.name} is ready`,
       greeting: `Hi ${name}`,
-      content: `Your business "${business.name}" (${business.subdomain ?? "—"}) is ready.\nLogin: ${owner.email}\nPassword: ${password}\nSign in at ${loginUrl}`,
+      content: `Your business "${business.name}" (${business.domain ?? "—"}) is ready.\nLogin: ${owner.email}\nPassword: ${password}\nSign in at ${loginUrl}`,
     });
 
     const ok = await this.email.send({

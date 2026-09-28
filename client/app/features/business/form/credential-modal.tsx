@@ -13,7 +13,7 @@ type CredentialModalProps = {
   email: string;
   password: string;
   businessName?: string;
-  subdomain?: string | null;
+  domain?: string | null;
   onClose: () => void;
 };
 
@@ -23,15 +23,12 @@ export function CredentialModal({
   email,
   password,
   businessName,
-  subdomain,
+  domain,
   onClose,
 }: CredentialModalProps) {
   const { t } = useI18n();
   const loginPath = withAppBasename(PUBLIC_ROUTES.LOGIN);
-  const loginUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${loginPath}`
-      : loginPath;
+  const loginUrl = `${window.location.origin}${loginPath}`;
 
   const entries = useMemo<CredentialEntry[]>(() => {
     const list: CredentialEntry[] = [];
@@ -41,10 +38,10 @@ export function CredentialModal({
         value: businessName,
       });
     }
-    if (subdomain) {
+    if (domain) {
       list.push({
-        label: t("businesses.credentials.subdomain"),
-        value: subdomain,
+        label: t("businesses.credentials.domain"),
+        value: domain,
       });
     }
     list.push({ label: t("businesses.credentials.email"), value: email });
@@ -60,7 +57,7 @@ export function CredentialModal({
       mono: true,
     });
     return list;
-  }, [t, businessName, subdomain, email, password, loginUrl]);
+  }, [t, businessName, domain, email, password, loginUrl]);
 
   const shareWhatsApp = () => {
     const text = entries

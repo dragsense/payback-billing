@@ -6,18 +6,22 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Query,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type {
   IAuthUser,
   IMessageResponse,
+  IPaginatedResponse,
   TChangePasswordData,
+  TQuery,
   TUpdateUserData,
 } from "@payback-billing/contracts";
 import {
   EPermissionAction,
   EResource,
   changePasswordSchema,
+  querySchema,
   updateUserSchema,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
@@ -31,6 +35,23 @@ import { UsersService } from "./users.service";
 @Controller("users")
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  /**
+   * Searchable list for owner / user pickers. Before `:id` so the literal path
+   * is not swallowed by the uuid route.
+   */
+  @Get()
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.READ,
+  })
+  list(
+    @Query(new ZodValidationPipe(querySchema)) query: TQuery,
+  ): Promise<IPaginatedResponse<IAuthUser>> {
+    return this.users.list(query) as unknown as Promise<
+      IPaginatedResponse<IAuthUser>
+    >;
+  }
 
   @Get("me")
   getMe(@CurrentUser() user: UserEntity): IAuthUser {
@@ -67,5 +88,23 @@ export class UsersController {
     }
     await this.users.changePassword(user, body.currentPassword, body.newPassword);
     return { message: "Password updated" };
+  }
+
+  /**
+   * Edit another user — a business's owner, a client's portal account.
+   *
+   * Last, after the `me` literals: Nest matches in declaration order, so a
+   * `:id` route above them would swallow `me` and fail its uuid pipe.
+   */
+  @Patch(":id")
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.UPDATE,
+  })
+  async updateOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateUserSchema)) body: TUpdateUserData,
+  ): Promise<IAuthUser> {
+    return toAuthUser(await this.users.updateUser(id, body));
   }
 }

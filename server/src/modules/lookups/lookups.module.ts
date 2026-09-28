@@ -7,6 +7,8 @@ import {
   SrosController,
   UomsController,
   SaleTypesController,
+  CountriesController,
+  ProvincesController,
 } from "./controllers";
 import {
   HsCodeEntity,
@@ -15,6 +17,8 @@ import {
   SroEntity,
   UomEntity,
   SaleTypeEntity,
+  CountryEntity,
+  ProvinceEntity,
 } from "./entities";
 import {
   HsCodesService,
@@ -23,6 +27,8 @@ import {
   SrosService,
   UomsService,
   SaleTypesService,
+  CountriesService,
+  ProvincesService,
 } from "./services";
 
 @Module({
@@ -34,6 +40,8 @@ import {
       SroEntity,
       UomEntity,
       SaleTypeEntity,
+      CountryEntity,
+      ProvinceEntity,
     ]),
   ],
   controllers: [
@@ -43,6 +51,8 @@ import {
     SrosController,
     UomsController,
     SaleTypesController,
+    CountriesController,
+    ProvincesController,
   ],
   providers: [
     HsCodesService,
@@ -51,6 +61,8 @@ import {
     SrosService,
     UomsService,
     SaleTypesService,
+    CountriesService,
+    ProvincesService,
   ],
   exports: [
     HsCodesService,
@@ -59,6 +71,8 @@ import {
     SrosService,
     UomsService,
     SaleTypesService,
+    CountriesService,
+    ProvincesService,
   ],
 })
 export class LookupsModule {}

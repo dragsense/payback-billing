@@ -14,12 +14,14 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EUserLevels,
   createLookupValueSchema,
+  updateLookupValueSchema,
   lookupListQuerySchema,
   type IMessageResponse,
   type ISro,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
+  type TUpdateLookupValueData,
   type TLookupListQuery,
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
@@ -46,6 +48,16 @@ export class SrosController {
     body: TCreateLookupValueData,
   ): Promise<TCreateLookupValueResponse> {
     return this.sros.create(body.value);
+  }
+
+  @Patch(":id")
+  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateLookupValueSchema))
+    body: TUpdateLookupValueData,
+  ): Promise<TCreateLookupValueResponse> {
+    return this.sros.update(id, body.value);
   }
 
   @Delete(":id")

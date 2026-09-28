@@ -1,4 +1,9 @@
-import type { IAuthUser } from "@payback-billing/contracts";
+import type {
+  IAuthUser,
+  IPaginatedResponse,
+  TQuery,
+  TUpdateUserData,
+} from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
 /**
@@ -9,6 +14,22 @@ import { BaseService } from "~/lib/api";
 class UsersService extends BaseService<IAuthUser> {
   constructor() {
     super("/users");
+  }
+
+  /**
+   * Searchable list for owner / user pickers. Server-side search, since the user
+   * table is unbounded.
+   */
+  list(query: Partial<TQuery> = {}) {
+    const { page = 1, limit = 20, ...rest } = query;
+    return this.get<IAuthUser>({ page, limit, ...rest }) as Promise<
+      IPaginatedResponse<IAuthUser>
+    >;
+  }
+
+  /** `PATCH /users/:id` — a business's owner, a client's portal account. */
+  update(id: string, body: TUpdateUserData) {
+    return this.patch<IAuthUser>(body, undefined, `/${id}`);
   }
 
   getOne(id: string) {

@@ -17,6 +17,8 @@ export type {
 } from "./interface.js";
 export type {
   TCreateBusinessIntegrationData,
+  TCreateBusinessIntegrationInput,
+  TUpdateBusinessIntegrationInput,
   TUpdateBusinessIntegrationData,
   TCreateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,

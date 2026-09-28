@@ -1,15 +1,10 @@
 import { useEffect } from "react";
-import type {
-  IBilling,
-  IBillingCollectedSummary,
-  IPaginatedResponse,
-} from "@payback-billing/contracts";
+import type { IBilling, IBillingCollectedSummary, IPaginatedResponse, IStaff } from "@payback-billing/contracts";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingsSection } from "./sections/billings-section";
 import { CollectedSection } from "./sections/collected-section";
 import { StaffDetailSidebar } from "./staff-detail-sidebar";
-import type { StaffDetailRow } from "./types";
 
 export function StaffDetail({
   data,
@@ -22,7 +17,7 @@ export function StaffDetail({
   const billingsOp = useOp(store, "listBillingsCollectedBy");
   const collectedOp = useOp(store, "getBillingsCollected");
 
-  const staff = data as StaffDetailRow | null | undefined;
+  const staff = data as IStaff | null | undefined;
 
   useEffect(() => {
     if (staff?.userId && billingsOp.kind === "query") {

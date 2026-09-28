@@ -68,6 +68,7 @@ export function SchemaField<TFieldValues extends FieldValues>({
             control,
             register,
             field,
+            values,
           });
           // Custom render owns full UI; optionally wrap is already included by consumer.
           return <>{node}</>;

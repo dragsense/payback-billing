@@ -1,12 +1,13 @@
 /** API resources used by route and action authorization. */
 export enum EResource {
   USERS = "users",
+  PROFILES = "profiles",
   SETTINGS = "settings",
   BUSINESS = "business",
   SUBSCRIPTIONS = "subscriptions",
   BUSINESS_SUBSCRIPTIONS = "business_subscriptions",
   BUSINESS_INTEGRATIONS = "business_integrations",
-  COMPANY_INFORMATION = "company_information",
+  COMPANY = "companies",
   CLIENTS = "clients",
   CLIENT_SUBSCRIPTION_PLANS = "clientSubscriptions",
   CLIENT_SUBSCRIPTIONS = "client_clientSubscriptions",

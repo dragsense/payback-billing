@@ -24,7 +24,8 @@ import {
   type TCreateBusinessData,
   type TQuery,
   type TUpdateBusinessData,
-  type IBusiness
+  type IBusiness,
+  type ICustomDomainDns
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -35,6 +36,16 @@ import { BusinessService } from "./business.service";
 @Controller("businesses")
 export class BusinessController {
   constructor(private readonly businesses: BusinessService) {}
+
+  /**
+   * Declared before `:id` so the literal path is not swallowed by the uuid
+   * route. No permission beyond being signed in — it is deployment info, not
+   * business data.
+   */
+  @Get("custom-domain-dns")
+  customDomainDns(): ICustomDomainDns {
+    return this.businesses.getCustomDomainDns();
+  }
 
   @Get()
   @RequirePermissions({

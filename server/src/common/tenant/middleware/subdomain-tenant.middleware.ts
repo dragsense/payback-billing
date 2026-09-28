@@ -1,13 +1,25 @@
 import { Injectable, type NestMiddleware } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
 import { ConfigService } from "@nestjs/config";
-import { EAppMode } from "@payback-billing/contracts";
+import { EAppMode, resolveHost } from "@payback-billing/contracts";
 import { RequestContext } from "../../context";
 import type { TenantConfig } from "../../../config";
 
 /**
- * Extract business subdomain from Host (`APP_MODE=subdomain_tenant`).
- * Example: `acme.localhost` / `acme.payback.com` → subdomain `acme`.
+ * Work out which business a request is for, from its Host.
+ *
+ * A business's stored `domain` is either a bare label served under the platform
+ * domain, or a whole domain it owns. Three cases, decided by `resolveHost`:
+ *
+ *  - `paybackbilling.com`, a reserved label under it, `localhost` or an IP →
+ *    the platform's own site. No tenant, so platform-owner screens work.
+ *  - `apex.paybackbilling.com` → the first label *is* the stored domain (`apex`).
+ *  - `abc.com`, `abc.xyz.com` → not ours, so the business stored the whole host;
+ *    it is matched in full.
+ *
+ * Only the resolved value is published. Looking the business up is left to
+ * whatever needs it, so this stays synchronous and free of a database round trip
+ * on every request.
  */
 @Injectable()
 export class SubdomainTenantMiddleware implements NestMiddleware {
@@ -19,41 +31,26 @@ export class SubdomainTenantMiddleware implements NestMiddleware {
       return next();
     }
 
-    const hostname = req.hostname;
-    if (!hostname) return next();
+    // `req.hostname` already excludes the port. Fall back to the header for
+    // requests that arrive without Express's parsed host.
+    const host = req.hostname || req.headers.host || "";
+    if (!host) return next();
 
-    const normalized = this.normalizeHostname(
-      hostname,
-      tenant.reservedSubdomains,
-    );
-    const subdomain = this.extractSubdomain(normalized);
-    if (!subdomain) return next();
+    const resolved = resolveHost(host, tenant.platformDomain);
+    if (resolved.kind === "platform") return next();
 
-    (req as Request & { subdomain?: string }).subdomain = subdomain;
-    RequestContext.set("subdomain", subdomain);
-    next();
-  }
-
-  private normalizeHostname(hostname: string, reserved: string[]): string {
-    return hostname
-      .toLowerCase()
-      .split(".")
-      .filter((part) => !reserved.includes(part))
-      .join(".");
-  }
-
-  private extractSubdomain(hostname: string): string | null {
-    const host = hostname.replace(/^https?:\/\//, "").split(":")[0];
-    if (!host || host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-      return null;
+    // A reserved label is the platform's own, never a business — checked here as
+    // well as in `resolveHost`, since the list is configurable per deployment.
+    if (
+      resolved.kind === "subdomain" &&
+      tenant.reservedSubdomains.includes(resolved.domain)
+    ) {
+      return next();
     }
 
-    const parts = host.split(".");
-    // acme.localhost
-    if (parts.length === 2 && parts[1] === "localhost") return parts[0];
-    if (parts.length <= 2) return null;
-    // www.example.com → no business subdomain
-    if (parts[0] === "www" && parts.length === 3) return null;
-    return parts[0];
+    const typed = req as Request & { businessDomain?: string };
+    typed.businessDomain = resolved.domain;
+    RequestContext.set("subdomain", resolved.domain);
+    next();
   }
 }

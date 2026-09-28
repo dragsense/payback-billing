@@ -9,7 +9,7 @@ import { EventsModule } from "../../common/events";
 import { FileUploadModule } from "../../common/file-upload";
 import { ClientsModule } from "../clients";
 import { BusinessIntegrationsModule } from "../business-integrations";
-import { CompanyInformationModule } from "../company-information";
+import { CompaniesModule } from "../companies";
 import { ProductsModule } from "../products";
 import {
   BillingBackupEntity,
@@ -49,7 +49,7 @@ import {
     RolesModule,
     ProductsModule,
     BaseBusinessModule,
-    CompanyInformationModule,
+    CompaniesModule,
     BusinessIntegrationsModule,
     ClientsModule,
     FileUploadModule,

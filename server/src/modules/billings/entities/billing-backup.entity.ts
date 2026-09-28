@@ -14,6 +14,13 @@ export class BillingBackupEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "userId" })
   user?: UserEntity | null;
 
+  /**
+   * Narrower than `userId`: a backup taken from a company's own page covers
+   * that company's billings only.
+   */
+  @Column({ type: "uuid", nullable: true })
+  companyId!: string | null;
+
   @Column({ type: "varchar", length: 255 })
   fileName!: string;
 

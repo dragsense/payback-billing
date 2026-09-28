@@ -11,7 +11,6 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import type { TTaxLookups } from "~/features/lookups";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
 import {
@@ -23,12 +22,13 @@ import {
   AdditionalInformationInput,
   InvoiceSettingsInput,
   toAdditionalInformation,
-  type AdditionalInformationDraft,
+  type AdditionalInformationDraft,  INVOICE_SETTING_KEYS,
 } from "./invoice-options-input";
+import { taxLookupFields } from "~/features/lookups";
+import { FormSection } from "~/components/form-ui/form-section";
 
 /** Picked into the page store from client and lookups. */
 const CLIENTS_OP = "listClients";
-const TAX_LOOKUPS_OP = "getTaxLookups";
 
 const CREATE_COPY = {
   title: "billings.create.title",
@@ -63,9 +63,9 @@ export function BillingFormModal({
   const { t } = useI18n();
   const row = (payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
   const isEdit = Boolean(row.id);
-  // Opened from a business / client detail page: the recipient is already
-  // known, so the picker is hidden and `listClients` never runs.
-  const lockedRecipient = !isEdit && Boolean(row.recipientUserId);
+  // Opened from a business / client detail page: the company is already known,
+  // so the picker is hidden and `listClients` never runs.
+  const lockedRecipient = !isEdit && Boolean(row.companyId);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-billing-form" : "create-billing-form";
 
@@ -74,7 +74,6 @@ export function BillingFormModal({
   // never calls those APIs itself.
   // Absent on business / client detail stores, where the recipient is fixed.
   const clientsOp = useMaybeOp(store, CLIENTS_OP);
-  const lookupsOp = useOp(store, TAX_LOOKUPS_OP);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
   ]);
@@ -89,7 +88,6 @@ export function BillingFormModal({
     if (!isOpen || isEdit) return;
     if (!lockedRecipient && clientsOp?.kind === "query")
       clientsOp.setParams({ page: 1, limit: 200 });
-    if (lookupsOp.kind === "query") lookupsOp.setParams({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isEdit, lockedRecipient]);
 
@@ -97,24 +95,17 @@ export function BillingFormModal({
     clientsOp?.kind === "query"
       ? ((clientsOp.data as IPaginatedResponse<IClient> | undefined)?.data ?? [])
       : [];
-  const taxLookups =
-    lookupsOp.kind === "query"
-      ? (lookupsOp.data as TTaxLookups | undefined)
-      : undefined;
-  const hsCodes = taxLookups?.hsCode ?? [];
-  const uoms = taxLookups?.uoM ?? [];
-  const saleTypes = taxLookups?.saleType ?? [];
-  const sros = taxLookups?.sroNo ?? [];
-  const itemNos = taxLookups?.itemNo ?? [];
   // Only the create form loads these; edit mode never starts the queries.
   const loading =
     !isEdit &&
-    ((!lockedRecipient && clientsOp?.kind === "query" && clientsOp.isPending) ||
-      (lookupsOp.kind === "query" && lookupsOp.isPending));
+    !lockedRecipient &&
+    clientsOp?.kind === "query" &&
+    clientsOp.isPending;
   const loadError =
     !isEdit &&
-    ((!lockedRecipient && clientsOp?.kind === "query" && clientsOp.isError) ||
-      (lookupsOp.kind === "query" && lookupsOp.isError))
+    !lockedRecipient &&
+    clientsOp?.kind === "query" &&
+    clientsOp.isError
       ? t("billings.create.loadFailed")
       : null;
 
@@ -141,10 +132,10 @@ export function BillingFormModal({
     [clients],
   );
 
-  const lookupOptions = (values: string[]) => [
-    { label: t("billings.create.none"), value: "" },
-    ...values.map((v) => ({ label: v, value: v })),
-  ];
+  // Shown on the collapsed header, so hidden fields stay discoverable.
+  const activeInvoiceSettings = INVOICE_SETTING_KEYS.filter(
+    (key) => invoiceSettings[key],
+  ).length;
 
   if (!isOpen) return null;
 
@@ -186,15 +177,20 @@ export function BillingFormModal({
           defaultValues={{
             title: row.title ?? "",
             description: row.description ?? "",
-            recipientUserId: row.recipientUserId ?? "",
+            companyId: row.companyId ?? "",
             type: row.type,
             billingCurrency: row.billingCurrency,
             amount: Number(row.amount ?? 0),
             taxRate: Number(row.taxRate ?? 0),
             bedTax: row.bedTax != null ? Number(row.bedTax) : null,
-            extraTax: row.extraTax ?? "",
-            furtherTax: row.furtherTax ?? "",
-            stWithheldAtSource: row.stWithheldAtSource ?? "",
+            extraTax: row.extraTax != null ? Number(row.extraTax) : null,
+            furtherTax: row.furtherTax != null ? Number(row.furtherTax) : null,
+            stWithheldAtSource:
+              row.stWithheldAtSource != null
+                ? Number(row.stWithheldAtSource)
+                : null,
+            fedPayable: row.fedPayable != null ? Number(row.fedPayable) : null,
+            discount: row.discount != null ? Number(row.discount) : null,
             issueDate: row.issueDate ? new Date(row.issueDate) : undefined,
             dueDate: row.dueDate ? new Date(row.dueDate) : undefined,
             hsCode: "",
@@ -204,21 +200,23 @@ export function BillingFormModal({
             itemNo: "",
             notes: row.notes ?? "",
           }}
-          fieldConfig={
-            isEdit || lockedRecipient
-              ? { recipientUserId: { hidden: true } }
+          fieldConfig={{
+            // The six catalogue pickers, defined once in the lookups feature.
+            ...taxLookupFields(store, t),
+            sendToTaxAuthority: {
+              label: t("billings.create.sendToTaxAuthority"),
+            },
+            fedPayable: { label: t("invoiceTax.fedPayable") },
+            discount: { label: t("invoiceTax.discount") },
+            ...(isEdit || lockedRecipient
+              ? { companyId: { hidden: true as const } }
               : {
-                  recipientUserId: {
+                  companyId: {
                     label: t("billings.create.recipient"),
                     options: recipientOptions,
                   },
-                  hsCode: { options: lookupOptions(hsCodes) },
-                  uoM: { options: lookupOptions(uoms) },
-                  saleType: { options: lookupOptions(saleTypes) },
-                  sroNo: { options: lookupOptions(sros) },
-                  itemNo: { options: lookupOptions(itemNos) },
-                }
-          }
+                }),
+          }}
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={async (values) => {
             const extras = {
@@ -245,78 +243,122 @@ export function BillingFormModal({
             close();
           }}
         >
-          {({ fields }) => (
+          {({ fields, form }) => (
             <>
-              <div>
-                <h3 className="text-sm font-semibold mb-3 sm:col-span-2">
-                  {t("billings.create.sections.general")}
-                </h3>
+              {/* The general fields are not collapsible — they are the form, so
+                  they sit outside the sections rather than behind a toggle. */}
+              <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                {fields.title}
+                {isEdit || lockedRecipient ? null : fields.companyId}
               </div>
-              <div />
-              {fields.title}
-              {isEdit || lockedRecipient ? null : fields.recipientUserId}
-              {fields.type}
-              {fields.billingCurrency}
-              {fields.issueDate}
-              {fields.dueDate}
+              {/* Four short fields fit one row on a wide screen. */}
+              <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-4">
+                {fields.type}
+                {fields.billingCurrency}
+                {fields.issueDate}
+                {fields.dueDate}
+              </div>
               <div className="sm:col-span-2">{fields.description}</div>
 
-              <div className="sm:col-span-2">
-                <h3 className="text-sm font-semibold mb-3 mt-2">
-                  {t("billings.create.sections.amountAndTax")}
-                </h3>
-              </div>
-              {fields.amount}
-              {fields.taxRate}
-              {fields.bedTax}
-              {fields.extraTax}
-              {fields.furtherTax}
-              {fields.stWithheldAtSource}
+              <FormSection
+                title={t("billings.create.sections.amountAndTax")}
+                form={form}
+                names={[
+                  "amount",
+                  "taxRate",
+                  "bedTax",
+                  "extraTax",
+                  "furtherTax",
+                  "fedPayable",
+                  "discount",
+                  "stWithheldAtSource",
+                ]}
+                defaultOpen
+              >
+                {fields.amount}
+                {fields.taxRate}
+                {fields.bedTax}
+                {fields.extraTax}
+                {fields.furtherTax}
+                {/* FED replaces sales tax when set above zero. */}
+                {fields.fedPayable}
+                {fields.discount}
+                {fields.stWithheldAtSource}
+              </FormSection>
 
               {isEdit ? null : (
                 <>
-                  <div className="sm:col-span-2">
-                    <h3 className="text-sm font-semibold mb-3 mt-2">
-                      {t("billings.create.sections.filingDetails")}
-                    </h3>
-                  </div>
-                  {fields.hsCode}
-                  {fields.uoM}
-                  {fields.saleType}
-                  {fields.sroNo}
-                  {fields.itemNo}
-                  <div />
+                  <FormSection
+                    title={t("billings.create.sections.filingDetails")}
+                    form={form}
+                    names={["hsCode", "uoM", "saleType", "sroNo", "itemNo"]}
+                  >
+                    {fields.hsCode}
+                    {fields.uoM}
+                    {fields.saleType}
+                    {fields.sroNo}
+                    {fields.itemNo}
+                  </FormSection>
 
-                  <div className="sm:col-span-2">
-                    <h3 className="text-sm font-semibold mb-3 mt-2">
-                      {t("billings.create.sections.lineItems")}
-                    </h3>
+                  <FormSection
+                    title={t("billings.create.sections.lineItems")}
+                    form={form}
+                    names={["lineItems"]}
+                    defaultOpen
+                    grid={false}
+                  >
                     <LineItemsInput items={lineItems} onChange={setLineItems} />
-                  </div>
+                  </FormSection>
                 </>
               )}
 
-              <div className="sm:col-span-2">
-                <h3 className="text-sm font-semibold mb-3 mt-2">
-                  {t("billings.create.additionalInformation.title")}
-                </h3>
+              <FormSection
+                title={t("billings.create.additionalInformation.title")}
+                form={form}
+                names={["additionalInformation"]}
+                grid={false}
+                badge={
+                  additionalInformation.length > 0 ? (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                      {additionalInformation.length}
+                    </span>
+                  ) : null
+                }
+              >
                 <AdditionalInformationInput
                   entries={additionalInformation}
                   onChange={setAdditionalInformation}
                 />
-              </div>
+              </FormSection>
 
-              <div className="sm:col-span-2">
-                <h3 className="text-sm font-semibold mb-3 mt-2">
-                  {t("billings.create.invoiceSettings.title")}
-                </h3>
+              <FormSection
+                title={t("billings.create.invoiceSettings.title")}
+                form={form}
+                names={["invoiceSettings"]}
+                grid={false}
+                badge={
+                  activeInvoiceSettings > 0 ? (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                      {activeInvoiceSettings}
+                    </span>
+                  ) : null
+                }
+              >
                 <InvoiceSettingsInput
                   value={invoiceSettings}
                   onChange={setInvoiceSettings}
                 />
-              </div>
+              </FormSection>
 
               <div className="sm:col-span-2">{fields.notes}</div>
+              {isEdit ? null : (
+                <div className="space-y-1 sm:col-span-2">
+                  {fields.sendToTaxAuthority}
+                  <p className="text-xs text-muted-foreground">
+                    {t("billings.create.sendToTaxAuthorityHint")}
+                  </p>
+                </div>
+              )}
             </>
           )}
         </SchemaForm>

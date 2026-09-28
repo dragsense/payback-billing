@@ -21,7 +21,7 @@ export function BreadcrumbCompact({
   if (items.length === 0) return null;
 
   const home = homeLabel ?? t("nav.items.dashboard");
-  const trail = [
+  const trail: Array<{ label: string; href?: string }> = [
     { label: home, href: homeHref },
     ...items.map((item) => ({
       label: item.labelKey ? t(item.labelKey) : item.label,
@@ -39,13 +39,16 @@ export function BreadcrumbCompact({
         const isHome = index === 0;
 
         return (
-          <div key={`${item.href}-${index}`} className="flex items-center gap-2">
+          <div
+            key={`${item.href ?? item.label}-${index}`}
+            className="flex items-center gap-2"
+          >
             {index > 0 ? (
               <ChevronRightIcon className="h-4 w-4 shrink-0 rtl:rotate-180" />
             ) : null}
             {isLast ? (
               <span className="font-medium text-foreground">{item.label}</span>
-            ) : isHome ? (
+            ) : isHome && item.href ? (
               <Link
                 to={item.href}
                 className="transition-colors hover:text-foreground"
@@ -53,13 +56,16 @@ export function BreadcrumbCompact({
               >
                 <HomeIcon className="h-4 w-4" />
               </Link>
-            ) : (
+            ) : item.href ? (
               <Link
                 to={item.href}
                 className="transition-colors hover:text-foreground"
               >
                 {item.label}
               </Link>
+            ) : (
+              // No page of its own — a label, not a link to a 404.
+              <span>{item.label}</span>
             )}
           </div>
         );

@@ -40,6 +40,13 @@ export {
   type CardRowProps,
 } from "./card";
 
+export {
+  Combobox,
+  type ComboboxAction,
+  type ComboboxOption,
+  type ComboboxProps,
+} from "./combobox";
+
 export { AppLoader, type AppLoaderProps } from "./loader";
 
 export { ListPagination, type ListPaginationProps } from "./list-pagination";
@@ -109,4 +116,5 @@ export {
 export { AppToaster, Toaster, notify, type AppToasterProps } from "./toast";
 export { TrashToggle } from "./trash-toggle";
 export { RestoreRowButton } from "./restore-row-button";
-export { DeleteRowButton } from "./delete-row-button";
+export { DeleteRowButton, type RowActionProps } from "./delete-row-button";
+export { EditRowButton, type EditRowButtonProps } from "./edit-row-button";

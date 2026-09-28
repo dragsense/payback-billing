@@ -40,6 +40,10 @@ export const APP_ROUTES = {
   HOME: "/dashboard",
   BUSINESSES: "/businesses",
   BUSINESS_DETAIL: "/businesses/:id",
+  /** A person — the owner of a business, or a client's portal account. */
+  OWNER_DETAIL: "/owners/:id",
+  /** A company — the seller or buyer on invoices. */
+  COMPANY_DETAIL: "/companies/:id",
   CLIENTS: "/clients",
   CLIENT_DETAIL: "/clients/:id",
   STAFF: "/staff",
@@ -92,6 +96,12 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.ACCOUNT]: "routes.account",
   [APP_ROUTES.SETTINGS]: "routes.settings",
   [COMMON_ROUTES.UNAUTHORIZED]: "routes.unauthorized",
+  // Detail routes, matched after the id is normalised back to `:id`.
+  [APP_ROUTES.BUSINESS_DETAIL]: "routes.business",
+  [APP_ROUTES.CLIENT_DETAIL]: "routes.client",
+  [APP_ROUTES.STAFF_DETAIL]: "routes.staffMember",
+  [APP_ROUTES.OWNER_DETAIL]: "routes.owner",
+  [APP_ROUTES.COMPANY_DETAIL]: "routes.company",
 };
 
 /** @deprecated Prefer ROUTE_TITLE_KEYS + t(). English fallbacks for non-React callers. */
@@ -132,6 +142,16 @@ export const DEFAULT_HOME = APP_ROUTES.DASHBOARD;
 export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]>> = {
   BUSINESSES: [EUserLevels.PLATFORM_OWNER],
   BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER],
+  OWNER_DETAIL: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+  ],
+  COMPANY_DETAIL: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.ADMIN,
+  ],
   CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
   CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
   STAFF: [EUserLevels.ADMIN],

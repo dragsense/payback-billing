@@ -3,6 +3,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { BaseBusinessModule, RolesModule } from "../../common/base";
 import { EventsModule } from "../../common/events";
 import { BusinessIntegrationsController } from "./business-integrations.controller";
+import { CompaniesModule } from "../companies";
 import { BusinessIntegrationsService } from "./business-integrations.service";
 import {
   BillingIntegrationStatusEntity,
@@ -18,6 +19,7 @@ import {
     RolesModule,
     BaseBusinessModule,
     EventsModule,
+    CompaniesModule,
   ],
   controllers: [BusinessIntegrationsController],
   providers: [BusinessIntegrationsService],

@@ -8,8 +8,16 @@ import {
 import { EIntegrationType } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
-import { FileUploadEntity } from "../../../common/file-upload/entities";
+import type { CompanyEntity } from "../../companies/entities/company.entity";
 
+/**
+ * An integration is now provider + token + on/off only.
+ *
+ * Its company/tax profile used to be nine columns duplicated from the company
+ * table; it points at one `SELLER` company instead — the identity the business
+ * files under. Unlike a client or business company, an integration's NTN is
+ * unconstrained: a business may file the same number with several authorities.
+ */
 @Entity("business_integrations")
 @Index(["businessId", "type"], { unique: true })
 export class BusinessIntegrationEntity extends GeneralBaseEntity {
@@ -29,44 +37,13 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 512, nullable: true, select: false })
   token!: string | null;
 
-  /**
-   * Own company/tax profile per integration (new for payback-billing) — a
-   * business may register separately with FBR vs PRA, so this isn't shared
-   * with `company_information`.
-   */
-  @Column({ type: "varchar", length: 50, nullable: true })
-  ntn!: string | null;
-
-  @Column({ type: "varchar", length: 255, nullable: true })
-  companyName!: string | null;
-
-  @Column({ type: "text", nullable: true })
-  companyAddress!: string | null;
-
-  @Column({ type: "varchar", length: 20, nullable: true })
-  companyPhoneNumber!: string | null;
-
-  @Column({ type: "text", nullable: true })
-  companyProvince!: string | null;
-
-  @Column({ type: "text", nullable: true })
-  companyCountry!: string | null;
-
+  /** The seller profile to file under. Null falls back to the business's company. */
   @Column({ type: "uuid", nullable: true })
-  companyLogoId!: string | null;
+  companyId!: string | null;
 
-  @ManyToOne(() => FileUploadEntity, {
-    nullable: true,
-    onDelete: "SET NULL",
-  })
-  @JoinColumn({ name: "companyLogoId" })
-  companyLogo?: FileUploadEntity | null;
-
-  @Column({ type: "boolean", default: false })
-  isRegistered!: boolean;
-
-  @Column({ type: "text", nullable: true })
-  bankNotes!: string | null;
+  @ManyToOne("CompanyEntity", { onDelete: "SET NULL", nullable: true })
+  @JoinColumn({ name: "companyId" })
+  company?: CompanyEntity | null;
 
   @ManyToOne(() => BusinessEntity, { onDelete: "CASCADE" })
   @JoinColumn({ name: "businessId" })

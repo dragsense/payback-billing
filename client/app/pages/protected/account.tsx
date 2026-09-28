@@ -17,6 +17,7 @@ export default function AccountRoute() {
         {({ components }) => (
           <div className="grid gap-6 lg:grid-cols-2">
             {components.updateMe}
+            {components.updateMyProfileDetails}
             {components.changePassword}
             <LogoutAllCard store={accountPageOps} />
           </div>

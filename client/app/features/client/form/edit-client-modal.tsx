@@ -1,22 +1,25 @@
 import {
-  type EIntegrationType,
-  type ICompanyInformation,
+  companyFieldsSchema,
+  type ICompany,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
-import { useOp, type MutationOpComponentProps } from "~/ops";
-import { CompanyProfileTabs, useCompanyProfiles } from "./company-profile-tabs";
+import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
+import type { MutationOpComponentProps } from "~/ops";
 
 type EditClientPayload = {
   id: string;
-  userId?: string | null;
+  company?: ICompany | null;
 };
 
 /**
- * Company profiles for an existing client — the default plus one tab per
- * integration the business has enabled. User details are edited elsewhere;
- * this modal submits only `companyProfiles`.
+ * Edit the client's company.
+ *
+ * A client has exactly one — the buyer on its invoices — so this is one flat
+ * fieldset rather than the per-integration tabs it used to be. The user's own
+ * details are edited from the profile section.
  */
 export function EditClientCompanyModal({
   store,
@@ -30,20 +33,7 @@ export function EditClientCompanyModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = (payload ?? {}) as EditClientPayload;
-
-  const options = useOp(store, "listClientCompanyProfileOptions");
-  const integrationTypes =
-    options.kind === "query" && Array.isArray(options.data)
-      ? (options.data as EIntegrationType[])
-      : [];
-
-  const existingOp = useOp(store, "getCompanyProfilesForUser");
-  const existing =
-    existingOp.kind === "query" && Array.isArray(existingOp.data)
-      ? (existingOp.data as ICompanyInformation[])
-      : [];
-
-  const profiles = useCompanyProfiles(integrationTypes, existing);
+  const company = row.company ?? null;
 
   if (!isOpen || !row.id) return null;
 
@@ -67,14 +57,9 @@ export function EditClientCompanyModal({
             {t("common.actions.cancel")}
           </Button>
           <Button
-            type="button"
+            type="submit"
+            form="edit-client-company-form"
             disabled={isPending}
-            onClick={() =>
-              void submit({
-                id: row.id,
-                companyProfiles: profiles.toPayload(),
-              }).then(close)
-            }
           >
             {isPending
               ? t("clients.company.submitting")
@@ -83,10 +68,69 @@ export function EditClientCompanyModal({
         </>
       }
     >
-      <CompanyProfileTabs
-        integrationTypes={integrationTypes}
-        state={profiles}
-      />
+      <SchemaForm
+        key={company?.id ?? row.id}
+        id="edit-client-company-form"
+        schema={companyFieldsSchema}
+        defaultValues={{
+          companyName: company?.companyName ?? "",
+          ntn: company?.ntn ?? null,
+          strn: company?.strn ?? null,
+          companyAddress: company?.companyAddress ?? null,
+          companyPhoneNumber: company?.companyPhoneNumber ?? null,
+          companyCountry: company?.companyCountry ?? null,
+          companyProvince: company?.companyProvince ?? null,
+          bankNotes: company?.bankNotes ?? null,
+          isRegistered: company?.isRegistered ?? false,
+        }}
+        fieldConfig={{
+          companyName: { label: t("clients.fields.companyName") },
+          ntn: { label: t("clients.fields.ntn") },
+          strn: { label: t("clients.fields.strn") },
+          companyAddress: {
+            type: "textarea",
+            label: t("clients.fields.address"),
+          },
+          companyPhoneNumber: { label: t("clients.fields.phone") },
+          bankNotes: { type: "textarea", label: t("clients.fields.bankNotes") },
+          isRegistered: { label: t("clients.fields.isRegistered") },
+          companyLogoId: { hidden: true },
+          ...lookupPickerFieldAt(store, "companyCountry", "pickCountry", {
+            label: t("clients.fields.country"),
+          }),
+          // A province is meaningless before a country, so it waits for one.
+          ...lookupPickerFieldAt(store, "companyProvince", "pickProvince", {
+            label: t("clients.fields.province"),
+            disabled: (values) => !values.companyCountry,
+          }),
+        }}
+        className="grid gap-4"
+        onSubmit={async (values) => {
+          await submit({ id: row.id, company: values });
+          close();
+        }}
+      >
+        {({ fields, form }) => (
+          <>
+            {fields.companyName}
+            {fields.ntn}
+            {fields.strn}
+            {fields.companyAddress}
+            {fields.companyPhoneNumber}
+            {fields.companyCountry}
+            {/* The field is generated like any other; this only keeps the
+                catalogue scoped to the country above. */}
+            <ProvinceScope
+              form={form}
+              store={store}
+            >
+              {fields.companyProvince}
+            </ProvinceScope>
+            {fields.bankNotes}
+            {fields.isRegistered}
+          </>
+        )}
+      </SchemaForm>
     </Modal>
   );
 }

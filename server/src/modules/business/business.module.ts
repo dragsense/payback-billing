@@ -7,7 +7,8 @@ import {
   RolesModule,
 } from "../../common/base";
 import { ScheduleModule } from "../../common/schedule";
-import { CompanyInformationModule } from "../company-information";
+import { BusinessFeaturesModule } from "../business-features";
+import { CompaniesModule } from "../companies";
 import { UsersModule } from "../users/users.module";
 import { BusinessController } from "./business.controller";
 import { BusinessService } from "./business.service";
@@ -17,7 +18,8 @@ import { BusinessEventListener } from "./services/business-event-listener.servic
 @Module({
   imports: [
     BaseBusinessModule,
-    CompanyInformationModule,
+    CompaniesModule,
+    BusinessFeaturesModule,
     BaseUsersModule,
     UsersModule,
     RolesModule,

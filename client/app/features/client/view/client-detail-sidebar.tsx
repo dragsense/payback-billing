@@ -5,7 +5,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import type { OpView } from "~/ops";
-import type { ClientDetailRow } from "./types";
+import type { IClient } from "@payback-billing/contracts";
 
 type MutationOp = Extract<OpView, { kind: "mutation" }>;
 
@@ -20,7 +20,7 @@ export function ClientDetailSidebar({
   activate,
   children,
 }: {
-  client: ClientDetailRow;
+  client: IClient;
   deactivate: MutationOp;
   activate: MutationOp;
   children?: ReactNode;

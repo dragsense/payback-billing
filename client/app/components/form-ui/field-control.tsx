@@ -1,3 +1,5 @@
+import * as React from "react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import type { IFieldMeta } from "@payback-billing/contracts";
 import {
   Controller,
@@ -11,6 +13,8 @@ import {
   DateRangePicker,
   type DateRangeValue,
 } from "~/components/form-ui/date-picker";
+import { Combobox } from "~/components/layout-ui/combobox";
+import { MultiSelect } from "./multi-select";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
@@ -22,6 +26,7 @@ import {
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
+import { cn } from "~/lib/utils";
 import { FieldError } from "./field-error";
 
 function toDateValue(value: unknown): Date | undefined {
@@ -52,7 +57,11 @@ function toDateRangeValue(value: unknown): DateRangeValue | undefined {
 
 export type FieldControlProps<TFieldValues extends FieldValues> = {
   name: Path<TFieldValues>;
-  meta: IFieldMeta;
+  /** Schema meta plus the adornments `fieldConfig` may add. */
+  meta: IFieldMeta & {
+    startAdornment?: React.ReactNode | null;
+    endAdornment?: React.ReactNode | null;
+  };
   register: UseFormRegister<TFieldValues>;
   control: Control<TFieldValues>;
   error?: string;
@@ -69,6 +78,9 @@ export function FieldControl<TFieldValues extends FieldValues>({
   disabled = false,
 }: FieldControlProps<TFieldValues>) {
   const label = meta.label ?? String(name);
+  // Declared unconditionally — the password branch is far below, and a hook
+  // cannot sit behind the early returns between here and there.
+  const [revealed, setRevealed] = React.useState(false);
 
   if (meta.type === "hidden") {
     return <input type="hidden" {...register(name)} />;
@@ -157,6 +169,58 @@ export function FieldControl<TFieldValues extends FieldValues>({
     );
   }
 
+  // Static option lists only. A remote-search picker (users, clients,
+  // companies) comes in through `fieldConfig.<path>.render` instead, since the
+  // schema cannot say which op to query.
+  if (meta.type === "multiSelect") {
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={name}>{label}</Label>
+        <Controller
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <MultiSelect
+              id={name}
+              options={meta.options ?? []}
+              value={Array.isArray(field.value) ? field.value.map(String) : []}
+              onChange={field.onChange}
+              placeholder={meta.placeholder}
+              disabled={disabled}
+              invalid={Boolean(error)}
+            />
+          )}
+        />
+        <FieldError message={error} />
+      </div>
+    );
+  }
+
+  if (meta.type === "combobox") {
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={name}>{label}</Label>
+        <Controller
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <Combobox
+              id={name}
+              options={meta.options ?? []}
+              value={field.value == null ? null : String(field.value)}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              placeholder={meta.placeholder}
+              disabled={disabled}
+              invalid={Boolean(error)}
+            />
+          )}
+        />
+        <FieldError message={error} />
+      </div>
+    );
+  }
+
   if (meta.type === "select") {
     return (
       <div className="space-y-1.5">
@@ -192,22 +256,77 @@ export function FieldControl<TFieldValues extends FieldValues>({
     );
   }
 
-  const inputType =
-    meta.type === "email" || meta.type === "password" || meta.type === "number"
+  const isPassword = meta.type === "password";
+  // A password field is only ever `password` or `text`; the toggle below flips it.
+  const inputType = isPassword
+    ? revealed
+      ? "text"
+      : "password"
+    : meta.type === "email" || meta.type === "number"
       ? meta.type
       : "text";
+
+  // `email` and `password` carry an icon by default, since they are the two
+  // fields a form almost always wants marked. `null` from fieldConfig opts out;
+  // `undefined` means "not specified", so the default still applies.
+  const startAdornment =
+    meta.startAdornment !== undefined
+      ? meta.startAdornment
+      : meta.type === "email"
+        ? <Mail className="size-4" />
+        : isPassword
+          ? <Lock className="size-4" />
+          : null;
+
+  // Password fields reveal themselves without every caller wiring a button.
+  const endAdornment =
+    meta.endAdornment !== undefined
+      ? meta.endAdornment
+      : isPassword
+        ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={disabled}
+              onClick={() => setRevealed((prev) => !prev)}
+              aria-label={revealed ? "Hide password" : "Show password"}
+              aria-pressed={revealed}
+              className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+            >
+              {revealed ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </button>
+          )
+        : null;
 
   return (
     <div className="space-y-1.5">
       <Label htmlFor={name}>{label}</Label>
-      <Input
-        id={name}
-        type={inputType}
-        placeholder={meta.placeholder}
-        disabled={disabled}
-        aria-invalid={Boolean(error)}
-        {...register(name)}
-      />
+      <div className="relative">
+        {startAdornment ? (
+          // Not interactive, so clicks fall through to the input.
+          <span className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center text-muted-foreground">
+            {startAdornment}
+          </span>
+        ) : null}
+        <Input
+          id={name}
+          type={inputType}
+          placeholder={meta.placeholder}
+          disabled={disabled}
+          aria-invalid={Boolean(error)}
+          className={cn(startAdornment && "pl-9", endAdornment && "pr-9")}
+          {...register(name)}
+        />
+        {endAdornment ? (
+          <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center">
+            {endAdornment}
+          </span>
+        ) : null}
+      </div>
       <FieldError message={error} />
     </div>
   );

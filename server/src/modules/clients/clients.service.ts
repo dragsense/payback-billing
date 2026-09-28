@@ -8,7 +8,6 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 import {
-  EIntegrationType,
   EResource,
   ESubscriptionAssignmentStatus,
   EUserLevels,
@@ -17,11 +16,8 @@ import {
   type IMessageResponse,
   type IPaginatedResponse,
   type TClientListQuery,
-  type TCompanyInformationProfilesData,
   type TCreateClientData,
   type TCreateClientResponse,
-  type TCreateCompanyInformationData,
-  type TUpdateCompanyInformationData,
   type TUpdateClientData,
   type IClient,
   type TQuery
@@ -34,8 +30,7 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import type { EntityQueryConfig } from "../../common/query";
-import { BusinessIntegrationsService } from "../business-integrations";
-import { CompanyInformationService } from "../company-information";
+import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
 import { ClientEntity } from "./entities";
 import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
@@ -64,8 +59,7 @@ export class ClientsService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
     private readonly users: UsersService,
-    private readonly companyInformation: CompanyInformationService,
-    private readonly businessIntegrations: BusinessIntegrationsService,
+    private readonly companies: CompaniesService,
     @InjectRepository(ClientSubscriptionEntity)
     private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
   ) {
@@ -95,18 +89,6 @@ export class ClientsService implements OnModuleInit {
       access: [],
      _relations: query._relations ?? ["user"]
     });
-  }
-
-  /**
-   * Which company profiles a client of this business may hold — the default
-   * plus one tab per enabled integration. Lives here rather than on the
-   * integrations endpoint so the client form does not need the
-   * `BUSINESS_INTEGRATIONS` permission just to know which tabs to show.
-   */
-  async listCompanyProfileOptions(): Promise<EIntegrationType[]> {
-    return this.businessIntegrations.listEnabledTypesForTenant(
-      RequestContext.get("tenantId") ?? null,
-    );
   }
 
   /** Soft delete — the client's portal login is disabled until restored. */
@@ -166,47 +148,52 @@ export class ClientsService implements OnModuleInit {
    */
   async create(input: TCreateClientData): Promise<TCreateClientResponse> {
     let clientUser!: UserEntity;
-    let password!: string;
-
-    const profiles = this.toProfiles(
-      input.companyProfiles,
-      input.companyInformation,
-    );
-    // Validated before the portal user exists, so a rejected FBR/PRA profile
-    // does not leave a half-created client behind.
-    await this.assertIntegrationsAvailable(
-      RequestContext.get("tenantId") ?? null,
-      profiles,
-    );
+    let password: string | null = null;
 
     const client = await this.entity.create(
       {},
       {
         beforeCreate: async (data, manager) => {
-          const created = await this.users.createUser(
+          // Existing user, or a new one — the same person may already be a
+          // client of another business, since client rows are per tenant.
+          const resolved = await this.users.resolveOwnerRef(
             input.user,
             EUserLevels.CLIENT,
             manager,
           );
-          clientUser = created.user;
-          password = created.password;
+          clientUser = resolved.user;
+          password = resolved.password;
           return { ...data, userId: clientUser.id };
         },
       },
     );
 
-    if (clientUser && profiles.length > 0) {
-      await this.saveCompanyProfiles(
+    // A client has exactly one company, held by clients.companyId. Its NTN
+    // must be unused by any other client in this tenant — checked through the
+    // clients table, never on companies.ntn, since the same NTN is legitimate
+    // in another business.
+    if (clientUser && input.company) {
+      const tenantId = clientUser.tenantId ?? null;
+      await this.companies.assertNtnAvailable(input.company.ntn, {
+        kind: "client",
+        tenantId,
+      });
+      const company = await this.companies.createFor(
+        input.company,
         clientUser.id,
-        clientUser.tenantId ?? null,
-        profiles,
+        tenantId,
       );
+      await this.entity.update(client.id, { companyId: company.id }, undefined, {
+        access: [],
+      });
     }
 
     this.logger.log(`Client created: ${client.id}`);
     return {
       message: "Client created successfully",
-      credentials: { email: clientUser.email, password },
+      ...(password
+        ? { credentials: { email: clientUser.email, password } }
+        : null),
     };
   }
 
@@ -214,98 +201,41 @@ export class ClientsService implements OnModuleInit {
     id: string,
     input: TUpdateClientData,
   ): Promise<IMessageResponse> {
-    const { user, companyInformation, companyProfiles } = input;
+    const { user, company } = input;
     const existing = await this.entity.require(id, {
       access: [],
       _relations: ["user"],
     });
 
-    const profiles = this.toProfiles(companyProfiles, companyInformation);
-    if (profiles.length > 0 && existing.userId) {
-      await this.assertIntegrationsAvailable(existing.tenantId, profiles);
-    }
-
     if (user && existing.userId) {
       await this.users.updateUser(existing.userId, user);
     }
-    if (profiles.length > 0 && existing.userId) {
-      await this.saveCompanyProfiles(
-        existing.userId,
-        existing.tenantId,
-        profiles,
-      );
+
+    if (company && existing.userId) {
+      await this.companies.assertNtnAvailable(company.ntn, {
+        kind: "client",
+        tenantId: existing.tenantId,
+        excludeCompanyId: existing.companyId ?? undefined,
+      });
+      if (existing.companyId) {
+        await this.companies.update(existing.companyId, company);
+      } else {
+        const created = await this.companies.createFor(
+          company,
+          existing.userId,
+          existing.tenantId,
+        );
+        await this.entity.update(
+          existing.id,
+          { companyId: created.id },
+          undefined,
+          { access: [] },
+        );
+      }
     }
 
     this.logger.log(`Client updated: ${existing.id}`);
     return { message: "Client updated successfully" };
   }
 
-  /**
-   * Normalises both payload shapes into one list. `companyInformation` is the
-   * legacy single-profile field (still used by the billing import, which has
-   * no form); `companyProfiles` is the tabbed form's default + integrations.
-   * A profile present in both wins from `companyProfiles`.
-   */
-  private toProfiles(
-    companyProfiles: TCompanyInformationProfilesData | undefined,
-    companyInformation:
-      | TCreateCompanyInformationData
-      | TUpdateCompanyInformationData
-      | undefined,
-  ): TCompanyInformationProfilesData {
-    const profiles = [...(companyProfiles ?? [])];
-    const hasDefault = profiles.some((p) => !p.integrationType);
-    if (companyInformation && !hasDefault) {
-      profiles.push({ ...companyInformation, integrationType: null });
-    }
-    return profiles;
-  }
-
-  /**
-   * A client may only carry an FBR/PRA profile while its business has that
-   * integration enabled — the rule the client form's tabs mirror, enforced
-   * here because the form is not the only way in.
-   */
-  private async assertIntegrationsAvailable(
-    tenantId: string | null,
-    profiles: TCompanyInformationProfilesData,
-  ): Promise<void> {
-    const types = profiles
-      .map((profile) => profile.integrationType)
-      .filter((type): type is EIntegrationType => Boolean(type));
-    if (types.length === 0) return;
-
-    const enabled =
-      await this.businessIntegrations.listEnabledTypesForTenant(tenantId);
-    const missing = [...new Set(types)].filter(
-      (type) => !enabled.includes(type),
-    );
-    if (missing.length > 0) {
-      throw new BadRequestException(
-        `This business does not have an enabled ${missing.join(
-          ", ",
-        )} integration`,
-      );
-    }
-  }
-
-  private async saveCompanyProfiles(
-    userId: string,
-    tenantId: string | null,
-    profiles: TCompanyInformationProfilesData,
-  ): Promise<void> {
-    for (const profile of profiles) {
-      const {
-        removeCompanyLogo: _remove,
-        integrationType,
-        ...company
-      } = profile;
-      await this.companyInformation.upsertForUser(
-        userId,
-        company,
-        tenantId,
-        integrationType ?? null,
-      );
-    }
-  }
 }

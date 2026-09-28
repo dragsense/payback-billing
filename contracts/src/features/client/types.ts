@@ -15,7 +15,10 @@ export type TClientCredentials = {
   password: string;
 };
 
-/** Create only — message + one-time portal credentials. */
+/**
+ * Create only — message plus, when the client's user was created rather than
+ * picked, its one-time portal credentials.
+ */
 export type TCreateClientResponse = IMessageResponse & {
-  credentials: TClientCredentials;
+  credentials?: TClientCredentials;
 };

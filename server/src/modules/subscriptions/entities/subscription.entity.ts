@@ -72,6 +72,13 @@ export class SubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "boolean", default: false })
   autoRenewal!: boolean;
 
+  /**
+   * Entitles the business to point a domain it owns at the app. Without it the
+   * business is limited to a label under the platform domain.
+   */
+  @Column({ type: "boolean", default: false })
+  supportsCustomDomain!: boolean;
+
   @Column({ type: "int", nullable: true })
   trialPeriod!: number | null;
 
@@ -123,12 +130,48 @@ export class SubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 50, nullable: true })
   itemNo!: string | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  extraTax!: string | null;
+  /**
+   * Tax rates seeded onto every invoice this plan raises. Percentages
+   * (0–100) of the subtotal, matching `billings` — they used to be free
+   * text here, which meant the value had to be parsed at invoice time.
+   */
+@Column({
+    type: "decimal",
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  extraTax!: number | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  furtherTax!: string | null;
+@Column({
+    type: "decimal",
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  furtherTax!: number | null;
 
-  @Column({ type: "varchar", length: 50, nullable: true })
-  stWithheldAtSource!: string | null;
+  /** % of the sales-tax (or FED) amount, deducted from the total. */
+  @Column({
+    type: "decimal",
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  stWithheldAtSource!: number | null;
+
+  /** % that **replaces** sales tax when set above zero. */
+  @Column({
+    type: "decimal",
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  fedPayable!: number | null;
+
+
 }

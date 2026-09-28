@@ -14,12 +14,14 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EUserLevels,
   createRateSchema,
+  updateRateSchema,
   lookupListQuerySchema,
   type IMessageResponse,
   type IRate,
   type IPaginatedResponse,
   type TCreateLookupValueResponse,
   type TCreateRateData,
+  type TUpdateRateData,
   type TLookupListQuery,
 } from "@payback-billing/contracts";
 import { MaxUserLevel } from "../../../common/auth";
@@ -45,6 +47,18 @@ export class RatesController {
     @Body(new ZodValidationPipe(createRateSchema)) body: TCreateRateData,
   ): Promise<TCreateLookupValueResponse> {
     return this.rates.create(String(body.value));
+  }
+
+  @Patch(":id")
+  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateRateSchema)) body: TUpdateRateData,
+  ): Promise<TCreateLookupValueResponse> {
+    return this.rates.update(
+      id,
+      body.value === undefined ? undefined : String(body.value),
+    );
   }
 
   @Delete(":id")

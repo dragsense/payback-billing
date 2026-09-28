@@ -13,6 +13,7 @@ import type {
   TForgotPasswordData,
   TLoginData,
   TResetBusinessPasswordData,
+  TSetUserPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
@@ -23,6 +24,7 @@ import { opT } from "~/locales";
 import { invalidateQueriesKey, type OpConfig } from "~/ops";
 import { authService } from "../api";
 import { ResetBusinessPasswordModal } from "../form/reset-business-password-modal";
+import { SetUserPasswordModal } from "../form/set-user-password-modal";
 
 import { authKeys } from "../query-keys";
 
@@ -178,6 +180,25 @@ export const authOpsCore = {
     auto: true,
     onError: (error: Error) => {
       console.error("[auth.resetBusinessPassword]", error.message);
+    },
+  },
+  /**
+   * An operator sets one account's login password — the client detail page's
+   * portal user, a staff account. Opened with `{ userId, email }`; the server
+   * signs that account out everywhere.
+   */
+  setUserPassword: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) => {
+      const { userId, ...body } = vars as TSetUserPasswordData & {
+        userId: string;
+      };
+      return authService.setUserPassword(userId, body);
+    },
+    component: SetUserPasswordModal,
+    auto: true,
+    onError: (error: Error) => {
+      console.error("[auth.setUserPassword]", error.message);
     },
   },
   /** Business owner "open business" — no form, confirm + direct action. */

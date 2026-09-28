@@ -8,6 +8,14 @@ import {
   updateBusinessIntegrationSchema,
 } from "./schema.js";
 
+/** Parsed shapes — what a server handler holds once the pipe has run. */
+export type TCreateBusinessIntegrationInput = z.output<
+  typeof createBusinessIntegrationSchema
+>;
+export type TUpdateBusinessIntegrationInput = z.output<
+  typeof updateBusinessIntegrationSchema
+>;
+
 export type TCreateBusinessIntegrationData = z.input<
   typeof createBusinessIntegrationSchema
 >;

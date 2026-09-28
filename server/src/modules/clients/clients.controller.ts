@@ -11,7 +11,6 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
-  EIntegrationType,
   EPermissionAction,
   EResource,
   querySchema,
@@ -47,20 +46,6 @@ export class ClientsController {
     query: TClientListQuery,
   ): Promise<IPaginatedResponse<IClient>> {
     return this.clients.list(query);
-  }
-
-  /**
-   * Integration types a client of this business may hold a company profile
-   * for — one tab per entry in the client form, beside the default profile.
-   * Declared before `:id` so it is not swallowed by the uuid route.
-   */
-  @Get("company-profile-options")
-  @RequirePermissions({
-    resource: EResource.CLIENTS,
-    action: EPermissionAction.READ,
-  })
-  listCompanyProfileOptions(): Promise<EIntegrationType[]> {
-    return this.clients.listCompanyProfileOptions();
   }
 
   @Get(":id")

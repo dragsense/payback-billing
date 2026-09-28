@@ -1,73 +1,51 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
-import { fileUploadSchema } from "../file-upload/schema.js";
+import { companyFieldsSchema, companySchema } from "../company/schema.js";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
 } from "./enum.js";
 
 /**
- * New for payback-billing (no old Payback equivalent) — carries its own
- * company/tax profile per integration, mirroring `company_information`,
- * since a business may register separately with FBR vs PRA.
+ * The integration itself — provider, token state and whether it is on.
+ *
+ * Its company/tax profile is no longer nine duplicated columns: it points at
+ * one `SELLER` company, which is the identity the business files under. Unlike
+ * a client or a business company, an integration's NTN is not constrained — a
+ * business may file under the same number with more than one authority.
  */
 export const businessIntegrationSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
   isEnabled: z.boolean(),
-  ntn: z.string().nullable().optional(),
-  companyName: z.string().nullable().optional(),
-  companyAddress: z.string().nullable().optional(),
-  companyPhoneNumber: z.string().nullable().optional(),
-  companyProvince: z.string().nullable().optional(),
-  companyCountry: z.string().nullable().optional(),
-  companyLogoId: z.string().uuid().nullable().optional(),
-  companyLogo: fileUploadSchema.nullable().optional(),
-  isRegistered: z.boolean().optional(),
-  bankNotes: z.string().nullable().optional(),
+  companyId: z.string().uuid().nullable(),
+  /** The seller profile itself, when the caller asked for it. */
+  company: companySchema.nullish(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
 
-const integrationCompanyFieldsSchema = z.object({
-  ntn: z.string().max(50).nullable().optional(),
-  companyName: z.string().max(255).nullable().optional(),
-  companyAddress: z.string().nullable().optional(),
-  companyPhoneNumber: z.string().max(20).nullable().optional(),
-  companyProvince: z.string().nullable().optional(),
-  companyCountry: z.string().nullable().optional(),
-  companyLogoId: z.string().uuid().nullable().optional(),
-  isRegistered: z.boolean().optional(),
-  bankNotes: z.string().nullable().optional(),
+export const createBusinessIntegrationSchema = z.object({
+  businessId: z.string().uuid(),
+  type: z.nativeEnum(EIntegrationType),
+  token: z.string().min(1).max(512).optional(),
+  isEnabled: z.boolean().optional().default(true),
+  /** The seller profile to file under. Omit to reuse the business's company. */
+  company: companyFieldsSchema.optional(),
 });
 
-export const createBusinessIntegrationSchema = z
-  .object({
-    businessId: z.string().uuid(),
-    type: z.nativeEnum(EIntegrationType),
-    token: z.string().min(1).max(512).optional(),
-    isEnabled: z.boolean().optional().default(true),
-  })
-  .and(integrationCompanyFieldsSchema);
-
-export const updateBusinessIntegrationSchema = z
-  .object({
-    token: z.string().min(1).max(512).nullable().optional(),
-    isEnabled: z.boolean().optional(),
-  })
-  .and(integrationCompanyFieldsSchema);
-
-const optionalText = (max?: number) =>
-  z.preprocess(
-    (v) => (v === "" || v === undefined ? null : v),
-    (max ? z.string().max(max) : z.string()).nullable().optional(),
-  );
+export const updateBusinessIntegrationSchema = z.object({
+  token: z.string().min(1).max(512).nullable().optional(),
+  isEnabled: z.boolean().optional(),
+  company: companyFieldsSchema.optional(),
+});
 
 /**
- * Integrate / edit-integration form — provider, token and the integration's
- * own company/tax profile. On edit, a blank token keeps the stored one.
+ * Integrate / edit-integration form — provider and token only. On edit, a
+ * blank token keeps the stored one. The company profile is edited through the
+ * company form.
  */
 export const createBusinessIntegrationFormSchema = z.object({
   businessId: field(z.string().uuid(), { type: "hidden", order: 1 }),
@@ -86,50 +64,10 @@ export const createBusinessIntegrationFormSchema = z.object({
     label: "Token",
     order: 3,
   }),
-  ntn: field(optionalText(50), { type: "text", label: "NTN", order: 4 }),
-  companyName: field(optionalText(255), {
-    type: "text",
-    label: "Company name",
-    order: 5,
-  }),
-  companyPhoneNumber: field(optionalText(20), {
-    type: "text",
-    label: "Phone number",
-    order: 6,
-  }),
-  companyProvince: field(optionalText(), {
-    type: "text",
-    label: "Province",
-    order: 7,
-  }),
-  companyCountry: field(optionalText(), {
-    type: "text",
-    label: "Country",
-    order: 8,
-  }),
-  companyAddress: field(optionalText(), {
-    type: "textarea",
-    label: "Address",
-    order: 9,
-  }),
-  companyLogoId: field(z.string().uuid().nullable().optional(), {
-    type: "hidden",
-    order: 10,
-  }),
-  bankNotes: field(optionalText(), {
-    type: "textarea",
-    label: "Bank notes",
-    order: 11,
-  }),
-  isRegistered: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "Registered",
-    order: 12,
-  }),
   isEnabled: field(z.boolean().optional().default(true), {
     type: "switch",
     label: "Enabled",
-    order: 13,
+    order: 4,
   }),
 });
 

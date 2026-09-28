@@ -5,26 +5,24 @@ import {
   updateBusinessSchema,
   type ESubscriptionFeatures,
   type IBusiness,
-  type ICompanyInformation,
+  type ICompany,
   type TCreateBusinessData,
   type ICreateBusinessResponse,
   type TUpdateBusinessData,
 } from "@payback-billing/contracts";
-import { FEATURE_OPTIONS, toggleInList } from "~/features/subscription";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
+import { FormSection } from "~/components/form-ui/form-section";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { CredentialModal } from "./credential-modal";
+import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
+import { CustomDomainNotice } from "./custom-domain-notice";
+import { OwnerFields } from "~/features/user";
+import { FEATURE_OPTIONS } from "~/features/subscription";
 
-/**
- * The row the op hands us: the business plus the relations already loaded by
- * the page (`user` on `getBusiness`, company information from its own op).
- */
-type BusinessDetail = IBusiness & {
-  companyInformation?: ICompanyInformation | null;
-};
+
 
 const CREATE_COPY = {
   title: "businesses.create.title",
@@ -42,7 +40,7 @@ const EDIT_COPY = {
   failed: "businesses.edit.failed",
 } as const;
 
-function isBusiness(value: unknown): value is BusinessDetail {
+function isBusiness(value: unknown): value is IBusiness {
   return Boolean(
     value && typeof value === "object" && "id" in value && "name" in value,
   );
@@ -64,6 +62,7 @@ function withoutNulls<T extends Record<string, unknown>>(
 
 /** One form for create and edit — edit mode when the op passes a row. */
 export function BusinessFormModal({
+  store,
   isOpen,
   isError,
   error,
@@ -77,7 +76,7 @@ export function BusinessFormModal({
     email: string;
     password: string;
     businessName: string;
-    subdomain: string | null;
+    domain: string | null;
   } | null>(null);
 
   const row = isBusiness(payload) ? payload : null;
@@ -85,24 +84,34 @@ export function BusinessFormModal({
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
 
   /**
-   * `user` and `companyInformation` arrive on the row, so the nested shape maps
+   * `user` and `company` arrive on the row, so the nested shape maps
    * straight onto the API body. The row is API-typed and the form is
    * schema-typed, so this takes one cast at the boundary — rather than a
    * per-field default map that would silently drift as the schemas change.
    */
   const defaultValues = {
     name: row?.name ?? "",
-    subdomain: row?.subdomain ?? "",
-    includeFeatures: row?.includeFeatures ?? [],
-    excludeFeatures: row?.excludeFeatures ?? [],
-    user: withoutNulls(row?.user),
-    companyInformation: withoutNulls(row?.companyInformation),
+    domain: row?.domain ?? "",
+    /**
+     * The picker is the default: you look for the person first, and create one
+     * from the top of that dropdown when they are not already there.
+     */
+    user: row?.user
+      ? { mode: "existing", userId: row.user.id }
+      : { mode: "existing", userId: "" },
+    company: withoutNulls(row?.company),
+    features: { includeFeatures: [], excludeFeatures: [] },
   } as unknown as Partial<
     | z.output<typeof createBusinessSchema>
     | z.output<typeof updateBusinessSchema>
   >;
 
   if (!isOpen && !credentials) return null;
+
+  const featureOptions = FEATURE_OPTIONS.map((opt) => ({
+    label: t(opt.labelKey),
+    value: opt.value,
+  }));
 
   return (
     <>
@@ -139,9 +148,7 @@ export function BusinessFormModal({
             defaultValues={defaultValues}
             fieldConfig={{
               name: { label: t("businesses.fields.businessName") },
-              subdomain: { label: t("businesses.fields.subdomain") },
-              includeFeatures: { hidden: true },
-              excludeFeatures: { hidden: true },
+              domain: { label: t("businesses.fields.domain") },
               "user.firstName": {
                 label: t("businesses.fields.ownerFirstName"),
               },
@@ -149,37 +156,54 @@ export function BusinessFormModal({
                 label: t("businesses.fields.ownerLastName"),
               },
               "user.email": { label: t("businesses.fields.ownerEmail") },
-              "user.gender": { hidden: true },
-              "user.dateOfBirth": { hidden: true },
-              "companyInformation.companyName": {
+              "user.gender": { label: t("businesses.fields.ownerGender") },
+              "user.dateOfBirth": {
+                label: t("businesses.fields.ownerDateOfBirth"),
+              },
+              "company.companyName": {
                 label: t("businesses.fields.companyName"),
               },
-              "companyInformation.ntn": {
+              "company.ntn": {
                 label: t("businesses.fields.ntn"),
                 placeholder: t("businesses.fields.ntnPlaceholder"),
               },
-              "companyInformation.strn": {
+              "company.strn": {
                 label: t("businesses.fields.strn"),
               },
-              "companyInformation.companyAddress": {
+              "company.companyAddress": {
+                type: "textarea",
                 label: t("businesses.fields.address"),
               },
-              "companyInformation.companyPhoneNumber": {
+              "company.companyPhoneNumber": {
                 label: t("businesses.fields.phone"),
               },
-              "companyInformation.companyProvince": {
+              ...lookupPickerFieldAt(
+                store,
+                "company.companyCountry",
+                "pickCountry",
+                { label: t("businesses.fields.country") },
+              ),
+              // A province is meaningless before a country, so it waits for one.
+              ...lookupPickerFieldAt(store, "company.companyProvince", "pickProvince", {
                 label: t("businesses.fields.province"),
-              },
-              "companyInformation.companyCountry": {
-                label: t("businesses.fields.country"),
-              },
-              "companyInformation.bankNotes": {
+                disabled: (values) => !(values.company as Record<string, unknown> | undefined)?.companyCountry,
+              }),
+              "company.bankNotes": {
+                type: "textarea",
                 label: t("businesses.fields.bankNotes"),
               },
-              "companyInformation.isRegistered": {
+              "company.isRegistered": {
                 label: t("businesses.fields.isRegistered"),
               },
-              "companyInformation.companyLogoId": { hidden: true },
+              "company.companyLogoId": { hidden: true },
+              "features.includeFeatures": {
+                label: t("businesses.fields.includeFeatures"),
+                options: featureOptions,
+              },
+              "features.excludeFeatures": {
+                label: t("businesses.fields.excludeFeatures"),
+                options: featureOptions,
+              },
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
@@ -196,55 +220,108 @@ export function BusinessFormModal({
                 values as TCreateBusinessData,
               )) as ICreateBusinessResponse;
               close();
-              setCredentials({
-                email: result.credentials.email,
-                password: result.credentials.password,
-                businessName: values.name ?? "",
-                subdomain: values.subdomain ?? null,
-              });
+              // Only a newly created owner has credentials; picking an existing
+              // user keeps the password they already sign in with.
+              if (result.credentials) {
+                setCredentials({
+                  email: result.credentials.email,
+                  password: result.credentials.password,
+                  businessName: values.name ?? "",
+                  domain: values.domain ?? null,
+                });
+              }
             }}
           >
             {({ fields, form }) => (
               <>
                 {fields.name}
-                {fields.subdomain}
-                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                  {fields["user.firstName"]}
-                  {fields["user.lastName"]}
-                </div>
-                {fields["user.email"]}
-
-                <fieldset className="grid gap-3 rounded-lg border border-border/60 p-3">
-                  <legend className="px-1 text-sm font-medium">
-                    {t("businesses.create.companyInformation")}
-                  </legend>
-                  {fields["companyInformation.companyName"]}
-                  {fields["companyInformation.ntn"]}
-                  {fields["companyInformation.strn"]}
-                  {fields["companyInformation.companyAddress"]}
-                  {fields["companyInformation.companyPhoneNumber"]}
-                  <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                    {fields["companyInformation.companyProvince"]}
-                    {fields["companyInformation.companyCountry"]}
-                  </div>
-                  {fields["companyInformation.bankNotes"]}
-                  {fields["companyInformation.isRegistered"]}
-                </fieldset>
-
-                <FeaturePickers
-                  includeFeatures={form.watch("includeFeatures") ?? []}
-                  excludeFeatures={form.watch("excludeFeatures") ?? []}
-                  onIncludeChange={(next) =>
-                    form.setValue("includeFeatures", next, {
-                      shouldValidate: true,
-                    })
-                  }
-                  onExcludeChange={(next) =>
-                    form.setValue("excludeFeatures", next, {
-                      shouldValidate: true,
-                    })
-                  }
+                {fields.domain}
+                {/* Only renders once a domain of its own is typed — a bare
+                    label needs no DNS at all. */}
+                <CustomDomainNotice
+                  value={form.watch("domain") as string | undefined}
                 />
+                {/*
+                  Create only. `updateBusinessSchema` carries neither `user` nor
+                  `company`: the owner is edited through `PATCH /users/:id` and the
+                  company through `PATCH /companies/:id`, each from its own form on
+                  the detail page. Saving a business no longer rewrites three
+                  tables at once.
+                */}
+                {isEdit ? null : (
+                  <OwnerFields
+                    form={form}
+                    store={store}
+                    newUserFields={
+                      <>
+                        {fields["user.firstName"]}
+                        {fields["user.lastName"]}
+                        <div className="sm:col-span-2">
+                          {fields["user.email"]}
+                        </div>
+                        {fields["user.gender"]}
+                        {fields["user.dateOfBirth"]}
+                      </>
+                    }
+                  />
+                )}
+
+{isEdit ? null : (
+                  <FormSection
+                    title={t("businesses.create.companyInformation")}
+                    form={form}
+                    names={["company"]}
+                    grid={false}
+                    defaultOpen={!isEdit}
+                  >
+                    <div className="grid gap-3">
+                      {/* Paired two-up: the name with its phone, then the two tax
+                          numbers, then the address pickers. */}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {fields["company.companyName"]}
+                        {fields["company.companyPhoneNumber"]}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {fields["company.ntn"]}
+                        {fields["company.strn"]}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {fields["company.companyCountry"]}
+                        {/* The field is generated like any other; this only keeps
+                            the catalogue scoped to the country beside it. */}
+                        <ProvinceScope form={form} store={store} prefix="company.">
+                          {fields["company.companyProvince"]}
+                        </ProvinceScope>
+                      </div>
+                      {fields["company.companyAddress"]}
+                      {fields["company.bankNotes"]}
+                      {fields["company.isRegistered"]}
+                    </div>
+                  </FormSection>
+                )}
+
+                {/* Create only, like the company: afterwards the overrides are
+                    edited from the features section on the detail page. */}
+                {isEdit ? null : (
+                  <FormSection
+                    title={t("businesses.create.features")}
+                    form={form}
+                    names={["features"]}
+                    grid={false}
+                    defaultOpen={false}
+                  >
+                    <div className="grid gap-3">
+                      {fields["features.includeFeatures"]}
+                      <p className="text-xs text-muted-foreground">
+                        {t("businesses.fields.includeFeaturesHint")}
+                      </p>
+                      {fields["features.excludeFeatures"]}
+                      <p className="text-xs text-muted-foreground">
+                        {t("businesses.fields.excludeFeaturesHint")}
+                      </p>
+                    </div>
+                  </FormSection>
+                )}
               </>
             )}
           </SchemaForm>
@@ -257,83 +334,10 @@ export function BusinessFormModal({
           email={credentials.email}
           password={credentials.password}
           businessName={credentials.businessName}
-          subdomain={credentials.subdomain}
+          domain={credentials.domain}
           onClose={() => setCredentials(null)}
         />
       ) : null}
-    </>
-  );
-}
-
-function FeaturePickers({
-  includeFeatures,
-  excludeFeatures,
-  onIncludeChange,
-  onExcludeChange,
-}: {
-  includeFeatures: ESubscriptionFeatures[];
-  excludeFeatures: ESubscriptionFeatures[];
-  onIncludeChange: (next: ESubscriptionFeatures[]) => void;
-  onExcludeChange: (next: ESubscriptionFeatures[]) => void;
-}) {
-  const { t } = useI18n();
-
-  return (
-    <>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">
-          {t("businesses.fields.includeFeatures")}
-        </legend>
-        <p className="text-xs text-muted-foreground">
-          {t("businesses.fields.includeFeaturesHint")}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          {FEATURE_OPTIONS.map((opt) => (
-            <label
-              key={`inc-${opt.value}`}
-              className="flex items-center gap-2 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={includeFeatures.includes(opt.value)}
-                onChange={(e) =>
-                  onIncludeChange(
-                    toggleInList(includeFeatures, opt.value, e.target.checked),
-                  )
-                }
-              />
-              {t(opt.labelKey)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">
-          {t("businesses.fields.excludeFeatures")}
-        </legend>
-        <p className="text-xs text-muted-foreground">
-          {t("businesses.fields.excludeFeaturesHint")}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          {FEATURE_OPTIONS.map((opt) => (
-            <label
-              key={`exc-${opt.value}`}
-              className="flex items-center gap-2 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={excludeFeatures.includes(opt.value)}
-                onChange={(e) =>
-                  onExcludeChange(
-                    toggleInList(excludeFeatures, opt.value, e.target.checked),
-                  )
-                }
-              />
-              {t(opt.labelKey)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
     </>
   );
 }

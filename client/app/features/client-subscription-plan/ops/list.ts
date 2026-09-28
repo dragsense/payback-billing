@@ -1,5 +1,5 @@
 import { createOps, pickOps } from "~/ops";
-import { lookupsOpsCore } from "~/features/lookups";
+import { clientSubscriptionPlanFormOps } from "./bundles";
 import { clientSubscriptionPlanOpsCore } from "./core";
 
 export const clientSubscriptionPlansListOps = createOps({
@@ -14,6 +14,6 @@ export const clientSubscriptionPlansListOps = createOps({
       "restoreClientSubscriptionPlan",
     ]),
     // Invoice-tax selects in the plan form.
-    pickOps(lookupsOpsCore, ["getTaxLookups"]),
+    clientSubscriptionPlanFormOps(),
   ],
 });

@@ -3,16 +3,7 @@ import { clientDetailOps } from "~/features/client";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { OpsProvider, useOp } from "~/ops";
-
-type ClientDetailRow = {
-  id: string;
-  userId: string | null;
-  user?: {
-    email?: string;
-    firstName?: string;
-    lastName?: string;
-  } | null;
-};
+import type { IClient } from "@payback-billing/contracts";
 
 export function meta() {
   return [{ title: "Client" }];
@@ -24,7 +15,7 @@ export default function ClientDetailPage() {
   const getClient = useOp(clientDetailOps, "getClient");
   const client =
     getClient.kind === "query"
-      ? (getClient.data as ClientDetailRow | null | undefined)
+      ? (getClient.data as IClient | null | undefined)
       : undefined;
   const name = client?.user
     ? `${client.user.firstName ?? ""} ${client.user.lastName ?? ""}`.trim()

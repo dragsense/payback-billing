@@ -20,11 +20,20 @@ export function TaxSection({ billing }: { billing: BillingDetailRow }) {
     { label: t("invoiceTax.hsCode"), value: billing.hsCode },
     { label: t("invoiceTax.sroNo"), value: billing.sroNo },
     { label: t("invoiceTax.itemNo"), value: billing.itemNo },
-    { label: t("invoiceTax.extraTax"), value: billing.extraTax },
-    { label: t("invoiceTax.furtherTax"), value: billing.furtherTax },
+    {
+      label: t("invoiceTax.extraTax"),
+      value: billing.extraTax != null ? `${billing.extraTax}%` : null,
+    },
+    {
+      label: t("invoiceTax.furtherTax"),
+      value: billing.furtherTax != null ? `${billing.furtherTax}%` : null,
+    },
     {
       label: t("invoiceTax.stWithheldAtSource"),
-      value: billing.stWithheldAtSource,
+      value:
+        billing.stWithheldAtSource != null
+          ? `${billing.stWithheldAtSource}%`
+          : null,
     },
     {
       label: t("billings.totals.bedTax"),

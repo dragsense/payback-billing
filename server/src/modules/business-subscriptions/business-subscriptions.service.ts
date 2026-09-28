@@ -31,6 +31,7 @@ import {
 } from "../../common/database";
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
+import { BusinessFeaturesService } from "../business-features";
 import { SubscriptionsService } from "../subscriptions";
 import { BusinessIntegrationsService } from "../business-integrations";
 // Direct file import, not the `./services` barrel — the barrel re-exports the
@@ -64,6 +65,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     private readonly integrations: BusinessIntegrationsService,
     private readonly businesses: BaseBusinessService,
     private readonly users: BaseUsersService,
+    private readonly businessFeatures: BusinessFeaturesService,
   ) {
     this.entity = this.entityService.bind(
       BusinessSubscriptionEntity,
@@ -217,7 +219,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     const subdomain = RequestContext.get("subdomain");
     const business =
       typeof subdomain === "string" && subdomain
-        ? await this.businesses.findBySubdomain(subdomain)
+        ? await this.businesses.findByDomain(subdomain)
         : user.tenantId
           ? await this.businesses.findByTenantId(user.tenantId)
           : null;
@@ -270,8 +272,11 @@ export class BusinessSubscriptionsService implements OnModuleInit {
   }
 
   /**
-   * Active plan's `features` plus `business.includeFeatures`, minus
-   * `business.excludeFeatures`. Empty when nothing is active.
+   * The active plan's `features`, plus the business's own `includeFeatures`,
+   * minus its `excludeFeatures`. Empty when nothing is active.
+   *
+   * The overrides come from `business_features` rather than from columns on
+   * `businesses` — same values, read through the module that owns them.
    */
   async getSubscriptionFeatures(
     businessId: string,
@@ -282,11 +287,12 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     );
     if (!row) return [];
 
+    const overrides = await this.businessFeatures.get(businessId);
     const features = new Set<ESubscriptionFeatures>([
       ...(row.subscription?.features ?? []),
-      ...(row.business?.includeFeatures ?? []),
+      ...overrides.includeFeatures,
     ]);
-    for (const feature of row.business?.excludeFeatures ?? []) {
+    for (const feature of overrides.excludeFeatures) {
       features.delete(feature);
     }
     return Array.from(features);

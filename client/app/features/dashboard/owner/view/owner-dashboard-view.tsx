@@ -55,13 +55,13 @@ export function OwnerDashboardView({
               </p>
               <p className="mt-1 text-lg font-semibold">{business.name}</p>
             </div>
-            {business.subdomain ? (
+            {business.domain ? (
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
                   {t("dashboard.owner.businessInfo.subdomain")}
                 </p>
                 <p className="mt-1 text-lg font-semibold">
-                  {business.subdomain}
+                  {business.domain}
                 </p>
               </div>
             ) : null}

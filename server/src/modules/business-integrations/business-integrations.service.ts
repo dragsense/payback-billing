@@ -7,15 +7,16 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
+  ECompanyType,
   EIntegrationType,
   EResource,
   type IBusinessIntegration,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessIntegrationListQuery,
-  type TCreateBusinessIntegrationData,
+  type TCreateBusinessIntegrationInput,
   type TCreateBusinessIntegrationResponse,
-  type TUpdateBusinessIntegrationData,
+  type TUpdateBusinessIntegrationInput,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { IsNull } from "typeorm";
@@ -28,6 +29,7 @@ import {
 import { DomainEventRegistry } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
+import { CompaniesService } from "../companies";
 import { BusinessIntegrationEntity } from "./entities";
 
 export const BUSINESS_INTEGRATION_QUERY: EntityQueryConfig = {
@@ -50,6 +52,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
     private readonly businesses: BaseBusinessService,
+    private readonly companies: CompaniesService,
   ) {
     this.entity = this.entityService.bind(
       BusinessIntegrationEntity,
@@ -76,7 +79,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     return this.entity.list(
       {
         ...query,
-        _relations: query._relations ?? ["business", "companyLogo"],
+        _relations: query._relations ?? ["business", "company"],
       },
       { access: [] },
     );
@@ -156,14 +159,14 @@ export class BusinessIntegrationsService implements OnModuleInit {
   async get(id: string): Promise<IBusinessIntegration> {
     const row = await this.entity.get(id, {
       access: [],
-      _relations: ["business"],
+      _relations: ["business", "company"],
     });
     if (!row) throw new NotFoundException("Business integration not found");
     return row;
   }
 
   async create(
-    input: TCreateBusinessIntegrationData,
+    input: TCreateBusinessIntegrationInput,
   ): Promise<TCreateBusinessIntegrationResponse> {
     // Entity-only read (no module import) — business-subscriptions already
     // depends on this module through billings.
@@ -198,20 +201,31 @@ export class BusinessIntegrationsService implements OnModuleInit {
       );
     }
 
+    // The integration's tax profile is its own SELLER company — the identity
+    // it files under. Its NTN is deliberately unconstrained: a business may file
+    // the same number with FBR and PRA both. Omit `company` to fall back to the
+    // business's own company at submission time.
+    const business = await this.businesses.findById(input.businessId);
+    /**
+     * A seller company's authority is not a choice — it is the integration it
+     * belongs to. So it is set from `type` here rather than asked for on the
+     * form, which is why the integrate form has no tax-authority field.
+     */
+    const company = input.company
+      ? await this.companies.createFor(
+          { ...input.company, integrationType: input.type },
+          business?.userId ?? null,
+          null,
+          ECompanyType.SELLER,
+        )
+      : null;
+
     const row = await this.entity.create({
       businessId: input.businessId,
       type: input.type as EIntegrationType,
       isEnabled: input.isEnabled ?? true,
       token: input.token ?? null,
-      ntn: input.ntn ?? null,
-      companyName: input.companyName ?? null,
-      companyAddress: input.companyAddress ?? null,
-      companyPhoneNumber: input.companyPhoneNumber ?? null,
-      companyProvince: input.companyProvince ?? null,
-      companyCountry: input.companyCountry ?? null,
-      companyLogoId: input.companyLogoId ?? null,
-      isRegistered: input.isRegistered ?? false,
-      bankNotes: input.bankNotes ?? null,
+      companyId: company?.id ?? null,
     });
 
     this.logger.log(`Business integration created: ${row.id} (${row.type})`);
@@ -223,10 +237,35 @@ export class BusinessIntegrationsService implements OnModuleInit {
 
   async update(
     id: string,
-    input: TUpdateBusinessIntegrationData,
+    input: TUpdateBusinessIntegrationInput,
   ): Promise<IMessageResponse> {
-    await this.get(id);
-    await this.entity.update(id, input, undefined, { access: [] });
+    const existing = await this.get(id);
+    const { company, ...columns } = input;
+
+    let companyId = existing.companyId ?? null;
+    if (company) {
+      // As on create: the seller's authority follows the integration.
+      const withAuthority = { ...company, integrationType: existing.type };
+      if (companyId) {
+        await this.companies.update(companyId, withAuthority);
+      } else {
+        const business = await this.businesses.findById(existing.businessId);
+        const created = await this.companies.createFor(
+          withAuthority,
+          business?.userId ?? null,
+          null,
+          ECompanyType.SELLER,
+        );
+        companyId = created.id;
+      }
+    }
+
+    await this.entity.update(
+      id,
+      { ...columns, ...(company ? { companyId } : null) },
+      undefined,
+      { access: [] },
+    );
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };
   }

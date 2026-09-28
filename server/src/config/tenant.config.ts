@@ -6,6 +6,18 @@ export type TenantConfig = {
   dbMode: EDbMode;
   /** Host labels that are not business subdomains. */
   reservedSubdomains: string[];
+  /**
+   * The platform's own host, e.g. `paybackbilling.com`. A business gets a free
+   * label under it (`apex.paybackbilling.com`) and may never save a domain under
+   * it — that would let it squat the platform's own host.
+   */
+  platformDomain: string;
+  /** What a business must add at its DNS provider to point its own domain here. */
+  customDomain: {
+    aRecord: string | null;
+    cname: string | null;
+    nameservers: string[];
+  };
 };
 
 function parseAppMode(raw?: string): EAppMode {
@@ -35,5 +47,16 @@ export default registerAs(
       .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
+    platformDomain: (process.env.PLATFORM_DOMAIN ?? "localhost")
+      .trim()
+      .toLowerCase(),
+    customDomain: {
+      aRecord: process.env.CUSTOM_DOMAIN_A_RECORD?.trim() || null,
+      cname: process.env.CUSTOM_DOMAIN_CNAME?.trim() || null,
+      nameservers: (process.env.CUSTOM_DOMAIN_NAMESERVERS ?? "")
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean),
+    },
   }),
 );

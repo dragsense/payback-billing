@@ -36,18 +36,6 @@ class ClientsService extends BaseService<
     );
   }
 
-  /**
-   * Integration types a client of this business may hold a company profile
-   * for — one tab per entry in the client form. Served by `clients` rather
-   * than `business-integrations` so the form needs no extra permission.
-   */
-  listCompanyProfileOptions() {
-    return this.getSingle<EIntegrationType[]>(
-      undefined,
-      "/company-profile-options",
-    );
-  }
-
   create(body: TCreateClientData) {
     return this.post(body) as Promise<TCreateClientResponse>;
   }

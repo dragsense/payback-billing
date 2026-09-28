@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  ECompanyType,
   EBillingType,
   EIntegrationType,
   ESubscriptionBillingCurrency,
@@ -18,7 +19,7 @@ import { join } from "node:path";
 import { RequestContext } from "../../../common/context";
 import { BusinessIntegrationsService } from "../../business-integrations";
 import { ClientsService } from "../../clients";
-import { CompanyInformationService } from "../../company-information";
+import { CompaniesService } from "../../companies";
 import { BillingsService } from "../billings.service";
 
 const TEMPLATE_FILENAME = "billing-import-template.xlsm";
@@ -78,7 +79,7 @@ export class BillingImportService {
   constructor(
     private readonly billings: BillingsService,
     private readonly clients: ClientsService,
-    private readonly companyInformation: CompanyInformationService,
+    private readonly companies: CompaniesService,
     private readonly businessIntegrations: BusinessIntegrationsService,
   ) {}
 
@@ -109,24 +110,12 @@ export class BillingImportService {
     }
 
     const tenantId = RequestContext.get("tenantId") ?? null;
-    // Which client company profile the sheet's NTNs are read against. A
-    // business with no integrations can only import against the default one,
-    // so an integration must be enabled before it can be picked here.
-    const integrationType = body.integrationType ?? null;
-    if (integrationType) {
-      await this.businessIntegrations.assertEnabledForTenant(
-        tenantId,
-        integrationType,
-      );
-    }
-    // The sheet is an FBR DSI template, so imported lines are taxable as
-    // long as the business can file at all — which authority they go to is
-    // decided per billing when it is sent.
-    const linesTaxable = integrationType
-      ? true
-      : (
-          await this.businessIntegrations.listEnabledTypesForTenant(tenantId)
-        ).includes(EIntegrationType.FBR);
+    // The sheet is an FBR DSI template, so imported lines are taxable as long
+    // as the business can file at all — which authority they go to is decided
+    // per billing when it is sent.
+    const linesTaxable = (
+      await this.businessIntegrations.listEnabledTypesForTenant(tenantId)
+    ).includes(EIntegrationType.FBR);
 
     const result: IBillingImportResult = {
       success: 0,
@@ -149,29 +138,28 @@ export class BillingImportService {
       const buyerName = cell(row, COL.buyerName) || registrationNo;
 
       try {
-        const recipientUserId = await this.resolveRecipient(
+        const companyId = await this.resolveCompany(
           registrationNo,
           buyerName,
           tenantId,
-          integrationType,
           body,
         );
-        if (!recipientUserId) {
+        if (!companyId) {
           result.notFoundNtns.push(registrationNo);
           result.failed += 1;
           continue;
         }
 
-        // Dedup — same document number already imported for this recipient.
+        // Dedup — same document number already imported for this company.
         if (docNumber) {
           const existing = await this.billings.findByExternalRef(
             docNumber,
-            recipientUserId,
+            companyId,
           );
           if (existing) {
             result.errors.push({
               ntn: registrationNo,
-              error: `Billing with document number "${docNumber}" already exists for this recipient — skipped`,
+              error: `Billing with document number "${docNumber}" already exists for this company — skipped`,
             });
             continue;
           }
@@ -209,17 +197,21 @@ export class BillingImportService {
             ? (docType as EBillingType)
             : EBillingType.SALE_INVOICE,
           billingCurrency: ESubscriptionBillingCurrency.PKR,
-          recipientUserId,
+          companyId,
           hsCode,
           uoM: cell(row, COL.uom),
           saleType: cell(row, COL.saleType),
           sroNo: cell(row, COL.sroNo),
           itemNo: cell(row, COL.itemNo),
-          extraTax: cell(row, COL.extraTax),
-          furtherTax: String(toSafeNumber(cell(row, COL.furtherTax))),
-          stWithheldAtSource: String(
-            toSafeNumber(cell(row, COL.stWithheldAtSource)),
-          ),
+          extraTax: toSafeNumber(cell(row, COL.extraTax)),
+          furtherTax: toSafeNumber(cell(row, COL.furtherTax)),
+          stWithheldAtSource: toSafeNumber(cell(row, COL.stWithheldAtSource)),
+          /**
+           * Carried per row, so an import files exactly the invoices whose buyer
+           * is registered with an authority — the rest are created and left
+           * unfiled rather than failing the import.
+           */
+          sendToTaxAuthority: body.sendToTaxAuthority === true,
           lineItems:
             saleValue > 0
               ? [
@@ -251,57 +243,51 @@ export class BillingImportService {
   }
 
   /**
-   * An explicit `recipientUserId` must match the row's NTN; otherwise the NTN
-   * is looked up, optionally creating a client for it.
+   * An explicit `companyId` must match the row's NTN; otherwise the NTN is
+   * looked up, optionally creating a client for it.
    *
-   * Every lookup is scoped to `integrationType` — a client's FBR and PRA
-   * profiles may carry different NTNs, so an FBR sheet must not resolve
-   * against a PRA registration. There is no fallback to the default profile:
-   * a client without the chosen profile counts as not found.
+   * NTNs are not unique, so the lookup takes the oldest match and then checks
+   * it belongs to this tenant — an NTN registered in another business never
+   * resolves here.
    */
-  private async resolveRecipient(
+  private async resolveCompany(
     registrationNo: string,
     buyerName: string,
     tenantId: string | null,
-    integrationType: EIntegrationType | null,
     body: TBillingImportData,
   ): Promise<string | null> {
-    if (body.recipientUserId) {
-      const company = await this.companyInformation.findByUserId(
-        body.recipientUserId,
-        integrationType,
-      );
-      if (!company || company.ntn !== registrationNo) return null;
-      return body.recipientUserId;
+    if (body.companyId) {
+      // A pinned company must still be a buyer, and must match the row's NTN.
+      const pinned = await this.companies.findById(body.companyId);
+      if (
+        !pinned ||
+        pinned.type !== ECompanyType.BUYER ||
+        pinned.ntn !== registrationNo
+      ) {
+        return null;
+      }
+      return pinned.id;
     }
 
-    let company = await this.companyInformation.findByNtnForIntegration(
-      registrationNo,
-      integrationType,
-    );
+    // Resolved through `clients` in this tenant, where a buyer NTN is unique —
+    // so there is at most one match and no cross-tenant leak.
+    let company = await this.companies.findBuyerByNtn(registrationNo, tenantId);
 
-    if ((!company || company.tenantId !== tenantId) && body.createClient) {
+    if (!company && body.createClient) {
       try {
         await this.clients.create({
           user: {
+            mode: "new",
             firstName: buyerName,
             lastName: buyerName,
             email: `client-${registrationNo}@email.com`,
           },
-          // A client created mid-import gets the profile being imported
-          // against, so the NTN it was created for resolves on the next pass.
-          companyProfiles: [
-            {
-              companyName: buyerName,
-              ntn: registrationNo,
-              integrationType,
-            },
-          ],
+          company: {
+            companyName: buyerName,
+            ntn: registrationNo,
+          },
         });
-        company = await this.companyInformation.findByNtnForIntegration(
-          registrationNo,
-          integrationType,
-        );
+        company = await this.companies.findBuyerByNtn(registrationNo, tenantId);
       } catch (error) {
         this.logger.error(
           `Failed to create client for NTN ${registrationNo}: ${
@@ -311,8 +297,7 @@ export class BillingImportService {
       }
     }
 
-    if (!company || company.tenantId !== tenantId) return null;
-    return company.userId;
+    return company?.id ?? null;
   }
 
   private parseDate(raw: ExcelJS.CellValue): Date {

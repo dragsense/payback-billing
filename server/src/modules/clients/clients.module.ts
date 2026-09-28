@@ -1,8 +1,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { BaseUsersModule, RolesModule } from "../../common/base";
-import { BusinessIntegrationsModule } from "../business-integrations";
-import { CompanyInformationModule } from "../company-information";
+import { CompaniesModule } from "../companies";
 import { UsersModule } from "../users/users.module";
 import { ClientsController } from "./clients.controller";
 import { ClientsService } from "./clients.service";
@@ -15,8 +14,7 @@ import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
     TypeOrmModule.forFeature([ClientEntity, ClientSubscriptionEntity]),
     RolesModule,
     BaseUsersModule,
-    CompanyInformationModule,
-    BusinessIntegrationsModule,
+    CompaniesModule,
     UsersModule,
   ],
   controllers: [ClientsController],

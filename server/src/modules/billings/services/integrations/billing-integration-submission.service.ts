@@ -10,7 +10,6 @@ import {
   EIntegrationType,
   ESubscriptionBillingCurrency,
   type IBillingIntegrationOption,
-  type ICompanyInformation,
   type TSendBillingIntegrationResponse,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
@@ -22,7 +21,7 @@ import {
   BusinessIntegrationEntity,
 } from "../../../business-integrations/entities";
 import { BusinessSubscriptionEntity } from "../../../business-subscriptions/entities/business-subscription.entity";
-import { CompanyInformationService } from "../../../company-information";
+import { CompaniesService } from "../../../companies";
 import { BillingsService } from "../../billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "../../entities";
 import { BillingHistoryService } from "../billing-history.service";
@@ -77,7 +76,7 @@ export class BillingIntegrationSubmissionService {
     private readonly billings: BillingsService,
     private readonly history: BillingHistoryService,
     private readonly businesses: BaseBusinessService,
-    private readonly companyInformation: CompanyInformationService,
+    private readonly companies: CompaniesService,
   ) {}
 
   /** Integrations this billing may be sent to, with their current status. */
@@ -88,19 +87,27 @@ export class BillingIntegrationSubmissionService {
       .getRepository(BillingIntegrationStatusEntity)
       .find({ where: { billingId, deletedAt: IsNull() } });
 
-    return integrations
-      .filter((integration) => allowed.includes(integration.type))
-      .map((integration) => {
-        const status = statuses.find((row) => row.type === integration.type);
-        return {
-          type: integration.type,
-          companyName: integration.companyName,
-          ntn: integration.ntn,
-          status: status?.status ?? null,
-          submittedAt: status?.submittedAt?.toISOString() ?? null,
-          invoices: status?.invoices ?? null,
-        };
-      });
+    return Promise.all(
+      integrations
+        .filter((integration) => allowed.includes(integration.type))
+        .map(async (integration) => {
+          const status = statuses.find((row) => row.type === integration.type);
+          // The integration's own seller profile — its company row, falling
+          // back to the business's default company.
+          const info = await this.companies.findForIntegration(
+            integration.businessId,
+            integration.companyId,
+          );
+          return {
+            type: integration.type,
+            companyName: info?.companyName ?? null,
+            ntn: info?.ntn ?? null,
+            status: status?.status ?? null,
+            submittedAt: status?.submittedAt?.toISOString() ?? null,
+            invoices: status?.invoices ?? null,
+          };
+        }),
+    );
   }
 
   async send(
@@ -151,6 +158,73 @@ export class BillingIntegrationSubmissionService {
 
     await this.record(billing, type, outcome, existing);
     return { message: outcome.message, status: outcome.status };
+  }
+
+  /**
+   * Submit a billing to the authority its buyer is registered with.
+   *
+   * Which authority is not a property of the seller but of the **taxpayer being
+   * invoiced**: a buyer registered with PRA must have their invoice filed with
+   * PRA, not with every authority the seller happens to hold a token for. So the
+   * target is the buyer company's `integrationType`, narrowed to what the
+   * seller's plan allows and has switched on.
+   *
+   * A buyer with no authority set is not registered anywhere and nothing is
+   * filed — that is the common case, and it is not an error.
+   *
+   * Used by the create, import and subscription paths, so it never throws: a tax
+   * submission failing must not roll back the billing that was just raised. Each
+   * attempt is recorded against the billing either way, which is what the
+   * integrations panel reads.
+   */
+  async sendToTaxpayerAuthority(billingId: string): Promise<{
+    submitted: EIntegrationType[];
+    skipped: string[];
+  }> {
+    const submitted: EIntegrationType[] = [];
+    const skipped: string[] = [];
+
+    const targets = await this.taxpayerTargets(billingId).catch(
+      (error: unknown) => {
+        skipped.push(
+          `Could not resolve the tax authority: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return [] as EIntegrationType[];
+      },
+    );
+
+    for (const type of targets) {
+      await this.send(billingId, type)
+        .then(() => {
+          submitted.push(type);
+        })
+        .catch((error: unknown) => {
+          const reason = error instanceof Error ? error.message : String(error);
+          skipped.push(`${type}: ${reason}`);
+          this.logger.warn(
+            `Automatic ${type} submission skipped for billing ${billingId}: ${reason}`,
+          );
+        });
+    }
+
+    return { submitted, skipped };
+  }
+
+  /**
+   * The authorities a billing should be filed with: what the buyer is registered
+   * with, intersected with what the seller's plan permits and has enabled.
+   */
+  private async taxpayerTargets(
+    billingId: string,
+  ): Promise<EIntegrationType[]> {
+    const billing = await this.requireBilling(billingId);
+    const buyerAuthority = billing.company?.integrationType ?? null;
+    if (!buyerAuthority) return [];
+
+    const { allowed, integrations } = await this.sellerContext(billing);
+    const enabled = integrations.some((row) => row.type === buyerAuthority);
+
+    return allowed.includes(buyerAuthority) && enabled ? [buyerAuthority] : [];
   }
 
   private async requireBilling(id: string): Promise<BillingWithItems> {
@@ -207,12 +281,24 @@ export class BillingIntegrationSubmissionService {
     if (!integration.token) {
       return this.skipped(`${type} integration has no API token`);
     }
+    // The seller's profile for this authority: the integration's own company,
+    // else the business's default one. A business may be registered separately
+    // with FBR and PRA, which is exactly what the per-integration row is for.
+    const sellerInfo = await this.companies.findForIntegration(
+      integration.businessId,
+      integration.companyId,
+    );
+    if (!sellerInfo) {
+      return this.failed(`${type} integration has no company information`);
+    }
     const seller: Party = {
-      ntn: clean(integration.ntn),
-      businessName: clean(integration.companyName),
-      province: clean(integration.companyProvince),
-      address: clean(integration.companyAddress || integration.companyCountry) || "Unknown",
-      isRegistered: integration.isRegistered,
+      ntn: clean(sellerInfo.ntn),
+      businessName: clean(sellerInfo.companyName),
+      province: clean(sellerInfo.companyProvince),
+      address:
+        clean(sellerInfo.companyAddress || sellerInfo.companyCountry) ||
+        "Unknown",
+      isRegistered: sellerInfo.isRegistered,
     };
     if (!seller.isRegistered) {
       return this.failed(`${type} seller must be registered`);
@@ -234,9 +320,9 @@ export class BillingIntegrationSubmissionService {
       return this.skipped("No line items are marked taxable");
     }
 
-    const buyer = await this.buyer(billing, type);
+    const buyer = this.buyer(billing);
     if (!buyer) {
-      return this.failed("Recipient has no company information");
+      return this.failed("This billing names no company");
     }
 
     switch (type) {
@@ -248,17 +334,14 @@ export class BillingIntegrationSubmissionService {
     }
   }
 
-  /** The recipient's profile for this authority, else their default one. */
-  private async buyer(
-    billing: BillingEntity,
-    type: EIntegrationType,
-  ): Promise<Party | null> {
-    if (!billing.recipientUserId) return null;
-    const profile: ICompanyInformation | null =
-      (await this.companyInformation.findByUserId(billing.recipientUserId, type)) ??
-      (await this.companyInformation.findByUserId(billing.recipientUserId));
+  /**
+   * The buyer is simply the company the invoice names — no lookup and no
+   * per-authority guessing, which is what `companyId` on the billing bought us.
+   */
+  private buyer(billing: BillingEntity): Party | null {
+    const profile = billing.company;
     if (!profile) return null;
-    const user = billing.recipientUser;
+    const user = billing.company?.user;
     return {
       ntn: profile.ntn || "0000000",
       businessName: clean(
@@ -288,7 +371,12 @@ export class BillingIntegrationSubmissionService {
         `FBR amounts must be in PKR — set a conversion rate for ${billing.billingCurrency}`,
       );
     }
-    const taxRate = toNumber(billing.taxRate);
+    const salesTaxRate = toNumber(billing.taxRate);
+    // FED payable takes the place of sales tax when set above zero.
+    const usesFed = toNumber(billing.fedPayable) > 0;
+    const appliedTaxRate = usesFed
+      ? toNumber(billing.fedPayable)
+      : salesTaxRate;
 
     const payload = {
       invoiceType: billing.type,
@@ -311,22 +399,39 @@ export class BillingIntegrationSubmissionService {
         const value = needsConversion
           ? Number((original * rate).toFixed(2))
           : original;
+
+        // Every rate is a percentage of this item's value.
+        const pct = (percent: number) =>
+          Number(((value * percent) / 100).toFixed(2));
+
+        // FED payable replaces sales tax when it is set: the amount moves to
+        // `fedPayable` and `salesTaxApplicable` goes to zero, but `rate` still
+        // reports the sales tax rate, which is what FBR expects.
+        const appliedTaxAmount = pct(appliedTaxRate);
+
         return {
           hsCode: billing.hsCode || "0000.0000",
           productDescription: clean(item.description),
-          rate: `${taxRate}%`,
+          rate: salesTaxRate > 0 ? `${salesTaxRate}%` : "0%",
           uoM: billing.uoM ?? "",
           quantity: toNumber(item.quantity),
           totalValues: value,
           valueSalesExcludingST: value,
           fixedNotifiedValueOrRetailPrice: value,
-          salesTaxApplicable: Number(((value * taxRate) / 100).toFixed(2)),
-          salesTaxWithheldAtSource: toNumber(billing.stWithheldAtSource),
-          extraTax: billing.extraTax ?? "",
-          furtherTax: toNumber(billing.furtherTax),
+          salesTaxApplicable: usesFed ? 0 : appliedTaxAmount,
+          // Withheld from the applied tax amount, not from the item value.
+          salesTaxWithheldAtSource: Number(
+            (
+              (appliedTaxAmount * toNumber(billing.stWithheldAtSource)) /
+              100
+            ).toFixed(2),
+          ),
+          extraTax: String(pct(toNumber(billing.extraTax))),
+          furtherTax: pct(toNumber(billing.furtherTax)),
           sroScheduleNo: billing.sroNo ?? "",
-          fedPayable: 0,
-          discount: 0,
+          fedPayable: usesFed ? appliedTaxAmount : 0,
+          // The discount percentage as the amount it comes to on this item.
+          discount: pct(toNumber(billing.discount)),
           saleType: billing.saleType ?? "",
           sroItemSerialNo: billing.itemNo ?? "",
         };

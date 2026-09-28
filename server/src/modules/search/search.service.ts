@@ -65,7 +65,7 @@ export class SearchService {
               page.data.map((row) => ({
                 id: row.id,
                 title: row.name,
-                subtitle: row.subdomain ?? null,
+                subtitle: row.domain ?? null,
               })),
             ),
         ),

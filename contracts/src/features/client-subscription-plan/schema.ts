@@ -18,9 +18,10 @@ const taxFieldsSchema = z.object({
   taxRate: z.coerce.number().min(0).max(100).nullable().optional(),
   sroNo: z.string().max(100).nullable().optional(),
   itemNo: z.string().max(50).nullable().optional(),
-  extraTax: z.string().max(50).nullable().optional(),
-  furtherTax: z.string().max(50).nullable().optional(),
-  stWithheldAtSource: z.string().max(50).nullable().optional(),
+  extraTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  furtherTax: z.coerce.number().min(0).max(100).nullable().optional(),
+  stWithheldAtSource: z.coerce.number().min(0).max(100).nullable().optional(),
+  fedPayable: z.coerce.number().min(0).max(100).nullable().optional(),
 });
 
 /** Client subscription plan (catalog) — Payback `clientSubscriptions`. */
@@ -55,9 +56,12 @@ export const clientSubscriptionPlanSchema = z.object({
   taxRate: z.coerce.number().nullable().optional(),
   sroNo: z.string().nullable().optional(),
   itemNo: z.string().nullable().optional(),
-  extraTax: z.string().nullable().optional(),
-  furtherTax: z.string().nullable().optional(),
-  stWithheldAtSource: z.string().nullable().optional(),
+  /** Percentages (0–100), not flat amounts — as on a billing. */
+  extraTax: z.number().nullable().optional(),
+  furtherTax: z.number().nullable().optional(),
+  stWithheldAtSource: z.number().nullable().optional(),
+  /** When above zero it replaces sales tax. */
+  fedPayable: z.number().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });

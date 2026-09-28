@@ -1,16 +1,31 @@
-import { createOps, pickOps, refetchOp, type OpsBag } from "~/ops";
-import { apiKeyOpsCore } from "~/features/api-key";
-import { authOpsCore } from "~/features/auth";
+import {
+  EPermissionAction,
+  EResource,
+  type ICompany,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
+import { apiRequest, buildApiUrl } from "~/lib/api";
+import {
+  createOps,
+  pickOps,
+  refetchOp,
+  type OpConfig,
+  type OpsBag,
+} from "~/ops";
 // Direct core/bundle imports — the billings barrel composes client ops, so
 // going through it here would make the two barrels import each other.
-import { billingsForRecipientOps } from "~/features/billings/ops/bundles";
 import { businessIntegrationOpsCore } from "~/features/business-integration";
 import { businessSubscriptionSectionOps } from "~/features/business-subscription/ops/bundles";
-import { companyInformationOpsCore } from "~/features/company-information";
 import { customizationOpsCore } from "~/features/customization";
 import { filesOpsCore } from "~/features/files";
+import { profileOpsCore } from "~/features/profile";
 import { userOpsCore } from "~/features/user";
 import { businessOpsCore } from "./core";
+import { businessFormDeps } from "./bundles";
+import { businessFeaturesSectionOps } from "~/features/business-features/ops/bundles";
+import { companyEditOps } from "~/features/company/ops/bundles";
+import { userEditOps } from "~/features/user/ops/bundles";
+import { businessIntegrationSectionOps } from "~/features/business-integration/ops/bundles";
 
 /**
  * Where the business detail page's ops are composed.
@@ -24,9 +39,49 @@ import { businessOpsCore } from "./core";
 const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "getBusiness");
   refetchOp(ops, "getOutstandingBillings");
-  refetchOp(ops, "getCompanyInformationForUser");
+  refetchOp(ops, "getBusinessCompany");
   // Integrations follow the plan — the server syncs them on every change.
   refetchOp(ops, "listBusinessIntegrationsForBusiness");
+};
+
+/**
+ * This page's own company query, declared here rather than picked from a
+ * shared catalog.
+ *
+ * An NTN is not unique across owners — two businesses may legitimately carry
+ * the same one — so a company is never looked up by NTN or by user. It is
+ * looked up by the record that owns it: `?businessId=` returns only this
+ * business's companies and can never surface another owner's row.
+ *
+ * The row without an `integrationId` is the business's own company; the
+ * per-integration profiles belong to the integrations section.
+ */
+const getBusinessCompany: OpConfig = {
+  kind: "query",
+  permission: {
+    resource: EResource.COMPANY,
+    action: EPermissionAction.READ,
+  },
+  initialParams: { businessId: "" },
+  queryKey: (params: Record<string, unknown>) =>
+    ["companies", "business", String(params.businessId ?? "")] as const,
+  invalidateKey: ["companies"] as const,
+  fetch: async (params: Record<string, unknown>) => {
+    const businessId =
+      typeof params.businessId === "string" ? params.businessId : "";
+    if (!businessId) return null;
+    const res = await apiRequest<IPaginatedResponse<ICompany>>(
+      buildApiUrl("/companies", { query: { businessId, limit: 50 } }),
+      "GET",
+    );
+    /**
+     * The business's own company, not an integration's seller profile. The list
+     * is filtered by `businessId`, so an integration's company never appears
+     * here — taking the first row is enough.
+     */
+    return res.data[0] ?? null;
+  },
+  auto: false,
 };
 
 export const businessDetailOps = createOps({
@@ -39,21 +94,19 @@ export const businessDetailOps = createOps({
       deactivateBusiness: { onSuccess: refreshDetail },
       activateBusiness: { onSuccess: refreshDetail },
     }),
-    // Platform-owner-only: set a new login password for this business's owner.
-    pickOps(authOpsCore, ["resetBusinessPassword"]),
-    // Integrations are created/enabled/disabled by the subscription plan, so
-    // only listing and editing the company profile are offered here.
-    pickOps(businessIntegrationOpsCore, [
+    // The integrations panel: its rows and the integrate form's own pickers.
+    // The plan still decides which types may be added — the modal reads the
+    // active subscription for that — but adding one is done from here.
+    businessIntegrationSectionOps([
       "listBusinessIntegrationsForBusiness",
+      "createBusinessIntegration",
       "updateBusinessIntegration",
     ]),
-    pickOps(apiKeyOpsCore, ["listApiKeys", "createApiKey", "revokeApiKey"]),
-    pickOps(companyInformationOpsCore, ["getCompanyInformationForUser"]),
-    // Owner panel: the person behind the business, read by user's own op.
+    { getBusinessCompany },
+    // Owner panel: the person behind the business, read by user's own op,
+    // with the profile block owned by profile — details plus set-password.
     pickOps(userOpsCore, ["getUser"]),
-    // Billing block, scoped to this business owner as recipient: totals, the
-    // billings list with its row actions, backups and the create form.
-    billingsForRecipientOps(),
+    pickOps(profileOpsCore, ["getUserProfile", "updateUserProfile"]),
     // Subscription block: the card, the history modal and the activate flow —
     // the plan picker comes with it.
     businessSubscriptionSectionOps(refreshDetail),
@@ -61,5 +114,12 @@ export const businessDetailOps = createOps({
     pickOps(customizationOpsCore, ["getBranding", "updateBranding"]),
     // Integration modal: company logo upload (also branding logos).
     pickOps(filesOpsCore, ["uploadFile"]),
+    // What the edit-business form mounts (no owner block on edit).
+    businessFormDeps(),
+    // The company, the owner and the feature overrides each have their own
+    // endpoint, so each brings its own ops.
+    companyEditOps(),
+    userEditOps(),
+    businessFeaturesSectionOps(),
   ],
 });

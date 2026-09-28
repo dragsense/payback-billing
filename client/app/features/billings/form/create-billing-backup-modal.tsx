@@ -22,7 +22,8 @@ const ALL = "__all__";
  * Create-backup dialog: pick which billings go into the backup. One footer
  * button, two steps — "Check billings" counts what the filters match, then
  * "Create backup" starts it. Changing any filter goes back to step one.
- * A detail page opens it with `{ userId }`, scoping the backup to that recipient.
+ * A detail page opens it with `{ userId }` — or `{ companyId }` from a company's
+ * own page, which is narrower — scoping the backup to those billings.
  */
 export function CreateBillingBackupModal({
   isOpen,
@@ -35,6 +36,7 @@ export function CreateBillingBackupModal({
 }: MutationOpComponentProps) {
   const { t, intlLocale } = useI18n();
   const userId = (payload as { userId?: string } | undefined)?.userId;
+  const companyId = (payload as { companyId?: string } | undefined)?.companyId;
   const [preview, setPreview] = useState<IBillingBackupPreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -103,6 +105,7 @@ export function CreateBillingBackupModal({
         }
         fieldConfig={{
           userId: { hidden: true },
+          companyId: { hidden: true },
           status: {
             label: t("billings.backups.filters.status"),
             options: withAll(
@@ -128,6 +131,7 @@ export function CreateBillingBackupModal({
           const body = {
             ...values,
             ...(userId && { userId }),
+            ...(companyId && { companyId }),
           } as TCreateBillingBackupData;
 
           // Step one: count what the filters match.

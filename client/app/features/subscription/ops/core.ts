@@ -16,6 +16,13 @@ import { subscriptionKeys } from "../query-keys";
 import { SubscriptionFormModal } from "../form/subscription-form-modal";
 import { SubscriptionList } from "../list/subscription-list";
 import { SubscriptionPlanField } from "../view/subscription-plan-field";
+import { SubscriptionViewModal } from "../view/subscription-view-modal";
+
+/** `open({ id })` payload for `getSubscription`. */
+const payloadId = (payload: unknown) =>
+  payload && typeof payload === "object" && "id" in payload
+    ? String((payload as { id: unknown }).id)
+    : "";
 
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listSubscriptions");
@@ -65,6 +72,27 @@ export const subscriptionOpsCore = {
       }),
     component: SubscriptionPlanField,
     auto: false,
+  },
+  /**
+   * `GET /subscriptions/:id` — opened with `open({ id })`, idle while closed.
+   * Read-only: the list has the row already, but reading again means the modal
+   * never shows a plan someone else has since edited.
+   */
+  getSubscription: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.SUBSCRIPTIONS,
+      action: EPermissionAction.READ,
+    },
+    queryKey: (_params: Record<string, unknown>, payload?: unknown) =>
+      subscriptionKeys.detail(payloadId(payload)),
+    invalidateKey: subscriptionKeys.all,
+    fetch: (_params: Record<string, unknown>, payload?: unknown) => {
+      const id = payloadId(payload);
+      return id ? subscriptionsService.getOne(id) : Promise.resolve(null);
+    },
+    component: SubscriptionViewModal,
+    auto: true,
   },
   createSubscription: {
     kind: "mutation" as const,

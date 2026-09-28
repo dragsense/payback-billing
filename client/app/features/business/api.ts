@@ -1,5 +1,6 @@
 import type {
   IBusiness,
+  ICustomDomainDns,
   IMessageResponse,
   IPaginatedResponse,
   TBusinessListQuery,
@@ -33,6 +34,14 @@ class BusinessesService extends BaseService<
         }
       >
     >;
+  }
+
+  /**
+   * What the business must add at its DNS provider to point a domain it owns
+   * here. Deployment info from the server, never hardcoded in the client.
+   */
+  getCustomDomainDns() {
+    return this.getSingle<ICustomDomainDns>({}, "/custom-domain-dns");
   }
 
   getOne(id: string, query: Partial<TQuery> = {}) {

@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ActivityLogEntity } from "../common/activity-logs/entities";
 import { BusinessEntity } from "../common/base/business/entities/business.entity";
-import { CompanyInformationEntity } from "../modules/company-information/entities";
+import { BusinessCompanyEntity, CompanyEntity } from "../modules/companies/entities";
 import {
   FcmDeviceTokenEntity,
   NotificationEntity,
@@ -34,6 +34,7 @@ import {
 } from "../modules/business-integrations/entities";
 import { SubscriptionEntity } from "../modules/subscriptions/entities";
 import { UserEntity } from "../common/base/users/entities/user.entity";
+import { ProfileEntity } from "../modules/profiles/entities";
 import { FileUploadEntity } from "../common/file-upload/entities";
 import {
   Permission,
@@ -55,6 +56,8 @@ import {
   RateEntity,
   SroEntity,
   UomEntity,
+  CountryEntity,
+  ProvinceEntity,
 } from "../modules/lookups/entities";
 
 /** TypeORM root connection only — EntityService lives in TenantDatabaseModule. */
@@ -74,8 +77,10 @@ import {
             `postgres://${config.get("DB_USER", "postgres")}:${config.get("DB_PASS", "postgres")}@${config.get("DB_HOST", "localhost")}:${config.get("DB_PORT", "5432")}/${config.get("DB_NAME", "payback_billing")}`,
           entities: [
             UserEntity,
+            ProfileEntity,
             BusinessEntity,
-            CompanyInformationEntity,
+            CompanyEntity,
+            BusinessCompanyEntity,
             SubscriptionEntity,
             BusinessSubscriptionEntity,
             BusinessSubscriptionHistoryEntity,
@@ -118,6 +123,8 @@ import {
             ItemNoEntity,
             SroEntity,
             UomEntity,
+            CountryEntity,
+            ProvinceEntity,
           ],
           autoLoadEntities: true,
           synchronize,

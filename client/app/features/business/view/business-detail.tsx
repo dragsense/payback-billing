@@ -1,21 +1,23 @@
 import { useEffect, useState } from "react";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
-import type { ICompanyInformation } from "@payback-billing/contracts";
-import { ApiKeysSection } from "~/features/api-key";
-// Deep import: the billings barrel also exports ops packs, and those packs
-// pick client/business ops — going through the barrel from a view would
-// close an import cycle.
-import { OutstandingBillingsSection } from "~/features/billings/view/outstanding-billings-section";
+import type { IBusiness, ICompany } from "@payback-billing/contracts";
 import { IntegrationsSection } from "~/features/business-integration";
-import { CompanyInformationSection } from "~/features/company-information";
+import { CompanySection } from "~/features/company";
 import { UserSummarySection } from "~/features/user";
 import { ActiveSubscriptionCard } from "~/features/business-subscription/view/active-subscription-card";
 import { useI18n } from "~/hooks";
-import { OpsComponent, useOp, type QueryOpComponentProps } from "~/ops";
-import { BusinessDetailNav } from "./business-detail-nav";
+import {
+  OpsComponent,
+  useMaybeOp,
+  useOp,
+  type QueryOpComponentProps,
+} from "~/ops";
+import {
+  BusinessDetailNav,
+  type BusinessTab,
+} from "./business-detail-nav";
 import { BusinessDetailSidebar } from "./business-detail-sidebar";
-import { FeaturesSection } from "./sections/features-section";
-import type { BusinessDetailRow } from "./types";
+import { BusinessFeaturesSection } from "~/features/business-features";
 
 export function BusinessDetail({
   data,
@@ -25,44 +27,33 @@ export function BusinessDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
+  const [tab, setTab] = useState<BusinessTab>("company");
   const editBusiness = useOp(store, "updateBusiness");
-  const resetPassword = useOp(store, "resetBusinessPassword");
   const deactivate = useOp(store, "deactivateBusiness");
   const activate = useOp(store, "activateBusiness");
-  const createApiKey = useOp(store, "createApiKey");
-  const companyInfoOp = useOp(store, "getCompanyInformationForUser");
-  const billingsListOp = useOp(store, "listBillings");
-  const backupsOp = useOp(store, "listBillingBackups");
+  // Each record is edited on its own endpoint, so each has its own op.
+  const editCompany = useMaybeOp(store, "updateCompany");
+  const editOwner = useMaybeOp(store, "updateUser");
+  const companyOp = useOp(store, "getBusinessCompany");
   // Customization's own branding form, hosted in a modal on this page.
   const brandingOp = useOp(store, "getBranding");
   const [customizing, setCustomizing] = useState(false);
 
-  const business = data as BusinessDetailRow || undefined;
+  const business = (data as IBusiness) || undefined;
 
   useEffect(() => {
-    if (business?.userId && companyInfoOp.kind === "query") {
-      companyInfoOp.setParams({ userId: business.userId });
-    }
-    // The billings list is billings own component — scope it to this owner.
-    if (business?.userId && billingsListOp.kind === "query") {
-      billingsListOp.setParams({
-        page: 1,
-        limit: 10,
-        recipientUserId: business.userId,
-      });
-    }
-    if (business?.userId && backupsOp.kind === "query") {
-      backupsOp.setParams({ page: 1, limit: 10, userId: business.userId });
+    // Scoped by the business, not its owner: an NTN may repeat across owners.
+    if (business?.id && companyOp.kind === "query") {
+      companyOp.setParams({ businessId: business.id });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business?.userId]);
+  }, [business?.id]);
 
   if (
     editBusiness.kind !== "mutation" ||
-    resetPassword.kind !== "mutation" ||
     deactivate.kind !== "mutation" ||
     activate.kind !== "mutation" ||
-    createApiKey.kind !== "mutation"
+    editBusiness.kind !== "mutation"
   ) {
     return null;
   }
@@ -75,8 +66,8 @@ export function BusinessDetail({
         : null;
 
   const companyInformation =
-    companyInfoOp.kind === "query"
-      ? (companyInfoOp.data as ICompanyInformation | null | undefined)
+    companyOp.kind === "query"
+      ? (companyOp.data as ICompany | null | undefined)
       : undefined;
 
   if (isPending && !business) {
@@ -101,10 +92,8 @@ export function BusinessDetail({
         business={business}
         companyInformation={companyInformation}
         editBusiness={editBusiness}
-        resetPassword={resetPassword}
         deactivate={deactivate}
         activate={activate}
-        createApiKey={createApiKey}
         onCustomize={
           brandingOp.kind === "query" && brandingOp.allowed
             ? () => {
@@ -114,47 +103,61 @@ export function BusinessDetail({
             : undefined
         }
       >
-        {/* Owned by the user feature — it reads the owner via its own op. */}
+        <BusinessFeaturesSection
+          store={store}
+          businessId={business.id}
+          title={t("businesses.detail.features")}
+        />
+        {/* The page's sections are chosen here; their content sits on the right,
+            under the owner. */}
+        <BusinessDetailNav value={tab} onChange={setTab} />
+      </BusinessDetailSidebar>
+
+      <div className="min-w-0 space-y-6">
+        {/* Pinned above every tab — whose business this is matters throughout.
+            Owned by the user feature, which reads the owner via its own op. */}
         <UserSummarySection
           store={store}
           userId={business.userId}
           title={t("businesses.detail.owner")}
           fallback={business.user}
+          onEdit={
+            editOwner?.kind === "mutation" && editOwner.allowed
+              ? (user) => editOwner.open({ user })
+              : undefined
+          }
         />
-        <CompanyInformationSection
-          store={store}
-          userId={business.userId}
-          title={t("businesses.detail.company")}
-          emptyText={t("businesses.detail.noCompanyInfo")}
-          compact
-        />
-        <FeaturesSection business={business} />
-      </BusinessDetailSidebar>
 
-      <div className="min-w-0 space-y-6">
-        <BusinessDetailNav />
-        <IntegrationsSection
-          store={store}
-          title={t("businesses.detail.integrations")}
-          emptyText={t("businesses.detail.noIntegrations")}
-        />
+        {tab === "company" ? (
+          <CompanySection
+            company={companyInformation}
+            title={t("businesses.detail.company")}
+            emptyText={t("businesses.detail.noCompanyInfo")}
+            onEdit={
+              editCompany?.kind === "mutation" && editCompany.allowed
+                ? (company) => editCompany.open({ company })
+                : undefined
+            }
+          />
+        ) : null}
+
+        {tab === "integrations" ? (
+          <IntegrationsSection
+            store={store}
+            businessId={business.id}
+            title={t("businesses.detail.integrations")}
+            emptyText={t("businesses.detail.noIntegrations")}
+          />
+        ) : null}
+
         {/*
           Owned by business-subscription — the card brings its own ops, actions
           and history modal, so nothing about subscriptions is built here.
         */}
-        <ActiveSubscriptionCard store={store} businessId={business.id} />
-        {/* Owned by billings: the totals card, billings own list, then backups. */}
-        <OutstandingBillingsSection
-          store={store}
-          userId={business.userId}
-          title={t("businesses.detail.billing")}
-        />
-        <OpsComponent store={store} name="listBillings" />
-        <OpsComponent store={store} name="listBillingBackups" />
-        <ApiKeysSection
-          store={store}
-          title={t("businesses.detail.apiKeys")}
-        />
+        {tab === "subscription" ? (
+          <ActiveSubscriptionCard store={store} businessId={business.id} />
+        ) : null}
+
       </div>
 
       {customizing ? (

@@ -1,25 +1,12 @@
 import { useState } from "react";
-import type {
-  EIntegrationType,
-  IBillingImportResult,
-} from "@payback-billing/contracts";
+import type { IBillingImportResult } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { FieldShell } from "~/lib/form";
 import { useI18n } from "~/hooks";
-import { useOp, type MutationOpComponentProps } from "~/ops";
+import type { MutationOpComponentProps } from "~/ops";
 import { billingDownloadUrls } from "../api";
-
-/** Matches the sheet against the client's default profile. */
-const DEFAULT_PROFILE = "DEFAULT";
 
 /**
  * `POST /billings/import/excel` — multipart upload, so this stays a
@@ -39,24 +26,14 @@ export function ImportBillingsModal({
   const { t } = useI18n();
   const [file, setFile] = useState<File | null>(null);
   const [createClient, setCreateClient] = useState(false);
-  const [integrationType, setIntegrationType] =
-    useState<string>(DEFAULT_PROFILE);
+  const [sendToTaxAuthority, setSendToTaxAuthority] = useState(false);
   const [result, setResult] = useState<IBillingImportResult | null>(null);
-
-  // A client's FBR and PRA registrations can carry different NTNs, so the
-  // sheet has to say which company profile its NTNs are matched against.
-  const options = useOp(store, "listClientCompanyProfileOptions");
-  const integrationTypes =
-    options.kind === "query" && Array.isArray(options.data)
-      ? (options.data as EIntegrationType[])
-      : [];
 
   if (!isOpen) return null;
 
   const handleClose = () => {
     setFile(null);
     setCreateClient(false);
-    setIntegrationType(DEFAULT_PROFILE);
     setResult(null);
     close();
   };
@@ -87,10 +64,7 @@ export function ImportBillingsModal({
               void submit({
                 file,
                 createClient,
-                integrationType:
-                  integrationType === DEFAULT_PROFILE
-                    ? undefined
-                    : integrationType,
+                sendToTaxAuthority,
               })
                 .then((res) => setResult(res as IBillingImportResult))
                 .catch(() => {})
@@ -121,31 +95,6 @@ export function ImportBillingsModal({
           />
         </FieldShell>
 
-        {integrationTypes.length > 0 ? (
-          <FieldShell
-            name="import-integration"
-            label={t("billings.import.integration")}
-          >
-            <Select
-              value={integrationType}
-              onValueChange={setIntegrationType}
-            >
-              <SelectTrigger id="import-integration" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={DEFAULT_PROFILE}>
-                  {t("billings.import.integrationDefault")}
-                </SelectItem>
-                {integrationTypes.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldShell>
-        ) : null}
 
         <label className="group/field flex items-center gap-2 text-sm">
           <Checkbox
@@ -153,6 +102,24 @@ export function ImportBillingsModal({
             onCheckedChange={(checked) => setCreateClient(checked === true)}
           />
           {t("billings.import.createClient")}
+        </label>
+
+        {/* Each row is filed with its own buyer's authority; rows whose buyer
+            has none set are imported and simply left unfiled. */}
+        <label className="group/field flex items-start gap-2 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            checked={sendToTaxAuthority}
+            onCheckedChange={(checked) =>
+              setSendToTaxAuthority(checked === true)
+            }
+          />
+          <span>
+            {t("billings.create.sendToTaxAuthority")}
+            <span className="block text-xs text-muted-foreground">
+              {t("billings.create.sendToTaxAuthorityHint")}
+            </span>
+          </span>
         </label>
 
         {result ? (

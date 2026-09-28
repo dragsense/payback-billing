@@ -7,7 +7,7 @@ import {
 import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
 import { FileUploadService } from "../../common/file-upload";
-import { CompanyInformationService } from "../company-information";
+import { CompaniesService } from "../companies";
 import { BillingsService } from "./billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "./entities";
 
@@ -41,7 +41,7 @@ export class InvoiceService {
   constructor(
     private readonly billings: BillingsService,
     private readonly businesses: BaseBusinessService,
-    private readonly companyInformation: CompanyInformationService,
+    private readonly companies: CompaniesService,
     private readonly files: FileUploadService,
   ) {}
 
@@ -51,14 +51,17 @@ export class InvoiceService {
 
     const businessId = RequestContext.get("businessId");
     const business = businessId ? await this.businesses.findById(businessId) : null;
-    const sellerCompany = business?.userId
-      ? await this.companyInformation.findByUserId(business.userId)
-      : null;
-    const buyerCompany = details.recipientUserId
-      ? await this.companyInformation.findByUserId(details.recipientUserId)
+
+    // Seller: the business's own company (no integration scope — a plain
+    // invoice is not a submission).
+    const sellerCompany = business
+      ? await this.companies.findForBusiness(business.id)
       : null;
 
-    const recipient = details.recipientUser;
+    // Buyer: the company the invoice names, and its owning portal user for the
+    // contact name and email.
+    const buyerCompany = details.company ?? null;
+    const recipient = details.company?.user;
     const seller: Party = {
       name: sellerCompany?.companyName ?? business?.name ?? "Company",
       companyName: sellerCompany?.companyName ?? null,
@@ -112,9 +115,15 @@ export class InvoiceService {
     const currency = billing.billingCurrency;
     const fmt = (value: number | string) => money(value, currency);
     const settings: TBillingInvoiceSettings = billing.invoiceSettings ?? {};
+    // Space above the sheet, so a pre-printed letterhead can be cleared.
+    // Payback's default is 72px; clamped to the schema's 0–200 either way.
+    const topSpacing = Math.min(
+      Math.max(Number(settings.topSpacing ?? 72) || 0, 0),
+      200,
+    );
 
     const paid = Number(billing.paidAmount) || 0;
-    const remaining = Math.round((totals.payable - paid) * 100) / 100;
+    const remaining = Math.round((totals.grandTotal - paid) * 100) / 100;
     const statusColor = STATUS_COLOR[billing.status] ?? "#6b7280";
     const statusLabel = billing.status.replaceAll("_", " ");
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
@@ -141,22 +150,31 @@ export class InvoiceService {
       : '<tr><td colspan="5" class="c-empty">No line items</td></tr>';
 
     // ── Tax rows ────────────────────────────────────────────────────────────
-    const taxRate = Number(billing.taxRate) || 0;
+    // Every rate is a percentage. Each `hide*` toggle removes the row only —
+    // the amount is still in the total, which is why they are display-only.
     const taxRowsHtml = [
-      hasTaxableItems
-        ? `<div class="t-row"><span>Sales Tax (${taxRate}%)</span><span>${fmt(totals.taxAmount)}</span></div>`
-        : `<div class="t-row t-muted"><span>Sales Tax (${taxRate}%)</span><span>${fmt(0)}</span></div>`,
-      Number(billing.bedTax) > 0
-        ? `<div class="t-row"><span>Bed Tax (${Number(billing.bedTax)}%)</span><span>${fmt(totals.bedTax)}</span></div>`
+      // FED replaces sales tax when set, so only one of the two ever shows.
+      totals.usesFed
+        ? settings.hideFedPayable
+          ? ""
+          : `<div class="t-row"><span>FED Payable (${totals.mainTaxRate}%)</span><span>${fmt(totals.fedPayableAmount)}</span></div>`
+        : hasTaxableItems
+          ? `<div class="t-row"><span>Sales Tax (${totals.mainTaxRate}%)</span><span>${fmt(totals.salesTaxAmount)}</span></div>`
+          : `<div class="t-row t-muted"><span>Sales Tax (${totals.mainTaxRate}%)</span><span>${fmt(0)}</span></div>`,
+      totals.extraTaxRate && !settings.hideExtraTax
+        ? `<div class="t-row"><span>Extra Tax (${totals.extraTaxRate}%)</span><span>${fmt(totals.extraTaxAmount)}</span></div>`
         : "",
-      totals.extraTax
-        ? `<div class="t-row"><span>Extra Tax</span><span>${fmt(totals.extraTax)}</span></div>`
+      totals.furtherTaxRate && !settings.hideFurtherTax
+        ? `<div class="t-row"><span>Further Tax (${totals.furtherTaxRate}%)</span><span>${fmt(totals.furtherTaxAmount)}</span></div>`
         : "",
-      totals.furtherTax
-        ? `<div class="t-row"><span>Further Tax</span><span>${fmt(totals.furtherTax)}</span></div>`
+      totals.withholdingRate && !settings.hideStWithheld
+        ? `<div class="t-row"><span>ST Withheld at Source (${totals.withholdingRate}%)</span><span>-${fmt(totals.withholdingAmount)}</span></div>`
         : "",
-      totals.withheld
-        ? `<div class="t-row"><span>Withheld at Source</span><span>-${fmt(totals.withheld)}</span></div>`
+      totals.discountRate && !settings.hideDiscount
+        ? `<div class="t-row"><span>Discount (${totals.discountRate}%)</span><span>-${fmt(totals.discountAmount)}</span></div>`
+        : "",
+      totals.bedTaxRate
+        ? `<div class="t-row"><span>Bed Tax (${totals.bedTaxRate}%)</span><span>${fmt(totals.bedTaxAmount)}</span></div>`
         : "",
     ].join("");
 
@@ -187,12 +205,14 @@ export class InvoiceService {
         : "";
 
     // ── FBR details strip (independent of the line items table) ─────────────
+    // `hideFbrDetails` hides the whole strip; the five per-entry toggles hide
+    // one column without losing the rest.
     const itemSpecs = [
-      ["HS Code", billing.hsCode],
-      ["UoM", billing.uoM],
-      ["Sale Type", billing.saleType],
-      ["SRO", billing.sroNo],
-      ["Item S. No.", billing.itemNo],
+      ["HS Code", settings.hideHsCode ? null : billing.hsCode],
+      ["UoM", settings.hideUoM ? null : billing.uoM],
+      ["Sale Type", settings.hideSaleType ? null : billing.saleType],
+      ["SRO", settings.hideSroNo ? null : billing.sroNo],
+      ["Item S. No.", settings.hideItemNo ? null : billing.itemNo],
     ].filter(([, value]) => Boolean(value)) as [string, string][];
     const itemSpecsHtml =
       itemSpecs.length && !settings.hideFbrDetails
@@ -238,7 +258,7 @@ export class InvoiceService {
       color: var(--text);
       font-size: 14.5px;
       line-height: 1.5;
-      padding: 24px 16px;
+      padding: ${topSpacing}px 16px 24px;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -410,10 +430,10 @@ export class InvoiceService {
         ${logoUrl ? `<img class="company-logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" crossorigin="anonymous" onerror="this.style.display='none'" />` : ""}
         <div>
           <div class="company-name">${esc(seller.name)}</div>
-          ${seller.address ? `<div class="company-line">${esc(seller.address)}</div>` : ""}
-          ${seller.phone ? `<div class="company-line"><b>Ph:</b> ${esc(seller.phone)}</div>` : ""}
-          ${seller.ntn ? `<div class="company-line"><b>NTN:</b> ${esc(seller.ntn)}</div>` : ""}
-          ${seller.strn ? `<div class="company-line"><b>STRN:</b> ${esc(seller.strn)}</div>` : ""}
+          ${seller.address && !settings.hideSellerAddress ? `<div class="company-line">${esc(seller.address)}</div>` : ""}
+          ${seller.phone && !settings.hideSellerPhone ? `<div class="company-line"><b>Ph:</b> ${esc(seller.phone)}</div>` : ""}
+          ${seller.ntn && !settings.hideSellerNtn ? `<div class="company-line"><b>NTN:</b> ${esc(seller.ntn)}</div>` : ""}
+          ${seller.strn && !settings.hideSellerStrn ? `<div class="company-line"><b>STRN:</b> ${esc(seller.strn)}</div>` : ""}
         </div>
       </div>
       <div class="doc-title">
@@ -428,12 +448,12 @@ export class InvoiceService {
       <div class="card bill-to">
         <div class="label">Bill To</div>
         <div class="party-name">${esc(buyer.name) || "-"}</div>
-        ${partyLine(null, buyer.email)}
+        ${settings.hideClientEmail ? "" : partyLine(null, buyer.email)}
         ${buyer.companyName ? `<div class="party-company">${esc(buyer.companyName)}</div>` : ""}
-        ${partyLine(null, buyer.address)}
-        ${partyLine("Ph", buyer.phone)}
-        ${partyLine("NTN", buyer.ntn)}
-        ${partyLine("STRN", buyer.strn)}
+        ${settings.hideClientAddress ? "" : partyLine(null, buyer.address)}
+        ${settings.hideClientPhone ? "" : partyLine("Ph", buyer.phone)}
+        ${settings.hideClientNtn ? "" : partyLine("NTN", buyer.ntn)}
+        ${settings.hideClientStrn ? "" : partyLine("STRN", buyer.strn)}
       </div>
       <div class="card meta">
         <div class="label">Invoice Details</div>
@@ -486,9 +506,13 @@ export class InvoiceService {
       <div class="totals">
         <div class="t-row"><span>Subtotal</span><span>${fmt(totals.subtotal)}</span></div>
         ${taxRowsHtml}
+        <!-- Sub Total is the taxable items plus their taxes: the figure the tax
+             authority is told about. Non-taxable lines join at the Grand Total. -->
+        <div class="t-row t-subtotal"><span>Sub Total</span><span>${fmt(totals.subTotal)}</span></div>
+        ${totals.nonTaxableSubtotal > 0 ? `<div class="t-row"><span>Non-taxable Items</span><span>${fmt(totals.nonTaxableSubtotal)}</span></div>` : ""}
         ${paid > 0 ? `<div class="t-row t-paid"><span>Paid Amount</span><span>${fmt(paid)}</span></div>` : ""}
         ${remaining > 0 && paid > 0 ? `<div class="t-row t-remaining"><span>Remaining</span><span>${fmt(remaining)}</span></div>` : ""}
-        <div class="t-row t-total"><span>Total</span><span>${fmt(totals.payable)}</span></div>
+        <div class="t-row t-total"><span>Grand Total</span><span>${fmt(totals.grandTotal)}</span></div>
       </div>
     </div>
 

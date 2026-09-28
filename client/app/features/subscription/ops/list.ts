@@ -1,6 +1,6 @@
 import { createOps, pickOps } from "~/ops";
-import { lookupsOpsCore } from "~/features/lookups";
 import { subscriptionOpsCore } from "./core";
+import { subscriptionFormOps } from "./bundles";
 
 export const subscriptionsListOps = createOps({
   id: "subscriptions-list",
@@ -8,12 +8,11 @@ export const subscriptionsListOps = createOps({
   ops: [
     pickOps(subscriptionOpsCore, [
       "listSubscriptions",
-      "createSubscription",
-      "updateSubscription",
+      "getSubscription",
       "deleteSubscription",
       "restoreSubscription",
     ]),
-    // Invoice-tax selects in the plan form.
-    pickOps(lookupsOpsCore, ["getTaxLookups"]),
+    // The plan form, with the invoice-tax pickers it mounts.
+    subscriptionFormOps(),
   ],
 });

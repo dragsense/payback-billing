@@ -94,7 +94,34 @@ export const lookupKindSchema = z.enum([
   "sros",
   "uoms",
   "sale-types",
+  "countries",
+  "provinces",
 ]);
+
+/**
+ * A province belongs to a country, so its rows carry the link and its list can
+ * be narrowed to one country — that is what makes the province picker depend on
+ * the country picked above it.
+ */
+export const provinceSchema = lookupValueSchema.extend({
+  countryId: z.string().uuid().nullable(),
+  country: lookupValueSchema.nullish(),
+});
+
+export const createProvinceSchema = z.object({
+  value: field(z.string().min(1).max(255).trim(), {
+    type: "text",
+    label: "Value",
+    required: true,
+    order: 2,
+  }),
+  countryId: field(z.string().uuid(), {
+    type: "combobox",
+    label: "Country",
+    required: true,
+    order: 3,
+  }),
+});
 
 /** Flat create-lookup UI (kind selects catalog + value). */
 export const createLookupFormSchema = z.object({
@@ -110,6 +137,8 @@ export const createLookupFormSchema = z.object({
       { label: "SROs", value: "sros" },
       { label: "UOMs", value: "uoms" },
       { label: "Sale types", value: "sale-types" },
+      { label: "Countries", value: "countries" },
+      { label: "Provinces", value: "provinces" },
     ],
   }),
   value: field(z.string().min(1).max(255).trim(), {
@@ -121,6 +150,31 @@ export const createLookupFormSchema = z.object({
   registeredSerialNo: serialNoField("Registered SN", 3),
   unregisteredSerialNo: serialNoField("Unregistered SN", 4),
   rule: ruleField(5),
+  /** Provinces only — which country the new province belongs to. */
+  countryId: field(z.string().uuid().optional(), {
+    type: "combobox",
+    label: "Country",
+    order: 6,
+  }),
 });
 
-export const lookupListQuerySchema = querySchema;
+/**
+ * Every catalogue row is editable, so each create schema has an update twin.
+ *
+ * They are `partial()` because a PATCH sends only what changed — editing a sale
+ * type's rule should not force its value and both serial numbers back over the
+ * wire. The field metadata carries over, so the edit forms are generated from
+ * these exactly as the create forms are.
+ */
+export const updateLookupValueSchema = createLookupValueSchema.partial();
+export const updateRateSchema = createRateSchema.partial();
+export const updateSaleTypeSchema = createSaleTypeSchema.partial();
+export const updateProvinceSchema = createProvinceSchema.partial();
+
+/** `countryId` narrows the province catalogue to one country. */
+export const lookupListQuerySchema = querySchema.extend({
+  countryId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+  }),
+});

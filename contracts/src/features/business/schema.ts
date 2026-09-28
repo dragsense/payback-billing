@@ -5,46 +5,49 @@ import {
   timestampSchema,
 } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
+import { companyFieldsSchema, companySchema } from "../company/schema.js";
 import {
-  createCompanyInformationSchema,
-  updateCompanyInformationSchema,
-} from "../company-information/schema.js";
-import {
-  createUserSchema,
+  ownerRefSchema,
   updateUserSchema,
   userSchema,
 } from '../user/schema.js';
-import { ESubscriptionFeatures } from "../subscription/enum.js";
-
-const featureListSchema = z.array(z.nativeEnum(ESubscriptionFeatures));
+import { updateBusinessFeaturesSchema } from "../business-feature/schema.js";
+import { domainSchema } from "../../lib/domain.js";
+import { EBusinessStatus } from "./enum.js";
 
 export const businessSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(255),
-  subdomain: z.string().max(255).nullable(),
+  /** A bare label under the platform domain, or a full custom domain. */
+  domain: z.string().max(253).nullable(),
   tenantId: z.string().uuid().nullable(),
   userId: z.string().uuid().nullable(),
-  includeFeatures: featureListSchema,
-  excludeFeatures: featureListSchema,
+  /** Whether the business may be used at all. */
+  status: z.nativeEnum(EBusinessStatus),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   user: userSchema.nullish(),
+  /**
+   * The business's own company — the seller identity on its invoices. Present
+   * when the caller asked for it; a list read leaves it out.
+   */
+  company: companySchema.nullish(),
 });
 
-const subdomainSchema = z
-  .string()
-  .min(1)
-  .max(255)
-  .regex(
-    /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-    "Subdomain must be lowercase letters, numbers, and hyphens",
-  )
-  .refine(
-    (v) => !["dev", "staging", "testing", "inbox", "server", "app"].includes(v),
-    "Subdomain is reserved",
-  );
+/**
+ * Where the business is reached: either a bare label served under the platform
+ * domain (`apex` → `apex.paybackbilling.com`) or a full domain it owns.
+ *
+ * Shape only at this layer. The two rules that need runtime facts — the real
+ * platform domain, and whether the active plan includes a custom domain — are
+ * applied by `domainSchema(context)` on the server, where both are known.
+ */
+const businessDomainSchema = domainSchema();
 
-/** POST /businesses — business row plus its owner and company, one level deep. */
+/**
+ * POST /businesses — the business row, its owner (an existing user or a new
+ * one), the company created for it and its initial feature overrides.
+ */
 export const createBusinessSchema = z.object({
   name: field(z.string().min(1).max(255), {
     type: "text",
@@ -52,33 +55,42 @@ export const createBusinessSchema = z.object({
     required: true,
     order: 1,
   }),
-  subdomain: field(subdomainSchema, {
+  domain: field(businessDomainSchema, {
     type: "text",
-    label: "Subdomain",
+    label: "Subdomain or custom domain",
+    placeholder: "acme  ·  acme.com",
     required: true,
     order: 2,
   }),
-  includeFeatures: field(featureListSchema.optional().default([]), {
-    type: "hidden",
-    label: "Include features",
-    order: 3,
-  }),
-  excludeFeatures: field(featureListSchema.optional().default([]), {
-    type: "hidden",
-    label: "Exclude features",
-    order: 4,
-  }),
-  user: createUserSchema,
-  companyInformation: createCompanyInformationSchema,
+  user: ownerRefSchema,
+  /** The business's own company — exactly one, its buyer identity on our invoices. */
+  company: companyFieldsSchema,
+  /**
+   * Initial feature overrides. Create only — afterwards they are edited through
+   * `PATCH /business-features/:businessId`, like the company and the owner.
+   */
+  features: updateBusinessFeaturesSchema.optional(),
 });
 
 
 
 /** PATCH /businesses/:id — same form as create (owner + optional company). */
-export const updateBusinessSchema = createBusinessSchema.partial().extend({
-  user: updateUserSchema.optional(),
-  companyInformation: updateCompanyInformationSchema.optional(),
-});
+/**
+ * PATCH /businesses/:id — the business's own columns only.
+ *
+ * Its owner goes through `PATCH /users/:id` and its company through
+ * `PATCH /companies/:id`: each record is edited where it lives, so one form
+ * cannot quietly rewrite three tables and the NTN rules stay with companies.
+ */
+export const updateBusinessSchema = createBusinessSchema
+  .partial()
+  .omit({ user: true, company: true, features: true })
+  /**
+   * Strict on purpose: zod would otherwise strip a stray `company` or `user` and
+   * answer 200, so a caller that sent one would believe it had been saved. This
+   * makes the split fail loudly instead.
+   */
+  .strict();
 
 /**
  * Business list filters. `search` spans name, subdomain and the owner's name
@@ -98,4 +110,20 @@ export const businessListQuerySchema = querySchema.extend({
     filter: "between",
     order: 4,
   }),
+});
+
+/**
+ * What a business must add at its DNS provider to point a domain it owns at the
+ * app. The values come from the server environment, not the client, because they
+ * differ per deployment and change when the platform moves hosts.
+ */
+export const customDomainDnsSchema = z.object({
+  /** The platform domain businesses get a free label under. */
+  platformDomain: z.string(),
+  /** `A` record target, when the platform is reached by IP. */
+  aRecord: z.string().nullable(),
+  /** `CNAME` target, preferred over an A record where the provider allows it. */
+  cname: z.string().nullable(),
+  /** Nameservers, when the business delegates the whole zone instead. */
+  nameservers: z.array(z.string()),
 });

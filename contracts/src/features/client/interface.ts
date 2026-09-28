@@ -6,5 +6,9 @@ import type { TClientCredentials } from "./types.js";
 export interface IClient extends z.infer<typeof clientSchema> {}
 
 export interface ICreateClientResponse extends IMessageResponse {
-  credentials: TClientCredentials;
+  /**
+   * Present only when the owner was created rather than picked from the
+   * dropdown — an existing user keeps the password they already log in with.
+   */
+  credentials?: TClientCredentials;
 }

@@ -356,6 +356,7 @@ export function OpsComponent({
   name,
   Component: ComponentProp,
   field,
+  componentProps,
 }: {
   store: OpsStore;
   name: string;
@@ -363,6 +364,16 @@ export function OpsComponent({
   Component?: ComponentType<QueryOpComponentProps | MutationOpComponentProps>;
   /** Form binding — passed through as `field` on the op component. */
   field?: QueryOpComponentProps["field"];
+  /**
+   * Props for the mounted component itself — a picker's extra commands, the
+   * query params a dependent picker should narrow by, anything that component
+   * documents.
+   *
+   * Spread over the op's own props, and deliberately untyped here: `~/ops` has
+   * no business enumerating the props of every component that might be mounted,
+   * and these are not form bindings, so they do not belong on `field`.
+   */
+  componentProps?: Record<string, unknown>;
 }) {
   const def = store.config.ops[name];
   const Component =
@@ -379,6 +390,7 @@ export function OpsComponent({
       name={name}
       Component={Component}
       field={field}
+      componentProps={componentProps}
     />
   );
 }
@@ -389,11 +401,13 @@ function OpComponentHost({
   name,
   Component,
   field,
+  componentProps,
 }: {
   store: OpsStore;
   name: string;
   Component: ComponentType<QueryOpComponentProps | MutationOpComponentProps>;
   field?: QueryOpComponentProps["field"];
+  componentProps?: Record<string, unknown>;
 }) {
   const op = useOp(store, name);
 
@@ -415,7 +429,7 @@ function OpComponentHost({
       close: op.close,
       field,
     };
-    return <Component {...props} />;
+    return <Component {...props} {...componentProps} />;
   }
 
   const props: MutationOpComponentProps = {
@@ -431,7 +445,7 @@ function OpComponentHost({
     submit: op.submit,
     field,
   };
-  return <Component {...props} />;
+  return <Component {...props} {...componentProps} />;
 }
 
 /** Merge provider `initialParams` into the store once per signature. */

@@ -20,6 +20,7 @@ import {
 } from "../../../common/events";
 import { ScheduleService } from "../../../common/schedule";
 import { BillingsService } from "../../billings";
+import { CompaniesService } from "../../companies";
 import {
   EntityService,
   type IBoundEntityService,
@@ -58,6 +59,7 @@ export class BusinessSubscriptionBillingEventListener
     private readonly businessSubscriptions: BusinessSubscriptionsService,
     private readonly entityService: EntityService,
     private readonly billings: BillingsService,
+    private readonly companies: CompaniesService,
     private readonly schedules: ScheduleService,
     private readonly actions: ActionRegistryService,
   ) {
@@ -399,6 +401,18 @@ export class BusinessSubscriptionBillingEventListener
       return;
     }
 
+    // Billings name a company, so the business owner needs one before it can
+    // be invoiced. Skip rather than throw — a missing company is a setup gap.
+    const company = business.userId
+      ? await this.companies.findBillableForUser(business.userId)
+      : null;
+    if (!company) {
+      this.logger.warn(
+        `Business subscription ${businessSubscription.id}: owner has no company — no invoice created`,
+      );
+      return;
+    }
+
     const now = new Date();
     const due = new Date(now);
     due.setUTCDate(due.getUTCDate() + 7);
@@ -422,7 +436,7 @@ export class BusinessSubscriptionBillingEventListener
       type: EBillingType.SALE_INVOICE,
       billingCurrency:
         subscription.billingCurrency ?? ESubscriptionBillingCurrency.USD,
-      recipientUserId: business.userId,
+      companyId: company.id,
       saleType: subscription.saleType ?? "Services",
       uoM: subscription.uoM ?? "Numbers, pieces, units",
       hsCode: subscription.hsCode ?? "9807.0000",
@@ -430,6 +444,15 @@ export class BusinessSubscriptionBillingEventListener
       itemNo: subscription.itemNo,
       furtherTax: subscription.furtherTax,
       stWithheldAtSource: subscription.stWithheldAtSource,
+      extraTax: subscription.extraTax,
+      fedPayable: subscription.fedPayable,
+      /**
+       * Subscription invoices always opt in: whether anything is filed is then
+       * decided by the buyer company's own tax authority, and by whether the
+       * seller's plan permits that authority. A buyer registered nowhere is
+       * simply never filed.
+       */
+      sendToTaxAuthority: true,
     });
 
     await this.links.create({

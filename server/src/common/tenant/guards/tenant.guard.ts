@@ -43,7 +43,7 @@ export class TenantGuard implements CanActivate {
       typeof tenantId === "string" && tenantId
         ? await this.businesses.findByTenantId(tenantId)
         : typeof subdomain === "string" && subdomain
-          ? await this.businesses.findBySubdomain(subdomain)
+          ? await this.businesses.findByDomain(subdomain)
           : null;
 
     if (!business || !business.tenantId) {
@@ -56,8 +56,8 @@ export class TenantGuard implements CanActivate {
     request.tenantId = business.tenantId;
     RequestContext.set("businessId", business.id);
     RequestContext.set("tenantId", business.tenantId);
-    if (business.subdomain) {
-      RequestContext.set("subdomain", business.subdomain);
+    if (business.domain) {
+      RequestContext.set("subdomain", business.domain);
     }
 
     return true;

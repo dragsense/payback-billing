@@ -8,8 +8,11 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { IsNull, Repository } from "typeorm";
+import { ConfigService } from "@nestjs/config";
+import type { TenantConfig } from "../../config";
 import {
   EResource,
+  domainSchema,
   ESubscriptionAssignmentStatus,
   EUserLevels,
   type IMessageResponse,
@@ -18,7 +21,8 @@ import {
   type TCreateBusinessData,
   type TQuery,
   type TUpdateBusinessData,
-  type IBusiness
+  type IBusiness,
+  type ICustomDomainDns
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
@@ -29,7 +33,8 @@ import {
 } from "../../common/base";
 import { DomainEventRegistry, EventService } from "../../common/events";
 import { ScheduleService } from "../../common/schedule";
-import { CompanyInformationService } from "../company-information";
+import { BusinessFeaturesService } from "../business-features";
+import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
 
@@ -39,11 +44,13 @@ export class BusinessService implements OnModuleInit {
 
   constructor(
     private readonly businesses: BaseBusinessService,
-    private readonly companyInformation: CompanyInformationService,
+    private readonly companies: CompaniesService,
+    private readonly businessFeatures: BusinessFeaturesService,
     private readonly users: UsersService,
     private readonly permissions: PermissionsService,
     private readonly events: EventService,
     private readonly schedules: ScheduleService,
+    private readonly config: ConfigService,
     @InjectRepository(BusinessSubscriptionEntity)
     private readonly businessSubscriptions: Repository<BusinessSubscriptionEntity>,
   ) { }
@@ -95,12 +102,83 @@ export class BusinessService implements OnModuleInit {
    * Owner via beforeCreate; welcome email via manual
    * `business.credentials.created` emit.
    */
+  /**
+   * What a business must add at its DNS provider to point a domain it owns here.
+   *
+   * Read from the server environment rather than hardcoded in the client: the
+   * target differs per deployment and changes whenever the platform moves hosts,
+   * and the client has no business knowing the infrastructure.
+   */
+  getCustomDomainDns(): ICustomDomainDns {
+    const tenant = this.config.getOrThrow<TenantConfig>("tenant");
+    return {
+      platformDomain: tenant.platformDomain,
+      aRecord: tenant.customDomain.aRecord,
+      cname: tenant.customDomain.cname,
+      nameservers: tenant.customDomain.nameservers,
+    };
+  }
+
+  /**
+   * Whether the business's active plan includes a domain of its own.
+   *
+   * A business with no active plan has nothing entitling it to one, so the answer
+   * is no — it can still use a label under the platform domain, which costs
+   * nothing and always works.
+   */
+  private async allowsCustomDomain(businessId: string | null): Promise<boolean> {
+    if (!businessId) return false;
+    const active = await this.businessSubscriptions.findOne({
+      where: {
+        businessId,
+        status: ESubscriptionAssignmentStatus.ACTIVE,
+        deletedAt: IsNull(),
+      },
+      relations: ["subscription"],
+    });
+    return Boolean(active?.subscription?.supportsCustomDomain);
+  }
+
+  /**
+   * Apply the shared domain rules with the facts only the server has: the real
+   * platform domain, and whether the plan includes a custom domain.
+   *
+   * `domainSchema` is the same factory the form builds from, so a value accepted
+   * here is accepted there and the wording matches. The static
+   * `createBusinessSchema` has already checked shape by this point — a request
+   * body is parsed long before the business's plan is loaded — so this adds only
+   * the two rules that need runtime context.
+   *
+   * Notably this is what stops a business claiming a host under the platform
+   * domain: `acme` is stored and resolves to `acme.<platform>`, and storing the
+   * full form would make the two representations ambiguous.
+   */
+  private async assertDomainAllowed(
+    domain: string | undefined,
+    businessId: string | null,
+  ): Promise<void> {
+    if (!domain) return;
+    const tenant = this.config.getOrThrow<TenantConfig>("tenant");
+
+    const parsed = domainSchema({
+      platformDomain: tenant.platformDomain,
+      allowCustomDomain: await this.allowsCustomDomain(businessId),
+    }).safeParse(domain);
+
+    if (parsed.success) return;
+    throw new BadRequestException(
+      parsed.error.issues[0]?.message ?? "Invalid domain",
+    );
+  }
+
   async create(
     input: TCreateBusinessData,
   ): Promise<ICreateBusinessResponse> {
+    // No business row yet, so no plan — only a platform label at create.
+    await this.assertDomainAllowed(input.domain, null);
     const tenantId = randomUUID();
     let owner!: UserEntity;
-    let password!: string;
+    let password: string | null = null;
 
     const business = await this.businesses.create(
       {
@@ -109,20 +187,27 @@ export class BusinessService implements OnModuleInit {
       },
       {
         beforeCreate: async (data, manager) => {
-          const created = await this.users.createUser(
+          // The owner is either picked from the dropdown or created here. An
+          // existing owner is reused as-is: owners carry no tenant, so one
+          // person can own any number of businesses.
+          const resolved = await this.users.resolveOwnerRef(
             input.user,
             EUserLevels.SUPER_ADMIN,
             manager,
           );
-          owner = created.user;
-          password = created.password;
-          // Paired ADMIN account (same email/password, same tenant) — logs
-          // in on this business's subdomain to manage clients/billing, while
-          // the SUPER_ADMIN owner stays on the main domain. Email is unique
-          // per tenant, so the owner (no tenant) and this row can share it.
+          owner = resolved.user;
+          password = resolved.password;
+
+          // Paired ADMIN account — logs in on this business's subdomain to
+          // manage clients/billing, while the SUPER_ADMIN owner stays on the
+          // main domain. Email is unique per tenant, so the owner (no tenant)
+          // and this row can share it, and an owner picked for a second
+          // business still gets its own ADMIN row in the new tenant.
           await this.users.createUser({
-            ...input.user,
-            password,
+            firstName: owner.firstName,
+            lastName: owner.lastName,
+            email: owner.email,
+            ...(password ? { password } : null),
             refUserId: owner.id,
             isPlatformOwner: false,
             isAdministrative: true,
@@ -133,16 +218,39 @@ export class BusinessService implements OnModuleInit {
       },
     );
 
-    if (input.companyInformation && owner) {
+    if (input.company && owner) {
       try {
-        await this.companyInformation.upsertForUser(
+        // A business has exactly one company, linked through business_company.
+        // Its NTN is unique across all businesses — they carry no tenant, so
+        // there is nothing narrower to scope by.
+        await this.companies.assertNtnAvailable(input.company.ntn, {
+          kind: "business",
+        });
+        const company = await this.companies.createFor(
+          input.company,
           owner.id,
-          input.companyInformation,
-          tenantId,
+          null,
         );
+        await this.companies.linkToBusiness(business.id, company.id, null);
       } catch (error) {
         this.logger.error(
-          `Company information failed for business ${business.id}: ${error instanceof Error ? error.message : String(error)
+          `Company creation failed for business ${business.id}: ${error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    // No overrides is the common case and needs no row — `get` reads a
+    // missing row as empty lists.
+    if (
+      input.features?.includeFeatures?.length ||
+      input.features?.excludeFeatures?.length
+    ) {
+      try {
+        await this.businessFeatures.update(business.id, input.features);
+      } catch (error) {
+        this.logger.error(
+          `Feature overrides failed for business ${business.id}: ${error instanceof Error ? error.message : String(error)
           }`,
         );
       }
@@ -153,13 +261,17 @@ export class BusinessService implements OnModuleInit {
       operation: "credentials.created",
       entityId: business.id,
       tableName: "businesses",
-      data: { tempPassword: password },
+      data: { tempPassword: password ?? null },
     });
 
     this.logger.log(`Business created: ${business.id}`);
     return {
       message: "Business created successfully",
-      credentials: { email: owner.email, password },
+      // Only a newly created owner has credentials to show; an existing one
+      // keeps the password they already log in with.
+      ...(password
+        ? { credentials: { email: owner.email, password } }
+        : null),
     };
   }
 
@@ -167,29 +279,11 @@ export class BusinessService implements OnModuleInit {
     id: string,
     input: TUpdateBusinessData,
   ): Promise<IMessageResponse> {
-    const { user, companyInformation, ...businessData } = input;
+    await this.assertDomainAllowed(input.domain, id);
     const existing = await this.businesses.get(id);
 
-    await this.businesses.update(id, businessData);
-
-    try {
-      if (user && existing.userId) {
-        await this.users.updateUser(existing.userId, user);
-      }
-      if (companyInformation && existing.userId) {
-        const { removeCompanyLogo: _remove, ...company } = companyInformation;
-        await this.companyInformation.upsertForUser(
-          existing.userId,
-          company,
-          existing.tenantId,
-        );
-      }
-    } catch (error) {
-      throw new BadRequestException(
-        `Failed to update user/company: ${error instanceof Error ? error.message : "Unknown error"
-        }`,
-      );
-    }
+    // The owner and the company are edited through their own endpoints.
+    await this.businesses.update(id, input);
 
     this.logger.log(`Business updated: ${existing.id}`);
     return { message: "Business updated successfully" };

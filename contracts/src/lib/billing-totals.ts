@@ -1,0 +1,171 @@
+/**
+ * The one place invoice totals are worked out. The server (saved amount and the
+ * generated invoice) and the client (billing view, confirm modal) both use
+ * this, so a change here changes every screen at once.
+ *
+ * Ported from Payback's `shared/lib/billing-totals.ts`. The only adaptation is
+ * the taxable flag: Payback's line items carry `isFbrTaxable`, ours carry
+ * `isTaxable` — renamed here because this project files with more than one
+ * authority. Same meaning.
+ *
+ * Order of calculation:
+ *   1. Subtotal of the line items
+ *   2. Sales tax on the taxable part of it
+ *      (when FED payable is set, it REPLACES sales tax and uses the FED rate)
+ *   3. Extra tax and further tax, each a percentage of the subtotal
+ *      = SUB TOTAL, the figure the tax authority is told about. It covers the
+ *      TAXABLE items only — non-taxable line items are added back further down,
+ *      so the two are never mixed in one figure.
+ *   4. Minus ST withheld at source (% of the sales tax / FED amount)
+ *      = TOTAL
+ *   5. Minus the discount (% of subtotal), plus bed tax (% of subtotal)
+ *      = GRAND TOTAL, what the customer actually pays
+ *
+ * Neither the withholding, the discount nor bed tax is part of the sub total.
+ *
+ * Every rate is a percentage (0–100) stored as `numeric(5,2)`.
+ */
+
+export interface IBillingTotalsInput {
+  lineItems?: {
+    quantity?: number | string;
+    unitPrice?: number | string;
+    isTaxable?: boolean;
+  }[];
+  /** Sales tax rate %, charged on the taxable part of the base. */
+  taxRate?: number | string | null;
+  /** Bed tax rate %, charged on the subtotal. Never sent to the authority. */
+  bedTax?: number | string | null;
+  /** FED payable rate %. When above zero it replaces sales tax. */
+  fedPayable?: number | string | null;
+  /** Discount rate %, taken off the subtotal. */
+  discount?: number | string | null;
+  /** Extra tax rate %, charged on the base. */
+  extraTax?: number | string | null;
+  /** Further tax rate %, charged on the base. */
+  furtherTax?: number | string | null;
+  /** ST withheld at source rate %, taken off the sales tax / FED amount. */
+  stWithheldAtSource?: number | string | null;
+}
+
+export interface IBillingTotals {
+  subtotal: number;
+  taxableSubtotal: number;
+  /** The part of the subtotal that is not taxable. */
+  nonTaxableSubtotal: number;
+  discountRate: number;
+  discountAmount: number;
+  /** What the percentages are charged on (the subtotal). */
+  base: number;
+  /** The taxable share of the base. */
+  taxableBase: number;
+  /** True when FED payable is used in place of sales tax. */
+  usesFed: boolean;
+  /** The rate actually applied: the FED rate when `usesFed`, else the sales tax rate. */
+  mainTaxRate: number;
+  /** Sales tax, or FED payable when it replaces it. */
+  mainTaxAmount: number;
+  salesTaxAmount: number;
+  fedPayableAmount: number;
+  extraTaxRate: number;
+  extraTaxAmount: number;
+  furtherTaxRate: number;
+  furtherTaxAmount: number;
+  bedTaxRate: number;
+  bedTaxAmount: number;
+  withholdingRate: number;
+  withholdingAmount: number;
+  /** Subtotal + taxes. The figure the tax authority is told about. */
+  subTotal: number;
+  /** The sub total after ST withheld at source. */
+  total: number;
+  /** The total after discount and bed tax — what is actually payable. */
+  grandTotal: number;
+}
+
+const num = (value: unknown): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+export function calculateBillingTotals(
+  input: IBillingTotalsInput,
+): IBillingTotals {
+  let subtotal = 0;
+  let taxableSubtotal = 0;
+
+  for (const item of input.lineItems ?? []) {
+    const lineTotal = num(item?.quantity) * num(item?.unitPrice);
+    subtotal += lineTotal;
+    if (item?.isTaxable) taxableSubtotal += lineTotal;
+  }
+
+  // Taxes are charged on the full subtotal; the discount comes off at the end.
+  const base = subtotal;
+  const taxableBase = taxableSubtotal;
+
+  const discountRate = Math.min(Math.max(num(input.discount), 0), 100);
+  const discountAmount = (subtotal * discountRate) / 100;
+
+  // FED payable replaces sales tax when it is set.
+  const fedRate = num(input.fedPayable);
+  const salesTaxRate = num(input.taxRate);
+  const usesFed = fedRate > 0;
+  const mainTaxRate = usesFed ? fedRate : salesTaxRate;
+  const mainTaxAmount = taxableBase > 0 ? (taxableBase * mainTaxRate) / 100 : 0;
+
+  // Charged on the subtotal.
+  const extraTaxRate = num(input.extraTax);
+  const furtherTaxRate = num(input.furtherTax);
+  const extraTaxAmount = (base * extraTaxRate) / 100;
+  const furtherTaxAmount = (base * furtherTaxRate) / 100;
+
+  // Bed tax is a percentage of the subtotal — never sent to the authority.
+  const bedTaxRate = num(input.bedTax);
+  const bedTaxAmount = (subtotal * bedTaxRate) / 100;
+
+  // Withheld from the sales tax / FED amount.
+  const withholdingRate = num(input.stWithheldAtSource);
+  const withholdingAmount = (mainTaxAmount * withholdingRate) / 100;
+
+  // What the authority is told about: the taxable items plus their taxes,
+  // nothing taken off. When no item is marked taxable the whole subtotal is
+  // treated as the base.
+  const taxableItems = taxableSubtotal > 0 ? taxableSubtotal : subtotal;
+  const nonTaxableItems =
+    taxableSubtotal > 0 ? subtotal - taxableSubtotal : 0;
+
+  const subTotal =
+    taxableItems + mainTaxAmount + extraTaxAmount + furtherTaxAmount;
+
+  const total = subTotal - withholdingAmount;
+
+  // What the customer pays: the non-taxable items join here, never above.
+  const grandTotal = total + nonTaxableItems - discountAmount + bedTaxAmount;
+
+  return {
+    subtotal,
+    taxableSubtotal,
+    nonTaxableSubtotal: Math.max(nonTaxableItems, 0),
+    discountRate,
+    discountAmount,
+    base,
+    taxableBase,
+    usesFed,
+    mainTaxRate,
+    mainTaxAmount,
+    salesTaxAmount: usesFed ? 0 : mainTaxAmount,
+    fedPayableAmount: usesFed ? mainTaxAmount : 0,
+    extraTaxRate,
+    extraTaxAmount,
+    furtherTaxRate,
+    furtherTaxAmount,
+    bedTaxRate,
+    bedTaxAmount,
+    withholdingRate,
+    withholdingAmount,
+    subTotal: Math.max(subTotal, 0),
+    total: Math.max(total, 0),
+    grandTotal: Math.max(grandTotal, 0),
+  };
+}

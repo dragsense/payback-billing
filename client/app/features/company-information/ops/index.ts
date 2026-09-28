@@ -1,1 +1,0 @@
-export { companyInformationOpsCore } from "./core";

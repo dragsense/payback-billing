@@ -66,7 +66,7 @@ export abstract class LookupCatalogService<
     ActivityLogRegistry.register({
       module: this.opts.moduleName,
       endpoints: [this.opts.endpoint],
-      methods: ["POST", "DELETE"],
+      methods: ["POST", "PATCH", "DELETE"],
     });
 
     const app = this.config.getOrThrow<AppConfig>("app");
@@ -139,6 +139,39 @@ export abstract class LookupCatalogService<
       id: row.id,
       value: row.value,
     };
+  }
+
+  /**
+   * Edit a row. `value` is optional — a PATCH may carry only the catalogue's
+   * extra columns (a sale type's rule, say).
+   *
+   * Renaming to a value another live row already holds conflicts, the same as
+   * creating that value would. A soft-deleted row holding the name is left
+   * alone: the unique index ignores it, so nothing collides.
+   */
+  async update(
+    id: string,
+    value?: string,
+    extra: Record<string, unknown> = {},
+  ): Promise<TCreateLookupValueResponse> {
+    const row = await this.entity.get(id, GLOBAL_CATALOG);
+    if (!row) throw new NotFoundException("Not found");
+
+    const patch: Record<string, unknown> = { ...extra };
+
+    if (value !== undefined) {
+      const normalized = value.trim();
+      if (normalized !== row.value) {
+        const taken = await this.entity.get({ value: normalized } as EntityKey, GLOBAL_CATALOG);
+        if (taken && taken.id !== id) {
+          throw new ConflictException(`Value "${normalized}" already exists`);
+        }
+        patch.value = normalized;
+      }
+    }
+
+    const saved = await this.entity.update(id, patch as never, undefined, GLOBAL_CATALOG);
+    return { message: "Updated successfully", id: saved.id, value: saved.value };
   }
 
   async remove(id: string): Promise<IMessageResponse> {

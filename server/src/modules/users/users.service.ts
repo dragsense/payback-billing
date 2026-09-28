@@ -1,5 +1,6 @@
 import {
-  Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException
+  Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException,
+  BadRequestException
 } from "@nestjs/common";
 import type { EntityManager } from "typeorm";
 import {
@@ -7,6 +8,7 @@ import {
   EUserLevels,
   getDefaultUserPreferences,
   type TCreateUserData,
+  type TOwnerRefData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
 import {
@@ -16,6 +18,7 @@ import {
   PermissionsService,
   UserEntity,
 } from "../../common/base";
+import type { ListQueryInput } from "../../common/query";
 import { generateStrongPassword } from "./generate-strong-password";
 import { defaultPrivilegePermissionsForLevel } from "./user-level-permissions";
 
@@ -38,6 +41,15 @@ export class UsersService implements OnModuleInit {
   /** One user by id — detail pages showing an owner / recipient. */
   get(id: string): Promise<UserEntity> {
     return this.baseUsers.get(id);
+  }
+
+  /**
+   * Searchable list, for pickers that attach an existing person to something new
+   * — the owner on business create, the client on a company. `USER_QUERY` already
+   * searches name and email.
+   */
+  list(query: ListQueryInput) {
+    return this.baseUsers.list(query);
   }
 
   async createPlatformOwner(
@@ -90,6 +102,40 @@ export class UsersService implements OnModuleInit {
     );
     this.logger.log(`User created: ${user.email}`);
     return { user, password };
+  }
+
+  /**
+   * Resolve a "pick existing or create new" owner reference.
+   *
+   * `existing` loads the user and only checks it is there — a person may
+   * legitimately own businesses and be a client elsewhere, so we do not police
+   * their level. `new` creates the user exactly as before, which is the only
+   * branch that produces a password to hand back.
+   *
+   * Returns `password: null` for an existing user, so callers can tell whether
+   * they have credentials to show.
+   */
+  async resolveOwnerRef(
+    ref: TOwnerRefData,
+    level: EUserLevels,
+    manager?: EntityManager,
+    flags?: TUserAccountFlags,
+  ): Promise<{ user: UserEntity; password: string | null }> {
+    if (ref.mode === "existing") {
+      const user = await this.baseUsers.findById(ref.userId);
+      if (!user) {
+        throw new BadRequestException("The selected user no longer exists");
+      }
+      return { user, password: null };
+    }
+
+    const { mode: _mode, ...input } = ref;
+    const created = await this.createUser(
+      { ...input, ...flags },
+      level,
+      manager,
+    );
+    return { user: created.user, password: created.password };
   }
 
   async updateUser(

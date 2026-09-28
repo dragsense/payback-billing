@@ -1,18 +1,26 @@
 import { useState } from "react";
 import {
   createClientSchema,
-  type EIntegrationType,
   type TCreateClientData,
   type TCreateClientResponse,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
+import { FormSection } from "~/components/form-ui/form-section";
 import { useI18n } from "~/hooks";
-import { useOp, type MutationOpComponentProps } from "~/ops";
+import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
+import { OwnerFields } from "~/features/user";
+import type { MutationOpComponentProps } from "~/ops";
 import { ClientCredentialModal } from "./client-credential-modal";
-import { CompanyProfileTabs, useCompanyProfiles } from "./company-profile-tabs";
 
+/**
+ * New client: the person who signs in, plus the one company they invoice under.
+ *
+ * Both halves mirror business create — the same owner block (create a person or
+ * reuse one) and the same collapsible company fieldset — because a client and a
+ * business differ in what they are for, not in what has to be captured.
+ */
 export function CreateClientModal({
   store,
   isOpen,
@@ -27,14 +35,6 @@ export function CreateClientModal({
     email: string;
     password: string;
   } | null>(null);
-
-  // Which company profile tabs to offer — the business's enabled integrations.
-  const options = useOp(store, "listClientCompanyProfileOptions");
-  const integrationTypes =
-    options.kind === "query" && Array.isArray(options.data)
-      ? (options.data as EIntegrationType[])
-      : [];
-  const profiles = useCompanyProfiles(integrationTypes);
 
   if (!isOpen && !credentials) return null;
 
@@ -73,50 +73,115 @@ export function CreateClientModal({
           <SchemaForm
             id="create-client-form"
             schema={createClientSchema}
-            /** `user` is nested one level down, so the form walks that far. */
+            /** `user` and `company` are both nested one level down. */
             depth={1}
+            defaultValues={{
+              // Start on the picker; "Create a new person" sits at the top of it.
+              user: { mode: "existing", userId: "" },
+            }}
             fieldConfig={{
               "user.firstName": { label: t("clients.fields.firstName") },
               "user.lastName": { label: t("clients.fields.lastName") },
               "user.email": { label: t("clients.fields.email") },
-              "user.gender": { hidden: true },
-              "user.dateOfBirth": { hidden: true },
-              // Driven by the tabs below, which key off the business's
-              // enabled integrations — not a flat schema field.
-              companyProfiles: { hidden: true },
-              companyInformation: { hidden: true },
+              "user.gender": { label: t("clients.fields.gender") },
+              "user.dateOfBirth": { label: t("clients.fields.dateOfBirth") },
+              "company.companyName": { label: t("clients.fields.companyName") },
+              "company.ntn": { label: t("clients.fields.ntn") },
+              "company.strn": { label: t("clients.fields.strn") },
+              "company.companyAddress": {
+                type: "textarea",
+                label: t("clients.fields.address"),
+              },
+              "company.companyPhoneNumber": {
+                label: t("clients.fields.phone"),
+              },
+              "company.bankNotes": {
+                type: "textarea",
+                label: t("clients.fields.bankNotes"),
+              },
+              "company.isRegistered": {
+                label: t("clients.fields.isRegistered"),
+              },
+              "company.companyLogoId": { hidden: true },
+              ...lookupPickerFieldAt(
+                store,
+                "company.companyCountry",
+                "pickCountry",
+                { label: t("clients.fields.country") },
+              ),
+              // A province is meaningless before a country, so it waits for one.
+              ...lookupPickerFieldAt(store, "company.companyProvince", "pickProvince", {
+                label: t("clients.fields.province"),
+                disabled: (values) => !(values.company as Record<string, unknown> | undefined)?.companyCountry,
+              }),
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
-              const body = {
-                ...values,
-                companyProfiles: profiles.toPayload(),
-              } as TCreateClientData;
-              const result = (await submit(body)) as TCreateClientResponse;
+              const result = (await submit(
+                values as TCreateClientData,
+              )) as TCreateClientResponse;
               close();
-              setCredentials({
-                email: result.credentials.email,
-                password: result.credentials.password,
-              });
+              /**
+               * Only a newly created person has a password to hand over; picking
+               * an existing one leaves their sign-in untouched, so the server
+               * returns no credentials and there is nothing to show.
+               */
+              if (result?.credentials) {
+                setCredentials({
+                  email: result.credentials.email,
+                  password: result.credentials.password,
+                });
+              }
             }}
           >
-            {({ fields }) => (
+            {({ fields, form }) => (
               <>
-                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                  {fields["user.firstName"]}
-                  {fields["user.lastName"]}
-                </div>
-                {fields["user.email"]}
+                <OwnerFields
+                  form={form}
+                  store={store}
+                  newUserFields={
+                    <>
+                      {fields["user.firstName"]}
+                      {fields["user.lastName"]}
+                      <div className="sm:col-span-2">
+                        {fields["user.email"]}
+                      </div>
+                      {fields["user.gender"]}
+                      {fields["user.dateOfBirth"]}
+                    </>
+                  }
+                />
 
-                <div className="space-y-2 border-t border-border/70 pt-4">
-                  <h3 className="text-sm font-semibold">
-                    {t("clients.company.heading")}
-                  </h3>
-                  <CompanyProfileTabs
-                    integrationTypes={integrationTypes}
-                    state={profiles}
-                  />
-                </div>
+                <FormSection
+                  title={t("clients.company.heading")}
+                  form={form}
+                  names={["company"]}
+                  grid={false}
+                  defaultOpen
+                >
+                  <div className="grid gap-3">
+                    {/* Same pairing as business create, so the two read alike. */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {fields["company.companyName"]}
+                      {fields["company.companyPhoneNumber"]}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {fields["company.ntn"]}
+                      {fields["company.strn"]}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {fields["company.companyCountry"]}
+                      {/* The field is generated like any other; this only keeps
+                          the catalogue scoped to the country beside it. */}
+                      <ProvinceScope form={form} store={store} prefix="company.">
+                        {fields["company.companyProvince"]}
+                      </ProvinceScope>
+                    </div>
+                    {fields["company.companyAddress"]}
+                    {fields["company.bankNotes"]}
+                    {fields["company.isRegistered"]}
+                  </div>
+                </FormSection>
               </>
             )}
           </SchemaForm>

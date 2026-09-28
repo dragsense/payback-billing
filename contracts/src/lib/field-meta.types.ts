@@ -9,6 +9,11 @@ export type TFieldUiType =
   | "number"
   | "switch"
   | "select"
+  /** Searchable single-select. Static `options`, or a remote-search picker
+   * supplied through `fieldConfig.<path>.render`. */
+  | "combobox"
+  /** Several of `options` at once — for an array-of-enum field. */
+  | "multiSelect"
   | "date"
   | "dateRange"
   | "hidden";

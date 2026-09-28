@@ -6,6 +6,7 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
+  ECompanyType,
   EBillingStatus,
   EInventoryMovementType,
   billingListQuerySchema,
@@ -15,6 +16,7 @@ import {
   type IBilling,
   type IBillingOutstandingSummary,
   type IBillingTotals,
+  calculateBillingTotals,
   type IInvoiceNumberPreview,
   type IMessageResponse,
   type IPaginatedResponse,
@@ -35,6 +37,7 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
+import { CompaniesService } from "../companies";
 import { ProductsService } from "../products";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
@@ -50,8 +53,10 @@ export const BILLING_QUERY: EntityQueryConfig = {
     "description",
     "invoiceRef",
     "externalRef",
-    "recipientUser.fullName",
-    "recipientUser.email",
+    "company.companyName",
+    "company.ntn",
+    "company.user.fullName",
+    "company.user.email",
   ],
   sortable: ["createdAt", "updatedAt", "issueDate", "dueDate", "amount", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
@@ -93,6 +98,7 @@ export class BillingsService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly products: ProductsService,
     private readonly history: BillingHistoryService,
+    private readonly companies: CompaniesService,
     private readonly events: EventService,
     private readonly emails: BillingEmailService,
     private readonly businessIntegrations: BusinessIntegrationsService,
@@ -116,7 +122,7 @@ export class BillingsService implements OnModuleInit {
       events: {
         endpoint: "/api/billings",
         source: "billing",
-        operations: ["paid"],
+        operations: ["created", "paid"],
       },
     });
   }
@@ -142,12 +148,20 @@ export class BillingsService implements OnModuleInit {
 
   async create(input: TCreateBillingData): Promise<TCreateBillingResponse> {
     await this.assertTaxableLinesFilable(input.lineItems ?? []);
+    await this.assertBuyerCompany(input.companyId);
+
+    // `amount` stores what the customer actually pays, so every aggregate
+    // (outstanding, aging, dashboards) can read it without re-deriving the
+    // totals per row. Billings raised without line items — subscription
+    // invoices from the event listeners — keep the amount they were given.
+    const amount = this.resolveAmount(input, input.amount);
+
     const row = await this.entity.create({
       title: input.title,
       description: input.description ?? null,
       externalRef: input.externalRef ?? null,
       status: EBillingStatus.PENDING,
-      amount: input.amount,
+      amount,
       taxRate: input.taxRate ?? 0,
       issueDate: new Date(input.issueDate),
       dueDate: new Date(input.dueDate),
@@ -155,7 +169,7 @@ export class BillingsService implements OnModuleInit {
       billingCurrency: input.billingCurrency,
       conversionRate: input.conversionRate ?? null,
       notes: input.notes ?? null,
-      recipientUserId: input.recipientUserId,
+      companyId: input.companyId,
       hsCode: input.hsCode ?? null,
       uoM: input.uoM ?? null,
       saleType: input.saleType ?? null,
@@ -165,6 +179,8 @@ export class BillingsService implements OnModuleInit {
       furtherTax: input.furtherTax ?? null,
       stWithheldAtSource: input.stWithheldAtSource ?? null,
       bedTax: input.bedTax ?? null,
+      fedPayable: input.fedPayable ?? null,
+      discount: input.discount ?? null,
       additionalInformation: input.additionalInformation ?? null,
       invoiceSettings: input.invoiceSettings ?? null,
     });
@@ -199,23 +215,70 @@ export class BillingsService implements OnModuleInit {
     });
 
     this.logger.log(`Billing created: ${row.id}`);
+
+    /**
+     * Emitted rather than submitted here: filing with a tax authority is a slow
+     * outbound call, and the submission service already depends on this one, so
+     * calling it back would be a cycle. The listener decides whether anything is
+     * filed, from the buyer's own tax authority.
+     */
+    this.events.emitEntity({
+      source: "billing",
+      operation: "created",
+      entity: row,
+      entityId: row.id,
+      tableName: "billings",
+      data: { sendToTaxAuthority: input.sendToTaxAuthority === true },
+    });
+
     return { message: "Billing created successfully", id: row.id };
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
     const { amount, taxRate, bedTax, invoiceSettings, ...rest } = input;
 
+    // Any rate change moves the grand total, so the stored `amount` is
+    // recomputed from the billing's line items rather than left stale.
+    const ratesChanged = [
+      input.taxRate,
+      input.bedTax,
+      input.fedPayable,
+      input.discount,
+      input.extraTax,
+      input.furtherTax,
+      input.stWithheldAtSource,
+    ].some((value) => value !== undefined);
+
     // `invoiceSettings` is one jsonb column — merge with the stored toggles so
-    // keys the request leaves out keep their value.
-    const stored = invoiceSettings
-      ? await this.entity.require(id, { access: [] })
-      : null;
+    // keys the request leaves out keep their value. A rate change needs the
+    // existing row too, for the rates the request did not send.
+    const stored =
+      invoiceSettings || ratesChanged
+        ? await this.entity.require(id, { access: [] })
+        : null;
+
+    let recomputed: number | undefined;
+    if (ratesChanged && stored) {
+      const lineItems = await this.lineItemEntity.list(
+        { page: 1, limit: 500, billingId: id },
+        { access: [] },
+      );
+      if (lineItems.data.length > 0) {
+        recomputed = this.computeTotals(
+          { ...stored, ...rest, taxRate: taxRate ?? stored.taxRate,
+            bedTax: bedTax ?? stored.bedTax } as BillingEntity,
+          lineItems.data,
+        ).grandTotal;
+      }
+    }
 
     const row = await this.entity.update(
       id,
       {
         ...rest,
-        ...(amount !== undefined && { amount }),
+        ...(recomputed !== undefined
+          ? { amount: recomputed }
+          : amount !== undefined && { amount }),
         ...(taxRate !== undefined && { taxRate }),
         ...(bedTax !== undefined && { bedTax: bedTax ?? null }),
         ...(invoiceSettings && {
@@ -272,20 +335,22 @@ export class BillingsService implements OnModuleInit {
   async pay(id: string, input: TPayBillingData): Promise<IMessageResponse> {
     const existing = await this.entity.require(id, { access: [] });
     this.assertNotRecipient(existing);
-    const totals = this.computeTotals(existing);
     const paidAmount = input.paidAmount;
     if (!(paidAmount > 0)) {
       throw new BadRequestException(
         "Amount is required and must be greater than 0",
       );
     }
-    if (totals.payable > 0 && paidAmount > totals.payable) {
+    // `amount` already holds the grand total (stored at create/update), so
+    // payment is checked against it rather than re-deriving the totals here.
+    const due = Number(existing.amount) || 0;
+    if (due > 0 && paidAmount > due) {
       throw new BadRequestException(
-        `Total payment amount (${paidAmount}) cannot exceed billing amount (${totals.payable})`,
+        `Total payment amount (${paidAmount}) cannot exceed billing amount (${due})`,
       );
     }
     const status =
-      paidAmount >= totals.payable && totals.payable > 0
+      paidAmount >= due && due > 0
         ? EBillingStatus.PAID
         : EBillingStatus.PARTIALLY_PAID;
 
@@ -441,8 +506,8 @@ export class BillingsService implements OnModuleInit {
    * What a recipient still owes: per-currency totals of every unsettled
    * billing. Ports `getOutstandingBillingSummary`. This is the one billing
    * summary — business and client detail pages call it with the owner's /
-   * client's user as recipient, and list the rows themselves through
-   * `listBillings` filtered by `recipientUserId`.
+   * client's user, which covers every company that user owns, and list the
+   * rows themselves through `listBillings` filtered by `companyId`.
    */
   async getOutstandingSummary(
     userId: string,
@@ -457,7 +522,7 @@ export class BillingsService implements OnModuleInit {
       {
         page: 1,
         limit: 1,
-        recipientUserId: userId,
+        companyUserId: userId,
         sortBy: "dueDate",
         sortOrder: "ASC",
       },
@@ -474,7 +539,7 @@ export class BillingsService implements OnModuleInit {
 
     const remaining = (row: BillingEntity) =>
       Math.round(
-        (this.computeTotals(row).payable - (Number(row.paidAmount) || 0)) * 100,
+        ((Number(row.amount) || 0) - (Number(row.paidAmount) || 0)) * 100,
       ) / 100;
 
     const grouped = new Map<
@@ -515,14 +580,15 @@ export class BillingsService implements OnModuleInit {
     return this.entity
       .getRepository()
       .createQueryBuilder("billing")
-      .leftJoin("billing.recipientUser", "recipientUser")
-      .where("billing.recipientUserId = :userId", { userId })
+      .leftJoin("billing.company", "company")
+      .leftJoin("company.user", "companyUser")
+      .where("company.userId = :userId", { userId })
       .andWhere("billing.deletedAt IS NULL")
       .andWhere("billing.status != :paid", { paid: EBillingStatus.PAID })
       .select([
         "billing.id AS id",
         'billing."invoiceRef" AS "invoiceNumber"',
-        "recipientUser.email AS email",
+        "companyUser.email AS email",
         "billing.amount AS \"totalAmount\"",
         "billing.status AS status",
         'billing."issueDate" AS "issueDate"',
@@ -550,10 +616,31 @@ export class BillingsService implements OnModuleInit {
       .getRawMany<IReceivableAgingRow>();
   }
 
-  /** The recipient of a billing may never pay or re-status their own billing. */
+  /**
+   * An invoice is addressed to a buyer. Sellers are integration filing profiles
+   * and are never billed, so naming one is a client error rather than a 500 on
+   * the invoice later.
+   */
+  private async assertBuyerCompany(companyId: string): Promise<void> {
+    const company = await this.companies.findById(companyId);
+    if (!company) {
+      throw new BadRequestException("The selected company no longer exists");
+    }
+    if (company.type !== ECompanyType.BUYER) {
+      throw new BadRequestException(
+        "A billing can only be addressed to a buyer company",
+      );
+    }
+  }
+
+  /**
+   * The recipient of a billing may never pay or re-status their own billing.
+   * The recipient is the owner of the billed company, so this compares against
+   * `company.userId` — eagerly loaded on `BillingEntity`.
+   */
   private assertNotRecipient(billing: BillingEntity): void {
     const userId = RequestContext.get("userId");
-    if (userId && billing.recipientUserId === userId) {
+    if (userId && billing.company?.userId === userId) {
       throw new ForbiddenException(
         "Recipient cannot update or pay their own billing",
       );
@@ -580,7 +667,7 @@ export class BillingsService implements OnModuleInit {
       billingCurrency: source.billingCurrency,
       conversionRate: source.conversionRate,
       notes: source.notes,
-      recipientUserId: source.recipientUserId,
+      companyId: source.companyId,
       extraTax: source.extraTax,
       furtherTax: source.furtherTax,
       stWithheldAtSource: source.stWithheldAtSource,
@@ -658,15 +745,18 @@ export class BillingsService implements OnModuleInit {
   }
 
   get(id: string): Promise<BillingEntity | null> {
-    return this.entity.get(id, { access: [], _relations: ["recipientUser", "documents"] });
+    return this.entity.get(id, {
+      access: [],
+      _relations: ["company", "company.user", "documents"],
+    });
   }
 
-  /** Excel-import dedup key — one source document per recipient. */
+  /** Excel-import dedup key — one source document per company. */
   findByExternalRef(
     externalRef: string,
-    recipientUserId: string,
+    companyId: string,
   ): Promise<BillingEntity | null> {
-    return this.entity.get({ externalRef, recipientUserId }, { access: [] });
+    return this.entity.get({ externalRef, companyId }, { access: [] });
   }
 
   async getWithDetails(
@@ -681,36 +771,68 @@ export class BillingsService implements OnModuleInit {
     return {
       ...row,
       lineItems: lineItems.data,
-      totals: this.computeTotals(row),
+      totals: this.computeTotals(row, lineItems.data),
     };
   }
 
   /**
-   * `total` = amount + tax (from taxRate%) + extraTax + furtherTax +
-   * bedTax% (both `taxRate` and `bedTax` are percentages — `numeric(5,2)`
-   * columns, unlike the flat-amount extra/further tax strings).
-   * `withheld` (stWithheldAtSource) is deducted at source, not added, so
-   * `payable` = total - withheld (what the recipient actually owes/receives).
+   * The amount to store: the grand total derived from the line items, or the
+   * amount the caller supplied when there are none. Subscription invoices are
+   * raised without line items, so they must keep their given amount rather
+   * than collapse to a zero subtotal.
    */
-  computeTotals(billing: BillingEntity): IBillingTotals {
-    const subtotal = Number(billing.amount) || 0;
-    const taxAmount = subtotal * ((Number(billing.taxRate) || 0) / 100);
-    const extraTax = Number(billing.extraTax) || 0;
-    const furtherTax = Number(billing.furtherTax) || 0;
-    const bedTax = subtotal * ((Number(billing.bedTax) || 0) / 100);
-    const withheld = Number(billing.stWithheldAtSource) || 0;
-    const total = subtotal + taxAmount + extraTax + furtherTax + bedTax;
-    const payable = total - withheld;
-    const round = (n: number) => Math.round(n * 100) / 100;
-    return {
-      subtotal: round(subtotal),
-      taxAmount: round(taxAmount),
-      extraTax: round(extraTax),
-      furtherTax: round(furtherTax),
-      bedTax: round(bedTax),
-      withheld: round(withheld),
-      total: round(total),
-      payable: round(payable),
-    };
+  private resolveAmount(
+    input: {
+      lineItems?: { quantity?: number; unitPrice: number; isTaxable?: boolean }[];
+      taxRate?: number;
+      bedTax?: number | null;
+      fedPayable?: number | null;
+      discount?: number | null;
+      extraTax?: number | null;
+      furtherTax?: number | null;
+      stWithheldAtSource?: number | null;
+    },
+    fallback: number,
+  ): number {
+    if (!input.lineItems?.length) return fallback;
+    return calculateBillingTotals({
+      lineItems: input.lineItems,
+      taxRate: input.taxRate,
+      bedTax: input.bedTax,
+      fedPayable: input.fedPayable,
+      discount: input.discount,
+      extraTax: input.extraTax,
+      furtherTax: input.furtherTax,
+      stWithheldAtSource: input.stWithheldAtSource,
+    }).grandTotal;
+  }
+
+  /**
+   * Every rate on a billing is a percentage of the subtotal; the one formula
+   * lives in `calculateBillingTotals` (contracts), shared with the invoice
+   * renderer and the client so a change moves every screen at once.
+   *
+   * The subtotal comes from the line items, not `billing.amount`, because the
+   * taxable / non-taxable split is per line: sales tax (or FED, when set)
+   * applies only to the taxable ones.
+   */
+  computeTotals(
+    billing: BillingEntity,
+    lineItems: BillingLineItemEntity[] = [],
+  ): IBillingTotals {
+    return calculateBillingTotals({
+      lineItems: lineItems.map((item) => ({
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        isTaxable: item.isTaxable,
+      })),
+      taxRate: billing.taxRate,
+      bedTax: billing.bedTax,
+      fedPayable: billing.fedPayable,
+      discount: billing.discount,
+      extraTax: billing.extraTax,
+      furtherTax: billing.furtherTax,
+      stWithheldAtSource: billing.stWithheldAtSource,
+    });
   }
 }

@@ -33,6 +33,8 @@ export const subscriptionSchema = z.object({
    * the integrations its active subscription's plan lists here. */
   integrationTypes: z.array(integrationTypeSchema),
   autoRenewal: z.boolean(),
+  /** Whether the plan entitles the business to a domain of its own. */
+  supportsCustomDomain: z.boolean().optional(),
   trialPeriod: z.number().int().nullable(),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
   /** Invoice tax fields copied onto every billing this plan generates. */
@@ -42,9 +44,12 @@ export const subscriptionSchema = z.object({
   taxRate: z.coerce.number().nullable().optional(),
   sroNo: z.string().nullable().optional(),
   itemNo: z.string().nullable().optional(),
-  extraTax: z.string().nullable().optional(),
-  furtherTax: z.string().nullable().optional(),
-  stWithheldAtSource: z.string().nullable().optional(),
+  /** Percentages (0–100), not flat amounts — as on a billing. */
+  extraTax: z.number().nullable().optional(),
+  furtherTax: z.number().nullable().optional(),
+  stWithheldAtSource: z.number().nullable().optional(),
+  /** When above zero it replaces sales tax. */
+  fedPayable: z.number().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -194,6 +199,15 @@ export const createSubscriptionSchema = z.object({
     label: "Auto renewal",
     order: 12,
   }),
+  /**
+   * Without this the business is limited to a label under the platform domain;
+   * with it, it may point a domain it owns at the app.
+   */
+  supportsCustomDomain: field(z.boolean().optional().default(false), {
+    type: "switch",
+    label: "Custom domain",
+    order: 12.5,
+  }),
   trialPeriod: field(
     z.preprocess(
       emptyToNull,
@@ -249,16 +263,32 @@ export const createSubscriptionSchema = z.object({
     { type: "select", label: "Item no.", order: 20 },
   ),
   extraTax: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
-    { type: "text", label: "Extra tax", order: 21 },
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "Extra tax (%)", order: 21 },
   ),
   furtherTax: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
-    { type: "text", label: "Further tax", order: 22 },
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "Further tax (%)", order: 22 },
   ),
   stWithheldAtSource: field(
-    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
-    { type: "text", label: "Withheld at source", order: 23 },
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "ST withheld at source (%)", order: 23 },
+  ),
+  fedPayable: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "FED payable (%)", order: 24 },
   ),
 });
 

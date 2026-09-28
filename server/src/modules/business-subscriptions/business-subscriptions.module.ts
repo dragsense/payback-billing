@@ -8,6 +8,8 @@ import {
 import { EventsModule } from "../../common/events";
 import { ScheduleModule } from "../../common/schedule";
 import { BillingsModule } from "../billings";
+import { BusinessFeaturesModule } from "../business-features";
+import { CompaniesModule } from "../companies";
 import { BusinessIntegrationsModule } from "../business-integrations";
 import { SubscriptionsModule } from "../subscriptions";
 import { BusinessSubscriptionHistoryController } from "./business-subscription-history.controller";
@@ -27,6 +29,7 @@ import {
 
 @Module({
   imports: [
+    BusinessFeaturesModule,
     TypeOrmModule.forFeature([
       BusinessSubscriptionEntity,
       BusinessSubscriptionHistoryEntity,
@@ -39,6 +42,7 @@ import {
     SubscriptionsModule,
     ScheduleModule,
     BillingsModule,
+    CompaniesModule,
     BusinessIntegrationsModule,
   ],
   controllers: [

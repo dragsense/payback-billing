@@ -41,7 +41,9 @@ export class BillingEmailService {
     billing: BillingEntity,
     opts: { subjectSuffix: string; title: string; intro: string },
   ): Promise<void> {
-    const recipient = billing.recipientUser;
+    // The portal account behind the billed company — a company always has
+    // one, so this only comes up empty when the relation wasn't loaded.
+    const recipient = billing.company?.user;
     if (!recipient?.email) {
       this.logger.warn(`Billing ${billing.id}: no recipient email — skip send`);
       return;

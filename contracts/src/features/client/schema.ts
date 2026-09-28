@@ -6,16 +6,14 @@ import {
 } from "../../common/schema.js";
 import { field } from "../../lib/field-meta.js";
 import { clientSubscriptionSchema } from "../client-subscription/schema.js";
-import {
-  companyInformationProfilesSchema,
-  createCompanyInformationSchema,
-  updateCompanyInformationSchema,
-} from "../company-information/schema.js";
-import { createUserSchema, updateUserSchema, userSchema } from "../index.js";
+import { companyFieldsSchema } from "../company/schema.js";
+import { ownerRefSchema, updateUserSchema, userSchema } from "../index.js";
 
 export const clientSchema = z.object({
   id: z.string().uuid(),
   userId: z.string().uuid().nullable(),
+  /** Exactly one company per client, enforced by a unique key on the column. */
+  companyId: z.string().uuid().nullable(),
   tenantId: z.string().uuid().nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
@@ -24,23 +22,21 @@ export const clientSchema = z.object({
 });
 
 
-/** POST /clients — portal user + optional company information (Payback). */
+/**
+ * POST /clients — an existing or new portal user, plus the client's one company.
+ * A user may own several companies across the businesses they are a client of,
+ * but each client row has exactly one.
+ */
 export const createClientSchema = z.object({
-  user: createUserSchema,
-  /** Default profile only — kept for the billing import, which has no UI. */
-  companyInformation: createCompanyInformationSchema.optional(),
-  /**
-   * Default + per-integration profiles. Each non-default entry is rejected
-   * unless the client's business has that integration enabled.
-   */
-  companyProfiles: companyInformationProfilesSchema.optional(),
+  user: ownerRefSchema,
+  /** The client's company — exactly one, and the buyer on its invoices. */
+  company: companyFieldsSchema.optional(),
 });
 
-/** PATCH /clients/:id — same form as create, all optional. */
+/** PATCH /clients/:id — the portal user and/or its company. */
 export const updateClientSchema = z.object({
   user: updateUserSchema.optional(),
-  companyInformation: updateCompanyInformationSchema.optional(),
-  companyProfiles: companyInformationProfilesSchema.optional(),
+  company: companyFieldsSchema.optional(),
 });
 
 
