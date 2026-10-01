@@ -105,6 +105,9 @@ export function BillingDetail({
         />
         <TotalsSection
           totals={billing.totals}
+          amount={Number(billing.amount) || 0}
+          paidAmount={Number(billing.paidAmount) || 0}
+          hasLineItems={(billing.lineItems?.length ?? 0) > 0}
           currency={billing.billingCurrency}
           locale={intlLocale}
         />

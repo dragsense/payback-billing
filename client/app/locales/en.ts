@@ -1581,6 +1581,9 @@ export const en = {
       total: "Total",
       grandTotal: "Grand total",
       payable: "Payable",
+      taxableSubtotal: "Subtotal (taxable items)",
+      nonTaxableSubtotal: "Non-taxable items",
+      fedPayable: "FED payable",
     },
     history: {
       source: "Source",
@@ -1696,6 +1699,15 @@ export const en = {
       submit: "Save",
       submitting: "Saving…",
       failed: "Update failed",
+    },
+    duplicate: {
+      title: "Duplicate billing",
+      description:
+        "The copy needs its own invoice number. Leave it blank to use the next number in the sequence.",
+      submit: "Duplicate",
+      submitting: "Duplicating…",
+      failed: "Duplicate failed",
+      copySuffix: "(copy)",
     },
     pay: {
       title: "Record payment",

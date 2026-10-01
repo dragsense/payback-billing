@@ -1578,6 +1578,9 @@ export const ur: EnDict = {
       subTotal: "ذیلی میزان",
       grandTotal: "کل میزان",
       payable: "قابل ادائیگی",
+      taxableSubtotal: "ذیلی مجموعہ (قابل ٹیکس اشیاء)",
+      nonTaxableSubtotal: "غیر ٹیکس اشیاء",
+      fedPayable: "FED قابل ادائیگی",
     },
     history: {
       source: "ماخذ",
@@ -1688,6 +1691,15 @@ export const ur: EnDict = {
       submit: "محفوظ کریں",
       submitting: "محفوظ ہو رہا ہے…",
       failed: "اپ ڈیٹ ناکام",
+    },
+    duplicate: {
+      title: "بلنگ کی نقل بنائیں",
+      description:
+        "نقل کا اپنا انوائس نمبر ہونا چاہیے۔ اگلا نمبر استعمال کرنے کے لیے خالی چھوڑ دیں۔",
+      submit: "نقل بنائیں",
+      submitting: "نقل بن رہی ہے…",
+      failed: "نقل ناکام",
+      copySuffix: "(نقل)",
     },
     pay: {
       title: "ادائیگی درج کریں",

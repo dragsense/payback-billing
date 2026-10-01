@@ -14,6 +14,7 @@ import type {
   createBillingFormSchema,
   createBillingLineItemSchema,
   createBillingSchema,
+  duplicateBillingSchema,
   payBillingSchema,
   sendBillingIntegrationSchema,
   updateBillingNotesSchema,
@@ -39,6 +40,7 @@ export type TCreateBillingLineItemData = z.input<
  * after the ZodValidationPipe has already parsed it.
  */
 export type TUpdateBillingData = z.infer<typeof updateBillingSchema>;
+export type TDuplicateBillingData = z.infer<typeof duplicateBillingSchema>;
 export type TPayBillingData = z.infer<typeof payBillingSchema>;
 export type TUpdateBillingNotesData = z.infer<typeof updateBillingNotesSchema>;
 export type TBillingListQuery = z.infer<typeof billingListQuerySchema>;

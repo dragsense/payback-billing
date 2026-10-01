@@ -174,6 +174,8 @@ export class BillingImportService {
         const hsCode = hsCodeDesc ? hsCodeDesc.split(":")[0].trim() : null;
 
         const productDesc = cell(row, COL.productDesc);
+        // Invoice Reference No. — blank lets `create` assign the next number.
+        const invoiceRef = cell(row, COL.invoiceRef);
         const docType = cell(row, COL.docType) || EBillingType.SALE_INVOICE;
         const issueDate = this.parseDate(row.getCell(COL.docDate).value);
         const dueDate = new Date(issueDate.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -189,6 +191,7 @@ export class BillingImportService {
           title: `Invoice ${docNumber ?? registrationNo} — ${buyerName}`,
           description,
           externalRef: docNumber,
+          invoiceRef,
           amount: saleValue,
           taxRate,
           issueDate,
@@ -225,7 +228,9 @@ export class BillingImportService {
               : [],
         };
 
-        await this.billings.create(input);
+        // A sheet number already in use gets the row number appended
+        // (INV-001 → INV-001-7) rather than failing the row.
+        await this.billings.create(input, { force: true, rowNumber });
         result.success += 1;
       } catch (error) {
         const message =

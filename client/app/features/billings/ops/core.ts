@@ -4,6 +4,7 @@ import {
   type TBillingStatusChangeData,
   type TCreateBillingBackupData,
   type TCreateBillingData,
+  type TDuplicateBillingData,
   type TPayBillingData,
   type TSendBillingIntegrationData,
   type TUpdateBillingData,
@@ -22,6 +23,7 @@ import {
   FailBillingModal,
   RefundBillingModal,
 } from "../form/billing-status-change-modal";
+import { DuplicateBillingModal } from "../form/duplicate-billing-modal";
 import { EditBillingNotesModal } from "../form/edit-billing-notes-modal";
 import { ImportBillingsModal } from "../form/import-billings-modal";
 import { PayBillingModal } from "../form/pay-billing-modal";
@@ -420,10 +422,12 @@ export const billingsOpsCore = {
       action: EPermissionAction.CREATE,
     },
     mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return billingsService.duplicate(id);
+      const { id, ...body } = vars as { id: string } & TDuplicateBillingData;
+      return billingsService.duplicate(id, body);
     },
-    auto: false,
+    /** Asks for the copy's title and invoice number first. */
+    component: DuplicateBillingModal,
+    auto: true,
     onSuccess: refreshDetail,
   },
   /**

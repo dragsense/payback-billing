@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
   OnModuleInit,
 } from "@nestjs/common";
 import {
@@ -24,9 +25,11 @@ import {
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
+  type TDuplicateBillingData,
   type TPayBillingData,
   type TUpdateBillingData,
 } from "@payback-billing/contracts";
+import { In, IsNull, Not } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -146,9 +149,52 @@ export class BillingsService implements OnModuleInit {
     });
   }
 
-  async create(input: TCreateBillingData): Promise<TCreateBillingResponse> {
+  /**
+   * A list page with each row's computed totals, from its line items — loaded
+   * for the whole page in one query. A row without line items gets no totals:
+   * its stored `amount` is already the payable figure.
+   */
+  async listWithTotals(
+    query: TBillingListQuery,
+  ): Promise<IPaginatedResponse<IBilling>> {
+    const page = await this.list(query);
+    const ids = page.data.map((row) => row.id);
+    const lineItems = ids.length
+      ? await this.lineItemEntity
+          .getRepository()
+          .find({ where: { billingId: In(ids) } })
+      : [];
+    const byBilling = new Map<string, BillingLineItemEntity[]>();
+    for (const item of lineItems) {
+      if (!item.billingId) continue;
+      const list = byBilling.get(item.billingId) ?? [];
+      list.push(item);
+      byBilling.set(item.billingId, list);
+    }
+    return {
+      ...page,
+      data: page.data.map((row) => {
+        const items = byBilling.get(row.id);
+        return items?.length
+          ? { ...row, totals: this.computeTotals(row as never, items) }
+          : row;
+      }),
+    };
+  }
+
+  async create(
+    input: TCreateBillingData,
+    options?: {
+      /** On an invoice number conflict, append a suffix instead of throwing. */
+      force?: boolean;
+      /** The suffix used when forcing, e.g. INV-001 → INV-001-4. */
+      rowNumber?: number;
+    },
+  ): Promise<TCreateBillingResponse> {
     await this.assertTaxableLinesFilable(input.lineItems ?? []);
     await this.assertBuyerCompany(input.companyId);
+
+    const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef, options);
 
     // `amount` stores what the customer actually pays, so every aggregate
     // (outstanding, aging, dashboards) can read it without re-deriving the
@@ -157,6 +203,7 @@ export class BillingsService implements OnModuleInit {
     const amount = this.resolveAmount(input, input.amount);
 
     const row = await this.entity.create({
+      invoiceRef,
       title: input.title,
       description: input.description ?? null,
       externalRef: input.externalRef ?? null,
@@ -235,7 +282,17 @@ export class BillingsService implements OnModuleInit {
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
-    const { amount, taxRate, bedTax, invoiceSettings, ...rest } = input;
+    const { amount, taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
+      input;
+
+    // A blank invoice number means "keep the current one"; a new one must stay
+    // unique within the tenant.
+    const newInvoiceRef = invoiceRef?.trim();
+    if (newInvoiceRef && (await this.isInvoiceRefTaken(newInvoiceRef, id))) {
+      throw new BadRequestException(
+        `Invoice number "${newInvoiceRef}" is already in use. Please choose a different invoice number.`,
+      );
+    }
 
     // Any rate change moves the grand total, so the stored `amount` is
     // recomputed from the billing's line items rather than left stale.
@@ -276,6 +333,7 @@ export class BillingsService implements OnModuleInit {
       id,
       {
         ...rest,
+        ...(newInvoiceRef ? { invoiceRef: newInvoiceRef } : {}),
         ...(recomputed !== undefined
           ? { amount: recomputed }
           : amount !== undefined && { amount }),
@@ -383,7 +441,8 @@ export class BillingsService implements OnModuleInit {
     });
 
     if (status === EBillingStatus.PAID) {
-      const withRecipient = await this.entity.get(id, { access: [] });
+      // `get` loads `company.user` — the owner the receipt email goes to.
+      const withRecipient = await this.get(id);
       if (withRecipient) {
         this.events.emitEntity({
           source: "billing",
@@ -491,15 +550,84 @@ export class BillingsService implements OnModuleInit {
    * (rather than random) suffix derived from the tenant's billing count.
    */
   async previewInvoiceNumber(): Promise<IInvoiceNumberPreview> {
-    const page = await this.entity.list({ page: 1, limit: 1 }, { access: [] });
+    return { invoiceNumber: await this.nextInvoiceNumber() };
+  }
+
+  /**
+   * Invoice numbers are unique per tenant. The platform owner has no
+   * `tenantId`, so their own invoices are the `tenantId IS NULL` set.
+   */
+  private tenantWhere() {
+    const tenantId = RequestContext.get("tenantId");
+    return { tenantId: tenantId ? String(tenantId) : IsNull() };
+  }
+
+  private async isInvoiceRefTaken(
+    invoiceRef: string,
+    excludeId?: string,
+  ): Promise<boolean> {
+    return this.entity.getRepository().exists({
+      where: {
+        invoiceRef,
+        ...this.tenantWhere(),
+        ...(excludeId ? { id: Not(excludeId) } : {}),
+      },
+    });
+  }
+
+  /**
+   * Next free number in the tenant's sequence. The count can trail the
+   * numbers in use (deletes, hand-picked numbers), so it walks forward until
+   * it finds one nobody holds.
+   */
+  private async nextInvoiceNumber(): Promise<string> {
+    const total = await this.entity
+      .getRepository()
+      .count({ where: this.tenantWhere() });
     const date = new Date();
     const datePart = [
       date.getFullYear(),
       String(date.getMonth() + 1).padStart(2, "0"),
       String(date.getDate()).padStart(2, "0"),
     ].join("");
-    const sequence = String(page.total + 1).padStart(5, "0");
-    return { invoiceNumber: `INV-${datePart}-${sequence}` };
+
+    for (let offset = 1; offset <= 100; offset++) {
+      const candidate = `INV-${datePart}-${String(total + offset).padStart(5, "0")}`;
+      if (!(await this.isInvoiceRefTaken(candidate))) return candidate;
+    }
+    throw new BadRequestException("Could not generate a free invoice number");
+  }
+
+  /**
+   * The given invoice number, or the next one in the sequence when blank. A
+   * taken number is an error — unless forced (the Excel import), where it gets
+   * the row number appended, then a counter if that is taken too.
+   */
+  private async resolveInvoiceRef(
+    requested: string | null | undefined,
+    options?: { force?: boolean; rowNumber?: number },
+  ): Promise<string> {
+    const invoiceRef = requested?.trim();
+    if (!invoiceRef) return this.nextInvoiceNumber();
+    if (!(await this.isInvoiceRefTaken(invoiceRef))) return invoiceRef;
+
+    if (!options?.force) {
+      throw new BadRequestException(
+        `Invoice number "${invoiceRef}" is already in use. Please choose a different invoice number.`,
+      );
+    }
+
+    const base = `${invoiceRef}-${options.rowNumber ?? 1}`;
+    let candidate = base;
+    for (let attempt = 1; await this.isInvoiceRefTaken(candidate); attempt++) {
+      if (attempt >= 100) {
+        throw new BadRequestException(
+          `Could not find a free invoice number based on "${invoiceRef}".`,
+        );
+      }
+      candidate = `${base}-${attempt}`;
+    }
+    return candidate;
   }
 
   /**
@@ -647,16 +775,25 @@ export class BillingsService implements OnModuleInit {
     }
   }
 
-  /** Clones a billing (+ line items) as a new PENDING billing — no stock re-deduction. */
-  async duplicate(id: string): Promise<TCreateBillingResponse> {
+  /**
+   * Clones a billing (+ line items) as a new PENDING billing — no stock
+   * re-deduction. The copy gets the title and invoice number the caller chose
+   * (blank number = next in the sequence).
+   */
+  async duplicate(
+    id: string,
+    input: TDuplicateBillingData,
+  ): Promise<TCreateBillingResponse> {
     const source = await this.entity.require(id, { access: [] });
     const lineItems = await this.lineItemEntity.list(
       { page: 1, limit: 500, billingId: id },
       { access: [] },
     );
+    const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef);
 
     const row = await this.entity.create({
-      title: `${source.title} (copy)`,
+      invoiceRef,
+      title: input.title,
       description: source.description,
       status: EBillingStatus.PENDING,
       amount: source.amount,
@@ -668,10 +805,17 @@ export class BillingsService implements OnModuleInit {
       conversionRate: source.conversionRate,
       notes: source.notes,
       companyId: source.companyId,
+      hsCode: source.hsCode,
+      uoM: source.uoM,
+      saleType: source.saleType,
+      sroNo: source.sroNo,
+      itemNo: source.itemNo,
       extraTax: source.extraTax,
       furtherTax: source.furtherTax,
       stWithheldAtSource: source.stWithheldAtSource,
       bedTax: source.bedTax,
+      fedPayable: source.fedPayable,
+      discount: source.discount,
       additionalInformation: source.additionalInformation,
       invoiceSettings: source.invoiceSettings,
     });
@@ -701,7 +845,9 @@ export class BillingsService implements OnModuleInit {
 
   /** Admin-triggered send, regardless of billing status. */
   async sendEmailManually(id: string): Promise<IMessageResponse> {
-    const row = await this.entity.require(id, { access: [] });
+    // Loads `company.user` (not eager) — the owner the invoice is sent to.
+    const row = await this.getWithDetails(id);
+    if (!row) throw new NotFoundException("Billing not found");
     await this.emails.sendManual(row);
     await this.history.append({
       billingId: row.id,

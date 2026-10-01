@@ -430,6 +430,10 @@ export class BusinessSubscriptionBillingEventListener
         ? `Recurring payment for ${subscription.title} subscription`
         : `Initial payment for ${subscription.title} subscription${feeNote}${creditNote}`,
       amount,
+      lineItems: this.buildLineItems(subscription, frequency, {
+        ...opts,
+        credit,
+      }),
       taxRate: Number(subscription.taxRate) || 0,
       issueDate: now,
       dueDate: due,
@@ -471,6 +475,61 @@ export class BusinessSubscriptionBillingEventListener
     this.logger.log(
       `Created ${opts.recurring ? "recurring" : "initial"} billing ${created.id} for ${businessSubscription.id} amount=${amount}`,
     );
+  }
+
+  /**
+   * The invoice's lines — what the billing view, the invoice and the totals are
+   * built from. Payback parity: one line for the subscription fee (after the
+   * plan and yearly discounts) and, on a first invoice, one for the
+   * integration fee. An upgrade credit is taken off the subscription fee first,
+   * then the integration fee, so no line goes negative.
+   */
+  private buildLineItems(
+    subscription: SubscriptionEntity,
+    frequency: ESubscriptionFrequency,
+    opts: { includeIntegrationFee: boolean; recurring: boolean; credit: number },
+  ): { description: string; quantity: number; unitPrice: number }[] {
+    const round = (n: number) => Math.round(n * 100) / 100;
+    let remainingCredit = opts.credit;
+    const applyCredit = (price: number) => {
+      const taken = Math.min(price, remainingCredit);
+      remainingCredit -= taken;
+      return round(price - taken);
+    };
+
+    const yearlyNote =
+      frequency === ESubscriptionFrequency.YEARLY && subscription.yearlyDiscount
+        ? ` (Yearly with ${subscription.yearlyDiscount}% discount)`
+        : frequency === ESubscriptionFrequency.YEARLY
+          ? " (Yearly)"
+          : " (Monthly)";
+    const creditNote =
+      opts.credit > 0 ? ` — upgrade credit ${opts.credit.toFixed(2)} applied` : "";
+
+    const items: { description: string; quantity: number; unitPrice: number }[] =
+      [];
+    const fee = applyCredit(
+      this.computeInvoiceAmount(subscription, frequency, false),
+    );
+    if (fee > 0) {
+      items.push({
+        description: `${subscription.title} - Subscription Fee${opts.recurring ? " (Recurring)" : ""}${yearlyNote}${creditNote}`,
+        quantity: 1,
+        unitPrice: fee,
+      });
+    }
+    const integrationFee = Number(subscription.integrationFee) || 0;
+    if (opts.includeIntegrationFee && integrationFee > 0) {
+      const price = applyCredit(integrationFee);
+      if (price > 0) {
+        items.push({
+          description: `${subscription.title} - Integration Fee`,
+          quantity: 1,
+          unitPrice: price,
+        });
+      }
+    }
+    return items;
   }
 
   private computeInvoiceAmount(

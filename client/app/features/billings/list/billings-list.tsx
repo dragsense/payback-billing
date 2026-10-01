@@ -80,9 +80,11 @@ export function BillingsList({
         id: "amount",
         header: t("common.fields.amount"),
         meta: { className: "text-muted-foreground" },
+        // Before taxes — the line items' subtotal. A billing without line
+        // items only has its stored amount.
         cell: ({ row }) =>
           formatMoney(
-            Number(row.original.amount),
+            row.original.totals?.subtotal ?? Number(row.original.amount),
             row.original.billingCurrency,
             intlLocale,
           ),

@@ -206,19 +206,7 @@ export function BillingDetailSidebar({
             variant="secondary"
             className="w-full"
             disabled={duplicate.isPending}
-            onClick={() =>
-              void duplicate
-                .run({ id: billing.id })
-                .then((result) => {
-                  const newId = (result as { id?: string } | undefined)?.id;
-                  if (newId) {
-                    navigate(
-                      toRoute(APP_ROUTES.BILLING_DETAIL).replace(":id", newId),
-                    );
-                  }
-                })
-                .catch(() => {})
-            }
+            onClick={() => duplicate.open(billing)}
           >
             <Copy className="size-4" />
             {t("billings.actions.duplicate")}

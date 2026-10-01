@@ -1,73 +1,216 @@
 import type { IBillingTotals } from "@payback-billing/contracts";
-import { DetailStat } from "~/components/layout-ui";
+import type { ReactNode } from "react";
 import { useI18n } from "~/hooks";
+import { cn } from "~/lib/utils";
 import { formatMoney } from "../../format";
 
+/**
+ * The invoice's totals block, row by row, as the printed invoice and Payback's
+ * billing view show it: only the rows that apply, each tax with its rate, and
+ * deductions shown negative. Mirrors the order `calculateBillingTotals` works
+ * in — sub total (what the authority is told), withholding, then what the
+ * customer pays.
+ *
+ * A billing without line items (older subscription invoices) has nothing to
+ * derive totals from, so it shows its stored amount as the total.
+ */
 export function TotalsSection({
   totals,
+  amount,
+  paidAmount,
+  hasLineItems,
   currency,
   locale,
 }: {
   totals: IBillingTotals | null | undefined;
+  amount: number;
+  paidAmount: number;
+  hasLineItems: boolean;
   currency: string | null | undefined;
   locale: string;
 }) {
   const { t } = useI18n();
-  const money = (n: number | undefined) => formatMoney(n ?? 0, currency, locale);
+  const money = (n: number) => formatMoney(n, currency, locale);
+  const rate = (n: number) => ` (${Number(n.toFixed(2))}%)`;
+
+  const payable = hasLineItems && totals ? totals.grandTotal : amount;
+  const balance = Math.max(0, Math.round((payable - paidAmount) * 100) / 100);
 
   return (
     <section id="totals" className="scroll-mt-20 space-y-3">
       <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
         {t("billings.detail.totals")}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <DetailStat
-          label={t("billings.totals.subtotal")}
-          value={money(totals?.subtotal)}
-        />
-        <DetailStat
-          label={t("billings.totals.discount")}
-          value={money(totals?.discountAmount)}
-        />
-        {/* FED replaces sales tax when set, so only one of these is non-zero. */}
-        <DetailStat
-          label={
-            totals?.usesFed
-              ? t("invoiceTax.fedPayable")
-              : t("billings.totals.taxAmount")
-          }
-          value={money(totals?.mainTaxAmount)}
-        />
-        <DetailStat
-          label={t("billings.totals.extraTax")}
-          value={money(totals?.extraTaxAmount)}
-        />
-        <DetailStat
-          label={t("billings.totals.furtherTax")}
-          value={money(totals?.furtherTaxAmount)}
-        />
-        <DetailStat
-          label={t("billings.totals.bedTax")}
-          value={money(totals?.bedTaxAmount)}
-        />
-        <DetailStat
-          label={t("billings.totals.withheld")}
-          value={money(totals?.withholdingAmount)}
-        />
-        {/* The figure reported to the authority, before withholding. */}
-        <DetailStat
-          label={t("billings.totals.subTotal")}
-          value={money(totals?.subTotal)}
-        />
-        <DetailStat
-          label={t("billings.totals.total")}
-          value={money(totals?.total)}
-        />
-        <DetailStat
-          label={t("billings.totals.grandTotal")}
-          value={money(totals?.grandTotal)}
-        />
+      <div className="ml-auto w-full max-w-md rounded-xl border border-border/70 bg-muted/20 p-4 text-sm">
+        {hasLineItems && totals ? (
+          <TotalsRows totals={totals} money={money} rate={rate} />
+        ) : (
+          <Row label={t("billings.totals.total")} value={money(amount)} final />
+        )}
+
+        {paidAmount > 0 ? (
+          <div className="mt-3 space-y-1.5 border-t border-dashed border-border pt-3">
+            <Row
+              label={t("billings.fields.paidAmount")}
+              value={`-${money(paidAmount)}`}
+            />
+            <Row
+              label={t("billings.fields.dueAmount")}
+              value={money(balance)}
+              strong
+            />
+          </div>
+        ) : null}
       </div>
     </section>
+  );
+}
+
+function TotalsRows({
+  totals,
+  money,
+  rate,
+}: {
+  totals: IBillingTotals;
+  money: (n: number) => string;
+  rate: (n: number) => string;
+}) {
+  const { t } = useI18n();
+
+  const hasWithholding = totals.withholdingAmount > 0;
+  // Non-taxable items only join below the sub total when some items are taxable.
+  const showNonTaxable =
+    totals.taxableSubtotal > 0 && totals.nonTaxableSubtotal > 0;
+  const hasGrandTotalRows =
+    showNonTaxable || totals.discountAmount > 0 || totals.bedTaxAmount > 0;
+
+  return (
+    <div className="space-y-1.5">
+      <Row
+        label={
+          showNonTaxable
+            ? t("billings.totals.taxableSubtotal")
+            : t("billings.totals.subtotal")
+        }
+        value={money(
+          showNonTaxable
+            ? totals.subtotal - totals.nonTaxableSubtotal
+            : totals.subtotal,
+        )}
+      />
+      {totals.mainTaxAmount > 0 ? (
+        <Row
+          label={`${
+            totals.usesFed
+              ? t("billings.totals.fedPayable")
+              : t("billings.totals.taxAmount")
+          }${rate(totals.mainTaxRate)}`}
+          value={money(totals.mainTaxAmount)}
+        />
+      ) : null}
+      {totals.extraTaxAmount > 0 ? (
+        <Row
+          label={`${t("billings.totals.extraTax")}${rate(totals.extraTaxRate)}`}
+          value={money(totals.extraTaxAmount)}
+        />
+      ) : null}
+      {totals.furtherTaxAmount > 0 ? (
+        <Row
+          label={`${t("billings.totals.furtherTax")}${rate(totals.furtherTaxRate)}`}
+          value={money(totals.furtherTaxAmount)}
+        />
+      ) : null}
+
+      <Divider />
+      {/* The figure reported to the authority, before withholding. */}
+      <Row
+        label={
+          hasWithholding ? t("billings.totals.subTotal") : t("billings.totals.total")
+        }
+        value={money(totals.subTotal)}
+        strong
+        final={!hasWithholding && !hasGrandTotalRows}
+      />
+
+      {hasWithholding ? (
+        <>
+          <Row
+            label={`${t("billings.totals.withheld")}${rate(totals.withholdingRate)}`}
+            value={`-${money(totals.withholdingAmount)}`}
+          />
+          <Row
+            label={t("billings.totals.total")}
+            value={money(totals.total)}
+            strong
+            final={!hasGrandTotalRows}
+          />
+        </>
+      ) : null}
+
+      {hasGrandTotalRows ? (
+        <>
+          {showNonTaxable ? (
+            <Row
+              label={t("billings.totals.nonTaxableSubtotal")}
+              value={money(totals.nonTaxableSubtotal)}
+            />
+          ) : null}
+          {totals.discountAmount > 0 ? (
+            <Row
+              label={`${t("billings.totals.discount")}${rate(totals.discountRate)}`}
+              value={`-${money(totals.discountAmount)}`}
+            />
+          ) : null}
+          {totals.bedTaxAmount > 0 ? (
+            <Row
+              label={`${t("billings.totals.bedTax")}${rate(totals.bedTaxRate)}`}
+              value={money(totals.bedTaxAmount)}
+            />
+          ) : null}
+          <Divider />
+          <Row
+            label={t("billings.totals.grandTotal")}
+            value={money(totals.grandTotal)}
+            final
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Divider() {
+  return <div className="my-2 border-t border-border/70" />;
+}
+
+function Row({
+  label,
+  value,
+  strong,
+  final,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  strong?: boolean;
+  /** The amount actually payable — emphasised. */
+  final?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-4",
+        final ? "text-base font-semibold" : strong ? "font-medium" : "text-muted-foreground",
+      )}
+    >
+      <span>{label}</span>
+      <span
+        className={cn(
+          "tabular-nums",
+          final ? "text-green-600 dark:text-green-500" : "text-foreground",
+        )}
+      >
+        {value}
+      </span>
+    </div>
   );
 }

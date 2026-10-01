@@ -433,6 +433,7 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
         ? `Recurring payment for ${plan.title} subscription`
         : `Initial payment for ${plan.title} subscription${feeNote}${creditNote}`,
       amount,
+      lineItems: this.buildLineItems(plan, { ...opts, credit }),
       taxRate: Number(plan.taxRate) || 0,
       issueDate: now,
       dueDate: due,
@@ -473,6 +474,51 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     this.logger.log(
       `Created ${opts.recurring ? "recurring" : "initial"} billing ${created.id} for ${row.id} amount=${amount}`,
     );
+  }
+
+  /**
+   * The invoice's lines — what the billing view, the invoice and the totals are
+   * built from. Payback parity: one line for the subscription fee (after the
+   * plan discount) and, on a first invoice, one for the signup fee. An upgrade
+   * credit is taken off the subscription fee first, then the signup fee, so no
+   * line goes negative.
+   */
+  private buildLineItems(
+    plan: ClientSubscriptionPlanEntity,
+    opts: { includeSignupFee: boolean; recurring: boolean; credit: number },
+  ): { description: string; quantity: number; unitPrice: number }[] {
+    const round = (n: number) => Math.round(n * 100) / 100;
+    let remainingCredit = opts.credit;
+    const applyCredit = (price: number) => {
+      const taken = Math.min(price, remainingCredit);
+      remainingCredit -= taken;
+      return round(price - taken);
+    };
+    const creditNote =
+      opts.credit > 0 ? ` — upgrade credit ${opts.credit.toFixed(2)} applied` : "";
+
+    const items: { description: string; quantity: number; unitPrice: number }[] =
+      [];
+    const fee = applyCredit(this.computeInvoiceAmount(plan, false));
+    if (fee > 0) {
+      items.push({
+        description: `${plan.title} - Subscription Fee${opts.recurring ? " (Recurring)" : ""}${creditNote}`,
+        quantity: 1,
+        unitPrice: fee,
+      });
+    }
+    const signupFee = Number(plan.signupFee) || 0;
+    if (opts.includeSignupFee && signupFee > 0) {
+      const price = applyCredit(signupFee);
+      if (price > 0) {
+        items.push({
+          description: `${plan.title} - Signup Fee`,
+          quantity: 1,
+          unitPrice: price,
+        });
+      }
+    }
+    return items;
   }
 
   private computeInvoiceAmount(

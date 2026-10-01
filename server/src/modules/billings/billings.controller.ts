@@ -22,6 +22,7 @@ import {
   billingListQuerySchema,
   billingStatusChangeSchema,
   createBillingSchema,
+  duplicateBillingSchema,
   payBillingSchema,
   sendBillingIntegrationSchema,
   updateBillingNotesSchema,
@@ -42,6 +43,7 @@ import {
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
+  type TDuplicateBillingData,
   type TPayBillingData,
   type TUpdateBillingData,
   type TUpdateBillingNotesData,
@@ -80,13 +82,7 @@ export class BillingsController {
     query: TBillingListQuery,
   ): Promise<IPaginatedResponse<IBilling>> {
     // Rows carry computed totals so the table can show total and due amounts.
-    return this.billings.list(query).then((page) => ({
-      ...page,
-      data: page.data.map((row) => ({
-        ...row,
-        totals: this.billings.computeTotals(row as never),
-      })),
-    }));
+    return this.billings.listWithTotals(query);
   }
 
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
@@ -292,8 +288,10 @@ export class BillingsController {
   })
   duplicate(
     @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(duplicateBillingSchema))
+    body: TDuplicateBillingData,
   ): Promise<TCreateBillingResponse> {
-    return this.billings.duplicate(id);
+    return this.billings.duplicate(id, body);
   }
 
   @Post(":id/send-email")

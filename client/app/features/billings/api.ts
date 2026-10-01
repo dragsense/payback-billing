@@ -17,6 +17,7 @@ import type {
   TCreateBillingBackupData,
   TCreateBillingData,
   TCreateBillingResponse,
+  TDuplicateBillingData,
   TPayBillingData,
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
@@ -66,8 +67,8 @@ class BillingsService extends BaseService<IBilling> {
     return this.patch(body, undefined, `/${id}/pay`) as Promise<IMessageResponse>;
   }
 
-  duplicate(id: string) {
-    return this.post({}, undefined, `/${id}/duplicate`) as Promise<TCreateBillingResponse>;
+  duplicate(id: string, body: TDuplicateBillingData) {
+    return this.post(body, undefined, `/${id}/duplicate`) as Promise<TCreateBillingResponse>;
   }
 
   /** Tax authorities this billing may be sent to, with their status. */

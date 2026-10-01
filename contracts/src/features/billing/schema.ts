@@ -275,6 +275,11 @@ export const createBillingSchema = z.object({
   description: z.string().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().max(100).nullable().optional(),
+  /**
+   * Invoice number. Must be unique within the tenant; left blank, the next
+   * number in the sequence is assigned.
+   */
+  invoiceRef: z.string().trim().max(50).nullable().optional(),
   amount: z.number().nonnegative(),
   taxRate: z.number().nonnegative().optional().default(0),
   issueDate: z.coerce.date(),
@@ -505,8 +510,34 @@ export const updateBillingFormSchema = createBillingFormSchema.partial();
  * the form edits outside SchemaForm. Line items are not edited here.
  */
 export const updateBillingSchema = updateBillingFormSchema.extend({
+  /** A new invoice number — unique within the tenant; blank keeps the current one. */
+  invoiceRef: z.preprocess(
+    emptyToNull,
+    z.string().trim().max(50).nullable().optional(),
+  ),
   additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
   invoiceSettings: billingInvoiceSettingsSchema.optional(),
+});
+
+/**
+ * `POST /billings/:id/duplicate` body. A copy needs its own invoice number, so
+ * the caller is asked for one (blank = next in the sequence) and a title.
+ */
+export const duplicateBillingSchema = z.object({
+  title: field(z.string().trim().min(1).max(255), {
+    type: "text",
+    label: "Title",
+    required: true,
+    order: 1,
+  }),
+  invoiceRef: field(
+    z.preprocess(emptyToNull, z.string().trim().max(50).nullable().optional()),
+    {
+      type: "text",
+      label: "Invoice number",
+      order: 2,
+    },
+  ),
 });
 
 /** PATCH /billings/:id/pay body. */
