@@ -31,6 +31,7 @@ import {
 } from "../../common/database";
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
+import { ScheduleService } from "../../common/schedule";
 import { BusinessFeaturesService } from "../business-features";
 import { SubscriptionsService } from "../subscriptions";
 import { BusinessIntegrationsService } from "../business-integrations";
@@ -51,6 +52,28 @@ export const BUSINESS_SUBSCRIPTION_QUERY: EntityQueryConfig = {
 
 const RELATIONS = ["business", "business.user", "subscription"];
 
+export const PROCESS_BUSINESS_SUBSCRIPTION_BILLING =
+  "process-business-subscription-billing";
+
+/**
+ * Suspend → access ends now. Cancel → keep the paid-through date; if none was
+ * recorded yet (e.g. still in trial), fall back to trial end, else now.
+ */
+function resolveAccessUntil(
+  row: { accessUntil?: Date | null; trialEndsAt?: Date | null },
+  cutAccessNow: boolean,
+): Date {
+  const now = new Date();
+  if (cutAccessNow) return now;
+  const candidates = [row.accessUntil, row.trialEndsAt]
+    .filter((d): d is Date => d != null)
+    .map((d) => new Date(d))
+    .filter((d) => d.getTime() > now.getTime());
+  return candidates.length
+    ? new Date(Math.max(...candidates.map((d) => d.getTime())))
+    : now;
+}
+
 @Injectable()
 export class BusinessSubscriptionsService implements OnModuleInit {
   private readonly logger = new Logger(BusinessSubscriptionsService.name);
@@ -66,6 +89,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     private readonly businesses: BaseBusinessService,
     private readonly users: BaseUsersService,
     private readonly businessFeatures: BusinessFeaturesService,
+    private readonly schedules: ScheduleService,
   ) {
     this.entity = this.entityService.bind(
       BusinessSubscriptionEntity,
@@ -111,6 +135,8 @@ export class BusinessSubscriptionsService implements OnModuleInit {
    */
   async activate(
     input: TActivateBusinessSubscriptionData,
+    /** From the `X-Timezone` header (`@Timezone()`), not the form. */
+    timezone = "UTC",
   ): Promise<TActivateBusinessSubscriptionResponse> {
     const plan = await this.requireActivePlan(input.subscriptionId);
     const existing = await this.entity.get(
@@ -121,7 +147,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     const fields = {
       subscriptionId: plan.id,
       selectedFrequency: input.selectedFrequency ?? null,
-      timezone: input.timezone ?? "UTC",
+      timezone,
       status: ESubscriptionAssignmentStatus.ACTIVE,
     };
 
@@ -311,10 +337,14 @@ export class BusinessSubscriptionsService implements OnModuleInit {
 
     await this.entity.update(
       id,
-      { status, ...(cutAccessNow && { accessUntil: new Date() }) },
+      { status, accessUntil: resolveAccessUntil(row, cutAccessNow) },
       undefined,
       { access: [] },
     );
+    // Stop future invoices directly — don't rely only on the async event.
+    await this.schedules.cancelActiveByEntityActions(id, [
+      PROCESS_BUSINESS_SUBSCRIPTION_BILLING,
+    ]);
     // No active plan — no integration may stay enabled.
     await this.integrations.syncWithPlan(row.businessId, []);
     await this.history.append({

@@ -6,7 +6,6 @@ const SECTIONS = [
   { id: "tax", labelKey: "invoiceTax.title" },
   { id: "lineItems", labelKey: "billings.detail.lineItems" },
   { id: "totals", labelKey: "billings.detail.totals" },
-  { id: "history", labelKey: "billings.detail.history" },
 ] as const;
 
 export function BillingDetailNav() {

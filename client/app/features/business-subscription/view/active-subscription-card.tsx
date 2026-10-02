@@ -50,10 +50,8 @@ export function ActiveSubscriptionCard({
     <section id="subscription" className="scroll-mt-20">
       <CardPanel
         title={t("businessSubscriptions.card.title")}
-        description={
-          subscription?.subscription?.title ??
-          t("businessSubscriptions.card.noActive")
-        }
+        // The body already says "no active subscription" — don't repeat it here.
+        description={subscription?.subscription?.title ?? undefined}
       >
         {activeOp.isPending ? (
           <p className="text-sm text-muted-foreground">

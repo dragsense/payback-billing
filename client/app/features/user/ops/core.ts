@@ -14,6 +14,7 @@ import { userKeys } from "../query-keys";
 import { UserPickerField } from "../view/user-picker-field";
 import { UserFormModal } from "../form/user-form-modal";
 import { OwnerDetail } from "../view/owner-detail";
+import { UsersList } from "../list/users-list";
 
 /**
  * Shared by any detail page that shows the person behind a record (a
@@ -21,7 +22,62 @@ import { OwnerDetail } from "../view/owner-detail";
  * same way company-information and api-key ops are, so no feature re-declares
  * the query.
  */
+const refreshUsers = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "listUsers");
+  invalidateQueriesKey(userKeys.all);
+};
+
 export const userOpsCore = {
+  /** The users page: every account, with search, level and trash filters. */
+  listUsers: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { page: 1, limit: 20 },
+    queryKey: userKeys.list,
+    invalidateKey: userKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const level = params.level;
+      return usersService.list({
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 20),
+        search:
+          typeof params.search === "string" && params.search
+            ? params.search
+            : undefined,
+        level: level !== undefined && level !== "" ? Number(level) : undefined,
+        isActive: params.isActive === true || undefined,
+        createdAt: params.createdAt as never,
+        deleted: params.deleted === true || undefined,
+      });
+    },
+    component: UsersList,
+    auto: false,
+  },
+  /** Soft delete + login disabled; the server refuses owners of live records. */
+  deleteUser: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) => usersService.remove((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: refreshUsers,
+  },
+  restoreUser: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => usersService.restore((vars as { id: string }).id),
+    auto: false,
+    onSuccess: refreshUsers,
+  },
   /**
    * Edit the person behind a record. Its own endpoint, so a business or client
    * form never rewrites the users table as a side effect of saving itself.
@@ -40,6 +96,7 @@ export const userOpsCore = {
     auto: true,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "getUser");
+      refetchOp(ops, "listUsers");
       invalidateQueriesKey(userKeys.all);
     },
   },

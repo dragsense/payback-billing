@@ -46,11 +46,7 @@ export const activateClientSubscriptionSchema = z.object({
     required: true,
     order: 2,
   }),
-  timezone: field(z.string().min(1).max(100).optional().default("UTC"), {
-    type: "text",
-    label: "Timezone",
-    order: 3,
-  }),
+  // No `timezone`: the server takes it from the `X-Timezone` header.
   /** Include plan signupFee on the first invoice (Payback). */
   includeSignupFee: field(z.boolean().optional().default(false), {
     type: "switch",

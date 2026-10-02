@@ -209,6 +209,11 @@ export class CompaniesService implements OnModuleInit {
     return (await this.entity.softDelete(id)) as unknown as ICompany;
   }
 
+  /** Inverse of {@link remove}. */
+  async restore(id: string): Promise<ICompany> {
+    return (await this.entity.restore(id, { access: [] })) as unknown as ICompany;
+  }
+
   // ── Links ────────────────────────────────────────────────────────────────
 
   /** Attach a company to a business. One each way, so this replaces any existing row. */
@@ -354,18 +359,6 @@ export class CompaniesService implements OnModuleInit {
     }
 
     return qb.orderBy("company.createdAt", "ASC").getOne();
-  }
-
-  /**
-   * The company a user is billed through — what the subscription billing
-   * listeners need. Prefers a buyer company, since that is what an invoice
-   * names. Returns null when the user has none, which callers log and skip.
-   */
-  findBillableForUser(userId: string): Promise<CompanyEntity | null> {
-    return this.entity.getRepository().findOne({
-      where: { userId, type: ECompanyType.BUYER, deletedAt: IsNull() },
-      order: { createdAt: "ASC" },
-    });
   }
 
   /** Companies with an NTN set, for reporting on duplicates. */

@@ -27,6 +27,7 @@ import {
 } from "../../common/database";
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
+import { ScheduleService } from "../../common/schedule";
 import { ClientSubscriptionPlansService } from "../client-subscription-plans";
 // Direct file import, not the `./services` barrel — the barrel re-exports the
 // event listener, which injects this service (circular → DI sees `Object`).
@@ -50,6 +51,28 @@ export const CLIENT_SUBSCRIPTION_QUERY: EntityQueryConfig = {
 
 const RELATIONS = ["client", "clientSubscription"];
 
+export const PROCESS_CLIENT_SUBSCRIPTION_BILLING =
+  "process-client-subscription-billing";
+
+/**
+ * Suspend → access ends now. Cancel → keep the paid-through date; if none was
+ * recorded yet (e.g. still in trial), fall back to trial end, else now.
+ */
+function resolveAccessUntil(
+  row: { accessUntil?: Date | null; trialEndsAt?: Date | null },
+  cutAccessNow: boolean,
+): Date {
+  const now = new Date();
+  if (cutAccessNow) return now;
+  const candidates = [row.accessUntil, row.trialEndsAt]
+    .filter((d): d is Date => d != null)
+    .map((d) => new Date(d))
+    .filter((d) => d.getTime() > now.getTime());
+  return candidates.length
+    ? new Date(Math.max(...candidates.map((d) => d.getTime())))
+    : now;
+}
+
 const EXPIRY_MONTHS: Record<EClientSubscriptionExpiry, number | null> = {
   [EClientSubscriptionExpiry.AFTER_1_MONTH]: 1,
   [EClientSubscriptionExpiry.AFTER_3_MONTHS]: 3,
@@ -70,6 +93,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
     private readonly history: ClientSubscriptionHistoryService,
     private readonly events: EventService,
     private readonly plans: ClientSubscriptionPlansService,
+    private readonly schedules: ScheduleService,
   ) {
     this.entity = this.entityService.bind(
       ClientSubscriptionEntity,
@@ -116,6 +140,8 @@ export class ClientSubscriptionsService implements OnModuleInit {
    */
   async activate(
     input: TActivateClientSubscriptionData,
+    /** From the `X-Timezone` header (`@Timezone()`), not the form. */
+    timezone = "UTC",
   ): Promise<TActivateClientSubscriptionResponse> {
     const plan = await this.requireEnabledPlan(input.clientSubscriptionId);
     const existing = await this.entity.get(
@@ -129,7 +155,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
     const startDate = new Date();
     const fields = {
       clientSubscriptionId: plan.id,
-      timezone: input.timezone ?? "UTC",
+      timezone,
       startDate,
       status: ESubscriptionAssignmentStatus.ACTIVE,
     };
@@ -216,10 +242,14 @@ export class ClientSubscriptionsService implements OnModuleInit {
 
     await this.entity.update(
       id,
-      { status, ...(cutAccessNow && { accessUntil: new Date() }) },
+      { status, accessUntil: resolveAccessUntil(row, cutAccessNow) },
       undefined,
       { access: [] },
     );
+    // Stop future invoices directly — don't rely only on the async event.
+    await this.schedules.cancelActiveByEntityActions(id, [
+      PROCESS_CLIENT_SUBSCRIPTION_BILLING,
+    ]);
     await this.history.append({
       clientClientSubscriptionId: id,
       status: historyStatus,

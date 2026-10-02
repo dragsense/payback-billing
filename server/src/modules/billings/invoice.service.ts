@@ -7,7 +7,7 @@ import {
 import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
 import { FileUploadService } from "../../common/file-upload";
-import { CompaniesService } from "../companies";
+import { CompaniesService, PlatformCompanyService } from "../companies";
 import { BillingsService } from "./billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "./entities";
 
@@ -42,6 +42,7 @@ export class InvoiceService {
     private readonly billings: BillingsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
+    private readonly platformCompany: PlatformCompanyService,
     private readonly files: FileUploadService,
   ) {}
 
@@ -52,25 +53,59 @@ export class InvoiceService {
     const businessId = RequestContext.get("businessId");
     const business = businessId ? await this.businesses.findById(businessId) : null;
 
+    // No tenant → the platform itself issued this billing (e.g. a business's
+    // subscription invoice): the seller is the platform company from env.
+    if (!details.tenantId) {
+      const platform = this.platformCompany.get();
+      if (platform) {
+        return this.renderParties(details, {
+          seller: {
+            name: platform.companyName ?? "Company",
+            companyName: platform.companyName,
+            ntn: platform.ntn,
+            strn: platform.strn,
+            address: platform.companyAddress,
+            phone: platform.companyPhoneNumber,
+            email: platform.email,
+          },
+          logoUrl: platform.logoUrl,
+          bankNotes: platform.bankNotes,
+        });
+      }
+    }
+
     // Seller: the business's own company (no integration scope — a plain
     // invoice is not a submission).
     const sellerCompany = business
       ? await this.companies.findForBusiness(business.id)
       : null;
 
+    return this.renderParties(details, {
+      seller: {
+        name: sellerCompany?.companyName ?? business?.name ?? "Company",
+        companyName: sellerCompany?.companyName ?? null,
+        ntn: sellerCompany?.ntn ?? null,
+        strn: sellerCompany?.strn ?? null,
+        address: sellerCompany?.companyAddress ?? null,
+        phone: sellerCompany?.companyPhoneNumber ?? null,
+        email: null,
+      },
+      logoUrl: await this.resolveLogoUrl(sellerCompany?.companyLogoId ?? null),
+      bankNotes: sellerCompany?.bankNotes ?? null,
+    });
+  }
+
+  /** Adds the buyer (the company the billing names) and builds the HTML. */
+  private renderParties(
+    details: NonNullable<
+      Awaited<ReturnType<BillingsService["getWithDetails"]>>
+    >,
+    opts: { seller: Party; logoUrl: string | null; bankNotes: string | null },
+  ): string {
     // Buyer: the company the invoice names, and its owning portal user for the
     // contact name and email.
     const buyerCompany = details.company ?? null;
     const recipient = details.company?.user;
-    const seller: Party = {
-      name: sellerCompany?.companyName ?? business?.name ?? "Company",
-      companyName: sellerCompany?.companyName ?? null,
-      ntn: sellerCompany?.ntn ?? null,
-      strn: sellerCompany?.strn ?? null,
-      address: sellerCompany?.companyAddress ?? null,
-      phone: sellerCompany?.companyPhoneNumber ?? null,
-      email: null,
-    };
     const buyer: Party = {
       name: `${recipient?.firstName ?? ""} ${recipient?.lastName ?? ""}`.trim(),
       companyName: buyerCompany?.companyName ?? null,
@@ -82,10 +117,10 @@ export class InvoiceService {
     };
 
     return this.buildHtml(details, details.lineItems, details.totals, {
-      seller,
+      seller: opts.seller,
       buyer,
-      logoUrl: await this.resolveLogoUrl(sellerCompany?.companyLogoId ?? null),
-      bankNotes: sellerCompany?.bankNotes ?? null,
+      logoUrl: opts.logoUrl,
+      bankNotes: opts.bankNotes,
     });
   }
 

@@ -9,6 +9,7 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { FormSection } from "~/components/form-ui/form-section";
 import { useI18n } from "~/hooks";
+import { genderOptions } from "~/features/user/form/gender-options";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
 import { OwnerFields } from "~/features/user";
 import type { MutationOpComponentProps } from "~/ops";
@@ -83,8 +84,14 @@ export function CreateClientModal({
               "user.firstName": { label: t("clients.fields.firstName") },
               "user.lastName": { label: t("clients.fields.lastName") },
               "user.email": { label: t("clients.fields.email") },
-              "user.gender": { label: t("clients.fields.gender") },
-              "user.dateOfBirth": { label: t("clients.fields.dateOfBirth") },
+              "user.gender": {
+                label: t("clients.fields.gender"),
+                options: genderOptions(t),
+              },
+              "user.dateOfBirth": {
+                label: t("clients.fields.dateOfBirth"),
+                maxDate: new Date(),
+              },
               "company.companyName": { label: t("clients.fields.companyName") },
               "company.ntn": { label: t("clients.fields.ntn") },
               "company.strn": { label: t("clients.fields.strn") },

@@ -68,10 +68,24 @@ const refreshApi = axios.create({
   timeout: REQUEST_TIMEOUT_MS,
 });
 
+/** e.g. `Asia/Karachi`; null where Intl can't tell (SSR, very old browsers). */
+function browserTimezone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
 function applyCommonHeaders(config: InternalAxiosRequestConfig): void {
   const headers = AxiosHeaders.from(config.headers);
   const csrf = getCsrfToken();
   if (csrf) headers.set("X-CSRF-Token", csrf);
+
+  // The browser's IANA zone on every call — the server reads it with
+  // `@Timezone()` instead of forms asking for it.
+  const timezone = browserTimezone();
+  if (timezone) headers.set("X-Timezone", timezone);
 
   const method = (config.method ?? "get").toUpperCase();
   if (

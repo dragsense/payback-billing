@@ -1,7 +1,15 @@
-import { Building2, Pencil } from "lucide-react";
+import {
+  Archive,
+  Building2,
+  Pencil,
+  Plus,
+  Receipt,
+  Upload,
+} from "lucide-react";
 import type { ICompany } from "@payback-billing/contracts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { DetailBoolean, DetailField } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useMaybeOp, type QueryOpComponentProps } from "~/ops";
@@ -23,6 +31,8 @@ export function CompanyDetail({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const editCompany = useMaybeOp(store, "updateCompany");
+  const createBilling = useMaybeOp(store, "createBilling");
+  const importBillings = useMaybeOp(store, "importBillingsExcel");
   const company = data as ICompany | null | undefined;
 
   if (isPending && !company) {
@@ -60,9 +70,12 @@ export function CompanyDetail({
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
-      <aside className="space-y-4 self-start rounded-xl border border-border/70 bg-muted/20 p-4 lg:sticky lg:top-4">
-        <div className="flex items-center gap-3">
+    // Company info as a full-width card on top, so the billings below get the
+    // whole page width instead of sharing it with a sidebar.
+    <div className="space-y-6">
+      <section className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
             <Building2 className="size-6 text-primary" />
           </div>
@@ -74,13 +87,12 @@ export function CompanyDetail({
               {company.ntn ?? t("companyInformation.detail.noNtn")}
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          <Badge variant="outline">{company.type}</Badge>
-          {company.integrationType ? (
-            <Badge variant="secondary">{company.integrationType}</Badge>
-          ) : null}
+          <div className="flex flex-wrap gap-1.5">
+            <Badge variant="outline">{company.type}</Badge>
+            {company.integrationType ? (
+              <Badge variant="secondary">{company.integrationType}</Badge>
+            ) : null}
+          </div>
         </div>
 
         {editCompany?.kind === "mutation" && editCompany.allowed ? (
@@ -88,15 +100,15 @@ export function CompanyDetail({
             type="button"
             variant="outline"
             size="sm"
-            className="w-full"
             onClick={() => editCompany.open({ company })}
           >
             <Pencil className="size-4" />
             {t("companyInformation.edit.submit")}
           </Button>
         ) : null}
+        </div>
 
-        <div className="grid gap-3 border-t border-border/60 pt-4">
+        <div className="grid gap-3 border-t border-border/60 pt-4 sm:grid-cols-2 lg:grid-cols-4">
           {fields.map(([label, value]) => (
             <DetailField key={label} label={label} value={value} />
           ))}
@@ -111,14 +123,61 @@ export function CompanyDetail({
             }
           />
         </div>
-      </aside>
+      </section>
 
-      <div className="min-w-0 space-y-6">
-        {/* Both scoped to this company by `billings.companyId` — the billings
-            it was issued, and the backups taken of them. */}
-        <OpsComponent store={store} name="listBillings" />
-        <OpsComponent store={store} name="listBillingBackups" />
-      </div>
+      {/* Both scoped to this company by `billings.companyId` — the billings
+          it was issued, and the backups taken of them. */}
+      <Tabs defaultValue="billings" className="min-w-0">
+        <TabsList>
+          <TabsTrigger value="billings">
+            <Receipt className="size-4" />
+            {t("billings.title")}
+          </TabsTrigger>
+          <TabsTrigger value="backups">
+            <Archive className="size-4" />
+            {t("billings.backups.title")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="billings" className="mt-4 space-y-4">
+          {/* Both open with this company pre-selected and locked. */}
+          {createBilling?.allowed || importBillings?.allowed ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              {importBillings?.allowed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    importBillings.open({
+                      companyId: company.id,
+                      companyName: company.companyName,
+                    })
+                  }
+                >
+                  <Upload className="size-4" />
+                  {t("billings.actions.import")}
+                </Button>
+              ) : null}
+              {createBilling?.allowed ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    createBilling.open({ companyId: company.id, company })
+                  }
+                >
+                  <Plus className="size-4" />
+                  {t("billings.new")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <OpsComponent store={store} name="listBillings" />
+        </TabsContent>
+        <TabsContent value="backups" className="mt-4">
+          <OpsComponent store={store} name="listBillingBackups" />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

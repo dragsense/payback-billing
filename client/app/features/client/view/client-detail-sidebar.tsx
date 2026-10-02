@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Power, PowerOff, UserRound } from "lucide-react";
-import { notify } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -65,10 +64,7 @@ export function ClientDetailSidebar({
             onClick={() =>
               void statusOp
                 .run({ id: client.id })
-                .catch((error: unknown) => {
-                  // e.g. "active subscription — suspend it first"
-                  if (error instanceof Error) notify.error(error.message);
-                })
+                .catch(() => {})
             }
           >
             {isActive ? (

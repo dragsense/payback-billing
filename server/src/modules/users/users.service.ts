@@ -2,7 +2,7 @@ import {
   Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException,
   BadRequestException
 } from "@nestjs/common";
-import type { EntityManager } from "typeorm";
+import { IsNull, type EntityManager } from "typeorm";
 import {
   EResource,
   EUserLevels,
@@ -11,9 +11,12 @@ import {
   type TOwnerRefData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
+import { EntityService } from "../../common/database";
+import { ClientEntity } from "../clients/entities/client.entity";
 import {
   BaseSettingsService,
   BaseUsersService,
+  BusinessEntity,
   type TUserAccountFlags,
   PermissionsService,
   UserEntity,
@@ -30,6 +33,7 @@ export class UsersService implements OnModuleInit {
     private readonly baseUsers: BaseUsersService,
     private readonly permissions: PermissionsService,
     private readonly settings: BaseSettingsService,
+    private readonly entityService: EntityService,
   ) { }
 
   async onModuleInit() {
@@ -50,6 +54,58 @@ export class UsersService implements OnModuleInit {
    */
   list(query: ListQueryInput) {
     return this.baseUsers.list(query);
+  }
+
+  /**
+   * Soft delete a user and disable their login (and any paired account).
+   * Never yourself or the platform owner, and never someone who still owns a
+   * business or is a client — delete that record first, or it is orphaned.
+   */
+  async remove(id: string, actorId: string): Promise<{ message: string }> {
+    if (id === actorId) {
+      throw new BadRequestException("You cannot delete your own account");
+    }
+    const user = await this.baseUsers.get(id);
+    if (user.level === EUserLevels.PLATFORM_OWNER) {
+      throw new BadRequestException("The platform owner cannot be deleted");
+    }
+    const owns = await this.ownsLiveRecord(id);
+    if (owns) {
+      throw new ConflictException(
+        owns === "business"
+          ? "This user owns a business — delete the business first"
+          : "This user is a client's portal account — delete the client first",
+      );
+    }
+    await this.baseUsers.softDelete(id);
+    await this.baseUsers.setActive(id, false);
+    this.logger.log(`User deleted: ${id}`);
+    return { message: "User deleted" };
+  }
+
+  /**
+   * Whether the user still owns a live business or is a live client's portal
+   * account — deleting them would orphan that record.
+   */
+  private async ownsLiveRecord(
+    userId: string,
+  ): Promise<"business" | "client" | null> {
+    const business = await this.entityService
+      .getRepository(BusinessEntity)
+      .exists({ where: { userId, deletedAt: IsNull() } });
+    if (business) return "business";
+    const client = await this.entityService
+      .getRepository(ClientEntity)
+      .exists({ where: { userId, deletedAt: IsNull() } });
+    return client ? "client" : null;
+  }
+
+  /** Undo {@link remove}: restore the row and re-enable login. */
+  async restore(id: string): Promise<{ message: string }> {
+    await this.baseUsers.restore(id);
+    await this.baseUsers.setActive(id, true);
+    this.logger.log(`User restored: ${id}`);
+    return { message: "User restored" };
   }
 
   async createPlatformOwner(

@@ -4,6 +4,8 @@ import {
 } from "@nestjs/common";
 import {
   EUserLevels,
+  filtersFromListSchema,
+  userListQuerySchema,
   type TCreateUserData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
@@ -32,6 +34,7 @@ export const USER_QUERY: EntityQueryConfig = {
     "level",
   ],
   defaultSort: { field: "firstName", order: "ASC" },
+  filters: filtersFromListSchema(userListQuerySchema),
 };
 
 
@@ -160,12 +163,20 @@ export class BaseUsersService {
       .getOne();
   }
 
-  /** The ADMIN row a business's subdomain resolves to. */
-  findAdminForTenant(tenantId: string): Promise<UserEntity | null> {
+  /**
+   * A business owner's paired ADMIN row in one business's tenant
+   * (`refUserId` = owner) — what "open business" signs in as, same as old
+   * Payback's tenant-user lookup.
+   */
+  findPairedAdmin(
+    ownerUserId: string,
+    tenantId: string,
+  ): Promise<UserEntity | null> {
     return this.entity
       .getRepository()
       .createQueryBuilder("user")
-      .where("user.tenantId = :tenantId", { tenantId })
+      .where("user.refUserId = :ownerUserId", { ownerUserId })
+      .andWhere("user.tenantId = :tenantId", { tenantId })
       .andWhere("user.level = :level", { level: EUserLevels.ADMIN })
       .andWhere("user.deletedAt IS NULL")
       .getOne();
@@ -197,6 +208,15 @@ export class BaseUsersService {
 
   list(query: ListQueryInput) {
     return this.entity.list(query);
+  }
+
+  /** Soft delete — the row stays (and can be restored); login is disabled separately. */
+  softDelete(id: string): Promise<unknown> {
+    return this.entity.softDelete(id, undefined, { access: [] });
+  }
+
+  restore(id: string): Promise<unknown> {
+    return this.entity.restore(id, { access: [] });
   }
 
   findByLevel(level: number): Promise<UserEntity | null> {

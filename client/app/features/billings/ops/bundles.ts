@@ -1,15 +1,15 @@
 import { pickOps, type OpConfig } from "~/ops";
 // Direct core imports — cores are pure, so reaching one through its deep path
-// keeps feature barrels from importing each other (client's page ops pick
-// billings ops, and billings' forms need client ops).
-import { clientOpsCore } from "~/features/client/ops/core";
+// keeps feature barrels from importing each other (billings. forms need
+// company ops for the recipient picker).
+import { companyOpsCore } from "~/features/company/ops/core";
 import { filesOpsCore } from "~/features/files/ops/core";
 import { taxLookupPickerOps } from "~/features/lookups/ops/bundles";
 import { billingsOpsCore } from "./core";
 
 type BillingFormOptions = {
   /**
-   * Include the recipient picker (`listClients`). Pages that already fix the
+   * Include the recipient picker (`listCompanies`). Pages that already fix the
    * recipient — a business or a client detail page — leave it out.
    */
   recipientPicker?: boolean;
@@ -19,7 +19,7 @@ type BillingFormOptions = {
  * Everything the shared billing form and its modals read, wherever they are
  * mounted: tax selects, company-profile options and payment-proof uploads.
  *
- * Hosts pick this bundle instead of reaching into lookups / files / client
+ * Hosts pick this bundle instead of reaching into lookups / files / company
  * themselves — those ops are dependencies of billings' own UI, not of the page.
  */
 export const billingFormOps = (
@@ -30,7 +30,7 @@ export const billingFormOps = (
   // Pay modal: payment proof images.
   ...pickOps(filesOpsCore, ["uploadFile"]),
   ...(opts.recipientPicker
-    ? pickOps(clientOpsCore, ["listClients"])
+    ? pickOps(companyOpsCore, ["listCompanies"])
     : {}),
 });
 
@@ -53,9 +53,17 @@ export const billingsSectionOps = (
     "listBillingBackups",
     "createBillingBackup",
     "deleteBillingBackup",
-    // Row quick actions — the same ops and modals the detail page uses.
+    // Row actions — every action the detail page offers, same ops and modals.
+    "updateBilling",
+    "updateBillingNotes",
     "payBilling",
+    "cancelBilling",
+    "refundBilling",
+    "markBillingFailed",
+    "duplicateBilling",
+    "deleteBilling",
     "sendBillingEmail",
+    "getBillingHistory",
     "getBillingIntegrations",
     "sendBillingIntegration",
     "restoreBilling",

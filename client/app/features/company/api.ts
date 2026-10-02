@@ -1,6 +1,8 @@
 import type {
   ICompany,
   IMessageResponse,
+  IPaginatedResponse,
+  TCompanyListQuery,
   TUpdateCompanyData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
@@ -15,12 +17,29 @@ class CompaniesService extends BaseService<ICompany, TUpdateCompanyData> {
     super("/companies");
   }
 
+  list(query: Partial<TCompanyListQuery> = {}) {
+    const { page = 1, limit = 20, ...rest } = query;
+    return this.get<ICompany>({ page, limit, ...rest }) as Promise<
+      IPaginatedResponse<ICompany>
+    >;
+  }
+
   getOne(id: string) {
     return this.getSingle<ICompany>(undefined, `/${id}`);
   }
 
   update(id: string, body: TUpdateCompanyData) {
     return this.patch<IMessageResponse>(body, undefined, `/${id}`);
+  }
+
+  /** `DELETE /companies/:id` — soft delete. */
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`);
+  }
+
+  /** `PATCH /companies/:id/restore`. */
+  restore(id: string) {
+    return this.patch<ICompany>({}, undefined, `/${id}/restore`);
   }
 }
 

@@ -2,6 +2,7 @@ import {
   Ban,
   Copy,
   FileText,
+  History,
   Landmark,
   Mail,
   Pencil,
@@ -44,6 +45,7 @@ export function BillingDetailSidebar({
   cancelBilling,
   refundBilling,
   markFailed,
+  onViewHistory,
 }: {
   billing: BillingDetailRow;
   editBilling: MutationOp;
@@ -56,6 +58,8 @@ export function BillingDetailSidebar({
   cancelBilling: MutationOp;
   refundBilling: MutationOp;
   markFailed: MutationOp;
+  /** Opens the history modal; omitted when the user can't read history. */
+  onViewHistory?: () => void;
 }) {
   const { t, intlLocale } = useI18n();
   const navigate = useNavigate();
@@ -111,7 +115,13 @@ export function BillingDetailSidebar({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{t("billings.fields.paidAmount")}</p>
-          <p className="text-sm font-semibold">
+          <p
+            className={
+              Number(billing.paidAmount ?? 0) > 0
+                ? "text-sm font-semibold text-emerald-600 dark:text-emerald-400"
+                : "text-sm font-semibold"
+            }
+          >
             {formatMoney(
               Number(billing.paidAmount ?? 0),
               billing.billingCurrency,
@@ -183,7 +193,11 @@ export function BillingDetailSidebar({
             variant="secondary"
             className="w-full"
             disabled={sendEmail.isPending}
-            onClick={() => void sendEmail.run({ id: billing.id }).catch(() => {})}
+            onClick={() =>
+              void sendEmail
+                .run({ id: billing.id })
+                .catch(() => {})
+            }
           >
             <Mail className="size-4" />
             {t("billings.actions.sendEmail")}
@@ -210,6 +224,17 @@ export function BillingDetailSidebar({
           >
             <Copy className="size-4" />
             {t("billings.actions.duplicate")}
+          </Button>
+        ) : null}
+        {onViewHistory ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            onClick={onViewHistory}
+          >
+            <History className="size-4" />
+            {t("billings.actions.history")}
           </Button>
         ) : null}
         <Button type="button" variant="secondary" className="w-full" asChild>

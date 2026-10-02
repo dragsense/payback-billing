@@ -3,7 +3,6 @@ import {
   createClientSubscriptionPlanSchema,
   EClientSubscriptionBillingFrequency,
   EClientSubscriptionExpiry,
-  ESubscriptionBillingCurrency,
   updateClientSubscriptionPlanSchema,
   type IClientSubscriptionPlan,
 } from "@payback-billing/contracts";
@@ -13,6 +12,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 import { taxLookupFields } from "~/features/lookups";
+import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
 
 const DEFAULT_COLOR = "#3366ff";
@@ -53,6 +53,8 @@ export function ClientSubscriptionPlanFormModal({
   store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  // New plans start in the currency chosen in Settings.
+  const { currency: defaultCurrency } = useCurrencyFormat();
   const row = isPlan(payload) ? payload : null;
   const copy = row ? "edit" : "create";
   const formId = row ? "edit-client-plan-form" : "create-client-plan-form";
@@ -108,7 +110,7 @@ export function ClientSubscriptionPlanFormModal({
           billingStartDay: row?.billingStartDay ?? null,
           prorate: row?.prorate ?? false,
           billingCurrency:
-            row?.billingCurrency ?? ESubscriptionBillingCurrency.USD,
+            row?.billingCurrency ?? defaultCurrency,
           termsAndConditions: row?.termsAndConditions ?? "",
           saleType: row?.saleType ?? "Services",
           uoM: row?.uoM ?? "Numbers, pieces, units",

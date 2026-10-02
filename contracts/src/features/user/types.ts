@@ -5,7 +5,10 @@ import type {
   createUserSchema,
   ownerRefSchema,
   updateUserSchema,
+  userListQuerySchema,
 } from "./schema.js";
+
+export type TUserListQuery = z.infer<typeof userListQuerySchema>;
 
 export type TCreateUserData = z.infer<typeof createUserSchema>;
 export type TUpdateUserData = z.infer<typeof updateUserSchema>;

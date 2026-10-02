@@ -128,6 +128,7 @@ export const ur: EnDict = {
       from: "از",
       to: "تا",
       currency: "کرنسی",
+      billingCurrency: "بلنگ کرنسی",
       amount: "رقم",
       dueDate: "ادائیگی کی تاریخ",
       actions: "اعمال",
@@ -135,6 +136,29 @@ export const ur: EnDict = {
     confirm: {
       title: "کیا آپ کو یقین ہے؟",
       irreversible: "یہ عمل واپس نہیں لیا جا سکتا۔",
+    },
+    toast: {
+      created: "کامیابی سے بنایا گیا",
+      updated: "کامیابی سے محفوظ ہو گیا",
+      deleted: "کامیابی سے حذف ہو گیا",
+      restored: "کامیابی سے بحال ہو گیا",
+      activated: "کامیابی سے فعال ہو گیا",
+      deactivated: "کامیابی سے غیر فعال ہو گیا",
+      cancelled: "کامیابی سے منسوخ ہو گیا",
+      suspended: "کامیابی سے معطل ہو گیا",
+      sent: "کامیابی سے بھیج دیا گیا",
+      duplicated: "کامیابی سے نقل بنا لی گئی",
+      imported: "کامیابی سے درآمد ہو گیا",
+      uploaded: "کامیابی سے اپ لوڈ ہو گیا",
+      paid: "ادائیگی درج ہو گئی",
+      refunded: "رقم کامیابی سے واپس ہو گئی",
+      revoked: "کامیابی سے منسوخ ہو گیا",
+      error: "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔",
+    },
+    gender: {
+      male: "مرد",
+      female: "عورت",
+      other: "دیگر",
     },
     toggleSidebar: "سائیڈ بار کھولیں یا بند کریں",
     toggleTheme: "تھیم تبدیل کریں",
@@ -270,6 +294,8 @@ export const ur: EnDict = {
       tickets: "سپورٹ ٹکٹس",
       dashboard: "ڈیش بورڈ",
       businesses: "کاروبار",
+      companies: "کمپنیاں",
+      users: "صارفین",
       clients: "کلائنٹس",
       staff: "عملہ",
       roles: "کردار",
@@ -288,6 +314,8 @@ export const ur: EnDict = {
   },
 
   routes: {
+    companies: "کمپنیاں",
+    users: "صارفین",
     branding: "برانڈنگ",
     tickets: "سپورٹ ٹکٹس",
     login: "لاگ ان",
@@ -796,6 +824,14 @@ export const ur: EnDict = {
       submitting: "محفوظ ہو رہا ہے…",
       failed: "کمپنی محفوظ نہیں ہو سکی",
     },
+    create: {
+      title: "کمپنی بنائیں",
+      description:
+        "اس کاروبار کی ابھی کوئی کمپنی نہیں۔ اس کا NTN تمام کاروباروں میں منفرد ہونا چاہیے۔",
+      submit: "کمپنی بنائیں",
+      submitting: "بن رہی ہے…",
+      failed: "کمپنی نہیں بن سکی",
+    },
     fields: {
       companyName: "کمپنی کا نام",
       ntnOrCnic: "NTN / شناختی کارڈ نمبر",
@@ -907,9 +943,9 @@ export const ur: EnDict = {
     taxRate: "ٹیکس کی شرح (%)",
     sroNo: "ایس آر او نمبر",
     itemNo: "آئٹم نمبر",
-    extraTax: "اضافی ٹیکس",
-    furtherTax: "مزید ٹیکس",
-    stWithheldAtSource: "ماخذ پر روکا گیا",
+    extraTax: "اضافی ٹیکس (%)",
+    furtherTax: "مزید ٹیکس (%)",
+    stWithheldAtSource: "ماخذ پر روکا گیا سیلز ٹیکس (%)",
     fedPayable: "ایف ای ڈی قابل ادائیگی (%)",
     discount: "رعایت (%)",
     bedTax: "بیڈ ٹیکس (%)",
@@ -1384,7 +1420,38 @@ export const ur: EnDict = {
       failed: "فیچرز محفوظ نہیں ہو سکے",
     },
   },
+  companies: {
+    title: "کمپنیاں",
+    description: "تمام کمپنیاں — انوائسز پر درج فروخت کنندگان اور خریدار۔",
+    searchPlaceholder: "کمپنی کا نام، NTN، مالک کا نام یا ای میل",
+    empty: "کوئی کمپنی نہیں ملی۔",
+    loadFailed: "کمپنیاں لوڈ نہیں ہو سکیں",
+    fields: {
+      side: "فریق",
+      location: "مقام",
+    },
+  },
+
   users: {
+    list: {
+      title: "صارفین",
+      description: "پلیٹ فارم کے تمام اکاؤنٹس — ترمیم، پاس ورڈ سیٹ، حذف یا بحال کریں۔",
+      searchPlaceholder: "نام یا ای میل",
+      empty: "کوئی صارف نہیں ملا۔",
+      loadFailed: "صارفین لوڈ نہیں ہو سکے",
+      level: "سطح",
+      active: "فعال",
+      inactive: "غیر فعال",
+      activeOnly: "صرف فعال",
+      setPassword: "پاس ورڈ سیٹ کریں",
+    },
+    levels: {
+      platformOwner: "پلیٹ فارم مالک",
+      superAdmin: "کاروبار کا مالک",
+      admin: "ایڈمن",
+      staff: "عملہ",
+      client: "کلائنٹ",
+    },
     detail: {
       title: "شخص",
       loading: "لوڈ ہو رہا ہے…",
@@ -1586,6 +1653,10 @@ export const ur: EnDict = {
       source: "ماخذ",
       message: "پیغام",
       occurredAt: "وقوع کا وقت",
+      title: "بلنگ کی تاریخ",
+      description: "اس بلنگ پر ہر حیثیت کی تبدیلی، ادائیگی اور ای میل۔",
+      loadFailed: "تاریخ لوڈ نہیں ہو سکی",
+      close: "بند کریں",
     },
     actions: {
       details: "تفصیلات",
@@ -1594,6 +1665,7 @@ export const ur: EnDict = {
       sendEmail: "ای میل بھیجیں",
       sendToTaxAuthority: "ٹیکس اتھارٹی کو بھیجیں",
       duplicate: "نقل بنائیں",
+      history: "تاریخ دیکھیں",
       invoice: "انوائس دیکھیں",
       cancel: "بلنگ منسوخ کریں",
       refund: "رقم واپس کریں",
@@ -1692,6 +1764,10 @@ export const ur: EnDict = {
       submitting: "محفوظ ہو رہا ہے…",
       failed: "اپ ڈیٹ ناکام",
     },
+    email: {
+      sent: "انوائس ای میل کمپنی کے مالک کو بھیج دی گئی",
+      failed: "انوائس ای میل نہیں بھیجی جا سکی",
+    },
     duplicate: {
       title: "بلنگ کی نقل بنائیں",
       description:
@@ -1711,6 +1787,10 @@ export const ur: EnDict = {
       documents: "ادائیگی کا ثبوت",
       removeDocument: "دستاویز ہٹائیں",
       uploadFailed: "اپ لوڈ ناکام",
+    },
+    celebrate: {
+      title: "🎉 مکمل ادائیگی — مبارک ہو!",
+      description: "“{{title}}” کی مکمل ادائیگی ہو گئی ہے۔",
     },
     paymentMethods: {
       CASH: "نقد",
@@ -1747,6 +1827,8 @@ export const ur: EnDict = {
       failed: "درآمد ناکام",
       result: "{{success}} درآمد ہوئیں، {{failed}} ناکام ہوئیں۔",
       unmatched: "غیر مماثل NTNs",
+      company: "کمپنی",
+      companyHint: "ہر قطار اسی کمپنی کے نام بل ہوگی — کسی اور NTN والی قطاریں چھوڑ دی جائیں گی۔",
     },
     backups: {
       title: "بیک اپس",

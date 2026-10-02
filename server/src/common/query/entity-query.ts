@@ -69,14 +69,16 @@ export async function buildEntityQuery<Entity extends ObjectLiteral>(
   const qb = repo.createQueryBuilder(config.alias);
   applyQueryOptions(qb, config, query, repo);
 
-  if (!options?.skipTenantScope) {
+  // Config holds the service-wide defaults; a value passed on the call
+  // (including `access: []` / `skipTenantScope: false`) always wins.
+  const skipTenantScope = options?.skipTenantScope ?? config.skipTenantScope;
+  const access =
+    options?.access !== undefined ? options.access : config.access;
+
+  if (!skipTenantScope) {
     applyTenantScope(qb, repo, config.alias);
   }
-  applyAccessScopes(
-    qb,
-    config.alias,
-    resolveAccessScopes(repo, options?.access),
-  );
+  applyAccessScopes(qb, config.alias, resolveAccessScopes(repo, access));
 
   if (options?.beforeQuery) {
     await options.beforeQuery(qb);

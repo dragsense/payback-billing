@@ -25,15 +25,17 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../../common/database";
-import { ClientSubscriptionsService } from "../client-subscriptions.service";
+import {
+  ClientSubscriptionsService,
+  PROCESS_CLIENT_SUBSCRIPTION_BILLING,
+} from "../client-subscriptions.service";
 import {
   ClientSubscriptionBillingEntity,
   type ClientSubscriptionEntity,
 } from "../entities";
 import type { ClientSubscriptionPlanEntity } from "../../client-subscription-plans/entities";
 
-export const PROCESS_CLIENT_SUBSCRIPTION_BILLING =
-  "process-client-subscription-billing";
+export { PROCESS_CLIENT_SUBSCRIPTION_BILLING };
 
 /**
  * Same shape as `BusinessSubscriptionBillingEventListener`:
@@ -406,8 +408,8 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     // Billings name a company, so the client needs one before it can be
     // invoiced. Skip rather than throw: a missing company is a setup gap, not
     // a reason to fail the subscription event.
-    const company = client.userId
-      ? await this.companies.findBillableForUser(client.userId)
+    const company = client.companyId
+      ? await this.companies.findById(client.companyId)
       : null;
     if (!company) {
       this.logger.warn(
@@ -432,7 +434,6 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       description: opts.recurring
         ? `Recurring payment for ${plan.title} subscription`
         : `Initial payment for ${plan.title} subscription${feeNote}${creditNote}`,
-      amount,
       lineItems: this.buildLineItems(plan, { ...opts, credit }),
       taxRate: Number(plan.taxRate) || 0,
       issueDate: now,

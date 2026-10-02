@@ -299,10 +299,13 @@ export class BillingsController {
     resource: EResource.BILLINGS,
     action: EPermissionAction.UPDATE,
   })
-  sendEmail(
+  async sendEmail(
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IMessageResponse> {
-    return this.billings.sendEmailManually(id);
+    // The invoice goes as an attachment — the recipient may have no portal
+    // login, so a link to the app would not help them.
+    const invoiceHtml = await this.invoices.render(id);
+    return this.billings.sendEmailManually(id, invoiceHtml);
   }
 
   /** Tax authorities this billing may be sent to (active plan ∩ enabled integrations). */

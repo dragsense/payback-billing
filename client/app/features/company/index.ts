@@ -6,4 +6,4 @@ export { CompanySection } from "./view/company-section";
 export { CompaniesSection } from "./view/companies-section";
 export { companiesService } from "./api";
 export { companyKeys } from "./query-keys";
-export { companyOpsCore, companyEditOps } from "./ops";
+export { companyOpsCore, companyEditOps, companiesListOps } from "./ops";

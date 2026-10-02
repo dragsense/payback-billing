@@ -21,7 +21,10 @@ export type { AuthConfig } from "./auth.config";
 export type { AppConfig } from "./app.config";
 export type { MailerConfig } from "./mailer.config";
 export type { ScalarConfig } from "./scalar.config";
-export type { PlatformOwnerConfig } from "./platform-owner.config";
+export type {
+  PlatformCompanyConfig,
+  PlatformOwnerConfig,
+} from "./platform-owner.config";
 export type { SecuritySkipConfig } from "./security-skip.config";
 export {
   matchesSecurityPath,

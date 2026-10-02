@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { IBusiness, ICompany } from "@payback-billing/contracts";
-import { notify } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -86,10 +85,7 @@ export function BusinessDetailSidebar({
             onClick={() =>
               void statusOp
                 .run({ id: business.id })
-                .catch((error: unknown) => {
-                  // e.g. "active subscription — suspend it first"
-                  if (error instanceof Error) notify.error(error.message);
-                })
+                .catch(() => {})
             }
           >
             {isActive ? (

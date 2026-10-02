@@ -3,7 +3,12 @@ import {
   type IUserPreferences,
   type TSaveEntitySettingsData,
 } from "@payback-billing/contracts";
-import { refetchOp, type OpConfig, type OpsBag } from "~/ops";
+import {
+  invalidateQueriesKey,
+  refetchOp,
+  type OpConfig,
+  type OpsBag,
+} from "~/ops";
 import { settingsService } from "../api";
 import { SettingsForm } from "../form/settings-form";
 import { parsePreferences } from "../lib/preferences";
@@ -33,7 +38,9 @@ export const settingsOpsCore = {
     mutate: (vars: unknown) =>
       settingsService.updateMe(vars as TSaveEntitySettingsData),
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
-      refetchOp(ops, "getSettings");
+      refetchOp(ops, "settings");
+      // `useSettings()` (currency, date format, …) reads this same key app-wide.
+      invalidateQueriesKey(settingsKeys.all);
     },
   },
 } satisfies Record<string, OpConfig>;

@@ -2,7 +2,7 @@ import { Toaster as SonnerToaster } from "sonner";
 import { useTheme } from "~/hooks";
 
 export type AppToasterProps = {
-  /** Screen corner. Default `top-right`. */
+  /** Screen position. Default `top-center`. */
   position?:
     | "top-left"
     | "top-center"
@@ -32,7 +32,7 @@ export type AppToasterProps = {
  * </ThemeProvider>
  */
 export function AppToaster({
-  position = "top-right",
+  position = "top-center",
   duration = 4000,
   closeButton = true,
   expand = false,
@@ -48,14 +48,14 @@ export function AppToaster({
       expand={expand}
       richColors
       toastOptions={{
+        // No bg/text override on `toast` — richColors paints success (green),
+        // info (blue), warning (amber) and error (red) per type.
         classNames: {
-          toast:
-            "group rounded-xl border border-border/70 bg-card text-card-foreground shadow-lg",
+          toast: "group rounded-xl shadow-lg",
           title: "text-sm font-medium",
-          description: "text-sm text-muted-foreground",
+          description: "text-sm opacity-90",
           actionButton: "bg-primary text-primary-foreground",
           cancelButton: "bg-muted text-muted-foreground",
-          error: "border-destructive/40",
         },
       }}
     />

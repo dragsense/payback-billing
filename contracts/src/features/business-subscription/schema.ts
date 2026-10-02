@@ -52,11 +52,7 @@ export const activateBusinessSubscriptionSchema = z.object({
       })),
     },
   ),
-  timezone: field(z.string().min(1).max(100).optional().default("UTC"), {
-    type: "text",
-    label: "Timezone",
-    order: 4,
-  }),
+  // No `timezone`: the server takes it from the `X-Timezone` header.
   /** Include plan integrationFee on the first invoice (Payback). */
   includeIntegrationFee: field(z.boolean().optional().default(false), {
     type: "switch",

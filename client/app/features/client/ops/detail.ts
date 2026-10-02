@@ -2,7 +2,6 @@ import {
   EPermissionAction,
   EResource,
   type ICompany,
-  type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { apiRequest, buildApiUrl } from "~/lib/api";
 import {
@@ -58,12 +57,17 @@ const getClientCompanies: OpConfig = {
   fetch: async (params: Record<string, unknown>) => {
     const clientId = typeof params.clientId === "string" ? params.clientId : "";
     if (!clientId) return [];
-    const res = await apiRequest<IPaginatedResponse<ICompany>>(
-      buildApiUrl("/companies", { query: { clientId, limit: 50 } }),
+    // Dedicated endpoint: the client's company via `clients.companyId`. The
+    // page renders a list, so the single company is wrapped in one.
+    const company = await apiRequest<ICompany | null>(
+      buildApiUrl(`/clients/${clientId}/company`),
       "GET",
     );
-    return res.data;
+    return company ? [company] : [];
   },
+  // Always fresh: the companies are edited from several places, so a cached
+  // copy is easily stale.
+  queryOptions: { staleTime: 0, refetchOnMount: "always" },
   auto: false,
 };
 

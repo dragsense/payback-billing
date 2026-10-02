@@ -130,6 +130,7 @@ export const en = {
       from: "From",
       to: "To",
       currency: "Currency",
+      billingCurrency: "Billing currency",
       amount: "Amount",
       dueDate: "Due date",
       actions: "Actions",
@@ -137,6 +138,29 @@ export const en = {
     confirm: {
       title: "Are you sure?",
       irreversible: "This cannot be undone.",
+    },
+    toast: {
+      created: "Created successfully",
+      updated: "Saved successfully",
+      deleted: "Deleted successfully",
+      restored: "Restored successfully",
+      activated: "Activated successfully",
+      deactivated: "Deactivated successfully",
+      cancelled: "Cancelled successfully",
+      suspended: "Suspended successfully",
+      sent: "Sent successfully",
+      duplicated: "Duplicated successfully",
+      imported: "Imported successfully",
+      uploaded: "Uploaded successfully",
+      paid: "Payment recorded",
+      refunded: "Refunded successfully",
+      revoked: "Revoked successfully",
+      error: "Something went wrong. Please try again.",
+    },
+    gender: {
+      male: "Male",
+      female: "Female",
+      other: "Other",
     },
     toggleSidebar: "Toggle sidebar",
     toggleTheme: "Toggle theme",
@@ -272,6 +296,8 @@ export const en = {
       tickets: "Support tickets",
       dashboard: "Dashboard",
       businesses: "Businesses",
+      companies: "Companies",
+      users: "Users",
       clients: "Clients",
       staff: "Staff",
       roles: "Roles",
@@ -290,6 +316,8 @@ export const en = {
   },
 
   routes: {
+    companies: "Companies",
+    users: "Users",
     branding: "Branding",
     tickets: "Support tickets",
     login: "Login",
@@ -797,6 +825,14 @@ export const en = {
       submit: "Save company",
       submitting: "Saving…",
       failed: "Failed to save the company",
+    },
+    create: {
+      title: "Create company",
+      description:
+        "This business has no company yet. Its NTN must be unique across businesses.",
+      submit: "Create company",
+      submitting: "Creating…",
+      failed: "Failed to create the company",
     },
     fields: {
       companyName: "Company name",
@@ -1387,7 +1423,38 @@ export const en = {
       failed: "Failed to save the features",
     },
   },
+  companies: {
+    title: "Companies",
+    description: "Every company — the sellers and buyers named on invoices.",
+    searchPlaceholder: "Company name, NTN, owner name or email",
+    empty: "No companies found.",
+    loadFailed: "Failed to load companies",
+    fields: {
+      side: "Side",
+      location: "Location",
+    },
+  },
+
   users: {
+    list: {
+      title: "Users",
+      description: "Every account on the platform — edit, reset passwords, delete or restore.",
+      searchPlaceholder: "Name or email",
+      empty: "No users found.",
+      loadFailed: "Failed to load users",
+      level: "Level",
+      active: "Active",
+      inactive: "Inactive",
+      activeOnly: "Active only",
+      setPassword: "Set password",
+    },
+    levels: {
+      platformOwner: "Platform owner",
+      superAdmin: "Business owner",
+      admin: "Admin",
+      staff: "Staff",
+      client: "Client",
+    },
     detail: {
       title: "Person",
       loading: "Loading…",
@@ -1589,6 +1656,10 @@ export const en = {
       source: "Source",
       message: "Message",
       occurredAt: "Occurred at",
+      title: "Billing history",
+      description: "Every status change, payment and email on this billing.",
+      loadFailed: "Failed to load history",
+      close: "Close",
     },
     actions: {
       details: "Details",
@@ -1597,6 +1668,7 @@ export const en = {
       sendEmail: "Send email",
       sendToTaxAuthority: "Send to tax authority",
       duplicate: "Duplicate",
+      history: "View history",
       invoice: "View invoice",
       cancel: "Cancel billing",
       refund: "Refund",
@@ -1700,6 +1772,10 @@ export const en = {
       submitting: "Saving…",
       failed: "Update failed",
     },
+    email: {
+      sent: "Invoice email sent to the company owner",
+      failed: "Failed to send the invoice email",
+    },
     duplicate: {
       title: "Duplicate billing",
       description:
@@ -1719,6 +1795,10 @@ export const en = {
       documents: "Payment proof",
       removeDocument: "Remove document",
       uploadFailed: "Upload failed",
+    },
+    celebrate: {
+      title: "🎉 Paid in full — congratulations!",
+      description: "“{{title}}” is now fully paid.",
     },
     paymentMethods: {
       CASH: "Cash",
@@ -1755,6 +1835,8 @@ export const en = {
       failed: "Import failed",
       result: "Imported {{success}}, failed {{failed}}.",
       unmatched: "Unmatched NTNs",
+      company: "Company",
+      companyHint: "Every row is billed to this company — rows with another NTN are skipped.",
     },
     backups: {
       title: "Backups",

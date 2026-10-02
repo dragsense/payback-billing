@@ -43,6 +43,8 @@ class BillingsService extends BaseService<IBilling> {
     return this.get<IBilling>({
       page: query.page ?? 1,
       limit: query.limit ?? 30,
+      // The recipient company (and its owner), shown on every row.
+      _relations: ["company", "company.user"],
       ...query,
     }) as Promise<IPaginatedResponse<IBilling>>;
   }
@@ -145,6 +147,8 @@ class BillingsService extends BaseService<IBilling> {
     file: File,
     body: {
       recipientUserId?: string;
+      /** Pin every row to this company — rows whose NTN doesn't match fail. */
+      companyId?: string;
       createClient?: boolean;
       /** Company profile the sheet's NTNs match; omitted = the default one. */
       integrationType?: string;
@@ -155,6 +159,7 @@ class BillingsService extends BaseService<IBilling> {
     const form = new FormData();
     form.append("file", file);
     if (body.recipientUserId) form.append("recipientUserId", body.recipientUserId);
+    if (body.companyId) form.append("companyId", body.companyId);
     if (body.integrationType) form.append("integrationType", body.integrationType);
     form.append("createClient", String(Boolean(body.createClient)));
     form.append(

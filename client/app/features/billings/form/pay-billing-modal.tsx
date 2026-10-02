@@ -5,6 +5,8 @@ import {
   payBillingSchema,
   type IBilling,
 } from "@payback-billing/contracts";
+import { celebrate } from "~/components/layout-ui/celebration";
+import { notify } from "~/components/layout-ui/toast";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { FileUpload, SchemaForm } from "~/components/form-ui";
@@ -106,6 +108,18 @@ export function PayBillingModal({
         className="grid gap-4"
         onSubmit={async (values) => {
           await submit({ id: row.id, ...values, documentIds: documents.map((d) => d.id) });
+          // Same rule as the server: paid in full flips the billing to PAID.
+          const total = Number(row.amount ?? 0);
+          if (total > 0 && Number(values.paidAmount ?? 0) >= total) {
+            celebrate({
+              title: t("billings.celebrate.title"),
+              description: row.title
+                ? t("billings.celebrate.description", { title: row.title })
+                : undefined,
+            });
+          } else {
+            notify.success(t("common.toast.paid"));
+          }
           onClose();
         }}
       >

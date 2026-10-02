@@ -40,8 +40,6 @@ const FORGOT_ACK: IMessageResponse = {
 
 /** SPA page that exchanges the token — mirrors client `PUBLIC_ROUTES.IMPERSONATE`. */
 const IMPERSONATE_PAGE_PATH = "/auth/impersonate";
-/** Host label used outside subdomain-tenant mode (old Payback's `impersonate.`). */
-const IMPERSONATE_HOST_LABEL = "impersonate";
 
 @Injectable()
 export class AuthService {
@@ -158,12 +156,10 @@ export class AuthService {
   async impersonateOwnBusiness(
     currentUser: UserEntity,
   ): Promise<IImpersonationLink> {
-    if (!currentUser.tenantId) {
-      throw new BadRequestException("No business associated with this account");
-    }
-    const business = await this.businesses.findByTenantId(currentUser.tenantId);
+    // Owners carry no tenant, so the business is found by its owner id.
+    const business = await this.businesses.findByUserId(currentUser.id);
     if (!business?.tenantId) {
-      throw new BadRequestException("Business not found");
+      throw new BadRequestException("Business not found for current user");
     }
     return this.buildImpersonationLink(business);
   }
@@ -231,34 +227,39 @@ export class AuthService {
   }
 
   /**
-   * Old Payback's `generateBusinessLoginUrl`: the link points at a separate
-   * host — the business's subdomain in subdomain-tenant mode, `impersonate.`
-   * otherwise — so the new tab gets its own (host-only) session cookies and
-   * the caller stays signed in as themselves.
+   * Old Payback's `generateBusinessLoginUrl`: the link points at the
+   * business's own portal — its subdomain or custom domain — so the new tab
+   * gets its own (host-only) session cookies and the caller stays signed in
+   * as themselves.
    */
   private async buildImpersonationLink(business: {
     tenantId: string | null;
+    userId?: string | null;
     domain?: string | null;
   }): Promise<IImpersonationLink> {
-    const admin = business.tenantId
-      ? await this.users.findAdminForTenant(business.tenantId)
-      : null;
+    // The owner's paired ADMIN in this business's tenant, as old Payback did.
+    const admin =
+      business.tenantId && business.userId
+        ? await this.users.findPairedAdmin(business.userId, business.tenantId)
+        : null;
     if (!admin || !admin.isActive) {
       throw new BadRequestException("Business has no active admin account");
     }
 
-    const tenant = this.config.getOrThrow<TenantConfig>("tenant");
-    const isSubdomainMode = tenant.appMode === EAppMode.SUBDOMAIN_TENANT;
-    if (isSubdomainMode && !business.domain) {
+    const domain = business.domain?.trim().toLowerCase();
+    if (!domain) {
       throw new BadRequestException(
-        "Business does not have a subdomain configured",
+        "Business does not have a domain configured",
       );
     }
 
+    // The business's own portal, as old Payback did: `acme` →
+    // `acme.<PLATFORM_DOMAIN>`, a custom domain used whole. Protocol, port and
+    // path come from APP_URL.
     const { appUrl } = this.config.getOrThrow<AppConfig>("app");
+    const { platformDomain } = this.config.getOrThrow<TenantConfig>("tenant");
     const url = new URL(`${appUrl.replace(/\/$/, "")}${IMPERSONATE_PAGE_PATH}`);
-    const label = isSubdomainMode ? business.domain : IMPERSONATE_HOST_LABEL;
-    url.hostname = `${label}.${url.hostname.replace(/^www\./, "")}`;
+    url.hostname = domain.includes(".") ? domain : `${domain}.${platformDomain}`;
     url.searchParams.set(
       "token",
       await this.tokens.signImpersonationToken(admin.id),

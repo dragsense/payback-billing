@@ -61,6 +61,8 @@ export type FieldControlProps<TFieldValues extends FieldValues> = {
   meta: IFieldMeta & {
     startAdornment?: React.ReactNode | null;
     endAdornment?: React.ReactNode | null;
+    minDate?: Date;
+    maxDate?: Date;
   };
   register: UseFormRegister<TFieldValues>;
   control: Control<TFieldValues>;
@@ -136,6 +138,8 @@ export function FieldControl<TFieldValues extends FieldValues>({
               onChange={(date) => field.onChange(date ?? null)}
               placeholder={meta.placeholder}
               disabled={disabled}
+              fromDate={meta.minDate}
+              toDate={meta.maxDate}
               className="h-11 w-full"
             />
           )}
@@ -315,6 +319,9 @@ export function FieldControl<TFieldValues extends FieldValues>({
         <Input
           id={name}
           type={inputType}
+          // Without a step the browser rejects decimals (e.g. 1250.50).
+          step={inputType === "number" ? "any" : undefined}
+          inputMode={inputType === "number" ? "decimal" : undefined}
           placeholder={meta.placeholder}
           disabled={disabled}
           aria-invalid={Boolean(error)}

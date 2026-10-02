@@ -25,6 +25,7 @@ import {
   SkipBusinessAccess,
 } from "../../common/auth";
 import type { UserEntity } from "../../common/base";
+import { Timezone } from "../../common/context";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessSubscriptionsService } from "./business-subscriptions.service";
 
@@ -66,8 +67,9 @@ export class BusinessSubscriptionsController {
   activate(
     @Body(new ZodValidationPipe(activateBusinessSubscriptionSchema))
     body: TActivateBusinessSubscriptionData,
+    @Timezone() timezone: string,
   ): Promise<TActivateBusinessSubscriptionResponse> {
-    return this.businessSubscriptions.activate(body);
+    return this.businessSubscriptions.activate(body, timezone);
   }
 
   @Patch(":id/cancel")

@@ -27,6 +27,7 @@ import {
 } from "../create-ops";
 import { useOp } from "../hooks";
 import { isOpAllowed } from "../op-permission";
+import { notify } from "~/components/layout-ui/toast";
 
 type RunHandlers = {
   onSuccess?: (result: unknown, vars: unknown, ops: OpsBag) => void;
@@ -535,6 +536,11 @@ function MutationBridge({
   errorRef.current = op.onError;
   const opsRef = useRef(opsBag);
   opsRef.current = opsBag;
+  const toastRef = useRef(op.toast);
+  toastRef.current = op.toast;
+  const { t } = useI18n();
+  const tRef = useRef(t as Translate);
+  tRef.current = t as Translate;
 
   const mutation = useApiMutationKeyed(
     [store.id, name],
@@ -562,9 +568,13 @@ function MutationBridge({
         const result = await mutation.mutateAsync({ vars, params });
         successRef.current?.(result, vars, opsRef.current);
         handlers?.onSuccess?.(result, vars, opsRef.current);
+        const success = successToast(name, toastRef.current, tRef.current);
+        if (success) notify.success(success);
         return result;
       } catch (err) {
         const error = err instanceof Error ? err : new Error(String(err));
+        const failure = errorToast(error, toastRef.current, tRef.current);
+        if (failure) notify.error(failure);
         errorRef.current?.(error, vars, opsRef.current);
         handlers?.onError?.(error, vars, opsRef.current);
         throw error;
@@ -576,4 +586,56 @@ function MutationBridge({
   }, [mutation, name, runFns]);
 
   return null;
+}
+
+type Translate = (key: string) => string;
+
+/** Op-name prefix → `common.toast.*` key for the default success message. */
+const SUCCESS_TOAST_BY_PREFIX: [prefix: string, key: string][] = [
+  ["create", "created"],
+  ["update", "updated"],
+  ["change", "updated"],
+  ["set", "updated"],
+  ["reset", "updated"],
+  ["adjust", "updated"],
+  ["delete", "deleted"],
+  ["remove", "deleted"],
+  ["restore", "restored"],
+  ["deactivate", "deactivated"],
+  ["activate", "activated"],
+  ["cancel", "cancelled"],
+  ["suspend", "suspended"],
+  ["send", "sent"],
+  ["duplicate", "duplicated"],
+  ["import", "imported"],
+  ["upload", "uploaded"],
+  ["pay", "paid"],
+  ["refund", "refunded"],
+  ["revoke", "revoked"],
+];
+
+/** Success message for a finished mutation, or `null` for none. */
+function successToast(
+  name: string,
+  toast: MutationOpConfig["toast"],
+  t: Translate,
+): string | null {
+  if (toast === false || toast?.success === false) return null;
+  if (toast?.success) return t(toast.success);
+  // Whole-word prefix only: `setUserPassword` matches, `settings` does not.
+  const match = SUCCESS_TOAST_BY_PREFIX.find(
+    ([prefix]) =>
+      name.startsWith(prefix) && /[A-Z]/.test(name.charAt(prefix.length)),
+  );
+  return match ? t(`common.toast.${match[1]}`) : null;
+}
+
+/** Error message for a failed mutation — server message first. */
+function errorToast(
+  error: Error,
+  toast: MutationOpConfig["toast"],
+  t: Translate,
+): string | null {
+  if (toast === false || toast?.error === false) return null;
+  return error.message || t(toast?.error || "common.toast.error");
 }

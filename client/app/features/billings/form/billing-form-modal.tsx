@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   createBillingFormSchema,
   updateBillingFormSchema,
-  type IClient,
+  type ICompany,
   type IPaginatedResponse,
   type TBillingInvoiceSettings,
   type TCreateBillingLineItemData,
@@ -25,10 +25,11 @@ import {
   type AdditionalInformationDraft,  INVOICE_SETTING_KEYS,
 } from "./invoice-options-input";
 import { taxLookupFields } from "~/features/lookups";
+import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
 
-/** Picked into the page store from client and lookups. */
-const CLIENTS_OP = "listClients";
+/** Picked into the page store from company and lookups. */
+const COMPANIES_OP = "listCompanies";
 
 const CREATE_COPY = {
   title: "billings.create.title",
@@ -61,19 +62,21 @@ export function BillingFormModal({
   store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const row = (payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
+  // New billings start in the currency chosen in Settings.
+  const { currency: defaultCurrency } = useCurrencyFormat();
+  const row =(payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
   const isEdit = Boolean(row.id);
   // Opened from a business / client detail page: the company is already known,
-  // so the picker is hidden and `listClients` never runs.
+  // so the picker is hidden and `listCompanies` never runs.
   const lockedRecipient = !isEdit && Boolean(row.companyId);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-billing-form" : "create-billing-form";
 
   // Recipients and tax-select values come from ops picked into the page
-  // store (client's `listClients`, lookups' `getTaxLookups`) — this module
+  // store (company's `listCompanies`, lookups' `getTaxLookups`) — this module
   // never calls those APIs itself.
   // Absent on business / client detail stores, where the recipient is fixed.
-  const clientsOp = useMaybeOp(store, CLIENTS_OP);
+  const companiesOp = useMaybeOp(store, COMPANIES_OP);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
   ]);
@@ -86,26 +89,28 @@ export function BillingFormModal({
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
-    if (!lockedRecipient && clientsOp?.kind === "query")
-      clientsOp.setParams({ page: 1, limit: 200 });
+    if (!lockedRecipient && companiesOp?.kind === "query")
+      // Server caps `limit` at 100 (paginationQuerySchema) — more is a 400.
+      companiesOp.setParams({ page: 1, limit: 100 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isEdit, lockedRecipient]);
 
-  const clients =
-    clientsOp?.kind === "query"
-      ? ((clientsOp.data as IPaginatedResponse<IClient> | undefined)?.data ?? [])
+  const companies =
+    companiesOp?.kind === "query"
+      ? ((companiesOp.data as IPaginatedResponse<ICompany> | undefined)?.data ??
+          [])
       : [];
   // Only the create form loads these; edit mode never starts the queries.
   const loading =
     !isEdit &&
     !lockedRecipient &&
-    clientsOp?.kind === "query" &&
-    clientsOp.isPending;
+    companiesOp?.kind === "query" &&
+    companiesOp.isPending;
   const loadError =
     !isEdit &&
     !lockedRecipient &&
-    clientsOp?.kind === "query" &&
-    clientsOp.isError
+    companiesOp?.kind === "query" &&
+    companiesOp.isError
       ? t("billings.create.loadFailed")
       : null;
 
@@ -119,17 +124,11 @@ export function BillingFormModal({
 
   const recipientOptions = useMemo(
     () =>
-      clients.map((c) => {
-        const name = [c.user?.firstName, c.user?.lastName]
-          .filter(Boolean)
-          .join(" ")
-          .trim();
-        return {
-          label: name || c.user?.email || c.id,
-          value: c.userId ?? c.id,
-        };
-      }),
-    [clients],
+      companies.map((c) => ({
+        label: c.companyName || c.ntn || c.id,
+        value: c.id,
+      })),
+    [companies],
   );
 
   // Shown on the collapsed header, so hidden fields stay discoverable.
@@ -179,9 +178,9 @@ export function BillingFormModal({
             description: row.description ?? "",
             companyId: row.companyId ?? "",
             type: row.type,
-            billingCurrency: row.billingCurrency,
-            amount: Number(row.amount ?? 0),
-            taxRate: Number(row.taxRate ?? 0),
+            billingCurrency: row.billingCurrency ?? defaultCurrency,
+            // String, so it matches the rates picker's option values.
+            taxRate: row.taxRate != null ? String(Number(row.taxRate)) : "",
             bedTax: row.bedTax != null ? Number(row.bedTax) : null,
             extraTax: row.extraTax != null ? Number(row.extraTax) : null,
             furtherTax: row.furtherTax != null ? Number(row.furtherTax) : null,
@@ -208,9 +207,30 @@ export function BillingFormModal({
             },
             fedPayable: { label: t("invoiceTax.fedPayable") },
             discount: { label: t("invoiceTax.discount") },
-            ...(isEdit || lockedRecipient
+            bedTax: { label: t("invoiceTax.bedTax") },
+            extraTax: { label: t("invoiceTax.extraTax") },
+            furtherTax: { label: t("invoiceTax.furtherTax") },
+            stWithheldAtSource: { label: t("invoiceTax.stWithheldAtSource") },
+            billingCurrency: { label: t("common.fields.billingCurrency") },
+            notes: { label: t("common.fields.notes") },
+            ...(isEdit
               ? { companyId: { hidden: true as const } }
-              : {
+              : lockedRecipient
+                ? {
+                    // Opened from a company page: shown, pre-selected, locked.
+                    companyId: {
+                      label: t("billings.create.recipient"),
+                      options: [
+                        {
+                          label:
+                            row.company?.companyName || row.companyId || "",
+                          value: row.companyId ?? "",
+                        },
+                      ],
+                      disabled: true,
+                    },
+                  }
+                : {
                   companyId: {
                     label: t("billings.create.recipient"),
                     options: recipientOptions,
@@ -249,7 +269,7 @@ export function BillingFormModal({
                   they sit outside the sections rather than behind a toggle. */}
               <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
                 {fields.title}
-                {isEdit || lockedRecipient ? null : fields.companyId}
+                {isEdit ? null : fields.companyId}
               </div>
               {/* Four short fields fit one row on a wide screen. */}
               <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -264,7 +284,6 @@ export function BillingFormModal({
                 title={t("billings.create.sections.amountAndTax")}
                 form={form}
                 names={[
-                  "amount",
                   "taxRate",
                   "bedTax",
                   "extraTax",
@@ -275,7 +294,6 @@ export function BillingFormModal({
                 ]}
                 defaultOpen
               >
-                {fields.amount}
                 {fields.taxRate}
                 {fields.bedTax}
                 {fields.extraTax}

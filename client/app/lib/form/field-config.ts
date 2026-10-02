@@ -47,6 +47,9 @@ export type FieldUiConfig<TValues extends FieldValues = FieldValues> = {
    * override it, or to `null` to remove it.
    */
   endAdornment?: ReactNode | null;
+  /** `date` fields: earliest / latest selectable day (e.g. no future birthdays). */
+  minDate?: Date;
+  maxDate?: Date;
 };
 
 /**
@@ -65,6 +68,8 @@ export type ResolvedFieldMeta = IFieldMeta & {
   options?: IFieldOption[];
   startAdornment?: ReactNode | null;
   endAdornment?: ReactNode | null;
+  minDate?: Date;
+  maxDate?: Date;
 };
 
 export type FieldRenderProps<TValues extends FieldValues> = {
@@ -109,7 +114,13 @@ export function mergeFieldMeta(
   base: IFieldMeta,
   ui?: Pick<
     FieldUiConfig,
-    "label" | "placeholder" | "type" | "startAdornment" | "endAdornment"
+    | "label"
+    | "placeholder"
+    | "type"
+    | "startAdornment"
+    | "endAdornment"
+    | "minDate"
+    | "maxDate"
   >,
 ): ResolvedFieldMeta {
   return {
@@ -123,6 +134,8 @@ export function mergeFieldMeta(
       ? { startAdornment: ui.startAdornment }
       : null),
     ...(ui && "endAdornment" in ui ? { endAdornment: ui.endAdornment } : null),
+    ...(ui?.minDate ? { minDate: ui.minDate } : null),
+    ...(ui?.maxDate ? { maxDate: ui.maxDate } : null),
     type: ui?.type ?? base.type,
   };
 }

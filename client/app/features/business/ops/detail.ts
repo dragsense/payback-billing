@@ -2,7 +2,6 @@ import {
   EPermissionAction,
   EResource,
   type ICompany,
-  type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { apiRequest, buildApiUrl } from "~/lib/api";
 import {
@@ -24,6 +23,7 @@ import { businessOpsCore } from "./core";
 import { businessFormDeps } from "./bundles";
 import { businessFeaturesSectionOps } from "~/features/business-features/ops/bundles";
 import { companyEditOps } from "~/features/company/ops/bundles";
+import { CompanyFormModal } from "~/features/company/form/company-form-modal";
 import { userEditOps } from "~/features/user/ops/bundles";
 import { businessIntegrationSectionOps } from "~/features/business-integration/ops/bundles";
 
@@ -70,18 +70,45 @@ const getBusinessCompany: OpConfig = {
     const businessId =
       typeof params.businessId === "string" ? params.businessId : "";
     if (!businessId) return null;
-    const res = await apiRequest<IPaginatedResponse<ICompany>>(
-      buildApiUrl("/companies", { query: { businessId, limit: 50 } }),
+    // Dedicated endpoint: the business's own company via `business_company` —
+    // never an integration's seller profile or another owner's row.
+    // A `null` from Nest arrives as an empty body — normalise it.
+    const company = await apiRequest<ICompany | null>(
+      buildApiUrl(`/businesses/${businessId}/company`),
       "GET",
     );
-    /**
-     * The business's own company, not an integration's seller profile. The list
-     * is filtered by `businessId`, so an integration's company never appears
-     * here — taking the first row is enough.
-     */
-    return res.data[0] ?? null;
+    return company || null;
   },
+  // Always fresh: the company is edited from several places (business form,
+  // company form), so a cached copy is easily stale.
+  queryOptions: { staleTime: 0, refetchOnMount: "always" },
   auto: false,
+};
+
+/**
+ * Create the company of a business that has none (`POST
+ * /businesses/:id/company`) — the same company form as editing, in create mode.
+ */
+const createBusinessCompany: OpConfig = {
+  kind: "mutation",
+  permission: {
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  },
+  mutate: (vars: unknown) => {
+    const { businessId, ...body } = vars as { businessId: string } & Record<
+      string,
+      unknown
+    >;
+    return apiRequest<ICompany>(
+      buildApiUrl(`/businesses/${businessId}/company`),
+      "POST",
+      body,
+    );
+  },
+  component: CompanyFormModal,
+  auto: true,
+  onSuccess: refreshDetail,
 };
 
 export const businessDetailOps = createOps({
@@ -102,7 +129,7 @@ export const businessDetailOps = createOps({
       "createBusinessIntegration",
       "updateBusinessIntegration",
     ]),
-    { getBusinessCompany },
+    { getBusinessCompany, createBusinessCompany },
     // Owner panel: the person behind the business, read by user's own op,
     // with the profile block owned by profile — details plus set-password.
     pickOps(userOpsCore, ["getUser"]),

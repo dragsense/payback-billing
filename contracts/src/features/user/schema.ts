@@ -1,7 +1,42 @@
-import { timestampSchema } from "../../common/schema.js";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema.js";
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
-import { EUserGender } from "./enum";
+import { EUserGender, EUserLevels } from "./enum";
+
+/** `GET /users` — the users page's filter bar (and the owner pickers' search). */
+export const userListQuerySchema = querySchema.extend({
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Name or email",
+    order: 1,
+  }),
+  level: field(z.coerce.number().int().optional(), {
+    type: "select",
+    label: "Level",
+    filter: "eq",
+    order: 2,
+    options: Object.values(EUserLevels)
+      .filter((value): value is EUserLevels => typeof value === "number")
+      .map((value) => ({ label: EUserLevels[value], value: String(value) })),
+  }),
+  isActive: field(z.coerce.boolean().optional(), {
+    type: "switch",
+    label: "Active only",
+    filter: "bool",
+    order: 3,
+  }),
+  createdAt: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Added",
+    filter: "between",
+    order: 4,
+  }),
+});
 
 export const createUserSchema = z.object({
   firstName: field(z.string().trim().min(1).max(100), {
@@ -27,11 +62,20 @@ export const createUserSchema = z.object({
     label: "Gender",
     order: 4,
   }),
-  dateOfBirth: field(z.coerce.date().optional(), {
-    type: "date",
-    label: "Date of birth",
-    order: 5,
-  }),
+  dateOfBirth: field(
+    z.coerce
+      .date()
+      // Checked per call, not at load — `.max(new Date())` would freeze "today".
+      .refine((date) => date <= new Date(), {
+        message: "Date of birth cannot be in the future",
+      })
+      .optional(),
+    {
+      type: "date",
+      label: "Date of birth",
+      order: 5,
+    },
+  ),
 });
 
 /**

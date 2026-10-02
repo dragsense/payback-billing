@@ -1,6 +1,5 @@
 import {
   createSubscriptionSchema,
-  ESubscriptionBillingCurrency,
   ESubscriptionFeatures,
   ESubscriptionFrequency,
   ESubscriptionStatus,
@@ -27,6 +26,7 @@ import {
   IntegrationTypesPicker,
 } from "./subscription-pickers";
 import { taxLookupFields } from "~/features/lookups";
+import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
 
 const DEFAULT_COLOR = "#3366ff";
@@ -81,6 +81,8 @@ export function SubscriptionFormModal({
   store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  // New plans start in the currency chosen in Settings.
+  const { currency: defaultCurrency } = useCurrencyFormat();
   const row = isSubscription(payload) ? payload : null;
   const isEdit = Boolean(row);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
@@ -135,7 +137,7 @@ export function SubscriptionFormModal({
           supportsCustomDomain: row?.supportsCustomDomain ?? false,
           trialPeriod: row?.trialPeriod ?? null,
           billingCurrency:
-            row?.billingCurrency ?? ESubscriptionBillingCurrency.USD,
+            row?.billingCurrency ?? defaultCurrency,
           saleType: row?.saleType ?? "Services",
           uoM: row?.uoM ?? "Numbers, pieces, units",
           hsCode: row?.hsCode ?? "9807.0000",

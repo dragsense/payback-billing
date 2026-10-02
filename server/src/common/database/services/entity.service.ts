@@ -353,6 +353,8 @@ export class EntityService implements IEntityService {
         includeDeleted || deletedOnly ? false : config.excludeDeleted,
     };
 
+    // `access` / `skipTenantScope` config defaults are resolved in
+    // `buildEntityQuery`, so direct callers get them too.
     return { queryConfig, queryOptions: options };
   }
 

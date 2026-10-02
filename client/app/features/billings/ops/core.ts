@@ -44,6 +44,19 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(billingKeys.all);
 };
 
+/** The listed keys of `params` that are set — blanks and nulls left out. */
+function pickDefined(
+  params: Record<string, unknown>,
+  keys: string[],
+): Record<string, never> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) {
+    const value = params[key];
+    if (value !== undefined && value !== null && value !== "") out[key] = value;
+  }
+  return out as Record<string, never>;
+}
+
 export const billingsOpsCore = {
   /**
    * What a recipient (`userId`) owes — per-currency outstanding totals only.
@@ -145,6 +158,20 @@ export const billingsOpsCore = {
           typeof params.recipientUserId === "string" && params.recipientUserId
             ? params.recipientUserId
             : undefined,
+        /** Set by the company detail page — only that company's billings. */
+        companyId:
+          typeof params.companyId === "string" && params.companyId
+            ? params.companyId
+            : undefined,
+        // The rest of the filter bar, passed through as the bar set them.
+        ...pickDefined(params, [
+          "type",
+          "billingCurrency",
+          "amountMin",
+          "amountMax",
+          "issueDate",
+          "dueDate",
+        ]),
         search:
           typeof params.search === "string" ? params.search : undefined,
         status:
@@ -180,14 +207,21 @@ export const billingsOpsCore = {
       action: EPermissionAction.CREATE,
     },
     mutate: (vars: unknown) => {
-      const { file, createClient, integrationType, sendToTaxAuthority } =
-        vars as {
-          file: File;
-          createClient?: boolean;
-          integrationType?: string;
-          sendToTaxAuthority?: boolean;
-        };
+      const {
+        file,
+        companyId,
+        createClient,
+        integrationType,
+        sendToTaxAuthority,
+      } = vars as {
+        file: File;
+        companyId?: string;
+        createClient?: boolean;
+        integrationType?: string;
+        sendToTaxAuthority?: boolean;
+      };
       return billingsService.importExcel(file, {
+        companyId,
         createClient,
         integrationType,
         sendToTaxAuthority,
@@ -341,6 +375,8 @@ export const billingsOpsCore = {
    */
   payBilling: {
     kind: "mutation" as const,
+    // The pay modal shows its own toast — a celebration when paid in full.
+    toast: { success: false },
     permission: {
       resource: EResource.BILLINGS,
       action: EPermissionAction.UPDATE,
@@ -473,6 +509,7 @@ export const billingsOpsCore = {
   },
   sendBillingEmail: {
     kind: "mutation" as const,
+    toast: { success: "billings.email.sent", error: "billings.email.failed" },
     permission: {
       resource: EResource.BILLINGS,
       action: EPermissionAction.UPDATE,

@@ -156,7 +156,6 @@ function ActivateForm({
         businessId,
         subscriptionId: currentPlanId ?? "",
         selectedFrequency: FREQUENCY_OPTIONS[0] ?? null,
-        timezone: "UTC",
         includeIntegrationFee: true,
       }}
       fieldConfig={{
@@ -196,7 +195,6 @@ function ActivateForm({
             value,
           })),
         },
-        timezone: { label: t("businessSubscriptions.activate.timezone") },
         includeIntegrationFee: { hidden: true },
       }}
       className="grid gap-4"
@@ -212,10 +210,8 @@ function ActivateForm({
           <>
             {fields.businessId}
             {fields.subscriptionId}
-            <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-              {fields.selectedFrequency}
-              {fields.timezone}
-            </div>
+            {/* Timezone comes from the browser via the X-Timezone header. */}
+            {fields.selectedFrequency}
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeIntegrationFee)}

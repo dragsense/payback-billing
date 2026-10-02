@@ -192,7 +192,6 @@ export class BillingImportService {
           description,
           externalRef: docNumber,
           invoiceRef,
-          amount: saleValue,
           taxRate,
           issueDate,
           dueDate,

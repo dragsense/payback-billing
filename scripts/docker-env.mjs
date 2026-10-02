@@ -4,7 +4,7 @@
  * Environment name "local" is required. Bind repo node_modules only when name is local.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writePublishPortsCompose } from "./port-check.mjs";
 
@@ -164,16 +164,37 @@ function toVol(p, envDir, fallback) {
 }
 
 /**
+ * An app's env file is mounted through its **directory**, not as a single
+ * file. A single-file bind pins the inode the container started with, and
+ * editors save by replacing the file — so edits never reached the container.
+ * With the folder mounted, the next process start reads the current file.
+ *
+ * Returns the volume and the in-container path the app reads (`ENV_FILE`).
+ * No env file → the padding volume and the app's default path.
+ */
+function envMount(p, envDir, fallback, app) {
+  const hostFile = toVol(p, envDir, null);
+  if (!hostFile) {
+    return { volume: fallback, path: `/app/env/${app}.env` };
+  }
+  const mountDir = `/app/env-host/${app}`;
+  return {
+    volume: `${dirname(hostFile)}:${mountDir}:ro`,
+    path: `${mountDir}/${basename(hostFile)}`,
+  };
+}
+
+/**
  * Bind repo node_modules only when environment name is local.
  * Do not use buildTarget / NODE_ENV=development — a host env can also be those.
  */
 function volumeSlots(cfg) {
   const envDir = cfg.envDir || "env";
   const pad = "server_logs:/tmp/.compose-pad";
-  const serverEnv = toVol(cfg.serverEnv, envDir, pad);
-  const clientEnv = toVol(cfg.clientEnv, envDir, pad);
-  const websiteEnv = toVol(cfg.websiteEnv, envDir, pad);
-  const mcpEnv = toVol(cfg.mcpEnv, envDir, pad);
+  const serverEnv = envMount(cfg.serverEnv, envDir, pad, "server");
+  const clientEnv = envMount(cfg.clientEnv, envDir, pad, "client");
+  const websiteEnv = envMount(cfg.websiteEnv, envDir, pad, "website");
+  const mcpEnv = envMount(cfg.mcpEnv, envDir, pad, "mcp");
   const isLocal = cfg.name === "local";
 
   if (isLocal) {
@@ -185,7 +206,7 @@ function volumeSlots(cfg) {
           "../package.json:/app/package.json",
           "../pnpm-workspace.yaml:/app/pnpm-workspace.yaml",
           "../.npmrc:/app/.npmrc:ro",
-          `${serverEnv}:/app/env/server.env:ro`,
+          serverEnv.volume,
           "../node_modules:/app/node_modules",
         ],
         11,
@@ -198,7 +219,7 @@ function volumeSlots(cfg) {
           "../package.json:/app/package.json",
           "../pnpm-workspace.yaml:/app/pnpm-workspace.yaml",
           "../.npmrc:/app/.npmrc:ro",
-          `${clientEnv}:/app/env/client.env:ro`,
+          clientEnv.volume,
           "../node_modules:/app/node_modules",
         ],
         10,
@@ -210,7 +231,7 @@ function volumeSlots(cfg) {
           "../package.json:/app/package.json",
           "../pnpm-workspace.yaml:/app/pnpm-workspace.yaml",
           "../.npmrc:/app/.npmrc:ro",
-          `${websiteEnv}:/app/env/website.env:ro`,
+          websiteEnv.volume,
           "../node_modules:/app/node_modules",
         ],
         8,
@@ -222,7 +243,7 @@ function volumeSlots(cfg) {
           "../package.json:/app/package.json",
           "../pnpm-workspace.yaml:/app/pnpm-workspace.yaml",
           "../.npmrc:/app/.npmrc:ro",
-          `${mcpEnv}:/app/env/mcp.env:ro`,
+          mcpEnv.volume,
           "../node_modules:/app/node_modules",
         ],
         8,
@@ -233,17 +254,17 @@ function volumeSlots(cfg) {
 
   return {
     server: padVolumes(
-      [`${serverEnv}:/app/env/server.env:ro`, "server_logs:/app/logs"],
+      [serverEnv.volume, "server_logs:/app/logs"],
       11,
       pad,
     ),
-    client: padVolumes([`${clientEnv}:/app/env/client.env:ro`], 10, pad),
+    client: padVolumes([clientEnv.volume], 10, pad),
     website: padVolumes(
-      [`${websiteEnv}:/app/env/website.env:ro`],
+      [websiteEnv.volume],
       8,
       pad,
     ),
-    mcp: padVolumes([`${mcpEnv}:/app/env/mcp.env:ro`], 8, pad),
+    mcp: padVolumes([mcpEnv.volume], 8, pad),
   };
 }
 
@@ -374,6 +395,13 @@ export function composeProcessEnv(cfg, extra = {}) {
         ? `server:${cfg.dockerVars.SERVER_INTERNAL}`
         : `client:${cfg.dockerVars.CLIENT_INTERNAL}`,
     NODE_OPTIONS: `--max-old-space-size=${cfg.dockerVars.NODE_OPTIONS_MAX_OLD_SPACE_SIZE}`,
+    // In-container env file each app reads (`ENV_FILE` in compose.yml).
+    ...Object.fromEntries(
+      ["server", "client", "website", "mcp"].map((app) => [
+        `${app.toUpperCase()}_ENV_PATH`,
+        envMount(cfg[`${app}Env`], cfg.envDir || "env", "", app).path,
+      ]),
+    ),
     ...extra,
   };
 

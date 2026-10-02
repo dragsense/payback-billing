@@ -20,6 +20,7 @@ import {
   type TCreateClientResponse,
   type TUpdateClientData,
   type IClient,
+  type ICompany,
   type TQuery
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
@@ -89,6 +90,15 @@ export class ClientsService implements OnModuleInit {
       access: [],
      _relations: query._relations ?? ["user"]
     });
+  }
+
+  /**
+   * The client's company (`clients.companyId`), or null when it has none.
+   * Loads the client first, so a missing or out-of-scope id is a 404.
+   */
+  async getCompany(id: string): Promise<ICompany | null> {
+    const client = await this.get(id, { _relations: [] });
+    return client.companyId ? this.companies.get(client.companyId) : null;
   }
 
   /** Soft delete — the client's portal login is disabled until restored. */
@@ -165,28 +175,32 @@ export class ClientsService implements OnModuleInit {
           password = resolved.password;
           return { ...data, userId: clientUser.id };
         },
+        // A client has exactly one company, held by clients.companyId. Same
+        // transaction as the client and its user: a taken NTN or a failed
+        // company insert rolls everything back — no client without a company.
+        // The NTN must be unused by any other client in this tenant — checked
+        // through the clients table, never on companies.ntn, since the same NTN
+        // is legitimate in another business.
+        afterCreate: async (saved, manager) => {
+          if (!input.company) return;
+          const tenantId = saved.tenantId ?? null;
+          await this.companies.assertNtnAvailable(input.company.ntn, {
+            kind: "client",
+            tenantId,
+          });
+          const company = await this.companies.createFor(
+            input.company,
+            clientUser.id,
+            tenantId,
+            undefined,
+            manager,
+          );
+          await manager
+            .getRepository(ClientEntity)
+            .update(saved.id, { companyId: company.id });
+        },
       },
     );
-
-    // A client has exactly one company, held by clients.companyId. Its NTN
-    // must be unused by any other client in this tenant — checked through the
-    // clients table, never on companies.ntn, since the same NTN is legitimate
-    // in another business.
-    if (clientUser && input.company) {
-      const tenantId = clientUser.tenantId ?? null;
-      await this.companies.assertNtnAvailable(input.company.ntn, {
-        kind: "client",
-        tenantId,
-      });
-      const company = await this.companies.createFor(
-        input.company,
-        clientUser.id,
-        tenantId,
-      );
-      await this.entity.update(client.id, { companyId: company.id }, undefined, {
-        access: [],
-      });
-    }
 
     this.logger.log(`Client created: ${client.id}`);
     return {

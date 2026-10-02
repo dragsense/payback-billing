@@ -1,4 +1,4 @@
-import { ArrowUpRight, Pencil } from "lucide-react";
+import { ArrowUpRight, Pencil, Plus } from "lucide-react";
 import { Link } from "react-router";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useLevelRoute } from "~/lib/level-route";
@@ -22,11 +22,14 @@ export function CompanySection({
   emptyText,
   compact = false,
   onEdit,
+  onCreate,
 }: {
   company?: ICompany | null;
   title: string;
   /** Opens the company's own edit form; omitted where editing is not allowed. */
   onEdit?: (company: ICompany) => void;
+  /** Shown when there is no company — opens the create form. */
+  onCreate?: () => void;
   /** Host-provided copy — the same panel serves business and client pages. */
   emptyText: string;
   /** Single column, for narrow hosts such as a detail sidebar. */
@@ -70,7 +73,15 @@ export function CompanySection({
     return (
       <section id="company" className="scroll-mt-20 space-y-2">
         {heading}
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
+          {onCreate ? (
+            <Button type="button" size="sm" onClick={onCreate}>
+              <Plus className="size-3.5" />
+              {t("companyInformation.create.submit")}
+            </Button>
+          ) : null}
+        </div>
       </section>
     );
   }

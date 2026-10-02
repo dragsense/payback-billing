@@ -97,4 +97,13 @@ export class CompaniesController {
   remove(@Param("id", ParseUUIDPipe) id: string): Promise<ICompany> {
     return this.companies.remove(id);
   }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.COMPANY,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<ICompany> {
+    return this.companies.restore(id);
+  }
 }

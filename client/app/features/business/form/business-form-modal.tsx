@@ -15,6 +15,7 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { FormSection } from "~/components/form-ui/form-section";
 import { useI18n } from "~/hooks";
+import { genderOptions } from "~/features/user/form/gender-options";
 import type { MutationOpComponentProps } from "~/ops";
 import { CredentialModal } from "./credential-modal";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
@@ -156,9 +157,13 @@ export function BusinessFormModal({
                 label: t("businesses.fields.ownerLastName"),
               },
               "user.email": { label: t("businesses.fields.ownerEmail") },
-              "user.gender": { label: t("businesses.fields.ownerGender") },
+              "user.gender": {
+                label: t("businesses.fields.ownerGender"),
+                options: genderOptions(t),
+              },
               "user.dateOfBirth": {
                 label: t("businesses.fields.ownerDateOfBirth"),
+                maxDate: new Date(),
               },
               "company.companyName": {
                 label: t("businesses.fields.companyName"),

@@ -22,7 +22,9 @@ import {
   type TQuery,
   type TUpdateBusinessData,
   type IBusiness,
-  type ICustomDomainDns
+  type ICompany,
+  type ICustomDomainDns,
+  type TCompanyFieldsData,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
@@ -88,6 +90,40 @@ export class BusinessService implements OnModuleInit {
 
   findById(id: string): Promise<BusinessEntity | null> {
     return this.businesses.findById(id);
+  }
+
+  /**
+   * The business's own company (via `business_company`), or null when it has
+   * none. Loads the business first, so a missing or out-of-scope id is a 404.
+   */
+  /**
+   * Create the company of a business that has none — e.g. one whose company
+   * step failed at create. Same rules as create: owned by the business owner,
+   * NTN unique across businesses, linked through `business_company`.
+   */
+  async createCompany(
+    id: string,
+    input: TCompanyFieldsData,
+  ): Promise<ICompany> {
+    const business = await this.get(id);
+    if (await this.companies.findForBusiness(id)) {
+      throw new ConflictException("This business already has a company");
+    }
+    if (!business.userId) {
+      throw new BadRequestException("This business has no owner");
+    }
+    await this.companies.assertNtnAvailable(input.ntn, { kind: "business" });
+    const company = await this.companies.createFor(input, business.userId, null);
+    await this.companies.linkToBusiness(id, company.id, null);
+    return this.companies.get(company.id);
+  }
+
+  async getCompany(id: string): Promise<ICompany | null> {
+    await this.get(id);
+    const company = await this.companies.findForBusiness(id);
+    return company
+      ? ((await this.companies.get(company.id)) as ICompany)
+      : null;
   }
 
   findByUserId(userId: string): Promise<BusinessEntity | null> {
@@ -176,6 +212,12 @@ export class BusinessService implements OnModuleInit {
   ): Promise<ICreateBusinessResponse> {
     // No business row yet, so no plan — only a platform label at create.
     await this.assertDomainAllowed(input.domain, null);
+    // Checked before anything is written: a taken NTN rejects the whole create
+    // with a 409 instead of leaving a business without a company. Business
+    // NTNs are unique across all businesses — they carry no tenant.
+    await this.companies.assertNtnAvailable(input.company?.ntn, {
+      kind: "business",
+    });
     const tenantId = randomUUID();
     let owner!: UserEntity;
     let password: string | null = null;
@@ -215,30 +257,21 @@ export class BusinessService implements OnModuleInit {
           }, EUserLevels.ADMIN, manager);
           return { ...data, userId: owner.id };
         },
+        // Same transaction as the business and its users: if the company or
+        // its link fails, nothing is saved — no business without a company.
+        afterCreate: async (saved, manager) => {
+          if (!input.company) return;
+          const company = await this.companies.createFor(
+            input.company,
+            owner.id,
+            null,
+            undefined,
+            manager,
+          );
+          await this.companies.linkToBusiness(saved.id, company.id, null, manager);
+        },
       },
     );
-
-    if (input.company && owner) {
-      try {
-        // A business has exactly one company, linked through business_company.
-        // Its NTN is unique across all businesses — they carry no tenant, so
-        // there is nothing narrower to scope by.
-        await this.companies.assertNtnAvailable(input.company.ntn, {
-          kind: "business",
-        });
-        const company = await this.companies.createFor(
-          input.company,
-          owner.id,
-          null,
-        );
-        await this.companies.linkToBusiness(business.id, company.id, null);
-      } catch (error) {
-        this.logger.error(
-          `Company creation failed for business ${business.id}: ${error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
-    }
 
     // No overrides is the common case and needs no row — `get` reads a
     // missing row as empty lists.

@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   businessListQuerySchema,
   querySchema,
   createBusinessSchema,
@@ -25,14 +26,18 @@ import {
   type TQuery,
   type TUpdateBusinessData,
   type IBusiness,
-  type ICustomDomainDns
+  type ICompany,
+  type ICustomDomainDns,
+  type TCompanyFieldsData,
+  companyFieldsSchema,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { MaxUserLevel, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessService } from "./business.service";
 
 @ApiTags("Businesses")
 @ApiBearerAuth("access-token")
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 @Controller("businesses")
 export class BusinessController {
   constructor(private readonly businesses: BusinessService) {}
@@ -69,6 +74,29 @@ export class BusinessController {
     @Query(new ZodValidationPipe(querySchema)) query: TQuery,
   ): Promise<IBusiness> {
     return this.businesses.get(id, query);
+  }
+
+  /** The business's own company (`business_company`) — null when it has none. */
+  @Get(":id/company")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.READ,
+  })
+  getCompany(@Param("id", ParseUUIDPipe) id: string): Promise<ICompany | null> {
+    return this.businesses.getCompany(id);
+  }
+
+  /** Create the company of a business that has none (409 when it has one). */
+  @Post(":id/company")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  createCompany(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(companyFieldsSchema)) body: TCompanyFieldsData,
+  ): Promise<ICompany> {
+    return this.businesses.createCompany(id, body);
   }
 
   @Post()

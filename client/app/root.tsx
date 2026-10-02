@@ -9,7 +9,12 @@ import {
 import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { Route } from "./+types/root";
-import { AppErrorScreen, AppLoader } from "~/components/layout-ui";
+import {
+  AppErrorScreen,
+  AppLoader,
+  AppToaster,
+  CelebrationStrip,
+} from "~/components/layout-ui";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import {
   ThemeProvider,
@@ -89,6 +94,8 @@ export default function App() {
           <QueryClientProvider client={queryClient}>
             <PortalBranding />
             <Outlet />
+            <AppToaster />
+            <CelebrationStrip />
           </QueryClientProvider>
         </TooltipProvider>
       </I18nProvider>

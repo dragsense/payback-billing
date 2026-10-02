@@ -9,8 +9,11 @@ import { useI18n } from "~/hooks";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
 import type { MutationOpComponentProps } from "~/ops";
 
-/** The payload: the company being edited. */
-type CompanyPayload = { company?: ICompany | null };
+/**
+ * The payload: the company being edited — or, to create one, the business it
+ * is created for (no `company`).
+ */
+type CompanyPayload = { company?: ICompany | null; businessId?: string };
 
 /**
  * Edit a company on its own endpoint (`PATCH /companies/:id`).
@@ -30,22 +33,40 @@ export function CompanyFormModal({
   isPending,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const company = (payload as CompanyPayload | undefined)?.company ?? null;
+  const { company = null, businessId } =
+    (payload as CompanyPayload | undefined) ?? {};
+  // Create mode: a business that has no company yet.
+  const isCreate = !company && Boolean(businessId);
+  const copy = isCreate
+    ? {
+        title: t("companyInformation.create.title"),
+        description: t("companyInformation.create.description"),
+        failed: t("companyInformation.create.failed"),
+        submit: t("companyInformation.create.submit"),
+        submitting: t("companyInformation.create.submitting"),
+      }
+    : {
+        title: t("companyInformation.edit.title"),
+        description: t("companyInformation.edit.description"),
+        failed: t("companyInformation.edit.failed"),
+        submit: t("companyInformation.edit.submit"),
+        submitting: t("companyInformation.edit.submitting"),
+      };
 
-  if (!isOpen || !company) return null;
+  if (!isOpen || (!company && !isCreate)) return null;
 
   return (
     <Modal
       open={isOpen}
-      title={t("companyInformation.edit.title")}
-      description={t("companyInformation.edit.description")}
+      title={copy.title}
+      description={copy.description}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
-            : t("companyInformation.edit.failed")
+            : copy.failed
           : null
       }
       footer={
@@ -54,28 +75,26 @@ export function CompanyFormModal({
             {t("common.actions.cancel")}
           </Button>
           <Button type="submit" form="company-form" disabled={isPending}>
-            {isPending
-              ? t("companyInformation.edit.submitting")
-              : t("companyInformation.edit.submit")}
+            {isPending ? copy.submitting : copy.submit}
           </Button>
         </>
       }
     >
       <SchemaForm
-        key={company.id}
+        key={company?.id ?? `new-${businessId}`}
         id="company-form"
         schema={companyFieldsSchema}
         defaultValues={{
-          companyName: company.companyName ?? "",
-          ntn: company.ntn ?? null,
-          strn: company.strn ?? null,
-          companyAddress: company.companyAddress ?? null,
-          companyPhoneNumber: company.companyPhoneNumber ?? null,
-          companyCountry: company.companyCountry ?? null,
-          companyProvince: company.companyProvince ?? null,
-          bankNotes: company.bankNotes ?? null,
-          isRegistered: company.isRegistered ?? false,
-          integrationType: company.integrationType ?? null,
+          companyName: company?.companyName ?? "",
+          ntn: company?.ntn ?? null,
+          strn: company?.strn ?? null,
+          companyAddress: company?.companyAddress ?? null,
+          companyPhoneNumber: company?.companyPhoneNumber ?? null,
+          companyCountry: company?.companyCountry ?? null,
+          companyProvince: company?.companyProvince ?? null,
+          bankNotes: company?.bankNotes ?? null,
+          isRegistered: company?.isRegistered ?? false,
+          integrationType: company?.integrationType ?? null,
         }}
         fieldConfig={{
           companyName: { label: t("companyInformation.fields.companyName") },
@@ -107,7 +126,9 @@ export function CompanyFormModal({
         }}
         className="grid gap-4"
         onSubmit={async (values) => {
-          await submit({ id: company.id, ...values });
+          await submit(
+            company ? { id: company.id, ...values } : { businessId, ...values },
+          );
           close();
         }}
       >

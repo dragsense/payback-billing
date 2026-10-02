@@ -22,8 +22,14 @@ export function ImportBillingsModal({
   close,
   submit,
   isPending,
+  payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  // Opened from a company page: every row is pinned to that company.
+  const pinned = (payload ?? {}) as {
+    companyId?: string;
+    companyName?: string | null;
+  };
   const [file, setFile] = useState<File | null>(null);
   const [createClient, setCreateClient] = useState(false);
   const [sendToTaxAuthority, setSendToTaxAuthority] = useState(false);
@@ -63,7 +69,9 @@ export function ImportBillingsModal({
             onClick={() =>
               void submit({
                 file,
-                createClient,
+                companyId: pinned.companyId,
+                // A pinned company never creates new clients.
+                createClient: pinned.companyId ? false : createClient,
                 sendToTaxAuthority,
               })
                 .then((res) => setResult(res as IBillingImportResult))
@@ -96,13 +104,28 @@ export function ImportBillingsModal({
         </FieldShell>
 
 
-        <label className="group/field flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={createClient}
-            onCheckedChange={(checked) => setCreateClient(checked === true)}
-          />
-          {t("billings.import.createClient")}
-        </label>
+        {pinned.companyId ? (
+          <FieldShell name="import-company" label={t("billings.import.company")}>
+            <input
+              id="import-company"
+              value={pinned.companyName || pinned.companyId}
+              disabled
+              readOnly
+              className="flex h-9 w-full rounded-md border border-input bg-muted/40 px-3 py-1 text-sm opacity-80"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("billings.import.companyHint")}
+            </p>
+          </FieldShell>
+        ) : (
+          <label className="group/field flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={createClient}
+              onCheckedChange={(checked) => setCreateClient(checked === true)}
+            />
+            {t("billings.import.createClient")}
+          </label>
+        )}
 
         {/* Each row is filed with its own buyer's authority; rows whose buyer
             has none set are imported and simply left unfiled. */}

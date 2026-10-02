@@ -114,6 +114,11 @@ export {
 } from "./timeline";
 
 export { AppToaster, Toaster, notify, type AppToasterProps } from "./toast";
+export {
+  CelebrationStrip,
+  celebrate,
+  type CelebrationOptions,
+} from "./celebration";
 export { TrashToggle } from "./trash-toggle";
 export { RestoreRowButton } from "./restore-row-button";
 export { DeleteRowButton, type RowActionProps } from "./delete-row-button";

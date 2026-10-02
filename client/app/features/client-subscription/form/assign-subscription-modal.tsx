@@ -149,7 +149,6 @@ function AssignForm({
         clientId,
         clientSubscriptionId:
           (payload as AssignPayload | null)?.clientSubscriptionId ?? "",
-        timezone: "UTC",
         includeSignupFee: false,
       }}
       fieldConfig={{
@@ -180,7 +179,6 @@ function AssignForm({
             />
           ),
         },
-        timezone: { label: t("clientSubscriptions.assign.timezone") },
         includeSignupFee: { hidden: true },
       }}
       className="grid gap-4"
@@ -196,7 +194,7 @@ function AssignForm({
           <>
             {fields.clientId}
             {fields.clientSubscriptionId}
-            {fields.timezone}
+            {/* Timezone comes from the browser via the X-Timezone header. */}
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeSignupFee)}

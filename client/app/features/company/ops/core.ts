@@ -13,6 +13,12 @@ import { companiesService } from "../api";
 import { companyKeys } from "../query-keys";
 import { CompanyFormModal } from "../form/company-form-modal";
 import { CompanyDetail } from "../view/company-detail";
+import { CompaniesList } from "../list/companies-list";
+
+const refreshCompanies = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "listCompaniesPage");
+  invalidateQueriesKey(companyKeys.all);
+};
 
 /**
  * Editing a company, wherever it is shown. A business detail page, a client
@@ -20,6 +26,75 @@ import { CompanyDetail } from "../view/company-detail";
  * same shape and the same rules apply to all three.
  */
 export const companyOpsCore = {
+  /** Company options (e.g. the billing recipient picker) — no UI of its own. */
+  listCompanies: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.COMPANY,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { page: 1, limit: 100 },
+    queryKey: companyKeys.list,
+    invalidateKey: companyKeys.lists(),
+    fetch: (params: Record<string, unknown>) =>
+      companiesService.list({
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 100),
+        search:
+          typeof params.search === "string" ? params.search : undefined,
+      }),
+    auto: false,
+  },
+  /** The companies page — just the companies, with search, side and trash filters. */
+  listCompaniesPage: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.COMPANY,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { page: 1, limit: 20 },
+    queryKey: companyKeys.list,
+    invalidateKey: companyKeys.lists(),
+    fetch: (params: Record<string, unknown>) =>
+      companiesService.list({
+        page: Number(params.page ?? 1),
+        limit: Number(params.limit ?? 20),
+        search:
+          typeof params.search === "string" && params.search
+            ? params.search
+            : undefined,
+        type: typeof params.type === "string" && params.type
+          ? (params.type as never)
+          : undefined,
+        createdAt: params.createdAt as never,
+        deleted: params.deleted === true || undefined,
+      }),
+    component: CompaniesList,
+    auto: false,
+  },
+  deleteCompany: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.COMPANY,
+      action: EPermissionAction.DELETE,
+    },
+    mutate: (vars: unknown) =>
+      companiesService.remove((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: refreshCompanies,
+  },
+  restoreCompany: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.COMPANY,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      companiesService.restore((vars as { id: string }).id),
+    auto: false,
+    onSuccess: refreshCompanies,
+  },
   /** One company, with its detail page as the UI. */
   getCompany: {
     kind: "query" as const,

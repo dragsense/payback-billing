@@ -1,35 +1,69 @@
 import {
   EBillingStatus,
+  EBillingType,
   billingListQuerySchema,
   type IBilling,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
-import { FileText, Landmark, Wallet } from "lucide-react";
-import { useMemo } from "react";
+import {
+  Ban,
+  Building2,
+  CalendarClock,
+  CalendarDays,
+  Copy,
+  FileText,
+  History,
+  Landmark,
+  Mail,
+  MoreHorizontal,
+  Pencil,
+  RotateCcw,
+  StickyNote,
+  Trash2,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ListFilters } from "~/components/form-ui";
-import {
-  DataTable,
-  ListPagination,
-  RestoreRowButton,
-  type TableColumnDef,
-} from "~/components/layout-ui";
+import { ListPagination, RestoreRowButton } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
+import { Skeleton } from "~/components/ui/skeleton";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { API_BASE_URL } from "~/lib/api";
 import { useLevelRoute } from "~/lib/level-route";
-import { useOp, type QueryOpComponentProps } from "~/ops";
+import { cn } from "~/lib/utils";
+import { useOp, type OpsStore, type QueryOpComponentProps } from "~/ops";
 import {
   BILLING_STATUS_KEYS,
   BILLING_STATUS_VARIANTS,
+  BILLING_TYPE_KEYS,
   formatMoney,
+  isBillingCancellable,
+  isBillingFailable,
   isBillingOverdue,
   isBillingPayable,
+  isBillingRefundable,
 } from "../format";
+import { BillingHistoryModal } from "../view/billing-history-modal";
 
+/**
+ * Billings as a stacked list of rows rather than a wide table, so it never
+ * scrolls sideways: identity and dates on the left, money on the right, and the
+ * actions wrapping underneath on narrow screens. Every action the detail page
+ * offers is available here too — the common ones as buttons, the rest under
+ * "More".
+ */
 export function BillingsList({
   data,
   isPending,
@@ -39,12 +73,8 @@ export function BillingsList({
   setParams,
   store,
 }: QueryOpComponentProps) {
-  const { t, intlLocale } = useI18n();
-  const { formatDate } = useDateFormat();
-  const toRoute = useLevelRoute();
-  const pay = useOp(store, "payBilling");
-  const sendIntegration = useOp(store, "sendBillingIntegration");
-  const restore = useOp(store, "restoreBilling");
+  const { t } = useI18n();
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const showDeleted = params.deleted === true;
   const page = data as IPaginatedResponse<IBilling> | undefined;
   const rows = page?.data ?? [];
@@ -55,188 +85,11 @@ export function BillingsList({
         ? t("billings.loadFailed")
         : null;
 
-  const columns = useMemo<TableColumnDef<IBilling>[]>(
-    () => [
-      {
-        accessorKey: "title",
-        header: t("common.fields.title"),
-        meta: { className: "font-medium" },
-      },
-      {
-        id: "status",
-        header: t("common.fields.status"),
-        cell: ({ row }) => {
-          const status = row.original.status as EBillingStatus;
-          return (
-            <Badge variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}>
-              {BILLING_STATUS_KEYS[status]
-                ? t(BILLING_STATUS_KEYS[status])
-                : row.original.status.replaceAll("_", " ")}
-            </Badge>
-          );
-        },
-      },
-      {
-        id: "amount",
-        header: t("common.fields.amount"),
-        meta: { className: "text-muted-foreground" },
-        // Before taxes — the line items' subtotal. A billing without line
-        // items only has its stored amount.
-        cell: ({ row }) =>
-          formatMoney(
-            row.original.totals?.subtotal ?? Number(row.original.amount),
-            row.original.billingCurrency,
-            intlLocale,
-          ),
-      },
-      {
-        id: "taxRate",
-        header: t("billings.fields.taxRate"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) => `${Number(row.original.taxRate ?? 0)}%`,
-      },
-      {
-        id: "bedTax",
-        header: t("billings.fields.bedTax"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) => `${Number(row.original.bedTax ?? 0)}%`,
-      },
-      {
-        id: "total",
-        header: t("billings.fields.totalAmount"),
-        meta: { className: "font-medium" },
-        cell: ({ row }) =>
-          formatMoney(
-            row.original.totals?.grandTotal ?? Number(row.original.amount),
-            row.original.billingCurrency,
-            intlLocale,
-          ),
-      },
-      {
-        id: "due",
-        header: t("billings.fields.dueAmount"),
-        cell: ({ row }) => {
-          const payable =
-            row.original.totals?.grandTotal ?? Number(row.original.amount);
-          const due = Math.max(
-            0,
-            Math.round((payable - (Number(row.original.paidAmount) || 0)) * 100) /
-              100,
-          );
-          return (
-            <span className={due > 0 ? "font-medium" : "text-muted-foreground"}>
-              {formatMoney(due, row.original.billingCurrency, intlLocale)}
-            </span>
-          );
-        },
-      },
-      {
-        id: "dueDate",
-        header: t("billings.fields.dueDate"),
-        cell: ({ row }) => {
-          if (!row.original.dueDate) {
-            return (
-              <span className="text-muted-foreground">
-                {t("common.status.dash")}
-              </span>
-            );
-          }
-          const overdue = isBillingOverdue(
-            row.original.dueDate,
-            row.original.status as EBillingStatus,
-          );
-          return (
-            <span
-              className={
-                overdue ? "font-medium text-destructive" : "text-muted-foreground"
-              }
-            >
-              {formatDate(row.original.dueDate)}
-            </span>
-          );
-        },
-      },
-      {
-        id: "issuedAt",
-        header: t("billings.fields.issuedAt"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          row.original.issueDate
-            ? formatDate(row.original.issueDate)
-            : t("common.status.dash"),
-      },
-      {
-        id: "actions",
-        header: t("common.fields.actions"),
-        meta: { align: "right" },
-        cell: ({ row }) =>
-          showDeleted ? (
-            <RestoreRowButton op={restore} id={row.original.id} />
-          ) : (
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" asChild>
-              <Link
-                to={toRoute(APP_ROUTES.BILLING_DETAIL).replace(
-                  ":id",
-                  row.original.id,
-                )}
-              >
-                {t("billings.actions.details")}
-              </Link>
-            </Button>
-            {pay.allowed &&
-            isBillingPayable(row.original.status as EBillingStatus) ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => pay.open(row.original)}
-              >
-                <Wallet className="size-3.5" />
-                {t("billings.actions.pay")}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              title={t("billings.actions.invoice")}
-              aria-label={t("billings.actions.invoice")}
-              asChild
-            >
-              <a
-                href={`${API_BASE_URL}/billings/${row.original.id}/invoice`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <FileText className="size-4" />
-              </a>
-            </Button>
-            {sendIntegration.allowed ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                title={t("billings.actions.sendToTaxAuthority")}
-                aria-label={t("billings.actions.sendToTaxAuthority")}
-                onClick={() => sendIntegration.open(row.original)}
-              >
-                <Landmark className="size-4" />
-              </Button>
-            ) : null}
-          </div>
-          ),
-      },
-    ],
-    [t, intlLocale, formatDate, toRoute, pay, sendIntegration, restore, showDeleted],
-  );
-
-  if (pay.kind !== "mutation" || sendIntegration.kind !== "mutation") {
-    return null;
-  }
-
   return (
-    <>
+    // Its own screen-high panel: filters pinned on top, pagination pinned at
+    // the bottom, and only the rows in between scroll.
+    <div className="flex h-[calc(100dvh-12rem)] min-h-[28rem] flex-col gap-3 overflow-hidden">
+      <div className="shrink-0">
       <ListFilters
         schema={billingListQuerySchema}
         params={params}
@@ -273,16 +126,42 @@ export function BillingsList({
           dueDate: { label: t("common.fields.dueDate") },
         }}
       />
+      </div>
 
-      <DataTable
-        columns={columns}
-        items={rows}
-        isPending={isPending}
-        error={errorMessage}
-        emptyText={t("billings.empty")}
-      />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+      {errorMessage ? (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+          {errorMessage}
+        </p>
+      ) : isPending && rows.length === 0 ? (
+        <div className="grid gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-32 rounded-xl" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          {t("billings.empty")}
+        </p>
+      ) : (
+        // A size container: rows lay out by the width they actually get (full
+        // page vs. beside a sidebar), not by the screen width.
+        <ul className="@container grid gap-3">
+          {rows.map((billing) => (
+            <BillingRow
+              key={billing.id}
+              billing={billing}
+              store={store}
+              showDeleted={showDeleted}
+              onHistory={() => setHistoryId(billing.id)}
+            />
+          ))}
+        </ul>
+      )}
+      </div>
 
       {page ? (
+        <div className="shrink-0">
         <ListPagination
           page={page.page}
           lastPage={page.lastPage}
@@ -300,7 +179,354 @@ export function BillingsList({
             })
           }
         />
+        </div>
       ) : null}
-    </>
+
+      <BillingHistoryModal
+        store={store}
+        open={historyId !== null}
+        onClose={() => setHistoryId(null)}
+        billingId={historyId}
+      />
+    </div>
+  );
+}
+
+function BillingRow({
+  billing,
+  store,
+  showDeleted,
+  onHistory,
+}: {
+  billing: IBilling;
+  store: OpsStore;
+  showDeleted: boolean;
+  onHistory: () => void;
+}) {
+  const { t, intlLocale } = useI18n();
+  const { formatDate } = useDateFormat();
+  const toRoute = useLevelRoute();
+
+  const editBilling = useOp(store, "updateBilling");
+  const editNotes = useOp(store, "updateBillingNotes");
+  const pay = useOp(store, "payBilling");
+  const cancelBilling = useOp(store, "cancelBilling");
+  const refundBilling = useOp(store, "refundBilling");
+  const markFailed = useOp(store, "markBillingFailed");
+  const duplicate = useOp(store, "duplicateBilling");
+  const deleteBilling = useOp(store, "deleteBilling");
+  const sendEmail = useOp(store, "sendBillingEmail");
+  const sendIntegration = useOp(store, "sendBillingIntegration");
+  const restore = useOp(store, "restoreBilling");
+  const historyOp = useOp(store, "getBillingHistory");
+
+  const status = billing.status as EBillingStatus;
+  const currency = billing.billingCurrency;
+  const money = (value: number) => formatMoney(value, currency, intlLocale);
+  const total = billing.totals?.grandTotal ?? Number(billing.amount);
+  const subtotal = billing.totals?.subtotal ?? Number(billing.amount);
+  const paid = Number(billing.paidAmount) || 0;
+  const tax = Math.max(0, Math.round((total - subtotal) * 100) / 100);
+  const due = Math.max(0, Math.round((total - paid) * 100) / 100);
+  const overdue = billing.dueDate
+    ? isBillingOverdue(billing.dueDate, status)
+    : false;
+  const detailHref = toRoute(APP_ROUTES.BILLING_DETAIL).replace(
+    ":id",
+    billing.id,
+  );
+  // Company name, else the owner's name — never blank when a company is set.
+  const owner = billing.company?.user;
+  const recipientName =
+    billing.company?.companyName ||
+    [owner?.firstName, owner?.lastName].filter(Boolean).join(" ") ||
+    owner?.email ||
+    null;
+  const typeKey = BILLING_TYPE_KEYS[billing.type as EBillingType];
+
+  const canPay = pay.allowed && isBillingPayable(status);
+  const canRefund = refundBilling.allowed && isBillingRefundable(status);
+  const canCancel = cancelBilling.allowed && isBillingCancellable(status);
+  const canFail = markFailed.allowed && isBillingFailable(status);
+  const hasStatusActions = canRefund || canCancel || canFail;
+
+  return (
+    <li
+      className={cn(
+        "rounded-xl border bg-card p-4 shadow-xs transition-colors hover:bg-muted/30",
+        overdue && "border-l-4 border-l-destructive",
+      )}
+    >
+      <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start @4xl:justify-between">
+        {/* Identity: title, status, invoice no., type, recipient, dates. */}
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={detailHref}
+              className="truncate font-medium hover:underline"
+            >
+              {billing.title}
+            </Link>
+            <Badge variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}>
+              {BILLING_STATUS_KEYS[status]
+                ? t(BILLING_STATUS_KEYS[status])
+                : billing.status.replaceAll("_", " ")}
+            </Badge>
+            {typeKey ? <Badge variant="outline">{t(typeKey)}</Badge> : null}
+          </div>
+          {/* The recipient — billings are issued to a company. */}
+          {recipientName ? (
+            <p className="flex min-w-0 items-center gap-1.5 text-sm">
+              <Building2 className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate font-medium">{recipientName}</span>
+              {billing.company?.ntn ? (
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  · {billing.company.ntn}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {billing.invoiceRef ? (
+              <span className="font-mono">#{billing.invoiceRef}</span>
+            ) : null}
+            <span>
+              {t("billings.fields.currency")}: {currency}
+            </span>
+            {billing.taxRate != null ? (
+              <span>
+                {t("billings.fields.taxRate")}: {Number(billing.taxRate)}%
+              </span>
+            ) : null}
+            {billing.issueDate ? (
+              <Meta icon={<CalendarDays className="size-3.5" />}>
+                {t("billings.fields.issuedAt")}: {formatDate(billing.issueDate)}
+              </Meta>
+            ) : null}
+            {billing.dueDate ? (
+              <Meta
+                icon={<CalendarClock className="size-3.5" />}
+                className={cn(overdue && "font-medium text-destructive")}
+              >
+                {t("billings.fields.dueDate")}: {formatDate(billing.dueDate)}
+              </Meta>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Money: subtotal → tax → total, then paid and still owed. */}
+        <dl className="grid grid-cols-3 gap-x-5 gap-y-2 @xl:grid-cols-5 @4xl:shrink-0 @4xl:text-right">
+          <Amount label={t("billings.totals.subtotal")} value={money(subtotal)} />
+          <Amount label={t("billings.totals.taxAmount")} value={money(tax)} />
+          <Amount
+            label={t("billings.fields.totalAmount")}
+            value={money(total)}
+            strong
+          />
+          <Amount
+            label={t("billings.fields.paidAmount")}
+            value={money(paid)}
+            className={cn(
+              paid > 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-muted-foreground",
+            )}
+          />
+          <Amount
+            label={t("billings.fields.dueAmount")}
+            value={money(due)}
+            strong={due > 0}
+            className={cn(
+              due === 0 && "text-muted-foreground",
+              due > 0 && overdue && "text-destructive",
+            )}
+          />
+        </dl>
+      </div>
+
+      {/* Actions wrap under the row instead of widening it. */}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+        {showDeleted ? (
+          <RestoreRowButton op={restore} id={billing.id} />
+        ) : (
+          <>
+            <Button type="button" variant="ghost" size="sm" asChild>
+              <a
+                href={`${API_BASE_URL}/billings/${billing.id}/invoice`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <FileText className="size-3.5" />
+                {t("billings.actions.invoice")}
+              </a>
+            </Button>
+            {editBilling.allowed ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editBilling.open(billing)}
+              >
+                <Pencil className="size-3.5" />
+                {t("common.actions.edit")}
+              </Button>
+            ) : null}
+            {canPay ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => pay.open(billing)}
+              >
+                <Wallet className="size-3.5" />
+                {t("billings.actions.pay")}
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link to={detailHref}>{t("billings.actions.details")}</Link>
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  title={t("common.actions.more")}
+                  aria-label={t("common.actions.more")}
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {editNotes.allowed ? (
+                  <DropdownMenuItem onSelect={() => editNotes.open(billing)}>
+                    <StickyNote className="size-4" />
+                    {t("billings.actions.editNotes")}
+                  </DropdownMenuItem>
+                ) : null}
+                {sendEmail.allowed && sendEmail.kind === "mutation" ? (
+                  <DropdownMenuItem
+                    disabled={sendEmail.isPending}
+                    onSelect={() =>
+                      void sendEmail.run({ id: billing.id }).catch(() => {})
+                    }
+                  >
+                    <Mail className="size-4" />
+                    {t("billings.actions.sendEmail")}
+                  </DropdownMenuItem>
+                ) : null}
+                {sendIntegration.allowed ? (
+                  <DropdownMenuItem
+                    onSelect={() => sendIntegration.open(billing)}
+                  >
+                    <Landmark className="size-4" />
+                    {t("billings.actions.sendToTaxAuthority")}
+                  </DropdownMenuItem>
+                ) : null}
+                {duplicate.allowed ? (
+                  <DropdownMenuItem onSelect={() => duplicate.open(billing)}>
+                    <Copy className="size-4" />
+                    {t("billings.actions.duplicate")}
+                  </DropdownMenuItem>
+                ) : null}
+                {historyOp.allowed ? (
+                  <DropdownMenuItem onSelect={onHistory}>
+                    <History className="size-4" />
+                    {t("billings.actions.history")}
+                  </DropdownMenuItem>
+                ) : null}
+
+                {hasStatusActions ? <DropdownMenuSeparator /> : null}
+                {canRefund ? (
+                  <DropdownMenuItem
+                    onSelect={() => refundBilling.open(billing)}
+                  >
+                    <RotateCcw className="size-4" />
+                    {t("billings.actions.refund")}
+                  </DropdownMenuItem>
+                ) : null}
+                {canCancel ? (
+                  <DropdownMenuItem
+                    onSelect={() => cancelBilling.open(billing)}
+                  >
+                    <Ban className="size-4" />
+                    {t("billings.actions.cancel")}
+                  </DropdownMenuItem>
+                ) : null}
+                {canFail ? (
+                  <DropdownMenuItem onSelect={() => markFailed.open(billing)}>
+                    <XCircle className="size-4" />
+                    {t("billings.actions.fail")}
+                  </DropdownMenuItem>
+                ) : null}
+
+                {deleteBilling.allowed && deleteBilling.kind === "mutation" ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={deleteBilling.isPending}
+                      onSelect={() =>
+                        void deleteBilling
+                          .run({ id: billing.id })
+                          .catch(() => {})
+                      }
+                    >
+                      <Trash2 className="size-4" />
+                      {t("common.actions.delete")}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Meta({
+  icon,
+  className,
+  children,
+}: {
+  icon: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={cn("inline-flex items-center gap-1", className)}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+function Amount({
+  label,
+  value,
+  strong,
+  className,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd
+        className={cn(
+          "truncate text-sm tabular-nums",
+          strong && "font-semibold",
+          className,
+        )}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }

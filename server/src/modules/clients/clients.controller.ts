@@ -24,6 +24,7 @@ import {
   type ICreateClientResponse,
   type TUpdateClientData,
   type IClient,
+  type ICompany,
   type TQuery
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
@@ -56,6 +57,16 @@ export class ClientsController {
   get(@Param("id", ParseUUIDPipe) id: string,
     @Query(new ZodValidationPipe(querySchema)) query: TQuery): Promise<IClient> {
     return this.clients.get(id, query);
+  }
+
+  /** The client's company (`clients.companyId`) — null when it has none. */
+  @Get(":id/company")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.READ,
+  })
+  getCompany(@Param("id", ParseUUIDPipe) id: string): Promise<ICompany | null> {
+    return this.clients.getCompany(id);
   }
 
   @Post()

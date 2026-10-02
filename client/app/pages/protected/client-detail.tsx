@@ -30,6 +30,9 @@ export default function ClientDetailPage() {
         store={clientDetailOps}
         initialParams={{
           getClient: { id },
+          // From the route, so the first fetch is already this client's
+          // companies — never the ones cached from the previous page.
+          getClientCompanies: { clientId: id },
           listClientSubscriptionsForClient: {
             clientId: id,
             page: 1,

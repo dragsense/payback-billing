@@ -3,6 +3,7 @@ import { Button } from "~/components/ui/button";
 import { Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { genderOptions } from "./gender-options";
 import type { MutationOpComponentProps } from "~/ops";
 import { ageFromDateOfBirth } from "./owner-fields";
 
@@ -70,8 +71,11 @@ export function UserFormModal({
           firstName: { label: t("users.fields.firstName") },
           lastName: { label: t("users.fields.lastName") },
           email: { label: t("users.fields.email") },
-          gender: { label: t("users.fields.gender") },
-          dateOfBirth: { label: t("users.fields.dateOfBirth") },
+          gender: { label: t("users.fields.gender"), options: genderOptions(t) },
+          dateOfBirth: {
+            label: t("users.fields.dateOfBirth"),
+            maxDate: new Date(),
+          },
         }}
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={async (values) => {

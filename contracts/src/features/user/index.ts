@@ -6,6 +6,7 @@ export {
   ownerRefSchema,
   changePasswordSchema,
   setUserPasswordSchema,
+  userListQuerySchema,
 } from "./schema.js";
 export type {
   TCreateUserData,
@@ -13,5 +14,6 @@ export type {
   TOwnerRefData,
   TChangePasswordData,
   TSetUserPasswordData,
+  TUserListQuery,
 } from "./types.js";
 export type { IUser } from "./interface.js";

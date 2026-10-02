@@ -9,7 +9,6 @@ import {
   DataTable,
   ListPagination,
   RestoreRowButton,
-  notify,
   type TableColumnDef,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
@@ -98,10 +97,7 @@ export function ClientList({
                 onClick={() =>
                   void remove
                     .run({ id: row.original.id })
-                    .catch((error: unknown) => {
-                      // e.g. "active subscription — suspend it first"
-                      if (error instanceof Error) notify.error(error.message);
-                    })
+                    .catch(() => {})
                 }
               >
                 {t("common.actions.delete")}

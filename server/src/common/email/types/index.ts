@@ -5,6 +5,12 @@ export type SendEmailOptions = {
   html: string;
   text?: string;
   from?: string;
+  /** Files attached to the email (nodemailer attachment shape). */
+  attachments?: {
+    filename: string;
+    content: string | Buffer;
+    contentType?: string;
+  }[];
 };
 
 /** Inputs for EmailTemplateService HTML/text generation. */

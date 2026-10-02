@@ -42,8 +42,12 @@ export const APP_ROUTES = {
   BUSINESS_DETAIL: "/businesses/:id",
   /** A person — the owner of a business, or a client's portal account. */
   OWNER_DETAIL: "/owners/:id",
+  /** Every company — the sellers and buyers on invoices. */
+  COMPANIES: "/companies",
   /** A company — the seller or buyer on invoices. */
   COMPANY_DETAIL: "/companies/:id",
+  /** Every user account. */
+  USERS: "/users",
   CLIENTS: "/clients",
   CLIENT_DETAIL: "/clients/:id",
   STAFF: "/staff",
@@ -80,6 +84,8 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [PUBLIC_ROUTES.RESET_PASSWORD]: "routes.resetPassword",
   [APP_ROUTES.DASHBOARD]: "routes.dashboard",
   [APP_ROUTES.BUSINESSES]: "routes.businesses",
+  [APP_ROUTES.COMPANIES]: "routes.companies",
+  [APP_ROUTES.USERS]: "routes.users",
   [APP_ROUTES.CLIENTS]: "routes.clients",
   [APP_ROUTES.STAFF]: "routes.staff",
   [APP_ROUTES.ROLES]: "routes.roles",
@@ -113,6 +119,8 @@ export const ROUTE_TITLES: Record<string, string> = {
   [PUBLIC_ROUTES.RESET_PASSWORD]: "Reset password",
   [APP_ROUTES.DASHBOARD]: "Dashboard",
   [APP_ROUTES.BUSINESSES]: "Businesses",
+  [APP_ROUTES.COMPANIES]: "Companies",
+  [APP_ROUTES.USERS]: "Users",
   [APP_ROUTES.CLIENTS]: "Clients",
   [APP_ROUTES.STAFF]: "Staff",
   [APP_ROUTES.ROLES]: "Roles",
@@ -142,6 +150,9 @@ export const DEFAULT_HOME = APP_ROUTES.DASHBOARD;
 export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]>> = {
   BUSINESSES: [EUserLevels.PLATFORM_OWNER],
   BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER],
+  // Cross-tenant lists — the platform owner only.
+  COMPANIES: [EUserLevels.PLATFORM_OWNER],
+  USERS: [EUserLevels.PLATFORM_OWNER],
   OWNER_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,

@@ -233,7 +233,16 @@ export async function restartCmd(argv) {
   const picked = await resolvePicked(argv, "Which apps to reload?");
   await requireDocker();
   const cfg = await dockerCfg(picked);
-  await dockerCompose(cfg, ["up", "-d", "--no-deps", "--no-build", ...cfg.services]);
+  // `--force-recreate`: without it compose leaves a container whose config
+  // didn't change running as-is, so an edited env file was never re-read.
+  await dockerCompose(cfg, [
+    "up",
+    "-d",
+    "--no-deps",
+    "--no-build",
+    "--force-recreate",
+    ...cfg.services,
+  ]);
 }
 
 export async function stopCmd(argv) {

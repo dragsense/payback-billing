@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -14,15 +15,15 @@ import type {
   IMessageResponse,
   IPaginatedResponse,
   TChangePasswordData,
-  TQuery,
   TUpdateUserData,
+  TUserListQuery,
 } from "@payback-billing/contracts";
 import {
   EPermissionAction,
   EResource,
   changePasswordSchema,
-  querySchema,
   updateUserSchema,
+  userListQuerySchema,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
 import { CurrentUser, RequirePermissions } from "../../common/auth";
@@ -46,7 +47,7 @@ export class UsersController {
     action: EPermissionAction.READ,
   })
   list(
-    @Query(new ZodValidationPipe(querySchema)) query: TQuery,
+    @Query(new ZodValidationPipe(userListQuerySchema)) query: TUserListQuery,
   ): Promise<IPaginatedResponse<IAuthUser>> {
     return this.users.list(query) as unknown as Promise<
       IPaginatedResponse<IAuthUser>
@@ -106,5 +107,27 @@ export class UsersController {
     @Body(new ZodValidationPipe(updateUserSchema)) body: TUpdateUserData,
   ): Promise<IAuthUser> {
     return toAuthUser(await this.users.updateUser(id, body));
+  }
+
+  /** Soft delete + disable login. Refused for yourself, the platform owner, and owners of live records. */
+  @Delete(":id")
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.DELETE,
+  })
+  remove(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UserEntity,
+  ): Promise<IMessageResponse> {
+    return this.users.remove(id, actor.id);
+  }
+
+  @Patch(":id/restore")
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.UPDATE,
+  })
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.users.restore(id);
   }
 }

@@ -21,7 +21,11 @@ import {
   BusinessIntegrationEntity,
 } from "../../../business-integrations/entities";
 import { BusinessSubscriptionEntity } from "../../../business-subscriptions/entities/business-subscription.entity";
-import { CompaniesService } from "../../../companies";
+import {
+  CompaniesService,
+  type CompanyEntity,
+  PlatformCompanyService,
+} from "../../../companies";
 import { BillingsService } from "../../billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "../../entities";
 import { BillingHistoryService } from "../billing-history.service";
@@ -77,6 +81,7 @@ export class BillingIntegrationSubmissionService {
     private readonly history: BillingHistoryService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
+    private readonly platformCompany: PlatformCompanyService,
   ) {}
 
   /** Integrations this billing may be sent to, with their current status. */
@@ -94,10 +99,7 @@ export class BillingIntegrationSubmissionService {
           const status = statuses.find((row) => row.type === integration.type);
           // The integration's own seller profile — its company row, falling
           // back to the business's default company.
-          const info = await this.companies.findForIntegration(
-            integration.businessId,
-            integration.companyId,
-          );
+          const info = await this.sellerCompany(billing, integration);
           return {
             type: integration.type,
             companyName: info?.companyName ?? null,
@@ -234,6 +236,34 @@ export class BillingIntegrationSubmissionService {
   }
 
   /**
+   * The seller identity filed with the authority. A billing with no tenant was
+   * issued by the platform itself, so its seller is the platform company from
+   * env; otherwise it is the integration's own company, falling back to the
+   * business's.
+   */
+  private async sellerCompany(
+    billing: BillingEntity,
+    integration: BusinessIntegrationEntity,
+  ): Promise<
+    | Pick<
+        CompanyEntity,
+        | "companyName"
+        | "ntn"
+        | "companyProvince"
+        | "companyAddress"
+        | "companyCountry"
+        | "isRegistered"
+      >
+    | null
+  > {
+    if (!billing.tenantId) return this.platformCompany.get();
+    return this.companies.findForIntegration(
+      integration.businessId,
+      integration.companyId,
+    );
+  }
+
+  /**
    * The seller is the business that owns the billing's tenant — its active
    * plan's `integrationTypes` and its enabled integrations.
    */
@@ -284,10 +314,7 @@ export class BillingIntegrationSubmissionService {
     // The seller's profile for this authority: the integration's own company,
     // else the business's default one. A business may be registered separately
     // with FBR and PRA, which is exactly what the per-integration row is for.
-    const sellerInfo = await this.companies.findForIntegration(
-      integration.businessId,
-      integration.companyId,
-    );
+    const sellerInfo = await this.sellerCompany(billing, integration);
     if (!sellerInfo) {
       return this.failed(`${type} integration has no company information`);
     }

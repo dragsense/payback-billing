@@ -46,7 +46,11 @@ export function applyTenantScope<Entity extends ObjectLiteral>(
 ): void {
   if (!columnNames(repo).has("tenantId")) return;
   const tenantId = RequestContext.get("tenantId");
-  if (!tenantId) return;
+  // No tenant (platform owner) → only the platform's own rows.
+  if (!tenantId) {
+    qb.andWhere(`${alias}.tenantId IS NULL`);
+    return;
+  }
   qb.andWhere(`${alias}.tenantId = :__tenantScopeId`, {
     __tenantScopeId: String(tenantId),
   });

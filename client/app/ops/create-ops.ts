@@ -217,6 +217,13 @@ export type MutationOpConfig<
   /** Per-op TanStack Query mutation options (retry, onSettled, meta, …). */
   mutationOptions?: MutationOpMutationOptions<TResult, TVars>;
   /**
+   * Toast feedback after `run()`. Default: a success toast derived from the op
+   * name (`create*` → "Created", `delete*` → "Deleted", …) and an error toast
+   * with the server message. `false` silences both; per-kind `false` silences
+   * one; a string is an i18n key.
+   */
+  toast?: false | { success?: string | false; error?: string | false };
+  /**
    * Optional gate before `mutate` when `run()` is called.
    * - `true` → default Confirm dialog
    * - object → labels (+ optional custom `component`)

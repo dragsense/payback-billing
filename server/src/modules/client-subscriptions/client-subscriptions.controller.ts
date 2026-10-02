@@ -22,6 +22,7 @@ import {
   type TActivateClientSubscriptionResponse,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
+import { Timezone } from "../../common/context";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionsService } from "./client-subscriptions.service";
 
@@ -53,8 +54,9 @@ export class ClientSubscriptionsController {
   activate(
     @Body(new ZodValidationPipe(activateClientSubscriptionSchema))
     body: TActivateClientSubscriptionData,
+    @Timezone() timezone: string,
   ): Promise<TActivateClientSubscriptionResponse> {
-    return this.clientSubscriptions.activate(body);
+    return this.clientSubscriptions.activate(body, timezone);
   }
 
   @Patch(":id/cancel")

@@ -29,6 +29,9 @@ export default function BusinessDetailPage() {
         store={businessDetailOps}
         initialParams={{
           getBusiness: { id },
+          // From the route, so the first fetch is already this business's
+          // company — never the one cached from the previous page.
+          getBusinessCompany: { businessId: id },
           listBusinessIntegrationsForBusiness: {
             businessId: id,
             page: 1,

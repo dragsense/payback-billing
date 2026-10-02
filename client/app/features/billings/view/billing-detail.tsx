@@ -1,9 +1,9 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingDetailNav } from "./billing-detail-nav";
 import { BillingDetailSidebar } from "./billing-detail-sidebar";
-import { HistorySection } from "./sections/history-section";
+import { BillingHistoryModal } from "./billing-history-modal";
 import { LineItemsSection } from "./sections/line-items-section";
 import { OverviewSection } from "./sections/overview-section";
 import { TaxSection } from "./sections/tax-section";
@@ -29,15 +29,9 @@ export function BillingDetail({
   const refundBilling = useOp(store, "refundBilling");
   const markFailed = useOp(store, "markBillingFailed");
   const historyOp = useOp(store, "getBillingHistory");
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const billing = data as BillingDetailRow | null | undefined;
-
-  useEffect(() => {
-    if (billing?.id && historyOp.kind === "query") {
-      historyOp.setParams({ billingId: billing.id });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billing?.id]);
 
   if (
     editBilling.kind !== "mutation" ||
@@ -49,8 +43,7 @@ export function BillingDetail({
     deleteBilling.kind !== "mutation" ||
     cancelBilling.kind !== "mutation" ||
     refundBilling.kind !== "mutation" ||
-    markFailed.kind !== "mutation" ||
-    historyOp.kind !== "query"
+    markFailed.kind !== "mutation"
   ) {
     return null;
   }
@@ -92,6 +85,9 @@ export function BillingDetail({
         cancelBilling={cancelBilling}
         refundBilling={refundBilling}
         markFailed={markFailed}
+        onViewHistory={
+          historyOp.allowed ? () => setHistoryOpen(true) : undefined
+        }
       />
 
       <div className="min-w-0 space-y-6">
@@ -111,8 +107,14 @@ export function BillingDetail({
           currency={billing.billingCurrency}
           locale={intlLocale}
         />
-        <HistorySection historyOp={historyOp} />
       </div>
+
+      <BillingHistoryModal
+        store={store}
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        billingId={billing.id}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ export {
   ownerRefSchema,
   changePasswordSchema,
   setUserPasswordSchema,
+  userListQuerySchema,
 } from "./user/index";
 export type {
   TCreateUserData,
@@ -15,6 +16,7 @@ export type {
   TOwnerRefData,
   TChangePasswordData,
   TSetUserPasswordData,
+  TUserListQuery,
   IUser,
 } from "./user/index";
 

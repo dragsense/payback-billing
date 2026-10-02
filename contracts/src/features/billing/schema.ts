@@ -280,7 +280,7 @@ export const createBillingSchema = z.object({
    * number in the sequence is assigned.
    */
   invoiceRef: z.string().trim().max(50).nullable().optional(),
-  amount: z.number().nonnegative(),
+  // No `amount`: it is always the line-items grand total, computed server-side.
   taxRate: z.number().nonnegative().optional().default(0),
   issueDate: z.coerce.date(),
   dueDate: z.coerce.date(),
@@ -377,14 +377,8 @@ export const createBillingFormSchema = z.object({
       })),
     },
   ),
-  amount: field(z.coerce.number().nonnegative(), {
-    type: "number",
-    label: "Amount",
-    required: true,
-    order: 6,
-  }),
   taxRate: field(z.coerce.number().nonnegative().optional().default(0), {
-    type: "number",
+    type: "select",
     label: "Tax rate (%)",
     order: 7,
   }),

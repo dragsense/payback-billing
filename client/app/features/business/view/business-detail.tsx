@@ -33,6 +33,7 @@ export function BusinessDetail({
   const activate = useOp(store, "activateBusiness");
   // Each record is edited on its own endpoint, so each has its own op.
   const editCompany = useMaybeOp(store, "updateCompany");
+  const createCompany = useMaybeOp(store, "createBusinessCompany");
   const editOwner = useMaybeOp(store, "updateUser");
   const companyOp = useOp(store, "getBusinessCompany");
   // Customization's own branding form, hosted in a modal on this page.
@@ -136,6 +137,16 @@ export function BusinessDetail({
             onEdit={
               editCompany?.kind === "mutation" && editCompany.allowed
                 ? (company) => editCompany.open({ company })
+                : undefined
+            }
+            // Only once loaded and confirmed missing — not while fetching.
+            onCreate={
+              business &&
+              createCompany?.kind === "mutation" &&
+              createCompany.allowed &&
+              companyOp.kind === "query" &&
+              !companyOp.isPending
+                ? () => createCompany.open({ businessId: business.id })
                 : undefined
             }
           />

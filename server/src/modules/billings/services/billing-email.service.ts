@@ -4,10 +4,12 @@ import {
   Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import type { IBillingTotals } from "@payback-billing/contracts";
-import type { AppConfig } from "../../../config";
-import { EmailService, EmailTemplateService } from "../../../common/email";
+import {
+  EmailService,
+  EmailTemplateService,
+  type SendEmailOptions,
+} from "../../../common/email";
 import type { BillingEntity, BillingLineItemEntity } from "../entities";
 
 function money(value: string | number, currency: string): string {
@@ -28,7 +30,6 @@ export class BillingEmailService {
   constructor(
     private readonly email: EmailService,
     private readonly templates: EmailTemplateService,
-    private readonly config: ConfigService,
   ) {}
 
   /** Sent automatically once a billing is marked fully paid. */
@@ -45,7 +46,11 @@ export class BillingEmailService {
    * status. Unlike the automatic emails, a send that can't go out is an
    * error — the admin asked for it and must not be told it was sent.
    */
-  async sendManual(billing: BillingWithDetails): Promise<void> {
+  async sendManual(
+    billing: BillingWithDetails,
+    /** The rendered invoice page, attached as an `.html` file. */
+    invoiceHtml?: string,
+  ): Promise<void> {
     if (!billing.company?.user?.email) {
       throw new BadRequestException(
         "The billed company's owner has no email address",
@@ -54,7 +59,18 @@ export class BillingEmailService {
     const sent = await this.send(billing, {
       subjectSuffix: "invoice",
       title: billing.title,
-      intro: `Here's your invoice for <strong>${escapeHtml(billing.title)}</strong>.`,
+      intro: invoiceHtml
+        ? `Here's your invoice for <strong>${escapeHtml(billing.title)}</strong>. The full invoice is attached.`
+        : `Here's your invoice for <strong>${escapeHtml(billing.title)}</strong>.`,
+      attachments: invoiceHtml
+        ? [
+            {
+              filename: `Invoice-${(billing.invoiceRef ?? billing.id.slice(0, 8)).replace(/[^\w.-]+/g, "_")}.html`,
+              content: invoiceHtml,
+              contentType: "text/html; charset=utf-8",
+            },
+          ]
+        : undefined,
     });
     if (!sent) {
       throw new ServiceUnavailableException(
@@ -65,7 +81,12 @@ export class BillingEmailService {
 
   private async send(
     billing: BillingWithDetails,
-    opts: { subjectSuffix: string; title: string; intro: string },
+    opts: {
+      subjectSuffix: string;
+      title: string;
+      intro: string;
+      attachments?: SendEmailOptions["attachments"];
+    },
   ): Promise<boolean> {
     // The owner of the billed company — only empty when `company.user`
     // wasn't loaded with the billing.
@@ -75,8 +96,6 @@ export class BillingEmailService {
       return false;
     }
 
-    const app = this.config.getOrThrow<AppConfig>("app");
-    const detailUrl = `${app.appUrl.replace(/\/$/, "")}/billings/${billing.id}`;
     const name = recipient.firstName || "there";
     const currency = billing.billingCurrency;
     const amount = money(billing.amount, currency);
@@ -99,7 +118,6 @@ export class BillingEmailService {
         </p>
         ${this.lineItemsHtml(billing, currency)}
       `,
-      actionButton: { text: "View billing", url: detailUrl },
     });
     const text = this.templates.generateText({
       title: opts.title,
@@ -112,7 +130,6 @@ export class BillingEmailService {
           (item) =>
             `- ${item.description}: ${item.quantity} x ${money(item.unitPrice, currency)}`,
         ),
-        `View it at ${detailUrl}`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -125,6 +142,7 @@ export class BillingEmailService {
         : `${billing.title} · ${opts.subjectSuffix}`,
       html,
       text,
+      attachments: opts.attachments,
     });
     if (ok) {
       this.logger.log(`Billing email sent to ${recipient.email} (${billing.id})`);

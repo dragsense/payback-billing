@@ -1,8 +1,9 @@
 import type {
   IAuthUser,
+  IMessageResponse,
   IPaginatedResponse,
-  TQuery,
   TUpdateUserData,
+  TUserListQuery,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
@@ -20,7 +21,7 @@ class UsersService extends BaseService<IAuthUser> {
    * Searchable list for owner / user pickers. Server-side search, since the user
    * table is unbounded.
    */
-  list(query: Partial<TQuery> = {}) {
+  list(query: Partial<TUserListQuery> = {}) {
     const { page = 1, limit = 20, ...rest } = query;
     return this.get<IAuthUser>({ page, limit, ...rest }) as Promise<
       IPaginatedResponse<IAuthUser>
@@ -34,6 +35,16 @@ class UsersService extends BaseService<IAuthUser> {
 
   getOne(id: string) {
     return this.getSingle<IAuthUser>(undefined, `/${id}`);
+  }
+
+  /** `DELETE /users/:id` — soft delete + login disabled. */
+  remove(id: string) {
+    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  /** `PATCH /users/:id/restore` — undo a delete and re-enable login. */
+  restore(id: string) {
+    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
   }
 }
 

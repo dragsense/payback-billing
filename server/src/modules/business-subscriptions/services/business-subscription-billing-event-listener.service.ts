@@ -25,15 +25,17 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../../common/database";
-import { BusinessSubscriptionsService } from "../business-subscriptions.service";
+import {
+  BusinessSubscriptionsService,
+  PROCESS_BUSINESS_SUBSCRIPTION_BILLING,
+} from "../business-subscriptions.service";
 import {
   BusinessSubscriptionBillingEntity,
   type BusinessSubscriptionEntity,
 } from "../entities";
 import type { SubscriptionEntity } from "../../subscriptions/entities";
 
-export const PROCESS_BUSINESS_SUBSCRIPTION_BILLING =
-  "process-business-subscription-billing";
+export { PROCESS_BUSINESS_SUBSCRIPTION_BILLING };
 
 /**
  * Payback/Vivast parity:
@@ -401,14 +403,12 @@ export class BusinessSubscriptionBillingEventListener
       return;
     }
 
-    // Billings name a company, so the business owner needs one before it can
-    // be invoiced. Skip rather than throw — a missing company is a setup gap.
-    const company = business.userId
-      ? await this.companies.findBillableForUser(business.userId)
-      : null;
+    // Billings name a company: the business's own, linked by business id.
+    // Skip rather than throw — a missing company is a setup gap.
+    const company = await this.companies.findForBusiness(business.id);
     if (!company) {
       this.logger.warn(
-        `Business subscription ${businessSubscription.id}: owner has no company — no invoice created`,
+        `Business subscription ${businessSubscription.id}: business has no company — no invoice created`,
       );
       return;
     }
@@ -429,7 +429,6 @@ export class BusinessSubscriptionBillingEventListener
       description: opts.recurring
         ? `Recurring payment for ${subscription.title} subscription`
         : `Initial payment for ${subscription.title} subscription${feeNote}${creditNote}`,
-      amount,
       lineItems: this.buildLineItems(subscription, frequency, {
         ...opts,
         credit,

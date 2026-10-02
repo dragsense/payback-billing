@@ -198,9 +198,9 @@ export class BillingsService implements OnModuleInit {
 
     // `amount` stores what the customer actually pays, so every aggregate
     // (outstanding, aging, dashboards) can read it without re-deriving the
-    // totals per row. Billings raised without line items — subscription
-    // invoices from the event listeners — keep the amount they were given.
-    const amount = this.resolveAmount(input, input.amount);
+    // totals per row. It is never taken from the caller — always the line
+    // items' grand total (0 with none).
+    const amount = this.resolveAmount(input);
 
     const row = await this.entity.create({
       invoiceRef,
@@ -282,7 +282,7 @@ export class BillingsService implements OnModuleInit {
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
-    const { amount, taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
+    const { taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
       input;
 
     // A blank invoice number means "keep the current one"; a new one must stay
@@ -334,9 +334,7 @@ export class BillingsService implements OnModuleInit {
       {
         ...rest,
         ...(newInvoiceRef ? { invoiceRef: newInvoiceRef } : {}),
-        ...(recomputed !== undefined
-          ? { amount: recomputed }
-          : amount !== undefined && { amount }),
+        ...(recomputed !== undefined && { amount: recomputed }),
         ...(taxRate !== undefined && { taxRate }),
         ...(bedTax !== undefined && { bedTax: bedTax ?? null }),
         ...(invoiceSettings && {
@@ -844,11 +842,16 @@ export class BillingsService implements OnModuleInit {
   }
 
   /** Admin-triggered send, regardless of billing status. */
-  async sendEmailManually(id: string): Promise<IMessageResponse> {
+  async sendEmailManually(
+    id: string,
+    /** Rendered invoice, attached to the email (rendered by the caller —
+     * `InvoiceService` depends on this service, so it can't be injected here). */
+    invoiceHtml?: string,
+  ): Promise<IMessageResponse> {
     // Loads `company.user` (not eager) — the owner the invoice is sent to.
     const row = await this.getWithDetails(id);
     if (!row) throw new NotFoundException("Billing not found");
-    await this.emails.sendManual(row);
+    await this.emails.sendManual(row, invoiceHtml);
     await this.history.append({
       billingId: row.id,
       status: row.status,
@@ -922,10 +925,9 @@ export class BillingsService implements OnModuleInit {
   }
 
   /**
-   * The amount to store: the grand total derived from the line items, or the
-   * amount the caller supplied when there are none. Subscription invoices are
-   * raised without line items, so they must keep their given amount rather
-   * than collapse to a zero subtotal.
+   * The amount to store: always the grand total derived from the line items
+   * (0 with none). Callers never supply it — subscription invoices and Excel
+   * imports send line items like the create form does.
    */
   private resolveAmount(
     input: {
@@ -938,9 +940,8 @@ export class BillingsService implements OnModuleInit {
       furtherTax?: number | null;
       stWithheldAtSource?: number | null;
     },
-    fallback: number,
   ): number {
-    if (!input.lineItems?.length) return fallback;
+    if (!input.lineItems?.length) return 0;
     return calculateBillingTotals({
       lineItems: input.lineItems,
       taxRate: input.taxRate,

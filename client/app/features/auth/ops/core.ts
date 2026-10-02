@@ -76,13 +76,17 @@ export function applyImpersonationSession(response: ILoginResponse) {
  * still untouched, so Back returns to the caller's session).
  */
 function openImpersonationLink({ redirectUrl }: IImpersonationLink) {
-  const tab = window.open(redirectUrl, "_blank", "noopener");
-  if (!tab) window.location.assign(redirectUrl);
+  // New tab only, as old Payback did — the current window keeps its session.
+  // No "noopener" feature: with it `window.open` always returns null, so the
+  // opener is cut by hand instead.
+  const tab = window.open(redirectUrl, "_blank");
+  if (tab) tab.opener = null;
 }
 
 export const authOpsCore = {
   login: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) => authService.login(vars as TLoginData),
     auto: true,
     onSuccess: (result: unknown) => {
@@ -95,6 +99,7 @@ export const authOpsCore = {
   },
   emailLogin: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) =>
       authService.emailLogin(vars as TEmailLoginData),
     auto: true,
@@ -104,6 +109,7 @@ export const authOpsCore = {
   },
   forgotPassword: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) =>
       authService.forgotPassword(vars as TForgotPasswordData),
     auto: true,
@@ -113,6 +119,7 @@ export const authOpsCore = {
   },
   resetPassword: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) =>
       authService.resetPasswordWithOtp(vars as TResetPasswordWithOtpData),
     auto: true,
@@ -122,6 +129,7 @@ export const authOpsCore = {
   },
   verifyOtp: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) => authService.verifyOtp(vars as TVerifyOtpData),
     auto: true,
     onSuccess: (result: unknown) => {
@@ -134,12 +142,14 @@ export const authOpsCore = {
   /** New OTP for the open challenge — the caller stores the new challenge. */
   resendOtp: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) => authService.resendOtp(vars as TResendOtpData),
     auto: false,
   },
   /** Sign out everywhere, then drop this browser's session. */
   logoutAll: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: () => authService.logoutAll(),
     confirm: { tone: "destructive" as const },
     auto: false,
@@ -148,6 +158,7 @@ export const authOpsCore = {
   /** Platform owner "open business" — no form, confirm + direct action. */
   impersonateBusiness: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) =>
       authService.impersonate((vars as { businessId: string }).businessId),
     confirm: {
@@ -170,6 +181,7 @@ export const authOpsCore = {
    */
   resetBusinessPassword: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) => {
       const { businessId, ...body } = vars as TResetBusinessPasswordData & {
         businessId: string;
@@ -189,6 +201,7 @@ export const authOpsCore = {
    */
   setUserPassword: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: (vars: unknown) => {
       const { userId, ...body } = vars as TSetUserPasswordData & {
         userId: string;
@@ -204,6 +217,7 @@ export const authOpsCore = {
   /** Business owner "open business" — no form, confirm + direct action. */
   impersonateMyBusiness: {
     kind: "mutation" as const,
+    toast: false as const,
     mutate: () => authService.impersonateMyBusiness(),
     confirm: {
       tone: "default" as const,

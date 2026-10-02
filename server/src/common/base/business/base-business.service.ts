@@ -29,6 +29,7 @@ export const BUSINESS_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "updatedAt", "name", "subdomain"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(businessListQuerySchema),
+  skipTenantScope: true
 };
 
 type CreateBusinessInput = TCreateBusinessData & {
@@ -90,13 +91,7 @@ export class BaseBusinessService {
           if (!next.userId) {
             throw new ConflictException("Business owner is required");
           }
-          const existingForUser = await this.findByUserId(
-            String(next.userId),
-            manager,
-          );
-          if (existingForUser) {
-            throw new ConflictException("User already has a business");
-          }
+     
           return next;
         },
         afterCreate: callbacks?.afterCreate,
