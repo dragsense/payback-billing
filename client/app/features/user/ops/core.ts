@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  type TSetUserPasswordData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
 import {
@@ -13,7 +14,8 @@ import { usersService } from "../api";
 import { userKeys } from "../query-keys";
 import { UserPickerField } from "../view/user-picker-field";
 import { UserFormModal } from "../form/user-form-modal";
-import { OwnerDetail } from "../view/owner-detail";
+import { SetUserPasswordModal } from "../form/set-user-password-modal";
+import { UserDetail } from "../view/user-detail";
 import { UsersList } from "../list/users-list";
 
 /**
@@ -101,6 +103,26 @@ export const userOpsCore = {
     },
   },
   /**
+   * An operator sets one account's login password — the client detail page's
+   * portal user, a staff account. Opened with `{ userId, email }`; the server
+   * signs that account out everywhere.
+   */
+  setUserPassword: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) => {
+      const { userId, ...body } = vars as TSetUserPasswordData & {
+        userId: string;
+      };
+      return usersService.setPassword(userId, body);
+    },
+    component: SetUserPasswordModal,
+    auto: true,
+    onError: (error: Error) => {
+      console.error("[user.setUserPassword]", error.message);
+    },
+  },
+  /**
    * People to choose from, with its own picker UI.
    *
    * Business and client create both offer "use an existing person instead of
@@ -144,7 +166,7 @@ export const userOpsCore = {
       if (!id) return Promise.resolve(null);
       return usersService.getOne(id);
     },
-    component: OwnerDetail,
+    component: UserDetail,
     auto: false,
   },
 } satisfies Record<string, OpConfig>;

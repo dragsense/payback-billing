@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   createRoleSchema,
   permissionListQuerySchema,
   querySchema,
@@ -33,6 +34,7 @@ import {
 // Direct file import — `common/auth` itself imports `common/roles`.
 import {
   CurrentUser,
+  RequireFeatures,
   RequirePermissions,
 } from "../auth/decorators/auth.decorators";
 import type { UserEntity } from "../base";
@@ -41,6 +43,7 @@ import { RolesService } from "./roles.service";
 
 @ApiTags("Roles & Permissions")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.ROLES)
 @Controller("roles")
 export class RolesController {
   constructor(private readonly roles: RolesService) {}

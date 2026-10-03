@@ -5,6 +5,7 @@ import { JwtModule } from "@nestjs/jwt";
 import {
   AuthGuard,
   BusinessAccessGuard,
+  FeatureAccessGuard,
   PermissionGuard,
 } from "../../common/auth";
 import { BaseBusinessModule, BaseUsersModule, RolesModule } from "../../common/base";
@@ -46,7 +47,10 @@ import { TokenService } from "./services/tokens.service";
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: BusinessAccessGuard },
+    // After the portal check: a closed portal is the more useful refusal.
+    { provide: APP_GUARD, useClass: FeatureAccessGuard },
   ],
-  exports: [AuthService],
+  // TokenService: the business routes sign the "open business" link token.
+  exports: [AuthService, TokenService],
 })
 export class AuthModule {}

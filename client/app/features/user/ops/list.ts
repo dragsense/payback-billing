@@ -1,6 +1,4 @@
 import { createOps, pickOps } from "~/ops";
-// Direct core import — the auth barrel pulls in login pages.
-import { authOpsCore } from "~/features/auth/ops/core";
 import { userOpsCore } from "./core";
 import { userEditOps } from "./bundles";
 
@@ -12,8 +10,12 @@ export const usersListOps = createOps({
   id: "users-list",
   scope: "page",
   ops: [
-    pickOps(userOpsCore, ["listUsers", "deleteUser", "restoreUser"]),
+    pickOps(userOpsCore, [
+      "listUsers",
+      "deleteUser",
+      "restoreUser",
+      "setUserPassword",
+    ]),
     userEditOps(),
-    pickOps(authOpsCore, ["setUserPassword"]),
   ],
 });

@@ -41,7 +41,7 @@ export const APP_ROUTES = {
   BUSINESSES: "/businesses",
   BUSINESS_DETAIL: "/businesses/:id",
   /** A person — the owner of a business, or a client's portal account. */
-  OWNER_DETAIL: "/owners/:id",
+  USER_DETAIL: "/users/:id",
   /** Every company — the sellers and buyers on invoices. */
   COMPANIES: "/companies",
   /** A company — the seller or buyer on invoices. */
@@ -60,7 +60,6 @@ export const APP_ROUTES = {
   BILLING_DETAIL: "/billings/:id",
   TICKETS: "/tickets",
   TICKET_DETAIL: "/tickets/:id",
-  BRANDING: "/branding",
   SCHEDULES: "/schedules",
   ACTIVITY_LOGS: "/activity-logs",
   FILES: "/files",
@@ -94,7 +93,6 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.LOOKUPS]: "routes.lookups",
   [APP_ROUTES.BILLINGS]: "routes.billings",
   [APP_ROUTES.TICKETS]: "routes.tickets",
-  [APP_ROUTES.BRANDING]: "routes.branding",
   [APP_ROUTES.SCHEDULES]: "routes.schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "routes.activityLogs",
   [APP_ROUTES.FILES]: "routes.files",
@@ -106,7 +104,7 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.BUSINESS_DETAIL]: "routes.business",
   [APP_ROUTES.CLIENT_DETAIL]: "routes.client",
   [APP_ROUTES.STAFF_DETAIL]: "routes.staffMember",
-  [APP_ROUTES.OWNER_DETAIL]: "routes.owner",
+  [APP_ROUTES.USER_DETAIL]: "routes.user",
   [APP_ROUTES.COMPANY_DETAIL]: "routes.company",
 };
 
@@ -129,7 +127,6 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.LOOKUPS]: "Lookups",
   [APP_ROUTES.BILLINGS]: "Billings",
   [APP_ROUTES.TICKETS]: "Support tickets",
-  [APP_ROUTES.BRANDING]: "Branding",
   [APP_ROUTES.SCHEDULES]: "Schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "Activity logs",
   [APP_ROUTES.FILES]: "Files",
@@ -148,12 +145,13 @@ export const DEFAULT_HOME = APP_ROUTES.DASHBOARD;
  * tree in `level-routes.ts`. Omit a key to allow every signed-in user.
  */
 export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]>> = {
-  BUSINESSES: [EUserLevels.PLATFORM_OWNER],
-  BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER],
-  // Cross-tenant lists — the platform owner only.
-  COMPANIES: [EUserLevels.PLATFORM_OWNER],
-  USERS: [EUserLevels.PLATFORM_OWNER],
-  OWNER_DETAIL: [
+  BUSINESSES: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
+  BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
+  // Every tenant's for the platform owner; a business admin sees only its
+  // own — the server scopes both lists by tenant.
+  COMPANIES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  USERS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  USER_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
@@ -209,8 +207,7 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   // Support tickets: a business owner raises them, the platform works them.
   TICKETS: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
   TICKET_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
-  // Business portal theme — the business owner and its subdomain admin.
-  BRANDING: [EUserLevels.SUPER_ADMIN],
+  FILES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
 };
 
 /**
@@ -224,6 +221,10 @@ export const ROUTE_FEATURE_ACCESS: Partial<
   STAFF: ESubscriptionFeatures.STAFF,
   STAFF_DETAIL: ESubscriptionFeatures.STAFF,
   ROLES: ESubscriptionFeatures.ROLES,
+  // For a business this page is its client plans; the platform owner's
+  // own plans page is the same route and is never feature-checked.
+  SUBSCRIPTIONS: ESubscriptionFeatures.CLIENTSUBSCRIPTION,
+  PRODUCTS: ESubscriptionFeatures.PRODUCTS,
 };
 
 function routeKeyMatches(suffix: string, pattern: string): boolean {
@@ -251,7 +252,8 @@ export function getFeatureAccessRedirect(
   pathname: string,
   user: { level: EUserLevels; subscriptionFeatures?: ESubscriptionFeatures[] },
 ): string | null {
-  if (user.level === EUserLevels.PLATFORM_OWNER) return null;
+  // Same exemption as the server's `FeatureAccessGuard`.
+  if (user.level <= EUserLevels.SUPER_ADMIN) return null;
   const key = getRouteKeyForPath(pathname);
   const feature = key ? ROUTE_FEATURE_ACCESS[key] : undefined;
   if (!feature) return null;

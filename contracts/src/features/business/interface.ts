@@ -1,5 +1,9 @@
 import type { z } from "zod";
-import type { businessSchema, customDomainDnsSchema } from "./schema.js";
+import type {
+  businessSchema,
+  customDomainDnsSchema,
+  impersonationLinkSchema,
+} from "./schema.js";
 import type { IMessageResponse } from "../../common/interface.js";
 import type { TUserCredentials } from "../user/types.js";
 
@@ -7,6 +11,9 @@ export interface IBusiness extends z.infer<typeof businessSchema> {}
 
 export interface ICustomDomainDns
   extends z.infer<typeof customDomainDnsSchema> {}
+
+export interface IImpersonationLink
+  extends z.infer<typeof impersonationLinkSchema> {}
 
 export interface ICreateBusinessResponse extends IMessageResponse {
   /**

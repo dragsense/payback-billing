@@ -75,23 +75,6 @@ export const portalCustomizationSchema = z.object({
   hiddenNavigationKeys: z.array(z.string()).nullable().default(null),
 });
 
-/** Read shape — mirrors `business_themes` (Payback) plus resolved file URLs. */
-export const presentationSchema = z.object({
-  title: z.string().nullable(),
-  logoLightId: z.string().uuid().nullable(),
-  logoLightUrl: z.string().nullable(),
-  logoDarkId: z.string().uuid().nullable(),
-  logoDarkUrl: z.string().nullable(),
-  faviconId: z.string().uuid().nullable(),
-  faviconUrl: z.string().nullable(),
-  primaryColorLight: z.string().nullable(),
-  primaryColorDark: z.string().nullable(),
-  secondaryColorLight: z.string().nullable(),
-  secondaryColorDark: z.string().nullable(),
-  fontFamily: z.string().nullable(),
-  fontUrl: z.string().nullable(),
-});
-
 /** Write shape for `presentation` — targets `business_themes` columns directly. */
 export const presentationCustomizationSchema = z.object({
   title: z.string().max(255).nullable().optional(),
@@ -106,56 +89,35 @@ export const presentationCustomizationSchema = z.object({
   fontUrl: z.string().max(500).nullable().optional(),
 });
 
-/** GET /customization/:businessId — resolved, defaulted, fully typed. */
-export const customizationSchema = z.object({
-  businessId: z.string().uuid(),
-  currency: currencyCustomizationSchema,
-  time: timeCustomizationSchema,
-  limits: limitsCustomizationSchema,
-  business: businessCustomizationSchema,
-  billing: billingCustomizationSchema,
-  notifications: notificationsCustomizationSchema,
-  theme: themeCustomizationSchema,
-  portal: portalCustomizationSchema,
-  presentation: presentationSchema,
-});
+/** PATCH /business-themes/:businessId — any subset of the theme columns. */
+export const updateBusinessThemeSchema = presentationCustomizationSchema;
 
-/** PATCH /customization/:businessId — every section optional and partial. */
-export const updateCustomizationSchema = z.object({
-  currency: currencyCustomizationSchema.partial().optional(),
-  time: timeCustomizationSchema.partial().optional(),
-  limits: limitsCustomizationSchema.partial().optional(),
-  business: businessCustomizationSchema.partial().optional(),
-  billing: billingCustomizationSchema.partial().optional(),
-  notifications: notificationsCustomizationSchema.partial().optional(),
-  theme: themeCustomizationSchema.partial().optional(),
-  portal: portalCustomizationSchema.partial().optional(),
-  presentation: presentationCustomizationSchema.optional(),
-});
-
-export const resetCustomizationSectionSchema = z.object({
-  section: z.nativeEnum(ECustomizationSection),
-});
+/** An uploaded file as it comes back joined onto a theme row. */
+const themeFileSchema = z
+  .object({ id: z.string().uuid(), url: z.string() })
+  .passthrough()
+  .nullable()
+  .optional();
 
 /**
- * GET /portal-bootstrap — public, unauthenticated. Only presentation-safe
- * fields; never billing/limits/notifications/business contact data.
+ * A `business_themes` row exactly as stored, with its logo files joined on.
+ * Served as-is by `GET /business-themes/:businessId` and by the public
+ * `GET /business-themes/portal` — null when the business has no theme yet.
  */
-export const portalBootstrapSchema = z.object({
-  businessId: z.string().uuid().nullable(),
-  documentTitle: z.string().nullable(),
-  sidebarTitle: z.string().nullable(),
-  sidebarSubtitle: z.string().nullable(),
-  navigationLabels: z.record(z.string(), z.string()).nullable(),
-  hiddenNavigationKeys: z.array(z.string()).nullable(),
-  theme: z.nativeEnum(ETheme).nullable(),
-  logoLightUrl: z.string().nullable(),
-  logoDarkUrl: z.string().nullable(),
-  faviconUrl: z.string().nullable(),
+export const businessThemeSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  title: z.string().nullable(),
+  logoLightId: z.string().uuid().nullable(),
+  logoDarkId: z.string().uuid().nullable(),
+  faviconId: z.string().uuid().nullable(),
   primaryColorLight: z.string().nullable(),
   primaryColorDark: z.string().nullable(),
   secondaryColorLight: z.string().nullable(),
   secondaryColorDark: z.string().nullable(),
   fontFamily: z.string().nullable(),
   fontUrl: z.string().nullable(),
+  logoLight: themeFileSchema,
+  logoDark: themeFileSchema,
+  favicon: themeFileSchema,
 });

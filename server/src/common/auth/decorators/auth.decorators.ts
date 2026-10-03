@@ -7,6 +7,7 @@ import {
   EAuthMethod,
   type EPermissionAction,
   type EResource,
+  type ESubscriptionFeatures,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../base";
 
@@ -21,6 +22,15 @@ export type RequiredPermission = {
 export const REQUIRED_PERMISSIONS_KEY = "requiredPermissions";
 export const RequirePermissions = (...permissions: RequiredPermission[]) =>
   SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+/**
+ * Plan features a controller or route needs (old Payback's `@RequireModule`):
+ * the business's subscription must include every one, or `FeatureAccessGuard`
+ * answers 403. A route-level list replaces the controller's.
+ */
+export const REQUIRED_FEATURES_KEY = "requiredFeatures";
+export const RequireFeatures = (...features: ESubscriptionFeatures[]) =>
+  SetMetadata(REQUIRED_FEATURES_KEY, features);
 
 /**
  * Restrict which credential types may call this route.

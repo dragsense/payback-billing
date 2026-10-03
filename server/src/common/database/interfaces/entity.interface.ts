@@ -4,6 +4,7 @@ import type {
   EntityTarget,
   ObjectLiteral,
   Repository,
+  SelectQueryBuilder,
 } from "typeorm";
 import type {
   BuildEntityQueryOptions,
@@ -76,6 +77,15 @@ export interface IBoundEntityService<T extends ObjectLiteral> {
     query: ListQueryInput,
     options?: IEntityMutationOptions,
   ): Promise<PaginatedRows<T>>;
+
+  /**
+   * The scoped query builder `list` runs, with the bound config — for a
+   * count, a sum or a GROUP BY. `query` defaults to no filters.
+   */
+  query(
+    query?: ListQueryInput,
+    options?: IEntityMutationOptions,
+  ): Promise<SelectQueryBuilder<T>>;
 
   /**
    * `getSingle` — id or column map + `_select`/`_relations`.

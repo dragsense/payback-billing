@@ -2,6 +2,7 @@ import type {
   IAuthUser,
   IMessageResponse,
   IPaginatedResponse,
+  TSetUserPasswordData,
   TUpdateUserData,
   TUserListQuery,
 } from "@payback-billing/contracts";
@@ -45,6 +46,15 @@ class UsersService extends BaseService<IAuthUser> {
   /** `PATCH /users/:id/restore` — undo a delete and re-enable login. */
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
+
+  /** `POST /users/:id/reset-password` — an operator sets one account's login password. */
+  setPassword(id: string, body: TSetUserPasswordData) {
+    return this.post<IMessageResponse>(
+      body,
+      undefined,
+      `/${id}/reset-password`,
+    );
   }
 }
 

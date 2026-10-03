@@ -5,26 +5,21 @@
  */
 import type {
   IAuthUser,
-  IImpersonationLink,
   ILoginResponse,
   IMessageResponse,
   IOtpChallenge,
   TEmailLoginData,
   TForgotPasswordData,
+  TImpersonationExchangeData,
   TLoginData,
-  TResetBusinessPasswordData,
-  TSetUserPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
 } from "@payback-billing/contracts";
 import { markRefreshUnavailable, setCsrfToken } from "~/lib/api";
 import { queryClient } from "~/lib/query";
-import { opT } from "~/locales";
 import { invalidateQueriesKey, type OpConfig } from "~/ops";
 import { authService } from "../api";
-import { ResetBusinessPasswordModal } from "../form/reset-business-password-modal";
-import { SetUserPasswordModal } from "../form/set-user-password-modal";
 
 import { authKeys } from "../query-keys";
 
@@ -67,20 +62,6 @@ export function applyImpersonationSession(response: ILoginResponse) {
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== authKeys.all[0],
   });
-}
-
-/**
- * "Open business" link lives on the business's own host, so a new tab gets
- * its own session and this tab stays signed in as the caller (old Payback
- * behavior). Popup blocked → same-tab fallback (this tab's host cookies are
- * still untouched, so Back returns to the caller's session).
- */
-function openImpersonationLink({ redirectUrl }: IImpersonationLink) {
-  // New tab only, as old Payback did — the current window keeps its session.
-  // No "noopener" feature: with it `window.open` always returns null, so the
-  // opener is cut by hand instead.
-  const tab = window.open(redirectUrl, "_blank");
-  if (tab) tab.opener = null;
 }
 
 export const authOpsCore = {
@@ -139,6 +120,23 @@ export const authOpsCore = {
       console.error("[auth.verifyOtp]", error.message);
     },
   },
+  /**
+   * New-tab half of "open business" — trades the link token for an admin
+   * session on this host.
+   */
+  exchangeImpersonation: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.exchangeImpersonation(vars as TImpersonationExchangeData),
+    auto: true,
+    onSuccess: (result: unknown) => {
+      applyImpersonationSession(result as ILoginResponse);
+    },
+    onError: (error: Error) => {
+      console.error("[auth.exchangeImpersonation]", error.message);
+    },
+  },
   /** New OTP for the open challenge — the caller stores the new challenge. */
   resendOtp: {
     kind: "mutation" as const,
@@ -154,84 +152,6 @@ export const authOpsCore = {
     confirm: { tone: "destructive" as const },
     auto: false,
     onSuccess: () => clearAuthCache(),
-  },
-  /** Platform owner "open business" — no form, confirm + direct action. */
-  impersonateBusiness: {
-    kind: "mutation" as const,
-    toast: false as const,
-    mutate: (vars: unknown) =>
-      authService.impersonate((vars as { businessId: string }).businessId),
-    confirm: {
-      tone: "default" as const,
-      title: () => opT("businesses.impersonate.confirmTitle"),
-      description: () => opT("businesses.impersonate.confirmDescription"),
-      confirmLabel: () => opT("businesses.impersonate.confirmLabel"),
-    },
-    auto: false,
-    onSuccess: (result: unknown) => {
-      openImpersonationLink(result as IImpersonationLink);
-    },
-    onError: (error: Error) => {
-      console.error("[auth.impersonateBusiness]", error.message);
-    },
-  },
-  /**
-   * Platform owner resets a business owner's password — the modal collects
-   * the new password; the server signs that owner out everywhere.
-   */
-  resetBusinessPassword: {
-    kind: "mutation" as const,
-    toast: false as const,
-    mutate: (vars: unknown) => {
-      const { businessId, ...body } = vars as TResetBusinessPasswordData & {
-        businessId: string;
-      };
-      return authService.resetBusinessPassword(businessId, body);
-    },
-    component: ResetBusinessPasswordModal,
-    auto: true,
-    onError: (error: Error) => {
-      console.error("[auth.resetBusinessPassword]", error.message);
-    },
-  },
-  /**
-   * An operator sets one account's login password — the client detail page's
-   * portal user, a staff account. Opened with `{ userId, email }`; the server
-   * signs that account out everywhere.
-   */
-  setUserPassword: {
-    kind: "mutation" as const,
-    toast: false as const,
-    mutate: (vars: unknown) => {
-      const { userId, ...body } = vars as TSetUserPasswordData & {
-        userId: string;
-      };
-      return authService.setUserPassword(userId, body);
-    },
-    component: SetUserPasswordModal,
-    auto: true,
-    onError: (error: Error) => {
-      console.error("[auth.setUserPassword]", error.message);
-    },
-  },
-  /** Business owner "open business" — no form, confirm + direct action. */
-  impersonateMyBusiness: {
-    kind: "mutation" as const,
-    toast: false as const,
-    mutate: () => authService.impersonateMyBusiness(),
-    confirm: {
-      tone: "default" as const,
-      title: () => opT("dashboard.owner.openBusiness.confirmTitle"),
-      description: () => opT("dashboard.owner.openBusiness.confirmDescription"),
-      confirmLabel: () => opT("dashboard.owner.openBusiness.confirmLabel"),
-    },
-    auto: false,
-    onSuccess: (result: unknown) => {
-      openImpersonationLink(result as IImpersonationLink);
-    },
-    onError: (error: Error) => {
-      console.error("[auth.impersonateMyBusiness]", error.message);
-    },
   },
 } satisfies Record<string, OpConfig>;
 

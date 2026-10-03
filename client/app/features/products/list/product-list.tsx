@@ -151,16 +151,20 @@ export function ProductList({
         schema={productListQuerySchema}
         params={params}
         setParams={setParams}
-        names={["search", "isActive", "lowStock", "priceMin", "priceMax"]}
+        // Inputs first — search with the price range beside it — then the
+        // two switches on the right.
+        names={["search", "priceMin", "priceMax", "isActive", "lowStock"]}
+        groups={[["priceMin", "priceMax"]]}
         fieldConfig={{
           search: {
             label: t("common.actions.search"),
             placeholder: t("products.searchPlaceholder"),
           },
+            priceMin: { label: t("products.filters.priceMin") },
+          priceMax: { label: t("products.filters.priceMax") },
           isActive: { label: t("products.filters.activeOnly") },
           lowStock: { label: t("products.filters.lowStockOnly") },
-          priceMin: { label: t("products.filters.priceMin") },
-          priceMax: { label: t("products.filters.priceMax") },
+        
         }}
       />
       <DataTable

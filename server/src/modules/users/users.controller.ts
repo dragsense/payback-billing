@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
@@ -15,18 +16,25 @@ import type {
   IMessageResponse,
   IPaginatedResponse,
   TChangePasswordData,
+  TSetUserPasswordData,
   TUpdateUserData,
   TUserListQuery,
 } from "@payback-billing/contracts";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   changePasswordSchema,
+  setUserPasswordSchema,
   updateUserSchema,
   userListQuerySchema,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
-import { CurrentUser, RequirePermissions } from "../../common/auth";
+import {
+  CurrentUser,
+  RequirePermissions,
+  RequireUserLevels,
+} from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { toAuthUser } from "../auth/types";
 import { UsersService } from "./users.service";
@@ -55,8 +63,9 @@ export class UsersController {
   }
 
   @Get("me")
-  getMe(@CurrentUser() user: UserEntity): IAuthUser {
-    return toAuthUser(user);
+  async getMe(@CurrentUser() user: UserEntity): Promise<IAuthUser> {
+    // With the caller's own permission names, like `/auth/me`.
+    return toAuthUser(user, [], null, await this.users.permissionNames(user));
   }
 
   /** Owner / recipient panels on detail pages read one user by id. */
@@ -107,6 +116,21 @@ export class UsersController {
     @Body(new ZodValidationPipe(updateUserSchema)) body: TUpdateUserData,
   ): Promise<IAuthUser> {
     return toAuthUser(await this.users.updateUser(id, body));
+  }
+
+  /**
+   * An operator sets any single user's login password — a client's portal
+   * user, a staff account, or one of their own admins. Addressed by user id,
+   * so it serves every account type.
+   */
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
+  @Post(":id/reset-password")
+  setPassword(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(setUserPasswordSchema))
+    body: TSetUserPasswordData,
+  ): Promise<IMessageResponse> {
+    return this.users.setPassword(id, body.newPassword);
   }
 
   /** Soft delete + disable login. Refused for yourself, the platform owner, and owners of live records. */

@@ -68,8 +68,22 @@ export class FileUploadService implements OnModuleInit {
     input: TCreateFileUpload,
     file?: Express.Multer.File,
     saveFile = true,
+    /**
+     * Who uploads it. A multipart request can reach the handler without the
+     * request context the tenant is normally stamped from, which files the row
+     * under no tenant — the platform's — so an upload route passes its
+     * signed-in user and the row is stamped from that instead.
+     */
+    uploader?: { id: string; tenantId: string | null },
   ): Promise<FileUploadEntity> {
     const folder = input.folder?.trim() || USER_UPLOAD_FOLDER;
+    const owner = uploader
+      ? {
+          tenantId: uploader.tenantId ?? null,
+          createdByUserId: uploader.id,
+          updatedByUserId: uploader.id,
+        }
+      : {};
 
     if (file) {
       const relativePath = buildUploadKey(folder, file.originalname);
@@ -77,6 +91,7 @@ export class FileUploadService implements OnModuleInit {
         await this.storage.upload(relativePath, file.buffer, file.mimetype);
       }
       return this.entity.create({
+        ...owner,
         name: input.name?.trim() || file.originalname,
         originalName: file.originalname,
         type: detectFileType(file.mimetype),
@@ -90,6 +105,7 @@ export class FileUploadService implements OnModuleInit {
 
     if (input.url) {
       return this.entity.create({
+        ...owner,
         name: input.name?.trim() || "remote-file",
         originalName: input.name?.trim() || "remote-file",
         type: input.type ?? detectFileType(""),
@@ -107,8 +123,9 @@ export class FileUploadService implements OnModuleInit {
   async create(
     input: TCreateFileUpload,
     file?: Express.Multer.File,
+    uploader?: { id: string; tenantId: string | null },
   ): Promise<IMessageResponse & { id: string; url: string }> {
-    const row = await this.createFile(input, file);
+    const row = await this.createFile(input, file, true, uploader);
     return { message: "File created", id: row.id, url: row.url };
   }
 
@@ -167,12 +184,12 @@ export class FileUploadService implements OnModuleInit {
   }
 
   async listFolders(): Promise<IFileFolderSummary[]> {
-    const rows = await this.entity
-      .getRepository()
-      .createQueryBuilder("file")
+    // Built like `list`, so the counts cover exactly the files it returns:
+    // same tenant, same owner scope, soft-deleted rows left out.
+    const qb = await this.entity.query();
+    const rows = await qb
       .select("file.folder", "folder")
       .addSelect("COUNT(*)", "count")
-      .where("file.deletedAt IS NULL")
       .groupBy("file.folder")
       .orderBy("file.folder", "ASC")
       .getRawMany<{ folder: string; count: string }>();

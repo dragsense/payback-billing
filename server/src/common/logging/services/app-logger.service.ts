@@ -8,6 +8,16 @@ import type { AppConfig } from "../../../config";
 type LogLevel = "debug" | "error" | "fatal" | "info" | "verbose" | "warn";
 type LogMetadata = Record<string, unknown>;
 
+/** ANSI colour per level for the dev console — see `colorize`. */
+const LEVEL_COLORS: Record<LogLevel, string> = {
+  debug: "\x1b[2m",
+  verbose: "\x1b[2m",
+  info: "\x1b[2m",
+  warn: "\x1b[33m",
+  error: "\x1b[31m",
+  fatal: "\x1b[1;31m",
+};
+
 @Injectable()
 export class AppLoggerService implements LoggerService {
   private readonly appConfig: AppConfig;
@@ -92,11 +102,22 @@ export class AppLoggerService implements LoggerService {
     (level === "error" || level === "fatal"
       ? process.stderr
       : process.stdout
-    ).write(output);
+    ).write(this.colorize(level, output));
 
     if (level === "error" || level === "fatal") {
       this.appendErrorFile(output);
     }
+  }
+
+  /**
+   * Outside production the JSON lines are dimmed (warnings yellow, errors
+   * red) so a plain `console.log` added while debugging stands out among
+   * them. Production stays uncoloured — log collectors parse these lines.
+   */
+  private colorize(level: LogLevel, line: string): string {
+    if (this.appConfig.environment === "production") return line;
+    const color = LEVEL_COLORS[level];
+    return `${color}${line.trimEnd()}\x1b[0m\n`;
   }
 
   /** Persist errors as JSON lines under LOG_DIR (text/jsonl). */

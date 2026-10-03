@@ -1,6 +1,7 @@
 export { ownerDashboardOpsCore } from "./core";
 
-import { authOpsCore } from "~/features/auth";
+// Direct core import — the business barrel pulls in its whole detail page.
+import { businessOpsCore } from "~/features/business/ops/core";
 import { createOps, pickOps } from "~/ops";
 import { ownerDashboardOpsCore } from "./core";
 
@@ -9,7 +10,7 @@ export const ownerDashboardPageOps = createOps({
   scope: "page",
   ops: [
     ownerDashboardOpsCore,
-    // "Open my business" — owned by auth.
-    pickOps(authOpsCore, ["impersonateMyBusiness"]),
+    // "Open" on each of the owner's businesses — owned by business.
+    pickOps(businessOpsCore, ["impersonateBusiness"]),
   ],
 });

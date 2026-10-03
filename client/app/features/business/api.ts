@@ -1,6 +1,7 @@
 import type {
   IBusiness,
   ICustomDomainDns,
+  IImpersonationLink,
   IMessageResponse,
   IPaginatedResponse,
   TBusinessListQuery,
@@ -70,6 +71,20 @@ class BusinessesService extends BaseService<
 
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
+
+  /** Platform owner "open business" — login link for that business's admin. */
+  impersonate(id: string) {
+    return this.post<IImpersonationLink>({}, undefined, `/${id}/impersonate`);
+  }
+
+  /** Business owner "open business" — login link for their own business's admin. */
+  impersonateMyBusiness() {
+    return this.post<IImpersonationLink>(
+      {},
+      undefined,
+      "/impersonate-my-business",
+    );
   }
 }
 

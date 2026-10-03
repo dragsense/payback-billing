@@ -206,10 +206,8 @@ export function ClientSubscriptionPlanFormModal({
             <>
               {fields.title}
               {fields.description}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {fields.enabled}
-                {fields.sortOrder}
-              </div>
+              {/* Same rhythm as the subscription form: one pair per row,
+                  the switches on rows of their own after the inputs. */}
               <div className="grid gap-4 sm:grid-cols-2">
                 {fields.price}
                 <div className="grid gap-1.5">
@@ -218,15 +216,25 @@ export function ClientSubscriptionPlanFormModal({
                   </label>
                   {fields.color}
                 </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 {fields.signupFee}
                 {fields.cancellationFee}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 {fields.discountPercentage}
                 {fields.trialPeriod}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 {fields.billingFrequency}
                 {fields.expiry}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 {fields.billingStartDay}
                 {fields.billingCurrency}
               </div>
+              {fields.sortOrder}
+              {fields.enabled}
               {fields.prorate}
 
               {/* Split in two: the filing identifiers, and the rates that

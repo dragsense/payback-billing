@@ -35,7 +35,9 @@ import { ClientSubscriptionHistoryService } from "./services/client-subscription
 import { ClientSubscriptionEntity } from "./entities";
 
 export const CLIENT_SUBSCRIPTION_QUERY: EntityQueryConfig = {
-  alias: "clientSubscription",
+  // Not "clientSubscription": that is this entity's own relation to its plan,
+  // and a root alias of the same name makes Postgres see the table twice.
+  alias: "assignment",
   searchable: [
     "client.user.fullName",
     "client.user.email",

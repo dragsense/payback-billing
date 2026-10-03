@@ -1,6 +1,4 @@
 import type { z } from "zod";
-import type { customizationSchema, portalBootstrapSchema } from "./schema.js";
+import type { businessThemeSchema } from "./schema.js";
 
-export interface ICustomization extends z.infer<typeof customizationSchema> {}
-export interface IPortalBootstrap
-  extends z.infer<typeof portalBootstrapSchema> {}
+export interface IBusinessTheme extends z.infer<typeof businessThemeSchema> {}

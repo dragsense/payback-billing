@@ -29,9 +29,12 @@ export type ClientTab = (typeof CLIENT_TABS)[number]["id"];
 export function ClientDetailNav({
   value,
   onChange,
+  hidden = [],
 }: {
   value: ClientTab;
   onChange: (next: ClientTab) => void;
+  /** Tabs the business plan does not include. */
+  hidden?: ClientTab[];
 }) {
   const { t } = useI18n();
 
@@ -40,7 +43,7 @@ export function ClientDetailNav({
       aria-label={t("clients.detail.title")}
       className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible"
     >
-      {CLIENT_TABS.map((tab) => {
+      {CLIENT_TABS.filter((tab) => !hidden.includes(tab.id)).map((tab) => {
         const Icon = tab.icon;
         const active = tab.id === value;
         return (

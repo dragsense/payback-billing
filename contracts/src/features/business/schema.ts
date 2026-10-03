@@ -127,3 +127,11 @@ export const customDomainDnsSchema = z.object({
   /** Nameservers, when the business delegates the whole zone instead. */
   nameservers: z.array(z.string()),
 });
+
+/**
+ * "Open business" response — a short-lived login link on the business's own
+ * host. The SPA opens it in a new tab so the caller's session stays intact.
+ */
+export const impersonationLinkSchema = z.object({
+  redirectUrl: z.string().url(),
+});

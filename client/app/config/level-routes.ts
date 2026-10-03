@@ -10,7 +10,7 @@ import { APP_ROUTES, LEVEL_SEGMENTS, ROUTE_ACCESS } from "./routes.config";
 const PROTECTED_ROUTE_FILES: Partial<Record<keyof typeof APP_ROUTES, string>> = {
   BUSINESSES: "pages/protected/businesses.tsx",
   BUSINESS_DETAIL: "pages/protected/business-detail.tsx",
-  OWNER_DETAIL: "pages/protected/owner-detail.tsx",
+  USER_DETAIL: "pages/protected/user-detail.tsx",
   COMPANIES: "pages/protected/companies.tsx",
   COMPANY_DETAIL: "pages/protected/company-detail.tsx",
   USERS: "pages/protected/users.tsx",
@@ -26,7 +26,6 @@ const PROTECTED_ROUTE_FILES: Partial<Record<keyof typeof APP_ROUTES, string>> = 
   BILLING_DETAIL: "pages/protected/billing-detail.tsx",
   TICKETS: "pages/protected/tickets.tsx",
   TICKET_DETAIL: "pages/protected/ticket-detail.tsx",
-  BRANDING: "pages/protected/branding.tsx",
   SCHEDULES: "pages/protected/schedules.tsx",
   ACTIVITY_LOGS: "pages/protected/activity-logs.tsx",
   FILES: "pages/protected/files.tsx",

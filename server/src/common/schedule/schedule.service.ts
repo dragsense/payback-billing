@@ -24,7 +24,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../database";
-import { buildEntityQuery, type EntityQueryConfig } from "../query";
+import type { EntityQueryConfig } from "../query";
 import { ScheduleEntity } from "./entities";
 import { ScheduleUtils } from "./utils/schedule.utils";
 import { ScheduleExecutorService } from "./services/schedule-executor.service";
@@ -81,9 +81,7 @@ export class ScheduleService implements OnModuleInit {
 
     if (input.entityId && input.action) {
       const recipientId = input.data?.recipientId;
-      const qb = await buildEntityQuery(
-        this.entity.getRepository(),
-        SCHEDULE_QUERY,
+      const qb = await this.entity.query(
         { page: 1, limit: 1 },
         {
           beforeQuery: (builder) => {

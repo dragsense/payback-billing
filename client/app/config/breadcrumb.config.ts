@@ -15,9 +15,7 @@ export type BreadcrumbItem = {
   /**
    * Omitted when that path is not a page of its own.
    *
-   * `/owners/:id` and `/companies/:id` have no list route above them — a person
-   * is reached from the business or client that owns them — so the `owners`
-   * segment is a label, not a link to a 404.
+   * A path segment with no route of its own is a label, not a link to a 404.
    */
   href?: string;
 };
@@ -28,7 +26,7 @@ function isDashboardRoute(pathname: string): boolean {
   return suffix === APP_ROUTES.DASHBOARD || suffix.startsWith(`${APP_ROUTES.DASHBOARD}/`);
 }
 
-/** `/owners/3f2a…` → `/owners/:id`, so a detail route can be looked up. */
+/** `/users/3f2a…` → `/users/:id`, so a detail route can be looked up. */
 const ID_SEGMENT =
   /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi;
 
@@ -55,7 +53,7 @@ export function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
 
     /**
      * Linked only when this exact path is a page. An intermediate segment that
-     * has no route of its own — `owners`, `companies` — would otherwise be a
+     * has no route of its own would otherwise be a
      * link to nothing.
      */
     const isPage = Boolean(ROUTE_TITLE_KEYS[suffix] ?? ROUTE_TITLES[suffix]);

@@ -3,8 +3,11 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { EUserLevels } from "@payback-billing/contracts";
 import type { AuthConfig } from "../../../config";
-import { BaseBusinessService, UserEntity } from "../../../common/base";
-import { RequestContext } from "../../../common/context";
+import {
+  BaseBusinessService,
+  PermissionsService,
+  UserEntity,
+} from "../../../common/base";
 import {
   EntityService,
   type IBoundEntityService,
@@ -37,6 +40,7 @@ export class TokenService {
     config: ConfigService,
     private readonly businessSubscriptions: BusinessSubscriptionsService,
     private readonly businesses: BaseBusinessService,
+    private readonly permissions: PermissionsService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
     this.refreshTokens = entityService.bind(
@@ -45,20 +49,28 @@ export class TokenService {
     );
   }
 
-  /** Resolves the signed-in business's current plan features (empty for platform owner). */
+  /**
+   * The session user: the business's current plan features (empty for platform
+   * owner) and every permission name the user holds — direct grants, level
+   * privileges and roles — so the client can gate its UI by the same names
+   * `PermissionGuard` checks.
+   */
   async buildAuthUser(user: UserEntity) {
-    if (user.level === EUserLevels.PLATFORM_OWNER) return toAuthUser(user);
-    const hostBusinessId = RequestContext.get("businessId");
-    const businessId =
-      typeof hostBusinessId === "string"
-        ? hostBusinessId
-        : user.tenantId
-          ? ((await this.businesses.findByTenantId(user.tenantId))?.id ?? null)
+    const permissions = await this.permissions.resolveForUser(user);
+    if (user.level === EUserLevels.PLATFORM_OWNER) {
+      return toAuthUser(user, [], null, permissions);
+    }
+    // From the user, never the request host: a business owner carries no
+    // tenant, so their business is the one they own; everyone inside a
+    // business (admin, staff, client) is found by their tenant.
+    const business = user.tenantId
+          ? await this.businesses.findByTenantId(user.tenantId)
           : null;
+    const businessId = business?.id ?? null;
     const subscriptionFeatures = businessId
       ? await this.businessSubscriptions.getSubscriptionFeatures(businessId)
       : [];
-    return toAuthUser(user, subscriptionFeatures, businessId);
+    return toAuthUser(user, subscriptionFeatures, businessId, permissions);
   }
 
   async issueSession(user: UserEntity): Promise<AuthSession> {
@@ -114,9 +126,14 @@ export class TokenService {
         throw new Error("wrong purpose");
       }
       return payload.targetUserId;
-    } catch {
+    } catch (error) {
+      // Say which it was — an expired link just needs opening again.
+      const expired =
+        error instanceof Error && error.name === "TokenExpiredError";
       throw new UnauthorizedException(
-        "Invalid or expired impersonation token",
+        expired
+          ? "This link has expired — open the business again"
+          : "Invalid impersonation token",
       );
     }
   }

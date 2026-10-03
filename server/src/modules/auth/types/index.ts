@@ -16,6 +16,8 @@ export function toAuthUser(
   user: UserEntity,
   subscriptionFeatures: ESubscriptionFeatures[] = [],
   businessId: string | null = null,
+  /** Resolved permission names — only the session user's are ever sent. */
+  permissions: string[] = [],
 ): IAuthUser {
   return {
     id: user.id,
@@ -26,5 +28,6 @@ export function toAuthUser(
     isActive: user.isActive,
     subscriptionFeatures,
     businessId,
+    permissions,
   };
 }

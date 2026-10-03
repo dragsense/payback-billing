@@ -1,7 +1,6 @@
 import type {
   IAuthUser,
   ICsrfTokenResponse,
-  IImpersonationLink,
   ILoginResponse,
   IMessageResponse,
   IOtpChallenge,
@@ -9,8 +8,6 @@ import type {
   TForgotPasswordData,
   TImpersonationExchangeData,
   TLoginData,
-  TResetBusinessPasswordData,
-  TSetUserPasswordData,
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
@@ -73,42 +70,6 @@ class AuthService extends BaseService<
   /** New code for an open OTP challenge (login or password reset). */
   resendOtp(body: TResendOtpData) {
     return this.post<IOtpChallenge>(body, undefined, "/resend-otp");
-  }
-
-  /** Platform owner "open business" — login link for that business's admin. */
-  impersonate(businessId: string) {
-    return this.post<IImpersonationLink>(
-      {},
-      undefined,
-      `/impersonate/${businessId}`,
-    );
-  }
-
-  /** Platform owner resets a business owner's login password. */
-  resetBusinessPassword(businessId: string, body: TResetBusinessPasswordData) {
-    return this.post<IMessageResponse>(
-      body,
-      undefined,
-      `/businesses/${businessId}/reset-password`,
-    );
-  }
-
-  /** An operator sets one account's login password, addressed by user id. */
-  setUserPassword(userId: string, body: TSetUserPasswordData) {
-    return this.post<IMessageResponse>(
-      body,
-      undefined,
-      `/users/${userId}/reset-password`,
-    );
-  }
-
-  /** Business owner "open business" — login link for their own business's admin. */
-  impersonateMyBusiness() {
-    return this.post<IImpersonationLink>(
-      {},
-      undefined,
-      "/impersonate-my-business",
-    );
   }
 
   /** New-tab landing — trades the link token for an admin session on this host. */

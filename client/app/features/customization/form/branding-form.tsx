@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import {
-  ETheme,
-  type ICustomization,
-  type TUpdateCustomizationData,
+import type {
+  IBusinessTheme,
+  TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { FileUpload } from "~/components/form-ui";
@@ -14,9 +13,6 @@ import { useOp, type QueryOpComponentProps } from "~/ops";
 type LogoKey = "logoLightId" | "logoDarkId" | "faviconId";
 type Draft = {
   title: string;
-  sidebarTitle: string;
-  sidebarSubtitle: string;
-  theme: ETheme;
   primaryColorLight: string;
   primaryColorDark: string;
   secondaryColorLight: string;
@@ -28,10 +24,11 @@ type Draft = {
   faviconId: string | null;
 };
 
-const LOGO_URL_KEY: Record<LogoKey, "logoLightUrl" | "logoDarkUrl" | "faviconUrl"> = {
-  logoLightId: "logoLightUrl",
-  logoDarkId: "logoDarkUrl",
-  faviconId: "faviconUrl",
+/** Each logo id column and the joined file it points at. */
+const LOGO_FILE: Record<LogoKey, "logoLight" | "logoDark" | "favicon"> = {
+  logoLightId: "logoLight",
+  logoDarkId: "logoDark",
+  faviconId: "favicon",
 };
 
 const COLOR_FIELDS = [
@@ -41,31 +38,29 @@ const COLOR_FIELDS = [
   "secondaryColorDark",
 ] as const;
 
-function toDraft(c: ICustomization): Draft {
-  const p = c.presentation;
+/** A business with no theme row yet starts from an empty form. */
+function toDraft(p: IBusinessTheme | null): Draft {
   return {
-    title: p.title ?? "",
-    sidebarTitle: c.portal.sidebarTitle ?? "",
-    sidebarSubtitle: c.portal.sidebarSubtitle ?? "",
-    theme: c.theme.theme,
-    primaryColorLight: p.primaryColorLight ?? "",
-    primaryColorDark: p.primaryColorDark ?? "",
-    secondaryColorLight: p.secondaryColorLight ?? "",
-    secondaryColorDark: p.secondaryColorDark ?? "",
-    fontFamily: p.fontFamily ?? "",
-    fontUrl: p.fontUrl ?? "",
-    logoLightId: p.logoLightId,
-    logoDarkId: p.logoDarkId,
-    faviconId: p.faviconId,
+    title: p?.title ?? "",
+    primaryColorLight: p?.primaryColorLight ?? "",
+    primaryColorDark: p?.primaryColorDark ?? "",
+    secondaryColorLight: p?.secondaryColorLight ?? "",
+    secondaryColorDark: p?.secondaryColorDark ?? "",
+    fontFamily: p?.fontFamily ?? "",
+    fontUrl: p?.fontUrl ?? "",
+    logoLightId: p?.logoLightId ?? null,
+    logoDarkId: p?.logoDarkId ?? null,
+    faviconId: p?.faviconId ?? null,
   };
 }
 
 const nullable = (value: string) => (value.trim() ? value.trim() : null);
 
 /**
- * The business's portal branding (Payback business theme): colours, font,
- * logos, titles and default theme. Logos upload through files' `uploadFile`
- * op picked into the page store.
+ * The business's portal theme (Payback business theme): title, colours, font
+ * and logos. Logos upload through files' `uploadFile` op picked into the page
+ * store. Whether the business may be themed is the server's call: a save for
+ * a business without the customization feature comes back as an error here.
  */
 export function BrandingForm({
   data,
@@ -78,20 +73,22 @@ export function BrandingForm({
   const { t } = useI18n();
   const update = useOp(store, "updateBranding");
   const upload = useOp(store, "uploadFile");
-  const customization = data as ICustomization | null | undefined;
+  // Null when no theme is saved yet — the form then starts empty.
+  const customization = (data as IBusinessTheme | null | undefined) || null;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<LogoKey, string>>>({});
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (customization) setDraft(toDraft(customization));
-  }, [customization]);
+    if (!isPending && !isError) setDraft(toDraft(customization));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customization, isPending, isError]);
 
   if (update.kind !== "mutation" || upload.kind !== "mutation") return null;
   if (isPending && !draft) {
     return <p className="text-sm text-muted-foreground">{t("branding.loading")}</p>;
   }
-  if (isError || !draft || !customization) {
+  if (isError || !draft) {
     return (
       <p className="text-sm text-destructive">
         {isError && error instanceof Error ? error.message : t("branding.loadFailed")}
@@ -119,37 +116,30 @@ export function BrandingForm({
   };
 
   const save = async () => {
-    const body: TUpdateCustomizationData = {
-      theme: { theme: draft.theme },
-      portal: {
-        sidebarTitle: nullable(draft.sidebarTitle),
-        sidebarSubtitle: nullable(draft.sidebarSubtitle),
-      },
-      presentation: {
-        title: nullable(draft.title),
-        primaryColorLight: nullable(draft.primaryColorLight),
-        primaryColorDark: nullable(draft.primaryColorDark),
-        secondaryColorLight: nullable(draft.secondaryColorLight),
-        secondaryColorDark: nullable(draft.secondaryColorDark),
-        fontFamily: nullable(draft.fontFamily),
-        fontUrl: nullable(draft.fontUrl),
-        logoLightId: draft.logoLightId,
-        logoDarkId: draft.logoDarkId,
-        faviconId: draft.faviconId,
-      },
+    const body: TUpdateBusinessThemeData = {
+      title: nullable(draft.title),
+      primaryColorLight: nullable(draft.primaryColorLight),
+      primaryColorDark: nullable(draft.primaryColorDark),
+      secondaryColorLight: nullable(draft.secondaryColorLight),
+      secondaryColorDark: nullable(draft.secondaryColorDark),
+      fontFamily: nullable(draft.fontFamily),
+      fontUrl: nullable(draft.fontUrl),
+      logoLightId: draft.logoLightId,
+      logoDarkId: draft.logoDarkId,
+      faviconId: draft.faviconId,
     };
     await update.run({ businessId: params.businessId, ...body });
     setSaved(true);
   };
 
   const logoValue = (key: LogoKey) => {
-    const url = previews[key] ?? customization.presentation[LOGO_URL_KEY[key]];
+    const url = previews[key] ?? customization?.[LOGO_FILE[key]]?.url;
     return draft[key] && url
       ? ({ url, name: key, mimeType: "image/*" } as never)
       : null;
   };
 
-  const text = (key: "title" | "sidebarTitle" | "sidebarSubtitle" | "fontFamily" | "fontUrl") => (
+  const text = (key: "title" | "fontFamily" | "fontUrl") => (
     <label className="grid gap-1.5 text-sm">
       <span className="font-medium">{t(`branding.fields.${key}`)}</span>
       <Input value={draft[key]} onChange={(e) => set(key, e.target.value)} />
@@ -161,22 +151,6 @@ export function BrandingForm({
       <CardPanel title={t("branding.sections.identity")}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text("title")}
-          {text("sidebarTitle")}
-          {text("sidebarSubtitle")}
-          <label className="grid gap-1.5 text-sm">
-            <span className="font-medium">{t("branding.fields.theme")}</span>
-            <select
-              className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm"
-              value={draft.theme}
-              onChange={(e) => set("theme", e.target.value as ETheme)}
-            >
-              {Object.values(ETheme).map((mode) => (
-                <option key={mode} value={mode}>
-                  {t(`branding.themes.${mode}`)}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       </CardPanel>
 

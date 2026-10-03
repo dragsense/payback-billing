@@ -2,7 +2,6 @@ import type { z } from "zod";
 import {
   authUserSchema,
   csrfTokenResponseSchema,
-  impersonationLinkSchema,
   loginResponseSchema,
   otpChallengeSchema,
 } from "./schema";
@@ -16,6 +15,3 @@ export interface IOtpChallenge extends z.infer<typeof otpChallengeSchema> {}
 
 export interface ICsrfTokenResponse
   extends z.infer<typeof csrfTokenResponseSchema> {}
-
-export interface IImpersonationLink
-  extends z.infer<typeof impersonationLinkSchema> {}

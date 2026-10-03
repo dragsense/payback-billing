@@ -52,9 +52,17 @@ export function ListFilters<TSchema extends z.ZodTypeAny>({
    * what is still set, so clearing one filter actually drops it from params
    * (ops `setParams` merges, and `undefined` deletes the key).
    */
-  const ownedKeys = useMemo(() => {
+  const { ownedKeys, switchKeys } = useMemo(() => {
     const fields = getFilterFormFields(schema, names?.length ? { names } : undefined);
-    return fields.map((field) => field.name);
+    return {
+      ownedKeys: fields.map((field) => field.name),
+      // Toggles go last in every bar, after the inputs — see `switchesLast`.
+      switchKeys: new Set(
+        fields
+          .filter((field) => field.meta.type === "switch")
+          .map((field) => field.name),
+      ),
+    };
   }, [schema, names]);
 
   return (
@@ -78,7 +86,7 @@ export function ListFilters<TSchema extends z.ZodTypeAny>({
         {({ fields, hasActiveFilters, clearFilters }) => (
           // Equal-width columns that fill the row and wrap as the bar narrows.
           <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] items-end gap-3">
-            {groupFields(fields, groups)}
+            {groupFields(switchesLast(fields, switchKeys), groups)}
             {hasActiveFilters ? (
               <Button
                 type="button"
@@ -103,6 +111,22 @@ export function ListFilters<TSchema extends z.ZodTypeAny>({
       ) : null}
     </div>
   );
+}
+
+/**
+ * The same fields with the switches moved to the end, each kind keeping its
+ * own order. Done here so every list lays its bar out the same way — inputs
+ * first, toggles on the right — whatever order its schema declares them in.
+ */
+function switchesLast(
+  fields: Record<string, ReactNode>,
+  switchKeys: Set<string>,
+): Record<string, ReactNode> {
+  const entries = Object.entries(fields);
+  return Object.fromEntries([
+    ...entries.filter(([name]) => !switchKeys.has(name)),
+    ...entries.filter(([name]) => switchKeys.has(name)),
+  ]);
 }
 
 /** Field nodes in order, with each group collapsed into one two-column cell. */

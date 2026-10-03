@@ -17,7 +17,7 @@ import { useMaybeOp, type QueryOpComponentProps } from "~/ops";
  * All of it keys on `userId`. Nothing here is business-scoped, which is why the
  * same page serves a business's owner and a client's portal account.
  */
-export function OwnerDetail({
+export function UserDetail({
   data,
   isPending,
   isError,
@@ -33,7 +33,7 @@ export function OwnerDetail({
   const apiKeysOp = useMaybeOp(store, "listApiKeys");
   const createApiKey = useMaybeOp(store, "createApiKey");
   useEffect(() => {
-    if (user?.id && apiKeysOp?.kind === "query") {
+    if (user?.id && apiKeysOp?.kind === "query" && apiKeysOp.allowed) {
       apiKeysOp.setParams({ userId: user.id, page: 1, limit: 50 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

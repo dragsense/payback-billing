@@ -103,41 +103,6 @@ export const clientOpsCore = {
     auto: false,
     onSuccess,
   },
-  /** Blocks the client's login — refused while a subscription is active. */
-  deactivateClient: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENTS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) =>
-      clientsService.deactivate((vars as { id: string }).id),
-    confirm: {
-      tone: "destructive" as const,
-      title: () => opT("clients.detail.deactivateConfirmTitle"),
-      description: () => opT("clients.detail.deactivateConfirmDescription"),
-      confirmLabel: () => opT("clients.detail.deactivate"),
-    },
-    auto: false,
-    onSuccess,
-  },
-  activateClient: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENTS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (vars: unknown) =>
-      clientsService.activate((vars as { id: string }).id),
-    confirm: {
-      tone: "default" as const,
-      title: () => opT("clients.detail.activateConfirmTitle"),
-      description: () => opT("clients.detail.activateConfirmDescription"),
-      confirmLabel: () => opT("clients.detail.activate"),
-    },
-    auto: false,
-    onSuccess,
-  },
   restoreClient: {
     kind: "mutation" as const,
     permission: {

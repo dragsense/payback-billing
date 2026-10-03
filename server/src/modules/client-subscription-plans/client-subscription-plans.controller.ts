@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   clientSubscriptionPlanListQuerySchema,
   createClientSubscriptionPlanSchema,
   updateClientSubscriptionPlanSchema,
@@ -25,12 +26,13 @@ import {
   type TUpdateClientSubscriptionPlanData,
   type IMessageResponse,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionPlansService } from "./client-subscription-plans.service";
 
 @ApiTags("Client Subscription Plans")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.CLIENTSUBSCRIPTION)
 @Controller("client-subscription-plans")
 export class ClientSubscriptionPlansController {
   constructor(private readonly plans: ClientSubscriptionPlansService) {}

@@ -5,11 +5,13 @@ export {
   updateBusinessSchema,
   businessListQuerySchema,
   customDomainDnsSchema,
+  impersonationLinkSchema,
 } from "./schema.js";
 export type {
   IBusiness,
   ICreateBusinessResponse,
   ICustomDomainDns,
+  IImpersonationLink,
 } from "./interface.js";
 export type {
   TCreateBusinessData,

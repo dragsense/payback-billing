@@ -182,8 +182,9 @@ export class BaseUsersService {
       .getOne();
   }
 
-  findById(id: string): Promise<UserEntity | null> {
-    return this.entity.get(id, { access: [] });
+  findById(id: string, skipTenantScope: boolean = false): Promise<UserEntity | null> {
+    
+    return this.entity.get(id, { access: [], skipTenantScope });
   }
 
   /**

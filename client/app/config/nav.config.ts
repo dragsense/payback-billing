@@ -11,7 +11,6 @@ import {
   LifeBuoy,
   Layers,
   Package,
-  Palette,
   Receipt,
   Settings,
   ShieldCheck,
@@ -52,6 +51,18 @@ export type NavItemGroup = {
   items: NavItem[];
 };
 
+/**
+ * Sidebar groups, in the order they are read:
+ *
+ *  - overview — the dashboard
+ *  - business — the businesses and the plans sold
+ *  - sales    — who is billed and what for: invoices, customers, catalogue
+ *  - people   — every login: users, staff and their roles
+ *  - system   — reference data, background work, logs, files and support
+ *  - account  — the signed-in user's own pages
+ *
+ * A group with nothing the user may open is dropped (see `getNavItems`).
+ */
 function buildNavItems(): NavItemGroup[] {
   const { queuesUrl } = getAppConfig();
   return [
@@ -75,22 +86,52 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.BUSINESSES,
         },
         {
-          titleKey: "nav.items.companies",
-          url: APP_ROUTES.COMPANIES,
-          icon: Landmark,
-          levels: ROUTE_ACCESS.COMPANIES,
+          titleKey: "nav.items.subscriptions",
+          url: APP_ROUTES.SUBSCRIPTIONS,
+          icon: CreditCard,
+          levels: ROUTE_ACCESS.SUBSCRIPTIONS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.SUBSCRIPTIONS,
         },
+      ],
+    },
+    {
+      groupTitleKey: "nav.groups.sales",
+      items: [
         {
-          titleKey: "nav.items.users",
-          url: APP_ROUTES.USERS,
-          icon: UserCog,
-          levels: ROUTE_ACCESS.USERS,
+          titleKey: "nav.items.billings",
+          url: APP_ROUTES.BILLINGS,
+          icon: Receipt,
+          levels: ROUTE_ACCESS.BILLINGS,
         },
         {
           titleKey: "nav.items.clients",
           url: APP_ROUTES.CLIENTS,
           icon: Users,
           levels: ROUTE_ACCESS.CLIENTS,
+        },
+        {
+          titleKey: "nav.items.companies",
+          url: APP_ROUTES.COMPANIES,
+          icon: Landmark,
+          levels: ROUTE_ACCESS.COMPANIES,
+        },
+        {
+          titleKey: "nav.items.products",
+          url: APP_ROUTES.PRODUCTS,
+          icon: Package,
+          levels: ROUTE_ACCESS.PRODUCTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCTS,
+        },
+      ],
+    },
+    {
+      groupTitleKey: "nav.groups.people",
+      items: [
+        {
+          titleKey: "nav.items.users",
+          url: APP_ROUTES.USERS,
+          icon: UserCog,
+          levels: ROUTE_ACCESS.USERS,
         },
         {
           titleKey: "nav.items.staff",
@@ -106,35 +147,17 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.ROLES,
           requiredFeature: ROUTE_FEATURE_ACCESS.ROLES,
         },
-        {
-          titleKey: "nav.items.subscriptions",
-          url: APP_ROUTES.SUBSCRIPTIONS,
-          icon: CreditCard,
-          levels: ROUTE_ACCESS.SUBSCRIPTIONS,
-        },
-        {
-          titleKey: "nav.items.products",
-          url: APP_ROUTES.PRODUCTS,
-          icon: Package,
-          levels: ROUTE_ACCESS.PRODUCTS,
-        },
+      ],
+    },
+    {
+      groupTitleKey: "nav.groups.system",
+      items: [
         {
           titleKey: "nav.items.lookups",
           url: APP_ROUTES.LOOKUPS,
           icon: Library,
           levels: ROUTE_ACCESS.LOOKUPS,
         },
-        {
-          titleKey: "nav.items.billings",
-          url: APP_ROUTES.BILLINGS,
-          icon: Receipt,
-          levels: ROUTE_ACCESS.BILLINGS,
-        },
-      ],
-    },
-    {
-      groupTitleKey: "nav.groups.operations",
-      items: [
         {
           titleKey: "nav.items.schedules",
           url: APP_ROUTES.SCHEDULES,
@@ -148,21 +171,16 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.ACTIVITY_LOGS,
         },
         {
-          titleKey: "nav.items.branding",
-          url: APP_ROUTES.BRANDING,
-          icon: Palette,
-          levels: ROUTE_ACCESS.BRANDING,
+          titleKey: "nav.items.files",
+          url: APP_ROUTES.FILES,
+          icon: Files,
+          levels: ROUTE_ACCESS.FILES,
         },
         {
           titleKey: "nav.items.tickets",
           url: APP_ROUTES.TICKETS,
           icon: LifeBuoy,
           levels: ROUTE_ACCESS.TICKETS,
-        },
-        {
-          titleKey: "nav.items.files",
-          url: APP_ROUTES.FILES,
-          icon: Files,
         },
         {
           titleKey: "nav.items.queues",
@@ -202,7 +220,9 @@ function allowedForUser(item: NavItem, user: IAuthUser): boolean {
   }
   if (
     item.requiredFeature &&
-    user.level === EUserLevels.ADMIN &&
+    // Everyone inside a business; platform and business owner are exempt,
+    // as on the server.
+    user.level > EUserLevels.SUPER_ADMIN &&
     !user.subscriptionFeatures?.includes(item.requiredFeature)
   ) {
     return false;

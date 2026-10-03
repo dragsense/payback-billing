@@ -7,6 +7,7 @@ import {
   RolesModule,
 } from "../../common/base";
 import { ScheduleModule } from "../../common/schedule";
+import { AuthModule } from "../auth";
 import { BusinessFeaturesModule } from "../business-features";
 import { CompaniesModule } from "../companies";
 import { UsersModule } from "../users/users.module";
@@ -24,6 +25,8 @@ import { BusinessEventListener } from "./services/business-event-listener.servic
     UsersModule,
     RolesModule,
     ScheduleModule,
+    // TokenService only — signs the "open business" link token.
+    AuthModule,
     // Read-only: deactivate/delete policy checks for an active subscription.
     TypeOrmModule.forFeature([BusinessSubscriptionEntity]),
   ],

@@ -6,12 +6,10 @@ export {
   verifyOtpSchema,
   resendOtpSchema,
   resetPasswordWithOtpSchema,
-  resetBusinessPasswordSchema,
   authUserSchema,
   loginResponseSchema,
   otpChallengeSchema,
   csrfTokenResponseSchema,
-  impersonationLinkSchema,
   impersonationExchangeSchema,
 } from "./schema";
 export type {
@@ -19,7 +17,6 @@ export type {
   ILoginResponse,
   IOtpChallenge,
   ICsrfTokenResponse,
-  IImpersonationLink,
 } from "./interface";
 export type {
   TLoginData,
@@ -28,6 +25,5 @@ export type {
   TVerifyOtpData,
   TResendOtpData,
   TResetPasswordWithOtpData,
-  TResetBusinessPasswordData,
   TImpersonationExchangeData,
 } from "./types";

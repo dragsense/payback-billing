@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  type IImpersonationLink,
   type TCreateBusinessData,
   type TUpdateBusinessData,
 } from "@payback-billing/contracts";
@@ -26,6 +27,20 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listBusinesses");
   invalidateQueriesKey(businessKeys.lists());
 };
+
+/**
+ * "Open business" link lives on the business's own host, so a new tab gets
+ * its own session and this tab stays signed in as the caller (old Payback
+ * behavior). Popup blocked → same-tab fallback (this tab's host cookies are
+ * still untouched, so Back returns to the caller's session).
+ */
+function openImpersonationLink({ redirectUrl }: IImpersonationLink) {
+  // New tab only, as old Payback did — the current window keeps its session.
+  // No "noopener" feature: with it `window.open` always returns null, so the
+  // opener is cut by hand instead.
+  const tab = window.open(redirectUrl, "_blank");
+  if (tab) tab.opener = null;
+}
 
 export const businessOpsCore = {
   listBusinesses: {
@@ -156,5 +171,46 @@ export const businessOpsCore = {
       businessesService.restore((vars as { id: string }).id),
     auto: false,
     onSuccess,
+  },
+  /** Platform owner "open business" — no form, confirm + direct action. */
+  impersonateBusiness: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      businessesService.impersonate(
+        (vars as { businessId: string }).businessId,
+      ),
+    confirm: {
+      tone: "default" as const,
+      title: () => opT("businesses.impersonate.confirmTitle"),
+      description: () => opT("businesses.impersonate.confirmDescription"),
+      confirmLabel: () => opT("businesses.impersonate.confirmLabel"),
+    },
+    auto: false,
+    onSuccess: (result: unknown) => {
+      openImpersonationLink(result as IImpersonationLink);
+    },
+    onError: (error: Error) => {
+      console.error("[business.impersonateBusiness]", error.message);
+    },
+  },
+  /** Business owner "open business" — no form, confirm + direct action. */
+  impersonateMyBusiness: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: () => businessesService.impersonateMyBusiness(),
+    confirm: {
+      tone: "default" as const,
+      title: () => opT("dashboard.owner.openBusiness.confirmTitle"),
+      description: () => opT("dashboard.owner.openBusiness.confirmDescription"),
+      confirmLabel: () => opT("dashboard.owner.openBusiness.confirmLabel"),
+    },
+    auto: false,
+    onSuccess: (result: unknown) => {
+      openImpersonationLink(result as IImpersonationLink);
+    },
+    onError: (error: Error) => {
+      console.error("[business.impersonateMyBusiness]", error.message);
+    },
   },
 } satisfies Record<string, OpConfig>;

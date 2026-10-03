@@ -113,14 +113,14 @@ export class Subscriptions1787400000000 implements MigrationInterface {
       `);
     }
 
-    // ── Feature list loses 'chat' ─────────────────────────────────────────
+    // ── Feature list loses 'chat', gains 'products' ───────────────────────
     await queryRunner.query(`
       ALTER TYPE "public"."subscriptions_features_enum"
         RENAME TO "subscriptions_features_enum_old"
     `);
     await queryRunner.query(`
       CREATE TYPE "public"."subscriptions_features_enum"
-        AS ENUM('roles', 'customization', 'clientSubscriptions', 'staff')
+        AS ENUM('roles', 'customization', 'clientSubscriptions', 'staff', 'products')
     `);
     // Drop 'chat' from stored arrays first, or the cast below fails.
     await queryRunner.query(`
@@ -222,6 +222,12 @@ export class Subscriptions1787400000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE TYPE "public"."subscriptions_features_enum"
         AS ENUM('roles', 'chat', 'customization', 'clientSubscriptions', 'staff')
+    `);
+    // Drop 'products' from stored arrays first, or the cast below fails.
+    await queryRunner.query(`
+      UPDATE "subscriptions"
+      SET "features" = array_remove("features", 'products'::"public"."subscriptions_features_enum_new")
+      WHERE 'products' = ANY("features"::text[])
     `);
     await queryRunner.query(`
       ALTER TABLE "subscriptions" ALTER COLUMN "features"

@@ -11,11 +11,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../../database";
-import {
-  buildEntityQuery,
-  type EntityKey,
-  type EntityQueryConfig,
-} from "../../../query";
+import type { EntityKey, EntityQueryConfig } from "../../../query";
 import { NotificationEntity } from "../entities";
 
 export const NOTIFICATION_QUERY: EntityQueryConfig = {
@@ -83,9 +79,7 @@ export class BaseNotificationsService {
   }
 
   async getUnreadCount(recipientId: string): Promise<number> {
-    const qb = await buildEntityQuery(
-      this.entity.getRepository(),
-      NOTIFICATION_QUERY,
+    const qb = await this.entity.query(
       { page: 1, limit: 1 },
       { access: { type: "eq", column: "entityId", value: recipientId } },
     );
@@ -106,9 +100,7 @@ export class BaseNotificationsService {
   }
 
   async markAllAsRead(recipientId: string): Promise<number> {
-    const qb = await buildEntityQuery(
-      this.entity.getRepository(),
-      NOTIFICATION_QUERY,
+    const qb = await this.entity.query(
       { page: 1, limit: 1 },
       { access: { type: "eq", column: "entityId", value: recipientId } },
     );

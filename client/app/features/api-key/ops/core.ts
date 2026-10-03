@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   type TCreateApiKeyData,
 } from "@payback-billing/contracts";
 import {
@@ -13,6 +14,9 @@ import { apiKeysService } from "../api";
 import { apiKeyKeys } from "../query-keys";
 import { CreateApiKeyModal } from "../form/create-api-key-modal";
 
+/** The server restricts `/api-keys` to the platform owner; the ops match it. */
+const API_KEY_LEVELS = [EUserLevels.PLATFORM_OWNER];
+
 /** The platform owner's own API keys. */
 const refreshApiKeys = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listApiKeys");
@@ -22,6 +26,7 @@ const refreshApiKeys = (_r: unknown, _v: unknown, ops: OpsBag) => {
 export const apiKeyOpsCore = {
   listApiKeys: {
     kind: "query" as const,
+    allowedUserLevels: API_KEY_LEVELS,
     permission: {
       resource: EResource.API_KEYS,
       action: EPermissionAction.READ,
@@ -38,6 +43,7 @@ export const apiKeyOpsCore = {
   },
   createApiKey: {
     kind: "mutation" as const,
+    allowedUserLevels: API_KEY_LEVELS,
     permission: {
       resource: EResource.API_KEYS,
       action: EPermissionAction.CREATE,
@@ -50,6 +56,7 @@ export const apiKeyOpsCore = {
   },
   revokeApiKey: {
     kind: "mutation" as const,
+    allowedUserLevels: API_KEY_LEVELS,
     permission: {
       resource: EResource.API_KEYS,
       action: EPermissionAction.DELETE,

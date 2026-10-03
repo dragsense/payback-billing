@@ -6,6 +6,7 @@ import type {
   EntityTarget,
   ObjectLiteral,
   Repository,
+  SelectQueryBuilder,
 } from "typeorm";
 import { RequestContext } from "../../context";
 import {
@@ -51,6 +52,7 @@ export class EntityService implements IEntityService {
       getRepository: (tenantId) => this.getRepository(entity, tenantId),
       getManager: (tenantId) => this.getManager(entity, tenantId),
       list: (query, options) => this.list(entity, config, query, options),
+      query: (query, options) => this.query(entity, config, query, options),
       /** `get` — returns `null` when missing. */
       get: (key, options, manager) =>
         this.get(entity, config, key, options, manager),
@@ -90,6 +92,27 @@ export class EntityService implements IEntityService {
     query: ListQueryInput,
     options?: IEntityMutationOptions,
   ): Promise<PaginatedRows<T>> {
+    const qb = await this.query(entity, config, query, options);
+    const skipPagination =
+      options?.skipPagination === true || config.skipPagination === true;
+    if (skipPagination) {
+      const data = await qb.getMany();
+      return buildPaginatedResponse(data, data.length, 1, data.length || 1);
+    }
+    return paginateQuery(qb, query.page, query.limit);
+  }
+
+  /**
+   * The scoped query builder `list` runs — tenant, access, soft delete and
+   * the query's own filters applied — for callers that need something a page
+   * of rows cannot give them: a count, a sum, a GROUP BY.
+   */
+  query<T extends ObjectLiteral>(
+    entity: EntityTarget<T>,
+    config: EntityQueryConfig,
+    query: ListQueryInput = { page: 1, limit: 1 },
+    options?: IEntityMutationOptions,
+  ): Promise<SelectQueryBuilder<T>> {
     // `?deleted=true` (see `querySchema`) lists only soft-deleted rows — the
     // "trash" view every restorable list uses.
     const { deleted, ...rest } = query as ListQueryInput & { deleted?: boolean };
@@ -97,7 +120,7 @@ export class EntityService implements IEntityService {
       ...options,
       deletedOnly: options?.deletedOnly ?? deleted === true,
     });
-    const qb = await buildEntityQuery(
+    return buildEntityQuery(
       this.getRepository(entity),
       queryConfig,
       {
@@ -107,11 +130,6 @@ export class EntityService implements IEntityService {
       },
       queryOptions,
     );
-    if (queryConfig.skipPagination === true) {
-      const data = await qb.getMany();
-      return buildPaginatedResponse(data, data.length, 1, data.length || 1);
-    }
-    return paginateQuery(qb, query.page, query.limit);
   }
 
   async get<T extends ObjectLiteral>(

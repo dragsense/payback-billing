@@ -9,6 +9,7 @@ import {
   Min,
   MinLength,
 } from "class-validator";
+import { EAppMode, EDbMode } from "@payback-billing/contracts";
 
 export enum Environment {
   Development = "development",
@@ -308,13 +309,14 @@ export class EnvironmentVariables {
 
   // ─── Tenant ──────────────────────────────────────────────────────────────
 
+  /** Unset → `single_user` (see `tenant.config`). A typo fails the boot. */
   @IsOptional()
-  @IsString()
-  APP_MODE?: string;
+  @IsEnum(EAppMode)
+  APP_MODE?: EAppMode;
 
   @IsOptional()
-  @IsString()
-  DB_MODE?: string;
+  @IsEnum(EDbMode)
+  DB_MODE?: EDbMode;
 
   @IsOptional()
   @IsString()

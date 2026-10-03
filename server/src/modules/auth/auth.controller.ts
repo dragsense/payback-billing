@@ -2,8 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Param,
-  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -12,12 +10,9 @@ import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import {
   emailLoginSchema,
-  EUserLevels,
   forgotPasswordSchema,
   impersonationExchangeSchema,
   loginSchema,
-  resetBusinessPasswordSchema,
-  setUserPasswordSchema,
   resetPasswordWithOtpSchema,
   verifyOtpSchema,
   resendOtpSchema,
@@ -27,8 +22,6 @@ import {
   type TForgotPasswordData,
   type TImpersonationExchangeData,
   type TLoginData,
-  type TResetBusinessPasswordData,
-  type TSetUserPasswordData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
   type TResendOtpData,
@@ -38,7 +31,6 @@ import type { AuthConfig } from "../../config";
 import {
   CurrentUser,
   Public,
-  RequireUserLevels,
   SkipBusinessAccess,
 } from "../../common/auth";
 import type { UserEntity } from "../../common/base";
@@ -161,7 +153,7 @@ export class AuthController {
   /**
    * Landing half of "open business": the new tab (on the business's own
    * host) trades the short-lived link token for an ADMIN session there.
-   * Declared before `impersonate/:businessId` so it never hits that route.
+   * The link itself is minted by the business routes.
    */
   @Public()
   @Post("impersonate/exchange")
@@ -170,6 +162,7 @@ export class AuthController {
     body: TImpersonationExchangeData,
     @Res({ passthrough: true }) res: Response,
   ) {
+
     const session = await this.authService.exchangeImpersonationToken(
       body.token,
     );
@@ -177,57 +170,6 @@ export class AuthController {
     const csrfToken = createCsrfToken();
     this.issueCsrf(res, csrfToken);
     return { ...session.response, csrfToken };
-  }
-
-  /** Platform owner "open business" — login link for that business's ADMIN. */
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
-  @Post("impersonate/:businessId")
-  impersonate(@Param("businessId", new ParseUUIDPipe()) businessId: string) {
-    return this.authService.impersonateBusiness(businessId);
-  }
-
-  /** Business owner "open business" — login link for their own business's ADMIN. */
-  @RequireUserLevels(EUserLevels.SUPER_ADMIN)
-  @Post("impersonate-my-business")
-  impersonateMyBusiness(@CurrentUser() user: UserEntity) {
-    return this.authService.impersonateOwnBusiness(user);
-  }
-
-  /**
-   * Platform owner resets a business owner's password — the owner and its
-   * paired subdomain ADMIN share one password, and both are signed out.
-   */
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
-  @Post("businesses/:businessId/reset-password")
-  resetBusinessPassword(
-    @Param("businessId", new ParseUUIDPipe()) businessId: string,
-    @Body(new ZodValidationPipe(resetBusinessPasswordSchema))
-    body: TResetBusinessPasswordData,
-  ): Promise<IMessageResponse> {
-    return this.authService.resetBusinessOwnerPassword(
-      businessId,
-      body.newPassword,
-    );
-  }
-
-  /**
-   * An operator sets any single user's login password — a client's portal
-   * user, a staff account, or one of their own admins. Addressed by user id,
-   * so it serves every account type; the business-owner route above stays
-   * separate because it also has to move the paired subdomain ADMIN.
-   */
-  @RequireUserLevels(
-    EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
-    EUserLevels.ADMIN,
-  )
-  @Post("users/:userId/reset-password")
-  setUserPassword(
-    @Param("userId", new ParseUUIDPipe()) userId: string,
-    @Body(new ZodValidationPipe(setUserPasswordSchema))
-    body: TSetUserPasswordData,
-  ): Promise<IMessageResponse> {
-    return this.authService.setUserPassword(userId, body.newPassword);
   }
 
   @Public()

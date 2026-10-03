@@ -9,6 +9,7 @@
  *   forgot-password.ts   /forgot-password pack
  *   reset-password.ts    /reset-password pack
  *   verify-otp.ts        /verify-otp pack
+ *   impersonate.ts       /auth/impersonate pack
  * ```
  *
  * Session user = React Query only (`authKeys.session` + useSession hooks).
@@ -30,3 +31,4 @@ export { emailLoginPageOps } from "./email-login";
 export { forgotPasswordPageOps } from "./forgot-password";
 export { resetPasswordPageOps } from "./reset-password";
 export { verifyOtpPageOps } from "./verify-otp";
+export { impersonatePageOps } from "./impersonate";

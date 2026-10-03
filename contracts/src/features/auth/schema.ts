@@ -74,33 +74,6 @@ export const resetPasswordWithOtpSchema = z.object({
   }),
 });
 
-/**
- * POST /auth/businesses/:businessId/reset-password — platform owner sets a
- * new login password for a business owner (no current password needed).
- */
-export const resetBusinessPasswordSchema = z
-  .object({
-    newPassword: field(
-      z.string().min(8, "Password must be at least 8 characters"),
-      {
-        type: "password",
-        label: "New password",
-        required: true,
-        order: 1,
-      },
-    ),
-    confirmPassword: field(z.string().min(8), {
-      type: "password",
-      label: "Confirm password",
-      required: true,
-      order: 2,
-    }),
-  })
-  .refine((v) => v.newPassword === v.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
-
 export const authUserSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
@@ -112,6 +85,12 @@ export const authUserSchema = z.object({
   subscriptionFeatures: z.array(z.nativeEnum(ESubscriptionFeatures)).default([]),
   /** The signed-in user's business (null for platform owner) — for business-scoped pages like branding. */
   businessId: z.string().uuid().nullable().default(null),
+  /**
+   * Every permission name the user holds (`resource:action`, with `*`
+   * wildcards) — direct grants, level privileges and roles. Sent for the
+   * signed-in user only, so the client can hide what the server would refuse.
+   */
+  permissions: z.array(z.string()).default([]),
 });
 
 /** Moon-shaped login JSON — access JWT is cookie-only, not in the body. */
@@ -130,14 +109,6 @@ export const otpChallengeSchema = z.object({
 
 export const csrfTokenResponseSchema = z.object({
   csrfToken: z.string(),
-});
-
-/**
- * "Open business" response — a short-lived login link on the business's own
- * host. The SPA opens it in a new tab so the caller's session stays intact.
- */
-export const impersonationLinkSchema = z.object({
-  redirectUrl: z.string().url(),
 });
 
 /** POST /auth/impersonate/exchange — trade the link's token for a session. */

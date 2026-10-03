@@ -6,7 +6,7 @@ import { ScheduleModule } from "../../common/schedule";
 import { BillingsModule } from "../billings";
 import { CompaniesModule } from "../companies";
 import { ClientSubscriptionPlansModule } from "../client-subscription-plans";
-import { ClientSubscriptionHistoryController } from "./client-subscription-history.controller";
+import { ClientSubscriptionHistoryController } from "./controllers/client-subscription-history.controller";
 import { ClientSubscriptionsController } from "./client-subscriptions.controller";
 import { ClientSubscriptionsService } from "./client-subscriptions.service";
 import {

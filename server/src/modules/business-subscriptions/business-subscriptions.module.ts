@@ -12,7 +12,7 @@ import { BusinessFeaturesModule } from "../business-features";
 import { CompaniesModule } from "../companies";
 import { BusinessIntegrationsModule } from "../business-integrations";
 import { SubscriptionsModule } from "../subscriptions";
-import { BusinessSubscriptionHistoryController } from "./business-subscription-history.controller";
+import { BusinessSubscriptionHistoryController } from "./controllers/business-subscription-history.controller";
 import { BusinessSubscriptionsController } from "./business-subscriptions.controller";
 import { BusinessSubscriptionsService } from "./business-subscriptions.service";
 import {

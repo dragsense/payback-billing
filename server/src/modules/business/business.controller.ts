@@ -28,16 +28,23 @@ import {
   type IBusiness,
   type ICompany,
   type ICustomDomainDns,
+  type IImpersonationLink,
   type TCompanyFieldsData,
   companyFieldsSchema,
 } from "@payback-billing/contracts";
-import { MaxUserLevel, RequirePermissions } from "../../common/auth";
+import {
+  CurrentUser,
+  MaxUserLevel,
+  RequirePermissions,
+  RequireUserLevels,
+} from "../../common/auth";
+import type { UserEntity } from "../../common/base";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessService } from "./business.service";
 
 @ApiTags("Businesses")
 @ApiBearerAuth("access-token")
-@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
+@MaxUserLevel(EUserLevels.SUPER_ADMIN)
 @Controller("businesses")
 export class BusinessController {
   constructor(private readonly businesses: BusinessService) {}
@@ -48,6 +55,10 @@ export class BusinessController {
    * business data.
    */
   @Get("custom-domain-dns")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.READ,
+  })
   customDomainDns(): ICustomDomainDns {
     return this.businesses.getCustomDomainDns();
   }
@@ -97,6 +108,33 @@ export class BusinessController {
     @Body(new ZodValidationPipe(companyFieldsSchema)) body: TCompanyFieldsData,
   ): Promise<ICompany> {
     return this.businesses.createCompany(id, body);
+  }
+
+  /**
+   * Business owner "open business" — login link for their own business's
+   * ADMIN. The one route here a SUPER_ADMIN may call, so it lifts the
+   * controller's platform-owner ceiling.
+   */
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
+  @RequireUserLevels(EUserLevels.SUPER_ADMIN)
+  @Post("impersonate-my-business")
+  impersonateMyBusiness(
+    @CurrentUser() user: UserEntity,
+  ): Promise<IImpersonationLink> {
+    return this.businesses.impersonateOwn(user);
+  }
+
+  /**
+   * "Open business" — login link for that business's ADMIN. The platform
+   * owner may open any business; a business owner only one of their own.
+   */
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @Post(":id/impersonate")
+  impersonate(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+  ): Promise<IImpersonationLink> {
+    return this.businesses.impersonate(id, user);
   }
 
   @Post()

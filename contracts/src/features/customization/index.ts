@@ -8,15 +8,9 @@ export {
   notificationsCustomizationSchema,
   themeCustomizationSchema,
   portalCustomizationSchema,
-  presentationSchema,
   presentationCustomizationSchema,
-  customizationSchema,
-  updateCustomizationSchema,
-  resetCustomizationSectionSchema,
-  portalBootstrapSchema,
+  businessThemeSchema,
+  updateBusinessThemeSchema,
 } from "./schema.js";
-export type { ICustomization, IPortalBootstrap } from "./interface.js";
-export type {
-  TUpdateCustomizationData,
-  TResetCustomizationSectionData,
-} from "./types.js";
+export type { IBusinessTheme } from "./interface.js";
+export type { TUpdateBusinessThemeData } from "./types.js";

@@ -39,8 +39,6 @@ import { CompaniesModule } from "./modules/companies";
 import { ClientSubscriptionPlansModule } from "./modules/client-subscription-plans";
 import { ClientSubscriptionsModule } from "./modules/client-subscriptions";
 import { BusinessThemesModule } from "./modules/business-themes";
-import { CustomizationModule } from "./modules/customization";
-import { PortalBootstrapModule } from "./modules/portal-bootstrap";
 import { ContactModule } from "./modules/contact";
 import { TicketsModule } from "./modules/tickets";
 import { EntitySettingsModule } from "./modules/entity-settings/entity-settings.module";
@@ -96,8 +94,6 @@ import { HealthController } from "./health.controller";
     ClientSubscriptionPlansModule,
     ClientSubscriptionsModule,
     BusinessThemesModule,
-    CustomizationModule,
-    PortalBootstrapModule,
     ContactModule,
     TicketsModule,
     LookupsModule,

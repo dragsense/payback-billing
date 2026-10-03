@@ -18,6 +18,7 @@ import {
   createFileUploadSchema,
   EPermissionAction,
   EResource,
+  EUserLevels,
   fileListQuerySchema,
   updateFileUploadSchema,
   type IFileFolderSummary,
@@ -29,7 +30,7 @@ import {
 } from "@payback-billing/contracts";
 import type { Response } from "express";
 import { memoryStorage } from "multer";
-import { RequirePermissions } from "../../auth";
+import { RequirePermissions, RequireUserLevels } from "../../auth";
 import { SkipEncryption } from "../../security";
 import { ZodValidationPipe } from "../../validation";
 import { FileUploadEntity } from "../entities";
@@ -38,6 +39,7 @@ import { FileUploadService } from "../services/file-upload.service";
 
 @ApiTags("Files")
 @Controller("files")
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
 export class FileUploadController {
   constructor(private readonly files: FileUploadService) {}
 
@@ -129,11 +131,11 @@ export class FileUploadController {
   }
 
   @Get(":id/download")
-  @SkipEncryption()
   @RequirePermissions({
     resource: EResource.FILES,
     action: EPermissionAction.READ,
   })
+  @SkipEncryption()
   async download(
     @Param("id") id: string,
     @Res() res: Response,

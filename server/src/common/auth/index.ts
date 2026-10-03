@@ -9,6 +9,8 @@ export {
   MaxUserLevel,
   MAX_USER_LEVEL_KEY,
   Public,
+  RequireFeatures,
+  REQUIRED_FEATURES_KEY,
   RequirePermissions,
   REQUIRED_PERMISSIONS_KEY,
   RequireUserLevels,
@@ -21,4 +23,5 @@ export type { RequiredPermission } from "./decorators/auth.decorators";
 export { AuthGuard, JwtAuthGuard } from "./guards/auth.guard";
 export { PermissionGuard } from "./guards/permission.guard";
 export { BusinessAccessGuard } from "./guards/business-access.guard";
+export { FeatureAccessGuard } from "./guards/feature-access.guard";
 export type { AuthenticatedRequest } from "./types";

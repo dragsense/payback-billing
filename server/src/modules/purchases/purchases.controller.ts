@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   createPurchaseSchema,
   purchaseListQuerySchema,
   type IMessageResponse,
@@ -23,12 +24,13 @@ import {
   type TCreatePurchaseResponse,
   type TPurchaseListQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { PurchasesService } from "./purchases.service";
 
 @ApiTags("Purchases")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.PRODUCTS)
 @Controller("purchases")
 export class PurchasesController {
   constructor(private readonly purchases: PurchasesService) {}

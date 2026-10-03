@@ -15,11 +15,11 @@ import {
 // through it here would make the two barrels import each other.
 import { billingsForRecipientOps } from "~/features/billings/ops/bundles";
 import { clientSubscriptionSectionOps } from "~/features/client-subscription/ops/bundles";
-import { authOpsCore } from "~/features/auth";
 import { profileOpsCore } from "~/features/profile";
 import { clientOpsCore } from "./core";
 import { clientFormDeps } from "./bundles";
 import { userEditOps } from "~/features/user/ops/bundles";
+import { userOpsCore } from "~/features/user/ops/core";
 
 /**
  * Where the client detail page's ops are composed.
@@ -79,15 +79,11 @@ export const clientDetailOps = createOps({
       "getClient",
       "updateClientCompany",
     ]),
-    pickOps(clientOpsCore, {
-      deactivateClient: { onSuccess: refreshDetail },
-      activateClient: { onSuccess: refreshDetail },
-    }),
     { getClientCompanies },
     // The portal user behind this client: personal details and a password the
     // operator can set — the same pair the business detail page uses.
     pickOps(profileOpsCore, ["getUserProfile", "updateUserProfile"]),
-    pickOps(authOpsCore, ["setUserPassword"]),
+    pickOps(userOpsCore, ["getUser", "setUserPassword"]),
     // Billing block, scoped to this client's portal user as recipient.
     // What the edit-company form mounts, plus editing the person.
     clientFormDeps(),

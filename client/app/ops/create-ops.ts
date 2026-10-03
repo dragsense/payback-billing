@@ -170,6 +170,16 @@ export type QueryOpConfig<TResult = unknown, TParams = Record<string, unknown>> 
     kind: "query";
     /** When set, query + component are skipped unless the user has this permission. */
     permission?: OpPermission;
+    /**
+     * `EUserLevels` that may use this op — the server's `@RequireUserLevels`.
+     * For any other level the query and its component are skipped.
+     */
+    allowedUserLevels?: readonly number[];
+    /**
+     * Plan feature the business needs — the server's `@RequireFeatures`.
+     * Without it the query and its component are skipped.
+     */
+    requiredFeature?: string;
     initialParams?: TParams;
     /** `payload` is whatever was passed to `open(payload)` (undefined if not open). */
     fetch: (params: TParams, payload?: unknown) => Promise<TResult>;
@@ -207,6 +217,16 @@ export type MutationOpConfig<
   kind: "mutation";
   /** When set, open/run are blocked unless the user has this permission. */
   permission?: OpPermission;
+  /**
+   * `EUserLevels` that may use this op — the server's `@RequireUserLevels`.
+   * For any other level open/run are blocked.
+   */
+  allowedUserLevels?: readonly number[];
+  /**
+   * Plan feature the business needs — the server's `@RequireFeatures`.
+   * Without it open/run are blocked.
+   */
+  requiredFeature?: string;
   mutate: (vars: TVars, params?: TParams) => Promise<TResult>;
   onSuccess?: (
     result: TResult,

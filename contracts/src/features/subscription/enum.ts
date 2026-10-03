@@ -19,6 +19,8 @@ export enum ESubscriptionFeatures {
   CUSTOMIZATION = "customization",
   CLIENTSUBSCRIPTION = "clientSubscriptions",
   STAFF = "staff",
+  /** Products, purchases and stock movements. */
+  PRODUCTS = "products",
 }
 
 /** Matches DB `subscriptions_billingcurrency_enum`. */

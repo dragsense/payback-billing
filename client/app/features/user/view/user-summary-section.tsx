@@ -6,7 +6,7 @@ import { APP_ROUTES } from "~/config/routes.config";
 import { useLevelRoute } from "~/lib/level-route";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
-import { useOp, type OpsStore } from "~/ops";
+import { useMaybeOp, type OpsStore } from "~/ops";
 
 /**
  * The person behind a record — read through user's own `getUser` op, so the
@@ -32,15 +32,17 @@ export function UserSummarySection({
 }) {
   const { t } = useI18n();
   const toRoute = useLevelRoute();
-  const userOp = useOp(store, "getUser");
+  // `useMaybeOp`: a page that did not pick `getUser` shows the fallback
+  // instead of crashing.
+  const userOp = useMaybeOp(store, "getUser");
 
   useEffect(() => {
-    if (userId && userOp.kind === "query") userOp.setParams({ id: userId });
+    if (userId && userOp?.kind === "query") userOp.setParams({ id: userId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const loaded =
-    userOp.kind === "query"
+    userOp?.kind === "query"
       ? (userOp.data as IUser | null | undefined)
       : undefined;
   const user = loaded ?? fallback;
@@ -61,7 +63,7 @@ export function UserSummarySection({
           {userId ? (
             <Button asChild variant="ghost" size="sm">
               <Link
-                to={toRoute(APP_ROUTES.OWNER_DETAIL).replace(":id", userId)}
+                to={toRoute(APP_ROUTES.USER_DETAIL).replace(":id", userId)}
               >
                 {t("users.detail.open")}
                 <ArrowUpRight className="size-3.5" />

@@ -1,38 +1,48 @@
 import type {
-  ICustomization,
-  IPortalBootstrap,
-  TUpdateCustomizationData,
+  IBusinessTheme,
+  IMessageResponse,
+  TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
-class CustomizationService extends BaseService<ICustomization> {
+/**
+ * The read routes answer with the theme row, or with a `{ message }` when the
+ * business has no theme saved. This narrows either to the row or `null`.
+ */
+export function themeOrNull(
+  data: IBusinessTheme | IMessageResponse | null | undefined,
+): IBusinessTheme | null {
+  return data && typeof data === "object" && "id" in data ? data : null;
+}
+
+/** A business's portal theme — `/business-themes`. */
+class BusinessThemesService extends BaseService<IBusinessTheme> {
   constructor() {
-    super("/customization");
+    super("/business-themes");
   }
 
   getOne(businessId: string) {
-    return this.getSingle<ICustomization>(undefined, `/${businessId}`);
+    return this.getSingle<IBusinessTheme | IMessageResponse>(
+      undefined,
+      `/${businessId}`,
+    ).then(themeOrNull);
   }
 
-  update(businessId: string, body: TUpdateCustomizationData) {
-    return this.patch<ICustomization, TUpdateCustomizationData>(
+  update(businessId: string, body: TUpdateBusinessThemeData) {
+    return this.patch<IMessageResponse, TUpdateBusinessThemeData>(
       body,
       undefined,
       `/${businessId}`,
     );
   }
-}
 
-class PortalBootstrapService extends BaseService<IPortalBootstrap> {
-  constructor() {
-    super("/portal-bootstrap");
-  }
-
-  /** Public — the host subdomain's presentation (null fields on the main domain). */
-  fetch() {
-    return this.getSingle<IPortalBootstrap>();
+  /** Public — the host business's theme row (nothing on the main domain). */
+  portal() {
+    return this.getSingle<IBusinessTheme | IMessageResponse>(
+      undefined,
+      "/portal",
+    ).then(themeOrNull);
   }
 }
 
-export const customizationService = new CustomizationService();
-export const portalBootstrapService = new PortalBootstrapService();
+export const businessThemesService = new BusinessThemesService();

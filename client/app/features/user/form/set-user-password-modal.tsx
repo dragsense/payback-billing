@@ -10,8 +10,7 @@ import type { MutationOpComponentProps } from "~/ops";
 
 /**
  * An operator sets a new login password for one account — a client's portal
- * user, a staff member, an admin. Opened with `{ userId, email }`. The
- * business-owner reset has its own modal because it is addressed by business.
+ * user, a staff member, an admin. Opened with `{ userId, email }`.
  */
 export function SetUserPasswordModal({
   isOpen,

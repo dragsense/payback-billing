@@ -1,18 +1,18 @@
 import { useParams } from "react-router";
 import type { IUser } from "@payback-billing/contracts";
-import { ownerDetailOps } from "~/features/user/ops/detail";
+import { userDetailOps } from "~/features/user/ops/detail";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 import { OpsProvider, useOp } from "~/ops";
 
 export function meta() {
-  return [{ title: "Owner" }];
+  return [{ title: "User" }];
 }
 
-export default function OwnerDetailPage() {
+export default function UserDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const { t } = useI18n();
-  const getUser = useOp(ownerDetailOps, "getUser");
+  const getUser = useOp(userDetailOps, "getUser");
   const user =
     getUser.kind === "query"
       ? (getUser.data as IUser | null | undefined)
@@ -25,7 +25,7 @@ export default function OwnerDetailPage() {
   return (
     <Page title={name} description={user?.email}>
       <OpsProvider
-        store={ownerDetailOps}
+        store={userDetailOps}
         initialParams={{
           getUser: { id },
           getUserProfile: { userId: id },

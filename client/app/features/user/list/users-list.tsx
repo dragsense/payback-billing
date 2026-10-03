@@ -75,7 +75,7 @@ export function UsersList({
               .join(" ") || t("common.status.dash");
           return (
             <Link
-              to={toRoute(APP_ROUTES.OWNER_DETAIL).replace(":id", row.original.id)}
+              to={toRoute(APP_ROUTES.USER_DETAIL).replace(":id", row.original.id)}
               className="font-medium hover:underline"
             >
               {name}
@@ -130,7 +130,7 @@ export function UsersList({
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" size="sm" asChild>
                 <Link
-                  to={toRoute(APP_ROUTES.OWNER_DETAIL).replace(
+                  to={toRoute(APP_ROUTES.USER_DETAIL).replace(
                     ":id",
                     row.original.id,
                   )}

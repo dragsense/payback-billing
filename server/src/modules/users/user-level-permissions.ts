@@ -7,24 +7,7 @@ import {
 const ALL_ACTIONS = Object.values(EPermissionAction);
 
 
-function permsFor(...resources: EResource[]): string[] {
-  return resources.flatMap((resource) =>
-    ALL_ACTIONS.map((action) => `${resource}:${action}`),
-  );
-}
 
-const ADMIN_PERMS = [
-  `${EResource.SETTINGS}:${EPermissionAction.READ}`,
-  `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
-  `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENTS}:${EPermissionAction.MANAGE}`,
-  // Editing a client user's personal details from the client detail page.
-  `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
-  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.MANAGE}`,
-  `${EResource.CLIENT_SUBSCRIPTION_PLANS}:${EPermissionAction.MANAGE}`,
-  `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
-  `${EResource.ROLES}:${EPermissionAction.MANAGE}`,
-]
 
 const SUPER_ADMIN_PREM = [
   `${EResource.SETTINGS}:${EPermissionAction.READ}`,
@@ -32,6 +15,12 @@ const SUPER_ADMIN_PREM = [
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
+  `${EResource.BUSINESS}:${EPermissionAction.READ}`,
+  `${EResource.BUSINESS}:${EPermissionAction.UPDATE}`,
+  `${EResource.COMPANY}:${EPermissionAction.READ}`,
+  `${EResource.COMPANY}:${EPermissionAction.UPDATE}`,
+  `${EResource.USERS}:${EPermissionAction.READ}`,
+  `${EResource.USERS}:${EPermissionAction.UPDATE}`,
   `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.MANAGE}`,
   `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
@@ -75,7 +64,7 @@ export function defaultPrivilegePermissionsForLevel(
     case EUserLevels.SUPER_ADMIN:
       return [...SUPER_ADMIN_PREM];
     case EUserLevels.ADMIN:
-      return [...ADMIN_PERMS]
+      return ["*:*"]
     case EUserLevels.STAFF:
       return [...STAFF_PERMS];
     case EUserLevels.CLIENT:

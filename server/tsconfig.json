@@ -38,6 +38,8 @@
     "fallbackPolling": "dynamicPriority",
     "synchronousWatchDirectory": true
   },
-  "include": ["src/**/*"],
+  // contracts is listed so the dev type checker watches its type-only files
+  // (interface.ts / types.ts) — webpack erases them, so it never watches them.
+  "include": ["src/**/*", "../contracts/src/**/*"],
   "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.spec.ts"]
 }

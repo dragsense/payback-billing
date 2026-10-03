@@ -38,12 +38,10 @@ export {
   verifyOtpSchema,
   resendOtpSchema,
   resetPasswordWithOtpSchema,
-  resetBusinessPasswordSchema,
   authUserSchema,
   loginResponseSchema,
   otpChallengeSchema,
   csrfTokenResponseSchema,
-  impersonationLinkSchema,
   impersonationExchangeSchema,
 } from "./auth/index";
 export type {
@@ -51,14 +49,12 @@ export type {
   ILoginResponse,
   IOtpChallenge,
   ICsrfTokenResponse,
-  IImpersonationLink,
   TLoginData,
   TEmailLoginData,
   TForgotPasswordData,
   TVerifyOtpData,
   TResendOtpData,
   TResetPasswordWithOtpData,
-  TResetBusinessPasswordData,
   TImpersonationExchangeData,
 } from "./auth/index";
 export { EPermissionAction, EResource } from "./permission/index";
@@ -202,11 +198,13 @@ export {
   updateBusinessSchema,
   businessListQuerySchema,
   customDomainDnsSchema,
+  impersonationLinkSchema,
 } from "./business/index";
 export type {
   IBusiness,
   ICreateBusinessResponse,
   ICustomDomainDns,
+  IImpersonationLink,
   TCreateBusinessData,
   TUpdateBusinessData,
   TBusinessListQuery,
@@ -489,18 +487,13 @@ export {
   notificationsCustomizationSchema,
   themeCustomizationSchema,
   portalCustomizationSchema,
-  presentationSchema,
   presentationCustomizationSchema,
-  customizationSchema,
-  updateCustomizationSchema,
-  resetCustomizationSectionSchema,
-  portalBootstrapSchema,
+  businessThemeSchema,
+  updateBusinessThemeSchema,
 } from "./customization/index";
 export type {
-  ICustomization,
-  IPortalBootstrap,
-  TUpdateCustomizationData,
-  TResetCustomizationSectionData,
+  IBusinessTheme,
+  TUpdateBusinessThemeData,
 } from "./customization/index";
 
 export {

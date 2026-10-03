@@ -8,7 +8,6 @@ import {
   EAppMode,
   EOtpPurpose,
   EUserLevels,
-  type IImpersonationLink,
   type ILoginResponse,
   type IMessageResponse,
   type IOtpChallenge,
@@ -19,7 +18,7 @@ import {
   type TVerifyOtpData,
   type TResendOtpData,
 } from "@payback-billing/contracts";
-import type { AppConfig, TenantConfig } from "../../config";
+import type { TenantConfig } from "../../config";
 import {
   BaseBusinessService,
   BaseUsersService,
@@ -37,9 +36,6 @@ const EMAIL_ACK: IMessageResponse = {
 const FORGOT_ACK: IMessageResponse = {
   message: "If an account exists for that email, an OTP was sent.",
 };
-
-/** SPA page that exchanges the token — mirrors client `PUBLIC_ROUTES.IMPERSONATE`. */
-const IMPERSONATE_PAGE_PATH = "/auth/impersonate";
 
 @Injectable()
 export class AuthService {
@@ -136,135 +132,23 @@ export class AuthService {
     return this.tokens.issueSession(user);
   }
 
-  /**
-   * Platform-owner "open business" — a login link for the business's ADMIN
-   * user, same as old Payback's `loginToBusiness`. The caller's own session
-   * is untouched; the link is opened in a new tab.
-   */
-  async impersonateBusiness(businessId: string): Promise<IImpersonationLink> {
-    const business = await this.businesses.findById(businessId);
-    if (!business?.tenantId) {
-      throw new BadRequestException("Business not found");
-    }
-    return this.buildImpersonationLink(business);
-  }
-
-  /**
-   * Business owner (SUPER_ADMIN) "open business" — a login link for their
-   * own business's ADMIN user, same as old Payback's `loginToMyBusiness`.
-   */
-  async impersonateOwnBusiness(
-    currentUser: UserEntity,
-  ): Promise<IImpersonationLink> {
-    // Owners carry no tenant, so the business is found by its owner id.
-    const business = await this.businesses.findByUserId(currentUser.id);
-    if (!business?.tenantId) {
-      throw new BadRequestException("Business not found for current user");
-    }
-    return this.buildImpersonationLink(business);
-  }
-
-  /**
-   * Platform owner sets a business owner's login password — no current
-   * password, no OTP. The paired ADMIN row moves with it, and every session
-   * either account holds is revoked so the old password can't stay alive.
-   */
-  async resetBusinessOwnerPassword(
-    businessId: string,
-    newPassword: string,
-  ): Promise<IMessageResponse> {
-    const business = await this.businesses.findById(businessId);
-    if (!business?.userId) {
-      throw new BadRequestException("Business not found");
-    }
-    const owner = await this.users.findById(business.userId);
-    if (!owner || owner.level !== EUserLevels.SUPER_ADMIN) {
-      throw new BadRequestException("Business owner not found");
-    }
-    const changed = await this.users.updatePasswordWithPaired(
-      owner.id,
-      newPassword,
-    );
-    await Promise.all(changed.map((id) => this.tokens.revokeAllForUser(id)));
-    return { message: "Business owner password updated" };
-  }
-
-  /**
-   * Same thing for any single account, addressed by user id: a client's portal
-   * user, a staff member, an admin. Goes through `updatePasswordWithPaired`
-   * too, so if the target happens to have a paired row it still moves with it,
-   * and every session the account holds is revoked.
-   */
-  async setUserPassword(
-    userId: string,
-    newPassword: string,
-  ): Promise<IMessageResponse> {
-    const user = await this.users.findById(userId);
-    if (!user) {
-      throw new BadRequestException("User not found");
-    }
-    const changed = await this.users.updatePasswordWithPaired(
-      user.id,
-      newPassword,
-    );
-    await Promise.all(changed.map((id) => this.tokens.revokeAllForUser(id)));
-    return { message: "Password updated" };
-  }
-
   /** Landing half of "open business" — runs on the business's own host. */
   async exchangeImpersonationToken(token: string): Promise<AuthSession> {
     const userId = await this.tokens.verifyImpersonationToken(token);
     const admin = await this.users.findById(userId);
     if (!admin || !admin.isActive || admin.level !== EUserLevels.ADMIN) {
-      throw new UnauthorizedException("Invalid or expired impersonation token");
+      throw new UnauthorizedException(
+        "This business has no active admin account",
+      );
     }
     // On a business subdomain, the link must belong to that business.
     const hostTenantId = RequestContext.get("tenantId");
     if (typeof hostTenantId === "string" && hostTenantId !== admin.tenantId) {
-      throw new UnauthorizedException("Invalid or expired impersonation token");
-    }
-    return this.tokens.issueSession(admin);
-  }
-
-  /**
-   * Old Payback's `generateBusinessLoginUrl`: the link points at the
-   * business's own portal — its subdomain or custom domain — so the new tab
-   * gets its own (host-only) session cookies and the caller stays signed in
-   * as themselves.
-   */
-  private async buildImpersonationLink(business: {
-    tenantId: string | null;
-    userId?: string | null;
-    domain?: string | null;
-  }): Promise<IImpersonationLink> {
-    // The owner's paired ADMIN in this business's tenant, as old Payback did.
-    const admin =
-      business.tenantId && business.userId
-        ? await this.users.findPairedAdmin(business.userId, business.tenantId)
-        : null;
-    if (!admin || !admin.isActive) {
-      throw new BadRequestException("Business has no active admin account");
-    }
-
-    const domain = business.domain?.trim().toLowerCase();
-    if (!domain) {
-      throw new BadRequestException(
-        "Business does not have a domain configured",
+      throw new UnauthorizedException(
+        "This link belongs to a different business than this address",
       );
     }
-
-    // The business's own portal, as old Payback did: `acme` →
-    // `acme.<PLATFORM_DOMAIN>`, a custom domain used whole. Protocol, port and
-    // path come from APP_URL.
-    const { appUrl } = this.config.getOrThrow<AppConfig>("app");
-    const { platformDomain } = this.config.getOrThrow<TenantConfig>("tenant");
-    const url = new URL(`${appUrl.replace(/\/$/, "")}${IMPERSONATE_PAGE_PATH}`);
-    url.hostname = domain.includes(".") ? domain : `${domain}.${platformDomain}`;
-    url.searchParams.set(
-      "token",
-      await this.tokens.signImpersonationToken(admin.id),
-    );
-    return { redirectUrl: url.toString() };
+    return this.tokens.issueSession(admin);
   }
 
   refresh(raw?: string): Promise<AuthSession> {

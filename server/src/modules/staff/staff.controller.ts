@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   createStaffSchema,
   staffListQuerySchema,
   querySchema,
@@ -27,13 +28,18 @@ import {
   type TQuery,
   type IStaff
 } from "@payback-billing/contracts";
-import { CurrentUser, RequirePermissions } from "../../common/auth";
+import {
+  CurrentUser,
+  RequireFeatures,
+  RequirePermissions,
+} from "../../common/auth";
 import type { UserEntity } from "../../common/base";
 import { ZodValidationPipe } from "../../common/validation";
 import { StaffService } from "./staff.service";
 
 @ApiTags("Staff")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.STAFF)
 @Controller("staff")
 export class StaffController {
   constructor(private readonly staff: StaffService) {}

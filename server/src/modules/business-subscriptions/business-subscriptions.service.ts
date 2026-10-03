@@ -48,6 +48,7 @@ export const BUSINESS_SUBSCRIPTION_QUERY: EntityQueryConfig = {
   filters: {
     businessId: { type: "eq", column: "businessId" },
   },
+  skipTenantScope: true,
 };
 
 const RELATIONS = ["business", "business.user", "subscription"];
@@ -265,7 +266,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       return blocked(EPortalAccessReason.TENANT_MISMATCH, business.name);
     }
     const owner = business.userId
-      ? await this.users.findById(business.userId)
+      ? await this.users.findById(business.userId, true)
       : null;
     if (!owner?.isActive) {
       return blocked(EPortalAccessReason.OWNER_INACTIVE, business.name);

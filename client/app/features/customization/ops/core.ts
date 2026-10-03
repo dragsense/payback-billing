@@ -1,17 +1,23 @@
 import {
   EPermissionAction,
   EResource,
-  type TUpdateCustomizationData,
+  ESubscriptionFeatures,
+  type TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
 import { invalidateQueriesKey, refetchOp, type OpConfig, type OpsBag } from "~/ops";
-import { customizationService } from "../api";
+import { businessThemesService } from "../api";
 import { BrandingForm } from "../form/branding-form";
 import { customizationKeys } from "../query-keys";
 
-/** Business customization — currently the portal branding (theme) section. */
+/**
+ * A business's portal theme. Both ops need the customization plan feature:
+ * for someone inside a business that is their own plan (checked here); for
+ * the platform or business owner the server checks the business being themed.
+ */
 export const customizationOpsCore = {
   getBranding: {
     kind: "query" as const,
+    requiredFeature: ESubscriptionFeatures.CUSTOMIZATION,
     permission: {
       resource: EResource.CUSTOMIZATION,
       action: EPermissionAction.READ,
@@ -23,13 +29,14 @@ export const customizationOpsCore = {
     fetch: (params: Record<string, unknown>) => {
       const businessId = typeof params.businessId === "string" ? params.businessId : "";
       if (!businessId) return Promise.resolve(null);
-      return customizationService.getOne(businessId);
+      return businessThemesService.getOne(businessId);
     },
     component: BrandingForm,
     auto: false,
   },
   updateBranding: {
     kind: "mutation" as const,
+    requiredFeature: ESubscriptionFeatures.CUSTOMIZATION,
     permission: {
       resource: EResource.CUSTOMIZATION,
       action: EPermissionAction.UPDATE,
@@ -37,8 +44,8 @@ export const customizationOpsCore = {
     mutate: (vars: unknown) => {
       const { businessId, ...body } = vars as {
         businessId: string;
-      } & TUpdateCustomizationData;
-      return customizationService.update(businessId, body);
+      } & TUpdateBusinessThemeData;
+      return businessThemesService.update(businessId, body);
     },
     auto: false,
     // Re-apply the portal theme straight away.

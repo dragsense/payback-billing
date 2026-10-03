@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
-import type { IClient, ICompany } from "@payback-billing/contracts";
+import {
+  ESubscriptionFeatures,
+  EUserLevels,
+  type IClient,
+  type ICompany,
+} from "@payback-billing/contracts";
 // Deep import — see the note in business-detail.tsx.
 import { ClientSubscriptionsCard } from "~/features/client-subscription/view/client-subscriptions-card";
 import { UserSummarySection } from "~/features/user";
+import { useSession } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import {
   OpsComponent,
@@ -26,10 +32,20 @@ export function ClientDetail({
   const companiesOp = useOp(store, "getClientCompanies");
   const editCompany = useOp(store, "updateClientCompany");
   const editOwner = useMaybeOp(store, "updateUser");
-  const deactivate = useOp(store, "deactivateClient");
-  const activate = useOp(store, "activateClient");
 
   const client = data as IClient | null | undefined;
+
+  // Client subscriptions are a plan feature — without it the server refuses
+  // those routes, so the tab is not offered. Owners are never feature-checked.
+  const session = useSession();
+  const hasSubscriptions =
+    !session ||
+    session.user.level <= EUserLevels.SUPER_ADMIN ||
+    Boolean(
+      session.user.subscriptionFeatures?.includes(
+        ESubscriptionFeatures.CLIENTSUBSCRIPTION,
+      ),
+    );
 
   useEffect(() => {
     // Scoped by the client, not its user: an NTN may repeat across owners.
@@ -38,10 +54,6 @@ export function ClientDetail({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client?.id]);
-
-  if (deactivate.kind !== "mutation" || activate.kind !== "mutation") {
-    return null;
-  }
 
   const errorMessage =
     isError && error instanceof Error
@@ -84,14 +96,14 @@ export function ClientDetail({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-      <ClientDetailSidebar
-        client={client}
-        deactivate={deactivate}
-        activate={activate}
-      >
+      <ClientDetailSidebar client={client}>
         {/* Which section is open; its content sits on the right, under the
             person — the same arrangement as the business page. */}
-        <ClientDetailNav value={tab} onChange={setTab} />
+        <ClientDetailNav
+          value={tab}
+          onChange={setTab}
+          hidden={hasSubscriptions ? [] : ["subscription"]}
+        />
       </ClientDetailSidebar>
 
       <div className="min-w-0 space-y-6">
@@ -135,7 +147,7 @@ export function ClientDetail({
           Owned by client-subscription — the card brings its own ops, actions
           and history modals, so nothing about subscriptions is built here.
         */}
-        {tab === "subscription" ? (
+        {tab === "subscription" && hasSubscriptions ? (
           <ClientSubscriptionsCard store={store} clientId={client.id} />
         ) : null}
       </div>

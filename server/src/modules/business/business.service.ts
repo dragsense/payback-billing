@@ -9,10 +9,12 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { IsNull, Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
-import type { TenantConfig } from "../../config";
+import type { AppConfig, TenantConfig } from "../../config";
 import {
   EResource,
+  domainErrorMessage,
   domainSchema,
+  normalizeHost,
   ESubscriptionAssignmentStatus,
   EUserLevels,
   type IMessageResponse,
@@ -24,11 +26,13 @@ import {
   type IBusiness,
   type ICompany,
   type ICustomDomainDns,
+  type IImpersonationLink,
   type TCompanyFieldsData,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
   BaseBusinessService,
+  BaseUsersService,
   BusinessEntity,
   PermissionsService,
   UserEntity,
@@ -39,6 +43,10 @@ import { BusinessFeaturesService } from "../business-features";
 import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
+import { TokenService } from "../auth/services/tokens.service";
+
+/** SPA page that exchanges the token — mirrors client `PUBLIC_ROUTES.IMPERSONATE`. */
+const IMPERSONATE_PAGE_PATH = "/auth/impersonate";
 
 @Injectable()
 export class BusinessService implements OnModuleInit {
@@ -53,6 +61,8 @@ export class BusinessService implements OnModuleInit {
     private readonly events: EventService,
     private readonly schedules: ScheduleService,
     private readonly config: ConfigService,
+    private readonly baseUsers: BaseUsersService,
+    private readonly tokens: TokenService,
     @InjectRepository(BusinessSubscriptionEntity)
     private readonly businessSubscriptions: Repository<BusinessSubscriptionEntity>,
   ) { }
@@ -156,6 +166,85 @@ export class BusinessService implements OnModuleInit {
   }
 
   /**
+   * Platform-owner "open business" — a login link for the business's ADMIN
+   * user, same as old Payback's `loginToBusiness`. The caller's own session
+   * is untouched; the link is opened in a new tab.
+   */
+  async impersonate(
+    businessId: string,
+    actor: Pick<UserEntity, "id" | "level">,
+  ): Promise<IImpersonationLink> {
+    const business = await this.businesses.findById(businessId);
+    // A business owner may only open a business they own; anything else is
+    // reported as missing rather than confirming it exists.
+    const ownedByActor =
+      actor.level !== EUserLevels.SUPER_ADMIN || business?.userId === actor.id;
+    if (!business?.tenantId || !ownedByActor) {
+      throw new BadRequestException("Business not found");
+    }
+    return this.buildImpersonationLink(business);
+  }
+
+  /**
+   * Business owner (SUPER_ADMIN) "open business" — a login link for their
+   * own business's ADMIN user, same as old Payback's `loginToMyBusiness`.
+   */
+  async impersonateOwn(currentUser: UserEntity): Promise<IImpersonationLink> {
+    // Owners carry no tenant, so the business is found by its owner id.
+    const business = await this.businesses.findByUserId(currentUser.id);
+    if (!business?.tenantId) {
+      throw new BadRequestException("Business not found for current user");
+    }
+    return this.buildImpersonationLink(business);
+  }
+
+  /**
+   * Old Payback's `generateBusinessLoginUrl`: the link points at the
+   * business's own portal — its subdomain or custom domain — so the new tab
+   * gets its own (host-only) session cookies and the caller stays signed in
+   * as themselves.
+   */
+  private async buildImpersonationLink(business: {
+    tenantId: string | null;
+    userId?: string | null;
+    domain?: string | null;
+  }): Promise<IImpersonationLink> {
+    // The owner's paired ADMIN in this business's tenant, as old Payback did.
+    const admin =
+      business.tenantId && business.userId
+        ? await this.baseUsers.findPairedAdmin(
+            business.userId,
+            business.tenantId,
+          )
+        : null;
+    if (!admin || !admin.isActive) {
+      throw new BadRequestException("Business has no active admin account");
+    }
+
+    const domain = business.domain?.trim().toLowerCase();
+    if (!domain) {
+      throw new BadRequestException(
+        "Business does not have a domain configured",
+      );
+    }
+
+    // The business's own portal, as old Payback did: `acme` →
+    // `acme.<PLATFORM_DOMAIN>`, a custom domain used whole. Protocol, port and
+    // path come from APP_URL.
+    const { appUrl } = this.config.getOrThrow<AppConfig>("app");
+    const { platformDomain } = this.config.getOrThrow<TenantConfig>("tenant");
+    const url = new URL(`${appUrl.replace(/\/$/, "")}${IMPERSONATE_PAGE_PATH}`);
+    url.hostname = domain.includes(".") ? domain : `${domain}.${platformDomain}`;
+        console.log("Finding user by ID:", admin.id); // Debugging log
+
+    url.searchParams.set(
+      "token",
+      await this.tokens.signImpersonationToken(admin.id),
+    );
+    return { redirectUrl: url.toString() };
+  }
+
+  /**
    * Whether the business's active plan includes a domain of its own.
    *
    * A business with no active plan has nothing entitling it to one, so the answer
@@ -201,10 +290,18 @@ export class BusinessService implements OnModuleInit {
       allowCustomDomain: await this.allowsCustomDomain(businessId),
     }).safeParse(domain);
 
-    if (parsed.success) return;
-    throw new BadRequestException(
-      parsed.error.issues[0]?.message ?? "Invalid domain",
-    );
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues[0]?.message ?? "Invalid domain",
+      );
+    }
+
+    // The schema knows only the built-in reserved labels — it runs in the form
+    // too, where there is no env. This deployment's own list
+    // (`RESERVED_SUBDOMAINS`) is checked here, the one place that can read it.
+    if (tenant.reservedSubdomains.includes(normalizeHost(domain))) {
+      throw new BadRequestException(domainErrorMessage("reserved"));
+    }
   }
 
   async create(

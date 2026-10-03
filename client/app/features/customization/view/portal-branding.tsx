@@ -52,11 +52,12 @@ export function PortalBranding() {
       fontLink?.remove();
     }
 
-    if (branding?.faviconUrl) {
+    const faviconUrl = branding?.favicon?.url;
+    if (faviconUrl) {
       const icon =
         (document.querySelector("link[rel~='icon']") as HTMLLinkElement | null) ??
         Object.assign(document.createElement("link"), { rel: "icon" });
-      icon.href = branding.faviconUrl;
+      icon.href = faviconUrl;
       if (!icon.parentNode) document.head.appendChild(icon);
     }
   }, [branding]);

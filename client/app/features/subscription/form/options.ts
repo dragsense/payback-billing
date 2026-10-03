@@ -21,6 +21,10 @@ export const FEATURE_OPTIONS: {
   },
   { value: ESubscriptionFeatures.STAFF, labelKey: "subscriptions.features.staff" },
   { value: ESubscriptionFeatures.ROLES, labelKey: "subscriptions.features.roles" },
+  {
+    value: ESubscriptionFeatures.PRODUCTS,
+    labelKey: "subscriptions.features.products",
+  },
 ];
 
 export const FREQUENCY_OPTIONS = Object.values(ESubscriptionFrequency);

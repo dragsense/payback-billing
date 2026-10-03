@@ -42,7 +42,8 @@ export default registerAs(
     appMode: parseAppMode(process.env.APP_MODE),
     dbMode: parseDbMode(process.env.DB_MODE),
     reservedSubdomains: (
-      process.env.RESERVED_SUBDOMAINS ?? "www,api,app,staging,testing,admin,impersonate"
+      process.env.RESERVED_SUBDOMAINS ??
+      "www,api,app,admin,staging,testing,dev,inbox,server,impersonate"
     )
       .split(",")
       .map((s) => s.trim().toLowerCase())

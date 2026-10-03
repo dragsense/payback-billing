@@ -3,17 +3,19 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   clientSubscriptionHistoryListQuerySchema,
   type IClientSubscriptionHistory,
   type IPaginatedResponse,
   type TClientSubscriptionHistoryListQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
-import { ZodValidationPipe } from "../../common/validation";
-import { ClientSubscriptionHistoryService } from "./services/client-subscription-history.service";
+import { RequireFeatures, RequirePermissions } from "../../../common/auth";
+import { ZodValidationPipe } from "../../../common/validation";
+import { ClientSubscriptionHistoryService } from "../services/client-subscription-history.service";
 
 @ApiTags("Client Subscription History")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.CLIENTSUBSCRIPTION)
 @Controller("client-subscription-history")
 export class ClientSubscriptionHistoryController {
   constructor(private readonly history: ClientSubscriptionHistoryService) {}

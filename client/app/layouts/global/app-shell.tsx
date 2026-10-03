@@ -44,10 +44,9 @@ export function AppShell({ user, children, className }: AppShellProps) {
         <AppSidebar
           user={user}
           branding={{
-            title: portal?.sidebarTitle ?? portal?.documentTitle,
-            subtitle: portal?.sidebarSubtitle,
-            logoLightUrl: portal?.logoLightUrl,
-            logoDarkUrl: portal?.logoDarkUrl,
+            title: portal?.title,
+            logoLightUrl: portal?.logoLight?.url,
+            logoDarkUrl: portal?.logoDark?.url,
           }}
         />
         <SidebarInset

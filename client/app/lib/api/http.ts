@@ -173,7 +173,10 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !original ||
       original._retry ||
-      refreshUnavailable
+      refreshUnavailable ||
+      // Its 401 is about the link token, not the session — a refresh cannot
+      // fix it and would only replace the real error with its own.
+      original.url?.includes("/auth/impersonate/exchange")
     ) {
       return Promise.reject(error);
     }

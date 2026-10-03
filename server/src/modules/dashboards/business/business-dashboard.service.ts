@@ -8,7 +8,6 @@ import {
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
-import { buildEntityQuery } from "../../../common/query";
 import { BILLING_QUERY } from "../../billings/billings.service";
 import { BillingEntity } from "../../billings/entities/billing.entity";
 import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
@@ -52,26 +51,26 @@ export class BusinessDashboardService implements OnModuleInit {
       recentBillingsRaw,
       upcomingRenewalsRaw,
     ] = await Promise.all([
-      buildEntityQuery(
-        this.entityService.getRepository(ClientEntity),
+      this.entityService.query(
+        ClientEntity,
         CLIENT_QUERY,
         { page: 1, limit: 1 },
         { access: [] },
       ).then((qb) => qb.getCount()),
-      buildEntityQuery(
-        this.entityService.getRepository(ClientSubscriptionEntity),
+      this.entityService.query(
+        ClientSubscriptionEntity,
         CLIENT_SUBSCRIPTION_QUERY,
         { page: 1, limit: 1, status: ESubscriptionAssignmentStatus.ACTIVE },
         { access: [] },
       ).then((qb) => qb.getCount()),
-      buildEntityQuery(
-        this.entityService.getRepository(StaffEntity),
+      this.entityService.query(
+        StaffEntity,
         STAFF_QUERY,
         { page: 1, limit: 1 },
         { access: [] },
       ).then((qb) => qb.getCount()),
-      buildEntityQuery(
-        this.entityService.getRepository(ProductEntity),
+      this.entityService.query(
+        ProductEntity,
         PRODUCT_QUERY,
         { page: 1, limit: 1 },
         { access: [] },
@@ -81,14 +80,14 @@ export class BusinessDashboardService implements OnModuleInit {
           .andWhere("product.quantityOnHand <= product.reorderLevel")
           .getCount(),
       ),
-      buildEntityQuery(
-        this.entityService.getRepository(BillingEntity),
+      this.entityService.query(
+        BillingEntity,
         BILLING_QUERY,
         { page: 1, limit: 1, status: EBillingStatus.PENDING },
         { access: [] },
       ).then((qb) => qb.getCount()),
-      buildEntityQuery(
-        this.entityService.getRepository(BillingEntity),
+      this.entityService.query(
+        BillingEntity,
         BILLING_QUERY,
         { page: 1, limit: 1, status: EBillingStatus.PAID },
         { access: [] },
@@ -96,16 +95,19 @@ export class BusinessDashboardService implements OnModuleInit {
         qb
           .andWhere('billing."createdAt" >= :monthStart', { monthStart })
           .select("COALESCE(SUM(billing.amount), 0)", "total")
+          // A sum has no rows to order — the list's default sort would make
+          // Postgres demand a GROUP BY.
+          .orderBy()
           .getRawOne<{ total: string }>(),
       ),
-      buildEntityQuery(
-        this.entityService.getRepository(BillingEntity),
+      this.entityService.query(
+        BillingEntity,
         BILLING_QUERY,
         { page: 1, limit: 5 },
         { access: [] },
       ).then((qb) => qb.take(5).getMany()),
-      buildEntityQuery(
-        this.entityService.getRepository(ClientSubscriptionEntity),
+      this.entityService.query(
+        ClientSubscriptionEntity,
         CLIENT_SUBSCRIPTION_QUERY,
         {
           page: 1,
@@ -115,7 +117,7 @@ export class BusinessDashboardService implements OnModuleInit {
         },
         { access: [] },
       ).then((qb) =>
-        qb.orderBy("clientSubscription.accessUntil", "ASC").take(5).getMany(),
+        qb.orderBy("assignment.accessUntil", "ASC").take(5).getMany(),
       ),
     ]);
 

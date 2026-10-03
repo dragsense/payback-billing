@@ -8,9 +8,9 @@ import {
   type IPaginatedResponse,
   type TBusinessSubscriptionHistoryListQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions, SkipBusinessAccess } from "../../common/auth";
-import { ZodValidationPipe } from "../../common/validation";
-import { BusinessSubscriptionHistoryService } from "./services/business-subscription-history.service";
+import { RequirePermissions, SkipBusinessAccess } from "../../../common/auth";
+import { ZodValidationPipe } from "../../../common/validation";
+import { BusinessSubscriptionHistoryService } from "../services/business-subscription-history.service";
 
 @ApiTags("Business Subscription History")
 @ApiBearerAuth("access-token")

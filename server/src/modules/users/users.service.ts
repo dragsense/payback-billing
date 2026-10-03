@@ -2,7 +2,7 @@ import {
   Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException,
   BadRequestException
 } from "@nestjs/common";
-import { IsNull, type EntityManager } from "typeorm";
+import { In, IsNull, type EntityManager } from "typeorm";
 import {
   EResource,
   EUserLevels,
@@ -13,6 +13,7 @@ import {
 } from "@payback-billing/contracts";
 import { EntityService } from "../../common/database";
 import { ClientEntity } from "../clients/entities/client.entity";
+import { RefreshTokenEntity } from "../auth/entities/refresh-token.entity";
 import {
   BaseSettingsService,
   BaseUsersService,
@@ -41,6 +42,11 @@ export class UsersService implements OnModuleInit {
   }
 
 
+
+  /** Every permission name the user holds — direct, level privileges, roles. */
+  permissionNames(user: UserEntity): Promise<string[]> {
+    return this.permissions.resolveForUser(user);
+  }
 
   /** One user by id — detail pages showing an owner / recipient. */
   get(id: string): Promise<UserEntity> {
@@ -218,6 +224,30 @@ export class UsersService implements OnModuleInit {
     }
 
     return this.baseUsers.updatePassword(user.id, newPassword);
+  }
+
+  /**
+   * An operator sets one account's login password — no current password, no
+   * OTP. Goes through `updatePasswordWithPaired`, so a paired row moves with
+   * it, and every session those accounts hold is revoked so the old password
+   * can't stay alive.
+   */
+  async setPassword(
+    userId: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const user = await this.baseUsers.findById(userId);
+    if (!user) {
+      throw new BadRequestException("User not found");
+    }
+    const changed = await this.baseUsers.updatePasswordWithPaired(
+      user.id,
+      newPassword,
+    );
+    await this.entityService
+      .getRepository(RefreshTokenEntity)
+      .update({ userId: In(changed), revoked: false }, { revoked: true });
+    return { message: "Password updated" };
   }
 
   /**

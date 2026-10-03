@@ -3,17 +3,19 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  ESubscriptionFeatures,
   inventoryMovementListQuerySchema,
   type IInventoryMovement,
   type IPaginatedResponse,
   type TInventoryMovementListQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { InventoryMovementsService } from "./inventory-movements.service";
 
 @ApiTags("Inventory Movements")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.PRODUCTS)
 @Controller("inventory-movements")
 export class InventoryMovementsController {
   constructor(private readonly movements: InventoryMovementsService) {}
