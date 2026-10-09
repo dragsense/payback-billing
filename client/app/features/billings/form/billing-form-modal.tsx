@@ -293,35 +293,36 @@ export function BillingFormModal({
                 {fields.title}
                 {isEdit ? null : fields.companyId}
               </div>
-              {/* Four short fields fit one row on a wide screen. */}
-              <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-4">
-                {fields.type}
+              <div className="sm:col-span-2">{fields.description}</div>
+              {/* Currency and its rate to PKR sit together, then the dates. The
+                  rate only exists for a billing outside PKR. */}
+              <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-4">
                 {fields.billingCurrency}
+                {form.watch("billingCurrency") !== "PKR" ? (
+                  <div>
+                    {fields.conversionRate}
+                    <ConversionRateHint
+                      currency={form.watch("billingCurrency")}
+                      value={form.watch("conversionRate")}
+                      onUse={(rate) =>
+                        form.setValue("conversionRate", rate, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      disabled={isPending}
+                    />
+                  </div>
+                ) : null}
                 {fields.issueDate}
                 {fields.dueDate}
               </div>
-              {form.watch("billingCurrency") !== "PKR" ? (
-                <div className="sm:col-span-2 sm:max-w-sm">
-                  {fields.conversionRate}
-                  <ConversionRateHint
-                    currency={form.watch("billingCurrency")}
-                    value={form.watch("conversionRate")}
-                    onUse={(rate) =>
-                      form.setValue("conversionRate", rate, {
-                        shouldDirty: true,
-                        shouldValidate: true,
-                      })
-                    }
-                    disabled={isPending}
-                  />
-                </div>
-              ) : null}
-              <div className="sm:col-span-2">{fields.description}</div>
 
               <FormSection
                 title={t("billings.create.sections.amountAndTax")}
                 form={form}
                 names={[
+                  "type",
                   "taxRate",
                   "bedTax",
                   "extraTax",
@@ -332,6 +333,7 @@ export function BillingFormModal({
                 ]}
                 defaultOpen
               >
+                {fields.type}
                 {fields.taxRate}
                 {fields.bedTax}
                 {fields.extraTax}
