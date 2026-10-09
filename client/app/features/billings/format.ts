@@ -97,3 +97,21 @@ const FAILABLE_BILLING_STATUSES: readonly EBillingStatus[] = [
 export function isBillingFailable(status: EBillingStatus): boolean {
   return FAILABLE_BILLING_STATUSES.includes(status);
 }
+
+/** Compact money (12.9K / 4.2M) for dashboard tiles and chart axes. */
+export function formatMoneyCompact(
+  amount: number,
+  currency: string | null | undefined,
+  locale: string,
+) {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: currency || "USD",
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(amount);
+  } catch {
+    return formatMoney(amount, currency, locale);
+  }
+}

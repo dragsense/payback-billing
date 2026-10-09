@@ -1,18 +1,20 @@
 import { z } from "zod";
+import {
+  businessDashboardRenewalSchema,
+  businessDashboardStatsSchema,
+} from "../business/schema.js";
 
-export const staffDashboardRenewalSchema = z.object({
-  id: z.string(),
-  clientName: z.string(),
-  planTitle: z.string(),
-  accessUntil: z.string().nullable(),
-});
+export const staffDashboardRenewalSchema = businessDashboardRenewalSchema;
 
-export const staffDashboardStatsSchema = z.object({
-  totalClients: z.number().int().nonnegative(),
-  activeClientSubscriptions: z.number().int().nonnegative(),
-  pendingBillings: z.number().int().nonnegative(),
-  lowStockProducts: z.number().int().nonnegative(),
-  /** Sum of `paidAmount` on billings this staff member recorded via `pay()`. */
+/**
+ * The business dashboard, as staff see it: same filters and counts, but the
+ * business's revenue figures are blanked server-side, and the staff member's
+ * own collections are added.
+ */
+export const staffDashboardStatsSchema = businessDashboardStatsSchema.extend({
+  /**
+   * Sum of `paidAmount` on billings this staff member recorded via `pay()`,
+   * in the selected currency and date range.
+   */
   collectedAmount: z.number().nonnegative(),
-  upcomingRenewals: z.array(staffDashboardRenewalSchema),
 });

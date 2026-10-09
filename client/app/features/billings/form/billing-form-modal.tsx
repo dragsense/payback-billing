@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   createBillingFormSchema,
   updateBillingFormSchema,
+  type EIntegrationType,
   type ICompany,
   type IPaginatedResponse,
   type TBillingInvoiceSettings,
@@ -13,6 +14,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
+import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
 import {
   LineItemsInput,
   emptyLineItem,
@@ -86,6 +88,10 @@ export function BillingFormModal({
   >([]);
   const [invoiceSettings, setInvoiceSettings] =
     useState<TBillingInvoiceSettings>({});
+  // Which tax authority to file the new billing with — `null` files nowhere.
+  const [sendToIntegration, setSendToIntegration] =
+    useState<EIntegrationType | null>(null);
+  const integrations = useEnabledIntegrations(isOpen && !isEdit);
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
@@ -119,6 +125,7 @@ export function BillingFormModal({
     setLineItems([emptyLineItem()]);
     setAdditionalInformation(row.additionalInformation ?? []);
     setInvoiceSettings(row.invoiceSettings ?? {});
+    setSendToIntegration(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row.id]);
 
@@ -202,9 +209,6 @@ export function BillingFormModal({
           fieldConfig={{
             // The six catalogue pickers, defined once in the lookups feature.
             ...taxLookupFields(store, t),
-            sendToTaxAuthority: {
-              label: t("billings.create.sendToTaxAuthority"),
-            },
             fedPayable: { label: t("invoiceTax.fedPayable") },
             discount: { label: t("invoiceTax.discount") },
             bedTax: { label: t("invoiceTax.bedTax") },
@@ -259,7 +263,12 @@ export function BillingFormModal({
                 notes: li.notes.trim() ? li.notes.trim() : null,
                 isTaxable: li.isTaxable,
               }));
-            await submit({ ...values, ...extras, lineItems: items });
+            await submit({
+              ...values,
+              ...extras,
+              lineItems: items,
+              sendToIntegration,
+            });
             close();
           }}
         >
@@ -370,12 +379,19 @@ export function BillingFormModal({
 
               <div className="sm:col-span-2">{fields.notes}</div>
               {isEdit ? null : (
-                <div className="space-y-1 sm:col-span-2">
-                  {fields.sendToTaxAuthority}
-                  <p className="text-xs text-muted-foreground">
-                    {t("billings.create.sendToTaxAuthorityHint")}
-                  </p>
-                </div>
+                <FilingChoice
+                  className="sm:col-span-2"
+                  options={integrations.options}
+                  loading={integrations.loading}
+                  value={sendToIntegration}
+                  onChange={setSendToIntegration}
+                  buyerAuthority={
+                    companies.find((c) => c.id === form.watch("companyId"))
+                      ?.integrationType ??
+                    row.company?.integrationType ??
+                    null
+                  }
+                />
               )}
             </>
           )}

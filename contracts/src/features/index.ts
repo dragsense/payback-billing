@@ -85,6 +85,7 @@ export {
   ETimeFormat,
   ELanguage,
   saveEntitySettingsSchema,
+  saveUserPreferencesSchema,
   settingWriteSchema,
   settingRowSchema,
   userPreferencesSchema,
@@ -159,6 +160,7 @@ export {
   platformOwnerDashboardQuerySchema,
   platformOwnerDashboardOverviewSchema,
   platformOwnerDashboardStatsSchema,
+  businessDashboardQuerySchema,
   businessDashboardOverviewSchema,
   businessDashboardRecentBillingSchema,
   businessDashboardRenewalSchema,
@@ -175,6 +177,7 @@ export type {
   TPlatformOwnerDashboardQuery,
   IPlatformOwnerDashboardStats,
   IBusinessDashboardStats,
+  TBusinessDashboardQuery,
   IStaffDashboardStats,
   IClientDashboardStats,
   IClientDashboardSubscription,
@@ -520,15 +523,19 @@ export {
   updateRoleSchema,
   roleListQuerySchema,
   permissionListQuerySchema,
+  businessPermissionSchema,
+  setBusinessPermissionAccessSchema,
 } from "./role/index";
 export type {
   IPermission,
+  IBusinessPermission,
   IRolePermission,
   IRole,
   TCreateRoleData,
   TUpdateRoleData,
   TRoleListQuery,
   TPermissionListQuery,
+  TSetBusinessPermissionAccessData,
   TCreateRoleResponse,
 } from "./role/index";
 

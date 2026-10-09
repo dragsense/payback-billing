@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import type { EIntegrationType } from "@payback-billing/contracts";
 import { OnEvent } from "@nestjs/event-emitter";
 import { runWithEventContext, type EventPayload } from "../../../common/events";
 import type { BillingEntity } from "../entities";
@@ -25,17 +26,44 @@ export class BillingEventListenerService {
    *
    * `sendToTaxAuthority` is the caller's opt-in: the flag says "file this one",
    * the company says where.
+   *
+   * `sendToIntegration` is the billing form naming the authority outright, and
+   * wins: the billing goes to that one, whatever the buyer is registered with.
    */
   @OnEvent("billing.created")
   async onCreated(payload: EventPayload): Promise<void> {
     await runWithEventContext(payload, async () => {
       const data = payload.data as
-        | { sendToTaxAuthority?: boolean }
+        | {
+            sendToTaxAuthority?: boolean;
+            sendToIntegration?: EIntegrationType | null;
+          }
         | undefined;
-      if (!data?.sendToTaxAuthority) return;
-
       const billingId = payload.entityId;
       if (!billingId) return;
+
+      if (data?.sendToIntegration) {
+        const type = data.sendToIntegration;
+        // Never throws out of the listener: the billing is already saved, and
+        // the attempt is recorded against it for the integrations panel.
+        await this.submissions
+          .send(billingId, type)
+          .then((result) =>
+            this.logger.log(
+              `Billing ${billingId} sent to ${type}: ${result.status}`,
+            ),
+          )
+          .catch((error: unknown) =>
+            this.logger.warn(
+              `Billing ${billingId} not filed with ${type} — ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+            ),
+          );
+        return;
+      }
+
+      if (!data?.sendToTaxAuthority) return;
 
       const { submitted, skipped } =
         await this.submissions.sendToTaxpayerAuthority(billingId);

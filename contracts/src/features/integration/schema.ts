@@ -27,18 +27,21 @@ export const businessIntegrationSchema = z.object({
   updatedAt: timestampSchema,
 });
 
+/**
+ * No `isEnabled` on create or update: a business owner sets up an integration
+ * but does not switch it on or off. That is the platform owner's call, made
+ * through `PATCH /business-integrations/:id/enable` and `/disable`.
+ */
 export const createBusinessIntegrationSchema = z.object({
   businessId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
   token: z.string().min(1).max(512).optional(),
-  isEnabled: z.boolean().optional().default(true),
   /** The seller profile to file under. Omit to reuse the business's company. */
   company: companyFieldsSchema.optional(),
 });
 
 export const updateBusinessIntegrationSchema = z.object({
   token: z.string().min(1).max(512).nullable().optional(),
-  isEnabled: z.boolean().optional(),
   company: companyFieldsSchema.optional(),
 });
 
@@ -63,11 +66,6 @@ export const createBusinessIntegrationFormSchema = z.object({
     type: "password",
     label: "Token",
     order: 3,
-  }),
-  isEnabled: field(z.boolean().optional().default(true), {
-    type: "switch",
-    label: "Enabled",
-    order: 4,
   }),
 });
 

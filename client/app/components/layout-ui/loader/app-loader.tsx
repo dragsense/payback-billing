@@ -1,5 +1,5 @@
 import { cn } from "~/lib/utils";
-import { getAppConfig } from "~/config";
+import { BrandLogo, useBrandName } from "../brand-logo";
 
 export type AppLoaderProps = {
   /** App / product name under the mark. */
@@ -11,15 +11,16 @@ export type AppLoaderProps = {
 
 /**
  * Full-viewport branded loader — used by route guards + hydrate fallback.
- * No hooks: safe before Theme providers mount.
+ * No context hooks: safe before Theme providers mount. On a business portal
+ * it carries that business's logo, name and colours.
  */
 export function AppLoader({
   title,
   message = "Loading…",
   className,
 }: AppLoaderProps) {
-  const app = getAppConfig();
-  const name = title ?? app.name;
+  const brandName = useBrandName();
+  const name = title ?? brandName;
 
   return (
     <div
@@ -52,20 +53,18 @@ export function AppLoader({
             className="app-loader-orbit absolute inset-[-6px] rounded-[1.6rem] border border-transparent border-t-primary/70 border-r-primary/20"
           />
           <span className="app-loader-mark relative flex size-14 items-center justify-center rounded-2xl bg-card p-2 shadow-lg shadow-primary/25 ring-1 ring-border">
-            <img
-              src={app.logoMark}
-              alt=""
+            <BrandLogo
               width={40}
               height={48}
               className="h-10 w-auto object-contain"
-              decoding="async"
             />
           </span>
         </div>
 
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="app-loader-title font-heading text-lg font-semibold tracking-tight text-foreground">
-            {name}
+            {/* Holds the line while the name is not known yet. */}
+            {name ?? " "}
           </p>
           <div className="flex items-center gap-1.5" aria-hidden>
             <span className="app-loader-dot size-1.5 rounded-full bg-primary" />

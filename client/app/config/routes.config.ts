@@ -56,6 +56,7 @@ export const APP_ROUTES = {
   SUBSCRIPTIONS: "/subscriptions",
   PRODUCTS: "/products",
   LOOKUPS: "/lookups",
+  BUSINESS_PERMISSIONS: "/business-permissions",
   BILLINGS: "/billings",
   BILLING_DETAIL: "/billings/:id",
   TICKETS: "/tickets",
@@ -91,6 +92,7 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.SUBSCRIPTIONS]: "routes.subscriptions",
   [APP_ROUTES.PRODUCTS]: "routes.products",
   [APP_ROUTES.LOOKUPS]: "routes.lookups",
+  [APP_ROUTES.BUSINESS_PERMISSIONS]: "routes.businessPermissions",
   [APP_ROUTES.BILLINGS]: "routes.billings",
   [APP_ROUTES.TICKETS]: "routes.tickets",
   [APP_ROUTES.SCHEDULES]: "routes.schedules",
@@ -125,6 +127,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.SUBSCRIPTIONS]: "Subscriptions",
   [APP_ROUTES.PRODUCTS]: "Products",
   [APP_ROUTES.LOOKUPS]: "Lookups",
+  [APP_ROUTES.BUSINESS_PERMISSIONS]: "Business permissions",
   [APP_ROUTES.BILLINGS]: "Billings",
   [APP_ROUTES.TICKETS]: "Support tickets",
   [APP_ROUTES.SCHEDULES]: "Schedules",
@@ -149,17 +152,20 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   BUSINESS_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
   // Every tenant's for the platform owner; a business admin sees only its
   // own — the server scopes both lists by tenant.
-  COMPANIES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
-  USERS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  // Staff read these too; what they can change is decided by permission.
+  COMPANIES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+  USERS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
   USER_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
+    EUserLevels.STAFF,
   ],
   COMPANY_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
+    EUserLevels.STAFF,
   ],
   CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
   CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
@@ -178,6 +184,7 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   LOOKUPS: [
     EUserLevels.PLATFORM_OWNER,
   ],
+  BUSINESS_PERMISSIONS: [EUserLevels.PLATFORM_OWNER],
   BILLINGS: [
     EUserLevels.PLATFORM_OWNER,
     EUserLevels.SUPER_ADMIN,

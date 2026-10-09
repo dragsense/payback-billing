@@ -17,6 +17,7 @@ import {
   EPermissionAction,
   EResource,
   saveEntitySettingsSchema,
+  saveUserPreferencesSchema,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
 import { CurrentUser, RequirePermissions } from "../../common/auth";
@@ -44,7 +45,7 @@ export class EntitySettingsController {
   })
   saveMine(
     @CurrentUser() user: UserEntity,
-    @Body(new ZodValidationPipe(saveEntitySettingsSchema))
+    @Body(new ZodValidationPipe(saveUserPreferencesSchema))
     body: TSaveEntitySettingsData,
   ): Promise<TSaveEntitySettingsResponse> {
     return this.entitySettings.saveSettings(user, "me", body);

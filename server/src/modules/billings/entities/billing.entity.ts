@@ -121,8 +121,9 @@ export class BillingEntity extends GeneralBaseEntity {
   itemNo!: string | null;
 
   /**
-   * Tax rates, all percentages (0–100) of the subtotal — never flat amounts.
-   * `calculateBillingTotals` in contracts is the one place they are applied.
+   * Tax rates, all percentages (0–100) — never flat amounts. What each is a
+   * percentage of is set out in `calculateBillingTotals` in contracts, the one
+   * place they are applied.
    */
   @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
   extraTax!: number | null;

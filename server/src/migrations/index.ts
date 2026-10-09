@@ -8,6 +8,7 @@ import { ProductsAndInventory1787500000000 } from "./1787500000000-products-and-
 import { Lookups1787600000000 } from "./1787600000000-lookups";
 import { Platform1787700000000 } from "./1787700000000-platform";
 import { BusinessDomain1787800000000 } from "./1787800000000-business-domain";
+import { BusinessPermissions1787900000000 } from "./1787900000000-business-permissions";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -30,6 +31,7 @@ import { BusinessDomain1787800000000 } from "./1787800000000-business-domain";
  *  7. `platform`         — email unique per tenant, API keys, device tokens
  *  8. `business-domain`  — `subdomain` → `domain` (a label *or* a whole domain),
  *                          plus the plan flag that entitles a business to one
+ *  9. `business-permissions` — which catalog permissions businesses are offered
  *
  * The order matters: 1 and 2 hand data to each other, and 3 reads the client and
  * business links that 1 creates. Each carries its own data migration, and each is
@@ -50,4 +52,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   Lookups1787600000000,
   Platform1787700000000,
   BusinessDomain1787800000000,
+  BusinessPermissions1787900000000,
 ];

@@ -223,7 +223,8 @@ export class BusinessIntegrationsService implements OnModuleInit {
     const row = await this.entity.create({
       businessId: input.businessId,
       type: input.type as EIntegrationType,
-      isEnabled: input.isEnabled ?? true,
+      // New integrations start on; only the platform owner turns one off.
+      isEnabled: true,
       token: input.token ?? null,
       companyId: company?.id ?? null,
     });
@@ -268,6 +269,21 @@ export class BusinessIntegrationsService implements OnModuleInit {
     );
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };
+  }
+
+  /**
+   * Switch one integration on or off — the platform owner's action, kept apart
+   * from `update` so the business-facing form can never carry it.
+   */
+  async setEnabled(id: string, isEnabled: boolean): Promise<IMessageResponse> {
+    await this.get(id);
+    await this.entity.update(id, { isEnabled }, undefined, { access: [] });
+    this.logger.log(
+      `Business integration ${isEnabled ? "enabled" : "disabled"}: ${id}`,
+    );
+    return {
+      message: `Business integration ${isEnabled ? "enabled" : "disabled"} successfully`,
+    };
   }
 
   async remove(id: string): Promise<IMessageResponse> {

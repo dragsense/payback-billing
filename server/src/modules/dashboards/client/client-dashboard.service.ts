@@ -41,15 +41,49 @@ export class ClientDashboardService implements OnModuleInit {
       .getRepository(ClientEntity)
       .findOne({ where: { userId } });
     if (!client) {
-      return { subscription: null, outstandingBalance: 0, recentInvoices: [] };
+      return {
+        clientId: null,
+        subscription: null,
+        activeSubscriptions: 0,
+        outstandingBalance: 0,
+        outstandingByCurrency: [],
+        upcomingRenewals: [],
+        recentInvoices: [],
+      };
     }
 
-    const current = await this.entityService
-      .getRepository(ClientSubscriptionEntity)
-      .findOne({
-        where: { clientId: client.id, status: ESubscriptionAssignmentStatus.ACTIVE },
+    // A client may hold several active plans; the dashboard shows the latest.
+    const [current, activeSubscriptions] = await Promise.all([
+      this.entityService.getRepository(ClientSubscriptionEntity).findOne({
+        where: {
+          clientId: client.id,
+          status: ESubscriptionAssignmentStatus.ACTIVE,
+        },
         relations: ["clientSubscription"],
-      });
+        order: { createdAt: "DESC" },
+      }),
+      this.entityService.getRepository(ClientSubscriptionEntity).count({
+        where: {
+          clientId: client.id,
+          status: ESubscriptionAssignmentStatus.ACTIVE,
+        },
+      }),
+    ]);
+
+    // Only this client's plans — keyed on their own client id, never a
+    // tenant-wide list. Plans with no renewal date sort last.
+    const renewals = await this.entityService
+      .getRepository(ClientSubscriptionEntity)
+      .createQueryBuilder("assignment")
+      .leftJoinAndSelect("assignment.clientSubscription", "plan")
+      .where("assignment.clientId = :clientId", { clientId: client.id })
+      .andWhere("assignment.status = :status", {
+        status: ESubscriptionAssignmentStatus.ACTIVE,
+      })
+      .andWhere("assignment.deletedAt IS NULL")
+      .orderBy("assignment.accessUntil", "ASC", "NULLS LAST")
+      .take(5)
+      .getMany();
 
     const subscription: IClientDashboardSubscription | null = current
       ? {
@@ -70,6 +104,7 @@ export class ClientDashboardService implements OnModuleInit {
             current.clientSubscription?.price != null
               ? Number(current.clientSubscription.price)
               : null,
+          billingCurrency: current.clientSubscription?.billingCurrency ?? null,
           billingFrequency: current.clientSubscription?.billingFrequency ?? null,
         }
       : null;
@@ -82,20 +117,45 @@ export class ClientDashboardService implements OnModuleInit {
       order: { createdAt: "DESC" },
       take: 5,
     });
-    const pendingRow = await billings
+    const pendingRows = await billings
       .createQueryBuilder("billing")
       .leftJoin("billing.company", "company")
       .where("company.userId = :userId", { userId })
       .andWhere("billing.status IN (:...statuses)", { statuses: OUTSTANDING })
-      .select(
+      .select("billing.billingCurrency", "currency")
+      .addSelect(
         "COALESCE(SUM(billing.amount - COALESCE(billing.paidAmount, 0)), 0)",
         "total",
       )
-      .getRawOne<{ total: string }>();
+      .groupBy("billing.billingCurrency")
+      .getRawMany<{ currency: string; total: string }>();
+    const outstandingByCurrency = pendingRows
+      .map((row) => ({ currency: row.currency, amount: Number(row.total) }))
+      .filter((row) => row.amount > 0);
 
     return {
+      clientId: client.id,
       subscription,
-      outstandingBalance: Number(pendingRow?.total ?? 0),
+      activeSubscriptions,
+      // Kept for older clients of this endpoint; it mixes currencies, so the
+      // dashboard reads `outstandingByCurrency` instead.
+      outstandingBalance: outstandingByCurrency.reduce(
+        (sum, row) => sum + row.amount,
+        0,
+      ),
+      outstandingByCurrency,
+      upcomingRenewals: renewals.map((row) => ({
+        id: row.id,
+        planTitle: row.clientSubscription?.title ?? "—",
+        accessUntil: row.accessUntil
+          ? new Date(row.accessUntil).toISOString()
+          : null,
+        price:
+          row.clientSubscription?.price != null
+            ? Number(row.clientSubscription.price)
+            : null,
+        billingCurrency: row.clientSubscription?.billingCurrency ?? null,
+      })),
       recentInvoices: recent.map((billing) => ({
         id: billing.id,
         title: billing.title,

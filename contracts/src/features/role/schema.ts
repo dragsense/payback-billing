@@ -17,6 +17,22 @@ export const permissionSchema = z.object({
   isSystem: z.boolean(),
 });
 
+/**
+ * A catalog row as the platform owner manages it: which module it belongs to,
+ * and whether businesses may be given it (roles, staff).
+ */
+export const businessPermissionSchema = permissionSchema.extend({
+  resourceName: z.string(),
+  resourceDisplayName: z.string(),
+  allowedForBusiness: z.boolean(),
+});
+
+/** `PATCH /business-permissions` — allow or disallow a set of permissions for businesses. */
+export const setBusinessPermissionAccessSchema = z.object({
+  permissionIds: z.array(z.string().uuid()).min(1),
+  allowed: z.boolean(),
+});
+
 /** `role_permissions` link, with the permission when `_relations` asks for it. */
 export const rolePermissionSchema = z.object({
   id: z.string().uuid(),

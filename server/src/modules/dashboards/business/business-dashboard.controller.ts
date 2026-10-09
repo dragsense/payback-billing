@@ -1,12 +1,15 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
   EUserLevels,
+  businessDashboardQuerySchema,
   type IBusinessDashboardStats,
+  type TBusinessDashboardQuery,
 } from "@payback-billing/contracts";
 import { RequirePermissions, RequireUserLevels } from "../../../common/auth";
+import { ZodValidationPipe } from "../../../common/validation";
 import { BusinessDashboardService } from "./business-dashboard.service";
 
 @ApiTags("Dashboards")
@@ -20,7 +23,10 @@ export class BusinessDashboardController {
     resource: EResource.DASHBOARDS,
     action: EPermissionAction.READ,
   })
-  getStats(): Promise<IBusinessDashboardStats> {
-    return this.dashboard.getStats();
+  getStats(
+    @Query(new ZodValidationPipe(businessDashboardQuerySchema))
+    query: TBusinessDashboardQuery,
+  ): Promise<IBusinessDashboardStats> {
+    return this.dashboard.getStats(query);
   }
 }

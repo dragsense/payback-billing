@@ -275,7 +275,10 @@ export class BillingsService implements OnModuleInit {
       entity: row,
       entityId: row.id,
       tableName: "billings",
-      data: { sendToTaxAuthority: input.sendToTaxAuthority === true },
+      data: {
+        sendToTaxAuthority: input.sendToTaxAuthority === true,
+        sendToIntegration: input.sendToIntegration ?? null,
+      },
     });
 
     return { message: "Billing created successfully", id: row.id };

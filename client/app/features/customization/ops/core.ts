@@ -5,6 +5,7 @@ import {
   type TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
 import { invalidateQueriesKey, refetchOp, type OpConfig, type OpsBag } from "~/ops";
+import { opT } from "~/locales";
 import { businessThemesService } from "../api";
 import { BrandingForm } from "../form/branding-form";
 import { customizationKeys } from "../query-keys";
@@ -49,6 +50,27 @@ export const customizationOpsCore = {
     },
     auto: false,
     // Re-apply the portal theme straight away.
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "getBranding");
+      invalidateQueriesKey(customizationKeys.all);
+    },
+  },
+  resetBranding: {
+    kind: "mutation" as const,
+    requiredFeature: ESubscriptionFeatures.CUSTOMIZATION,
+    permission: {
+      resource: EResource.CUSTOMIZATION,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      businessThemesService.reset((vars as { businessId: string }).businessId),
+    confirm: {
+      tone: "destructive" as const,
+      title: () => opT("branding.reset.confirmTitle"),
+      description: () => opT("branding.reset.confirmDescription"),
+      confirmLabel: () => opT("branding.reset.action"),
+    },
+    auto: false,
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "getBranding");
       invalidateQueriesKey(customizationKeys.all);

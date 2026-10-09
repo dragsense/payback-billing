@@ -57,8 +57,7 @@ type IntegrationFieldKey =
   | "companyAddress"
   | "companyLogo"
   | "bankNotes"
-  | "isRegistered"
-  | "isEnabled";
+  | "isRegistered";
 
 export function IntegrateModal(props: MutationOpComponentProps) {
   const { t } = useI18n();
@@ -163,7 +162,6 @@ function IntegrateForm({
         businessId: row.businessId,
         type: row.type ?? allowedTypes?.[0],
         token: "",
-        isEnabled: row.isEnabled ?? true,
         company: {
           ntn: row.company?.ntn ?? null,
           strn: row.company?.strn ?? null,
@@ -206,7 +204,6 @@ function IntegrateForm({
         "company.companyLogoId": { hidden: true },
         // Set from the integration's provider, so it is never asked for.
         "company.integrationType": { hidden: true },
-        isEnabled: { label: f("isEnabled") },
         ...lookupPickerFieldAt(
           store,
           "company.companyCountry",
@@ -221,11 +218,11 @@ function IntegrateForm({
       }}
       className="grid gap-4"
       onSubmit={async (values) => {
-        const { businessId, type, token, company, isEnabled } = values;
+        const { businessId, type, token, company } = values;
         await submit(
           isEdit
-            ? { id: row.id, company, isEnabled, ...(token ? { token } : {}) }
-            : { businessId, type, token, isEnabled, company },
+            ? { id: row.id, company, ...(token ? { token } : {}) }
+            : { businessId, type, token, company },
         );
         close();
       }}
@@ -266,10 +263,7 @@ function IntegrateForm({
             />
           ) : null}
           {fields["company.bankNotes"]}
-          <div className="flex flex-wrap gap-6">
-            {fields["company.isRegistered"]}
-            {fields.isEnabled}
-          </div>
+          {fields["company.isRegistered"]}
         </>
       )}
     </SchemaForm>

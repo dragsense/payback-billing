@@ -304,6 +304,7 @@ export const ur: EnDict = {
       subscriptions: "سبسکرپشنز",
       products: "پروڈکٹس",
       lookups: "لک اپ فہرستیں",
+      businessPermissions: "کاروباری اجازتیں",
       billings: "بلنگ",
       schedules: "شیڈولز",
       activityLogs: "سرگرمی لاگز",
@@ -338,6 +339,7 @@ export const ur: EnDict = {
     subscriptions: "سبسکرپشنز",
     products: "پروڈکٹس",
     lookups: "لک اپ فہرستیں",
+    businessPermissions: "کاروباری اجازتیں",
     billings: "بلنگ",
     schedules: "شیڈولز",
     activityLogs: "سرگرمی لاگز",
@@ -402,11 +404,30 @@ export const ur: EnDict = {
       lastDays: " (گزشتہ 30 دن)",
       label: "تاریخ کی مدت",
     },
+    glance: {
+      businessesHint: "{{active}} فعال · {{inactive}} غیر فعال",
+      subscriptionsHint: "{{without}} بغیر سبسکرپشن",
+      totalPlans: "سبسکرپشن پلانز",
+      plansHint: "{{used}} زیرِ استعمال · {{disabled}} غیر فعال",
+      newBusinesses: "نئے کاروبار",
+      otherPlans: "دیگر پلانز",
+      joinedSoFar: "اب تک شامل",
+      totalBusinesses: "کل کاروبار",
+      activeBusinesses: "فعال",
+      inactiveBusinesses: "غیر فعال",
+      subscribedBusinesses: "سبسکرپشن کے ساتھ",
+      unsubscribedBusinesses: "سبسکرپشن کے بغیر",
+      activeSubscriptions: "فعال سبسکرپشنز",
+    },
     kpis: {
       activeBusinesses: "فعال کاروبار",
       activeBusinessesHint: "جن کی اس مدت میں فعال سبسکرپشن ہے",
       paidRevenue: "وصول شدہ آمدنی",
       paidRevenueHint: "تمام ادا شدہ بلنگ سے",
+      totalRevenue: "کل آمدنی",
+      activeSubscriptions: "فعال سبسکرپشنز",
+      activeSubscriptionsHint: "اس مدت میں شروع ہوئیں",
+      integrationsHint: "{{configured}} ترتیب شدہ",
       pendingBillings: "زیر التوا بلنگ",
       pendingBillingsHint: "ادائیگی کے منتظر",
       integrated: "منسلک",
@@ -417,6 +438,12 @@ export const ur: EnDict = {
       businessGrowthHint: "روزانہ بننے والے نئے کاروبار",
       planMix: "پلان کی تقسیم",
       planMixHint: "فعال پلان کا استعمال اور وصول شدہ آمدنی",
+      planBusinesses: "ہر پلان کے کاروبار",
+      planBusinessesHint: "ہر پلان کی فعال سبسکرپشن رکھنے والے کاروبار",
+      planBusinessesUnit: "کاروبار",
+      topPlans: "سرفہرست پلانز",
+      morePlans: "+{{plans}} مزید پلانز · {{businesses}} کاروبار",
+      businessGrowthTotalHint: "منتخب مدت میں {{count}} شامل ہوئے",
       billingStatus: "بلنگ کی حیثیت",
       billingStatusHint: "حیثیت کے اعتبار سے انوائس کی تعداد",
     },
@@ -428,7 +455,34 @@ export const ur: EnDict = {
     business: {
       title: "کاروباری ڈیش بورڈ",
       description: "کلائنٹس، عملہ، انوینٹری، اور بلنگ ایک نظر میں",
+      billing: {
+        billed: "بل شدہ",
+        collected: "وصول شدہ",
+        collectedOf: "{{count}} بلنگز میں کل {{total}} بل شدہ میں سے",
+        collectionRate: "وصولی کی شرح",
+        pending: "زیر التوا",
+        pendingHint: "{{count}} ادائیگی کے منتظر",
+        overdue: "واجب الادا",
+        overdueHint: "{{count}} مقررہ تاریخ گزر چکی",
+      },
+      performance: {
+        successRate: "ادائیگی کی کامیابی کی شرح",
+        successRateHint: "{{total}} میں سے {{paid}} بلنگز ادا شدہ",
+        pendingRate: "زیر التوا شرح",
+        clientEngagement: "کلائنٹ کی فعالیت",
+        clientEngagementHint: "{{total}} میں سے {{active}} کلائنٹس فعال",
+        avgBilling: "اوسط بلنگ",
+        alertPending: "اس مدت کی {{rate}}% بلنگز ابھی زیر التوا ہیں۔",
+        alertNoPayments: "اس مدت کی کوئی بلنگ ابھی تک ادا نہیں ہوئی۔",
+      },
       kpis: {
+        newClientsHint: "منتخب مدت میں {{count}} نئے",
+        clientsHint: "{{active}} فعال · {{inactive}} غیر فعال",
+        subscriptionsHint: "{{without}} بغیر سبسکرپشن",
+        totalPlans: "سبسکرپشن پلانز",
+        plansHint: "{{used}} زیرِ استعمال · {{disabled}} غیر فعال",
+        overdueBillings: "واجب الادا بلنگز",
+        overdueBillingsHint: "مقررہ تاریخ گزر چکی اور ابھی غیر ادا شدہ",
         totalClients: "کلائنٹس",
         activeClientSubscriptions: "فعال سبسکرپشنز",
         totalStaff: "عملہ",
@@ -439,8 +493,18 @@ export const ur: EnDict = {
       sections: {
         recentBillings: "حالیہ بلنگ",
         upcomingRenewals: "آئندہ تجدیدات",
+        revenueTrend: "آمدنی کا رجحان",
+        revenueTrendDay: "روزانہ بل شدہ اور وصول شدہ رقم",
+        revenueTrendMonth: "ماہانہ بل شدہ اور وصول شدہ رقم",
+        performance: "کارکردگی",
+        statusMix: "بلنگ کی حالت",
+        statusMixHint: "منتخب مدت کی بلنگز",
+        glance: "کاروبار ایک نظر میں",
+        glanceHint: "موجودہ مجموعے — تاریخ کی حد یا کرنسی سے متاثر نہیں",
       },
       empty: {
+        range: "اس مدت میں کوئی بلنگ نہیں",
+        rangeHint: "زیادہ وسیع مدت منتخب کریں۔",
         billings: "ابھی تک کوئی بلنگ نہیں۔",
         renewals: "کوئی آئندہ تجدید نہیں۔",
       },
@@ -454,8 +518,11 @@ export const ur: EnDict = {
         pendingBillings: "زیر التوا بلنگ",
         lowStockProducts: "کم اسٹاک",
         collectedAmount: "وصول شدہ",
+        collectedAmountHint: "آپ کی درج کردہ ادائیگیاں",
       },
       sections: {
+        activity: "بلنگ کی سرگرمی",
+        activityHint: "بلنگ کی حالت، حالیہ بلنگز اور آئندہ تجدیدات",
         upcomingRenewals: "آئندہ تجدیدات",
       },
       empty: {
@@ -467,6 +534,10 @@ export const ur: EnDict = {
       description: "آپ کا پلان، رسائی، اور حالیہ انوائسز",
       noSubscription: "ابھی تک آپ کی کوئی فعال سبسکرپشن نہیں ہے۔",
       trialBadge: "ٹرائل",
+      latestPlan: "تازہ ترین پلان",
+      viewPlans: "تمام پلانز اور تاریخ",
+      morePlans: "+{{count}} مزید فعال",
+      trialEnds: "ٹرائل {{date}} کو ختم ہوگا",
       kpis: {
         plan: "پلان",
         status: "حیثیت",
@@ -475,20 +546,32 @@ export const ur: EnDict = {
       },
       sections: {
         recentInvoices: "حالیہ انوائسز",
+        upcomingRenewals: "آئندہ تجدیدات",
       },
       empty: {
         invoices: "ابھی تک کوئی انوائس نہیں۔",
+        renewals: "کوئی آئندہ تجدید نہیں۔",
       },
     },
     owner: {
       title: "میرا کاروبار",
       description: "آپ کا کاروباری اکاؤنٹ اور ورک اسپیس تک رسائی",
       noBusiness: "ابھی تک آپ کے اکاؤنٹ سے کوئی کاروبار منسلک نہیں ہے۔",
+      integrations: {
+        title: "ٹیکس انٹیگریشنز",
+        total: "انٹیگریشنز",
+        totalHint: "آپ کے کاروباروں میں فعال",
+        configured: "ترتیب شدہ",
+        configuredHint: "ٹوکن محفوظ ہے اور جمع کروا سکتی ہیں",
+        configuredCount: "{{count}} ترتیب شدہ",
+      },
       stats: {
         totalBusinesses: "کاروبار",
         activeBusinesses: "فعال",
         suspendedBusinesses: "معطل",
         subscribedBusinesses: "فعال پلان کے ساتھ",
+        businessesHint: "{{active}} فعال · {{suspended}} معطل",
+        subscribedHint: "{{total}} کاروباروں میں سے",
       },
       billing: {
         title: "بلنگ",
@@ -497,6 +580,7 @@ export const ur: EnDict = {
         paid: "ادا شدہ انوائسز",
         outstanding: "واجب الادا",
         nothingOwed: "کچھ واجب الادا نہیں",
+        outstandingHint: "{{pending}} زیر التوا · {{overdue}} واجب الادا انوائسز",
       },
       businesses: {
         title: "آپ کے کاروبار",
@@ -740,6 +824,8 @@ export const ur: EnDict = {
       failed: "تبدیلی محفوظ نہیں ہو سکی",
     },
     integrate: {
+      enable: "فعال کریں",
+      disable: "غیر فعال کریں",
       notAllowedByPlan:
         "فعال سبسکرپشن میں کوئی انٹیگریشن شامل نہیں۔ پہلے ایسا پلان فعال کریں جو FBR یا PRA کی اجازت دے۔",
       title: "فراہم کنندہ منسلک کریں",
@@ -954,6 +1040,7 @@ export const ur: EnDict = {
   },
 
   clientSubscriptionPlans: {
+    filingNoneHint: "اس پلان کی انوائسز بنتی ہیں مگر جمع نہیں ہوتیں۔",
     title: "کلائنٹ پلانز",
     description: "وہ پلانز جو آپ کا کاروبار اپنے کلائنٹس کو پیش کرتا ہے۔",
     new: "نیا پلان",
@@ -1267,6 +1354,14 @@ export const ur: EnDict = {
     saving: "محفوظ کیا جا رہا ہے…",
     saved: "محفوظ ہو گیا — پورٹل نئی برانڈنگ استعمال کر رہا ہے۔",
     saveFailed: "برانڈنگ محفوظ نہیں ہو سکی۔",
+    defaultFont: "طے شدہ (ایپ کا فونٹ)",
+    reset: {
+      action: "طے شدہ پر واپس لائیں",
+      resetting: "واپس لایا جا رہا ہے…",
+      confirmTitle: "اس پورٹل کی برانڈنگ ری سیٹ کریں؟",
+      confirmDescription:
+        "عنوان، لوگو، رنگ اور فونٹ صاف ہو جائیں گے اور پورٹل طے شدہ شکل پر واپس آ جائے گا۔ یہ واپس نہیں ہو سکتا۔",
+    },
     sections: {
       identity: "شناخت",
       logos: "لوگو",
@@ -1491,6 +1586,20 @@ export const ur: EnDict = {
       noMatches: "کوئی صارف نہیں ملا",
     },
   },
+  businessPermissions: {
+    title: "کاروباری اجازتیں",
+    description:
+      "منتخب کریں کہ کاروباری ایڈمن اپنے رولز اور عملے کو کون سی اجازتیں دے سکتے ہیں۔",
+    loading: "اجازتیں لوڈ ہو رہی ہیں…",
+    loadFailed: "اجازتیں لوڈ نہیں ہو سکیں",
+    search: "اجازتیں یا ماڈیولز تلاش کریں",
+    summary: "{{total}} میں سے {{visible}} کاروباروں کے لیے دستیاب ہیں",
+    groupSummary: "{{total}} میں سے {{visible}} دستیاب ہیں",
+    all: "تمام",
+    visibleLabel: "کاروباروں کے لیے دستیاب: {{name}}",
+    empty: "کوئی اجازت نہیں ملی",
+  },
+
   lookups: {
     title: "لک اپ فہرستیں",
     description: "عالمی FBR / ٹیکس کیٹلاگ اقدار (HS، ریٹس، آئٹمز، SROs، UOMs)",
@@ -1687,6 +1796,14 @@ export const ur: EnDict = {
     },
     create: {
       title: "نئی بلنگ",
+      filing: {
+        title: "ٹیکس ادارے کے پاس جمع کریں",
+        none: "جمع نہ کریں",
+        noneHint: "صرف بلنگ بنائیں۔ بعد میں بھیجی جا سکتی ہے۔",
+        noneEnabled:
+          "اس کاروبار کے لیے کوئی ٹیکس ادارہ فعال نہیں، اس لیے یہ بلنگ جمع نہیں ہوگی۔",
+        buyerAuthority: "خریدار کا ادارہ",
+      },
       sendToTaxAuthority: "خریدار کے ٹیکس ادارے کے پاس جمع کریں",
       sendToTaxAuthorityHint:
         "اسی ادارے کے پاس جمع ہوگی جس کے ساتھ خریدار کی کمپنی رجسٹرڈ ہے۔ جن کا کوئی ادارہ درج نہیں، ان کی بلنگ جمع نہیں ہوتی۔",
@@ -1816,6 +1933,7 @@ export const ur: EnDict = {
       failed: "حیثیت کی تبدیلی ناکام",
     },
     import: {
+      filingNoneHint: "صرف بلنگز درآمد کریں۔ بعد میں بھیجی جا سکتی ہیں۔",
       title: "بلنگز درآمد کریں",
       description:
         "بھرا ہوا FBR DSI ٹیمپلیٹ اپ لوڈ کریں۔ قطاریں NTN کے ذریعے وصول کنندگان سے ملائی جاتی ہیں۔",

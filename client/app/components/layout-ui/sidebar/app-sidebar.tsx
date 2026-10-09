@@ -57,7 +57,7 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
             width={108}
             height={128}
             decoding="async"
-            className={`h-11 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-8 ${branding?.logoDarkUrl ? "dark:hidden" : ""}`}
+            className={`h-8 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-6 ${branding?.logoDarkUrl ? "dark:hidden" : ""}`}
           />
           {branding?.logoDarkUrl ? (
             <img
@@ -66,7 +66,7 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
               width={108}
               height={128}
               decoding="async"
-              className="hidden h-11 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-8 dark:block"
+              className="hidden h-8 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-6 dark:block"
             />
           ) : null}
           <div className="grid min-w-0 flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden">

@@ -12,6 +12,7 @@ import {
   EScheduleTargetType,
   ESubscriptionBillingCurrency,
   ESubscriptionAssignmentStatus,
+  EIntegrationType,
 } from "@payback-billing/contracts";
 import { ActionRegistryService } from "../../../common/actions";
 import {
@@ -429,6 +430,16 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     const creditNote = credit > 0 ? ` (upgrade, credited ${credit.toFixed(2)})` : "";
     const titleSuffix = opts.recurring ? " (Recurring)" : `${feeNote}${creditNote}`;
 
+    const storedFiling = plan.settings?.sendToIntegration;
+    const planFiling =
+      storedFiling === undefined
+        ? undefined
+        : Object.values(EIntegrationType).includes(
+              storedFiling as EIntegrationType,
+            )
+          ? (storedFiling as EIntegrationType)
+          : null;
+
     const created = await this.billings.create({
       title: `Client Subscription Payment - ${plan.title}${titleSuffix}`,
       description: opts.recurring
@@ -451,12 +462,14 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       extraTax: plan.extraTax,
       fedPayable: plan.fedPayable,
       /**
-       * Subscription invoices always opt in: whether anything is filed is then
-       * decided by the buyer company's own tax authority, and by whether the
-       * seller's plan permits that authority. A buyer registered nowhere is
-       * simply never filed.
+       * Where the invoice is filed is the plan's own setting
+       * (`settings.sendToIntegration`): a named authority, or `null` for
+       * "don't file". A plan saved before that setting existed has no such key
+       * and keeps the old rule — file with the buyer company's own authority.
        */
-      sendToTaxAuthority: true,
+      ...(planFiling === undefined
+        ? { sendToTaxAuthority: true }
+        : { sendToTaxAuthority: false, sendToIntegration: planFiling }),
     });
 
     await this.links.create({

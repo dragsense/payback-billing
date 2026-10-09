@@ -29,5 +29,12 @@ export const ownerDashboardStatsSchema = z.object({
     /** What is still owed, one row per currency. */
     outstanding: z.array(z.object({ currency: z.string(), amount: z.number() })),
   }),
+  /** Tax-authority integrations across the owner's businesses. */
+  integrations: z.object({
+    /** Integrations that are switched on. */
+    enabled: z.number(),
+    /** Integrations with a token saved — ready to file. */
+    configured: z.number(),
+  }),
   businesses: z.array(ownerDashboardBusinessSchema),
 });

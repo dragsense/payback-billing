@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   createClientSubscriptionPlanSchema,
   EClientSubscriptionBillingFrequency,
   EClientSubscriptionExpiry,
   updateClientSubscriptionPlanSchema,
+  type EIntegrationType,
   type IClientSubscriptionPlan,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -14,6 +15,10 @@ import { useOp, type MutationOpComponentProps } from "~/ops";
 import { taxLookupFields } from "~/features/lookups";
 import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
+import {
+  FilingChoice,
+  useEnabledIntegrations,
+} from "~/features/billings/form/filing-choice";
 
 const DEFAULT_COLOR = "#3366ff";
 
@@ -57,6 +62,18 @@ export function ClientSubscriptionPlanFormModal({
   const { currency: defaultCurrency } = useCurrencyFormat();
   const row = isPlan(payload) ? payload : null;
   const copy = row ? "edit" : "create";
+  // Where this plan's invoices are filed — kept in the plan's `settings`.
+  const [sendToIntegration, setSendToIntegration] =
+    useState<EIntegrationType | null>(null);
+  const integrations = useEnabledIntegrations(isOpen);
+  useEffect(() => {
+    if (!isOpen) return;
+    setSendToIntegration(
+      (row?.settings?.sendToIntegration as EIntegrationType | undefined) ??
+        null,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, row?.id]);
   const formId = row ? "edit-client-plan-form" : "create-client-plan-form";
   if (!isOpen) return null;
 
@@ -193,7 +210,12 @@ export function ClientSubscriptionPlanFormModal({
         }}
         className="grid gap-4"
         onSubmit={async (values) => {
-          const body: Record<string, unknown> = { ...values };
+          const body: Record<string, unknown> = {
+            ...values,
+            // Always written, so the plan's invoices follow this choice rather
+            // than the pre-setting rule (the buyer's own authority).
+            settings: { ...(row?.settings ?? {}), sendToIntegration },
+          };
           for (const key of NULLABLE_TEXT) {
             if (body[key] === "") body[key] = null;
           }
@@ -275,6 +297,14 @@ export function ClientSubscriptionPlanFormModal({
                 {fields.fedPayable}
                 {fields.stWithheldAtSource}
               </FormSection>
+
+              <FilingChoice
+                options={integrations.options}
+                loading={integrations.loading}
+                value={sendToIntegration}
+                onChange={setSendToIntegration}
+                noneHint={t("clientSubscriptionPlans.filingNoneHint")}
+              />
 
               {fields.termsAndConditions}
             </>

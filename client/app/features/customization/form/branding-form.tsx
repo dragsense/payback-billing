@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
-import type {
-  IBusinessTheme,
-  TUpdateBusinessThemeData,
+import {
+  FONT_OPTIONS,
+  type IBusinessTheme,
+  type TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { FileUpload } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
@@ -54,7 +62,10 @@ function toDraft(p: IBusinessTheme | null): Draft {
   };
 }
 
-const nullable = (value: string) => (value.trim() ? value.trim() : null);
+/** The select cannot hold an empty value — this stands for "no font chosen". */
+const DEFAULT_FONT = "__default";
+
+const nullable =(value: string) => (value.trim() ? value.trim() : null);
 
 /**
  * The business's portal theme (Payback business theme): title, colours, font
@@ -72,6 +83,7 @@ export function BrandingForm({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const update = useOp(store, "updateBranding");
+  const reset = useOp(store, "resetBranding");
   const upload = useOp(store, "uploadFile");
   // Null when no theme is saved yet — the form then starts empty.
   const customization = (data as IBusinessTheme | null | undefined) || null;
@@ -84,7 +96,13 @@ export function BrandingForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customization, isPending, isError]);
 
-  if (update.kind !== "mutation" || upload.kind !== "mutation") return null;
+  if (
+    update.kind !== "mutation" ||
+    reset.kind !== "mutation" ||
+    upload.kind !== "mutation"
+  ) {
+    return null;
+  }
   if (isPending && !draft) {
     return <p className="text-sm text-muted-foreground">{t("branding.loading")}</p>;
   }
@@ -139,7 +157,36 @@ export function BrandingForm({
       : null;
   };
 
-  const text = (key: "title" | "fontFamily" | "fontUrl") => (
+  // A font saved before the list existed stays selectable rather than vanishing.
+  const fonts = FONT_OPTIONS.some((font) => font.family === draft.fontFamily)
+    ? FONT_OPTIONS
+    : draft.fontFamily
+      ? [
+          { name: draft.fontFamily, family: draft.fontFamily, url: draft.fontUrl },
+          ...FONT_OPTIONS,
+        ]
+      : FONT_OPTIONS;
+
+  /** Picking a font sets its family and its Google Fonts stylesheet together. */
+  const onFont = (family: string) => {
+    const font = fonts.find((option) => option.family === family);
+    setSaved(false);
+    setDraft((prev) =>
+      prev
+        ? { ...prev, fontFamily: font?.family ?? "", fontUrl: font?.url ?? "" }
+        : prev,
+    );
+  };
+
+  const onReset = async () => {
+    await reset.run({ businessId: params.businessId });
+    setPreviews({});
+    setSaved(false);
+  };
+
+  const busy = update.isPending || reset.isPending;
+
+  const text = (key: "title") => (
     <label className="grid gap-1.5 text-sm">
       <span className="font-medium">{t(`branding.fields.${key}`)}</span>
       <Input value={draft[key]} onChange={(e) => set(key, e.target.value)} />
@@ -190,8 +237,22 @@ export function BrandingForm({
               </div>
             </label>
           ))}
-          {text("fontFamily")}
-          {text("fontUrl")}
+          <label className="grid gap-1.5 text-sm">
+            <span className="font-medium">{t("branding.fields.fontFamily")}</span>
+            <Select value={draft.fontFamily || DEFAULT_FONT} onValueChange={onFont}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT_FONT}>{t("branding.defaultFont")}</SelectItem>
+                {fonts.map((font) => (
+                  <SelectItem key={font.family} value={font.family}>
+                    {font.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
         </div>
       </CardPanel>
 
@@ -204,7 +265,21 @@ export function BrandingForm({
             {update.error?.message ?? t("branding.saveFailed")}
           </span>
         ) : null}
-        <Button type="button" disabled={update.isPending} onClick={() => void save().catch(() => {})}>
+        {reset.isError ? (
+          <span className="text-sm text-destructive">
+            {reset.error?.message ?? t("branding.saveFailed")}
+          </span>
+        ) : null}
+        {/* Nothing to reset until a theme has been saved. */}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !customization}
+          onClick={() => void onReset().catch(() => {})}
+        >
+          {reset.isPending ? t("branding.reset.resetting") : t("branding.reset.action")}
+        </Button>
+        <Button type="button" disabled={busy} onClick={() => void save().catch(() => {})}>
           {update.isPending ? t("branding.saving") : t("branding.save")}
         </Button>
       </div>

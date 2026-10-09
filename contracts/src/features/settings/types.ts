@@ -4,6 +4,7 @@ import {
   currencySettingsSchema,
   notificationSettingsSchema,
   saveEntitySettingsSchema,
+  saveUserPreferencesSchema,
   settingWriteSchema,
   themeSettingsSchema,
   timeSettingsSchema,
@@ -12,6 +13,9 @@ import {
 
 export type TSettingWriteData = z.infer<typeof settingWriteSchema>;
 export type TSaveEntitySettingsData = z.infer<typeof saveEntitySettingsSchema>;
+export type TSaveUserPreferencesData = z.infer<
+  typeof saveUserPreferencesSchema
+>;
 export type TThemeSettings = z.infer<typeof themeSettingsSchema>;
 export type TTimeSettings = z.infer<typeof timeSettingsSchema>;
 export type TCurrencySettings = z.infer<typeof currencySettingsSchema>;

@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import {
   EResource,
-  type EUserLevels,
+  EUserLevels,
   type IMessageResponse,
   type IPaginatedResponse,
   type IPermission,
@@ -81,7 +81,11 @@ export class RolesService implements OnModuleInit {
     grantor: TGrantor,
     query: TPermissionListQuery,
   ): Promise<IPermission[]> {
-    return this.permissions.listGrantable(grantor, query.search);
+    // The platform owner sees the whole catalog; everyone else only what
+    // the platform owner has left allowed for businesses.
+    return this.permissions.listGrantable(grantor, query.search, {
+      businessAllowedOnly: grantor.level !== EUserLevels.PLATFORM_OWNER,
+    });
   }
 
   async create(

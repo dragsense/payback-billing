@@ -23,6 +23,7 @@ import { RequirePermissions } from "../../../common/auth";
 import { SkipEncryption } from "../../../common/security";
 import { ZodValidationPipe } from "../../../common/validation";
 import { BillingImportService } from "../services";
+import { BillingIntegrationSubmissionService } from "../services/integrations/billing-integration-submission.service";
 
 const EXCEL_MIME_TYPES = [
   "application/vnd.ms-excel",
@@ -35,7 +36,10 @@ const EXCEL_MIME_TYPES = [
 @ApiBearerAuth("access-token")
 @Controller("billings/import")
 export class BillingImportController {
-  constructor(private readonly imports: BillingImportService) {}
+  constructor(
+    private readonly imports: BillingImportService,
+    private readonly submissions: BillingIntegrationSubmissionService,
+  ) {}
 
   @Get("template")
   @SkipEncryption()
@@ -54,11 +58,15 @@ export class BillingImportController {
     action: EPermissionAction.CREATE,
   })
   @UseInterceptors(FileInterceptor("file", { storage: memoryStorage() }))
-  importFromExcel(
+  async importFromExcel(
     @Body(new ZodValidationPipe(billingImportSchema))
     body: TBillingImportData,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<IBillingImportResult> {
+    // Before any row is created — see `BillingsController.create`.
+    if (body.sendToIntegration) {
+      await this.submissions.assertEnabled(body.sendToIntegration);
+    }
     if (!file) throw new BadRequestException("Excel file is required");
     if (!EXCEL_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(

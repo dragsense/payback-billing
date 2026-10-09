@@ -12,6 +12,7 @@ import { BusinessEntity } from "../../../common/base/business";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { BillingEntity } from "../../billings/entities/billing.entity";
+import { BusinessIntegrationEntity } from "../../business-integrations/entities/business-integration.entity";
 import { BusinessSubscriptionEntity } from "../../business-subscriptions/entities";
 
 /** Statuses that still have money owed on them. */
@@ -48,9 +49,11 @@ export class OwnerDashboardService implements OnModuleInit {
       order: { createdAt: "ASC" },
     });
 
-    const [plans, billing] = await Promise.all([
-      this.activePlanTitles(rows.map((row) => row.id)),
+    const businessIds = rows.map((row) => row.id);
+    const [plans, billing, integrations] = await Promise.all([
+      this.activePlanTitles(businessIds),
       this.billingSummary(userId),
+      this.integrationSummary(businessIds),
     ]);
 
     const businesses = rows.map((row) => ({
@@ -75,7 +78,30 @@ export class OwnerDashboardService implements OnModuleInit {
         subscribedBusinesses: plans.size,
       },
       billing,
+      integrations,
       businesses,
+    };
+  }
+
+  /** How many integrations are switched on, and how many have a token saved. */
+  private async integrationSummary(
+    businessIds: string[],
+  ): Promise<IOwnerDashboardStats["integrations"]> {
+    if (!businessIds.length) return { enabled: 0, configured: 0 };
+    const row = await this.entityService
+      .getRepository(BusinessIntegrationEntity)
+      .createQueryBuilder("integration")
+      .where("integration.businessId IN (:...businessIds)", { businessIds })
+      .andWhere("integration.deletedAt IS NULL")
+      .select('COUNT(*) FILTER (WHERE integration."isEnabled")', "enabled")
+      .addSelect(
+        "COUNT(*) FILTER (WHERE integration.token IS NOT NULL AND integration.token <> '')",
+        "configured",
+      )
+      .getRawOne<{ enabled: string; configured: string }>();
+    return {
+      enabled: Number(row?.enabled ?? 0),
+      configured: Number(row?.configured ?? 0),
     };
   }
 

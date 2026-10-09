@@ -3,7 +3,7 @@ import type {
   IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Power, PowerOff } from "lucide-react";
 import {
   DataTable,
   DetailBoolean,
@@ -38,6 +38,10 @@ export function IntegrationsSection({
   const edit = useOp(store, "updateBusinessIntegration");
   // Optional: a host that only lists (a client page) never picks it.
   const create = useMaybeOp(store, "createBusinessIntegration");
+  // On / off is the platform owner's alone, so these are `allowed` only for
+  // them — and absent on hosts that do not pick them.
+  const enable = useMaybeOp(store, "enableBusinessIntegration");
+  const disable = useMaybeOp(store, "disableBusinessIntegration");
   const canCreate =
     Boolean(businessId) && create?.kind === "mutation" && create.allowed;
   const integrations =
@@ -81,23 +85,49 @@ export function IntegrationsSection({
         id: "actions",
         header: t("common.fields.actions"),
         meta: { align: "right" },
-        cell: ({ row }) =>
-          edit.kind === "mutation" && edit.allowed ? (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => edit.open(row.original)}
-              >
-                <Pencil className="size-3.5" />
-                {t("common.actions.edit")}
-              </Button>
+        cell: ({ row }) => {
+          const toggle = row.original.isEnabled ? disable : enable;
+          return (
+            <div className="flex flex-wrap justify-end gap-2">
+              {toggle?.kind === "mutation" && toggle.allowed ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={row.original.isEnabled ? "destructive" : "outline"}
+                  disabled={toggle.isPending}
+                  onClick={() =>
+                    void toggle.run({ id: row.original.id }).catch(() => {})
+                  }
+                >
+                  {row.original.isEnabled ? (
+                    <PowerOff className="size-3.5" />
+                  ) : (
+                    <Power className="size-3.5" />
+                  )}
+                  {t(
+                    row.original.isEnabled
+                      ? "businesses.integrate.disable"
+                      : "businesses.integrate.enable",
+                  )}
+                </Button>
+              ) : null}
+              {edit.kind === "mutation" && edit.allowed ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => edit.open(row.original)}
+                >
+                  <Pencil className="size-3.5" />
+                  {t("common.actions.edit")}
+                </Button>
+              ) : null}
             </div>
-          ) : null,
+          );
+        },
       },
     ],
-    [t, edit],
+    [t, edit, enable, disable],
   );
 
   return (

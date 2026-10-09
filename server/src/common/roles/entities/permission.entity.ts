@@ -57,6 +57,25 @@ export class Permission extends GeneralBaseEntity {
   @Column({ type: "boolean", default: false })
   isSystem: boolean;
 
+  /**
+   * Whether this permission is one a business may use at all. Every module
+   * seeds into this one table, platform-only permissions included; the
+   * platform owner switches those off here.
+   *
+   * Today it decides what business admins are *offered* in the role and staff
+   * pickers. It is named for the rule rather than the picker so the permission
+   * guards can enforce the same flag later (refuse a business user a
+   * permission that is not allowed for businesses) without a rename. Until
+   * then, switching it off does not revoke the permission from roles or users
+   * that already hold it.
+   */
+  @ApiProperty({
+    example: true,
+    description: "Whether businesses may be given this permission",
+  })
+  @Column({ type: "boolean", default: true })
+  isAllowedForBusiness: boolean;
+
   @ApiPropertyOptional({
     example: ["email", "name"],
     description: "Included columns (if empty, all columns are accessible)",

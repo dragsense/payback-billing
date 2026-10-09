@@ -1,4 +1,7 @@
-import type { TPlatformOwnerDashboardQuery } from "@payback-billing/contracts";
+import {
+  ESubscriptionBillingCurrency,
+  type TPlatformOwnerDashboardQuery,
+} from "@payback-billing/contracts";
 import type { OpConfig } from "~/ops";
 import { platformOwnerDashboardService } from "../api";
 import { platformOwnerDashboardKeys } from "../query-keys";
@@ -14,6 +17,9 @@ export const platformOwnerDashboardOpsCore = {
       platformOwnerDashboardService.getStats({
         from: typeof params.from === "string" ? params.from : undefined,
         to: typeof params.to === "string" ? params.to : undefined,
+        currency: Object.values(ESubscriptionBillingCurrency).find(
+          (code) => code === params.currency,
+        ),
       } satisfies TPlatformOwnerDashboardQuery),
     component: PlatformOwnerDashboardView,
     auto: false,

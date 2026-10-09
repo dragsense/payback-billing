@@ -86,6 +86,16 @@ export class BillingsController {
   }
 
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
+  /** Tax authorities a new billing can be filed with (active plan ∩ enabled integrations). */
+  @Get("integrations")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  listEnabledIntegrations(): Promise<IBillingIntegrationOption[]> {
+    return this.submissions.listEnabled();
+  }
+
   @Get("preview-invoice-number")
   @RequirePermissions({
     resource: EResource.BILLINGS,
@@ -187,10 +197,15 @@ export class BillingsController {
     resource: EResource.BILLINGS,
     action: EPermissionAction.CREATE,
   })
-  create(
+  async create(
     @Body(new ZodValidationPipe(createBillingSchema))
     body: TCreateBillingData,
   ): Promise<TCreateBillingResponse> {
+    // Checked before anything is saved, so a bad choice is an error on the
+    // form rather than a billing that silently never gets filed.
+    if (body.sendToIntegration) {
+      await this.submissions.assertEnabled(body.sendToIntegration);
+    }
     return this.billings.create(body);
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  canSetCurrencySettings,
   EDateFormat,
   ELanguage,
   ETheme,
@@ -10,6 +11,7 @@ import {
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
+import { useSession } from "~/features/auth";
 import { useI18n, useTheme, type Theme } from "~/hooks";
 import type { FieldConfigMap } from "~/lib/form";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -19,6 +21,10 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   const { t, setLanguage } = useI18n();
   const { setTheme } = useTheme();
   const update = useOp(store, "updateSettings");
+  const session = useSession();
+  // Currency belongs to whoever issues billings — hidden and never sent otherwise.
+  const showCurrency =
+    session != null && canSetCurrencySettings(session.user.level);
   const serverPrefs = resolvePreferences(data);
   const [error, setError] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -35,7 +41,8 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
-      await update.run(values);
+      const { currency, ...rest } = values;
+      await update.run(showCurrency ? { ...rest, currency } : rest);
       setTheme(values.theme.theme as Theme);
       setLanguage(values.language);
       setSavedFlash(true);
@@ -178,15 +185,17 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
             </div>
 
             <div className="grid gap-6">
-              <CardPanel
-                title={t("settings.currency.title")}
-                description={t("settings.currency.description")}
-              >
-                <div className="grid gap-4">
-                  {fields["currency.defaultCurrency"]}
-                  {fields["currency.currencySymbol"]}
-                </div>
-              </CardPanel>
+              {showCurrency ? (
+                <CardPanel
+                  title={t("settings.currency.title")}
+                  description={t("settings.currency.description")}
+                >
+                  <div className="grid gap-4">
+                    {fields["currency.defaultCurrency"]}
+                    {fields["currency.currencySymbol"]}
+                  </div>
+                </CardPanel>
+              ) : null}
 
               <CardPanel
                 title={t("settings.notifications.title")}

@@ -272,6 +272,12 @@ export const createBillingSchema = z.object({
    * registered nowhere is not filed at all.
    */
   sendToTaxAuthority: z.boolean().optional().default(false),
+  /**
+   * File this billing with this specific tax authority once it is created —
+   * the billing form's explicit choice. It must be on the business's plan and
+   * enabled for it. Takes precedence over `sendToTaxAuthority`.
+   */
+  sendToIntegration: z.nativeEnum(EIntegrationType).nullable().optional(),
   description: z.string().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().max(100).nullable().optional(),
@@ -317,18 +323,6 @@ export const createBillingSchema = z.object({
  * `fieldConfig` options.
  */
 export const createBillingFormSchema = z.object({
-  /**
-   * File this billing with a tax authority once it is created.
-   *
-   * Only the opt-in: *which* authority comes from the buyer company's
-   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
-   * registered nowhere is not filed at all.
-   */
-  sendToTaxAuthority: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "File with tax authority",
-    order: 95,
-  }),
   title: field(z.string().min(1).max(255), {
     type: "text",
     label: "Title",
@@ -620,6 +614,9 @@ export const sendBillingIntegrationSchema = z.object({
 });
 
 /**
+ * `GET /billings/integrations` lists the same shape before a billing exists
+ * (the create form's "file with" choice), with the status fields `null`.
+ *
  * `GET /billings/:id/integrations` — one entry per integration the billing
  * may be sent to (active plan ∩ the business's enabled integrations), with
  * the latest submission state for this billing.
@@ -676,6 +673,14 @@ export const billingImportSchema = z.object({
     .preprocess((v) => (v === "true" ? true : v === "false" ? false : v),
       z.boolean().optional().default(false),
     ),
+  /**
+   * File every imported row with this tax authority — the import dialog's
+   * explicit choice. Omitted (or blank, as multipart sends it) files nothing.
+   */
+  sendToIntegration: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.nativeEnum(EIntegrationType).optional(),
+  ),
   /**
    * File this billing with a tax authority once it is created.
    *

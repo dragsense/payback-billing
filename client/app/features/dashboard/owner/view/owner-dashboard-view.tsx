@@ -1,13 +1,21 @@
-import { ExternalLink } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  Plug,
+  Wallet,
+} from "lucide-react";
 import {
   EBusinessStatus,
   type IOwnerDashboardStats,
 } from "@payback-billing/contracts";
-import { CardPanel, DetailStat } from "~/components/layout-ui";
+import { EmptyState, StatCard, StatSkeleton } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { formatMoney } from "~/features/billings/format";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import { cn } from "~/lib/utils";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
 /**
@@ -22,7 +30,7 @@ export function OwnerDashboardView({
   error,
   store,
 }: QueryOpComponentProps) {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const { formatDate } = useDateFormat();
   const openBusiness = useOp(store, "impersonateBusiness");
   const stats = data as IOwnerDashboardStats | undefined;
@@ -38,7 +46,10 @@ export function OwnerDashboardView({
 
   if (isPending && !stats) {
     return (
-      <p className="text-sm text-muted-foreground">{t("dashboard.loading")}</p>
+      <div className="space-y-4" aria-label={t("dashboard.loading")}>
+        <StatSkeleton count={4} />
+        <StatSkeleton count={3} className="lg:grid-cols-3" />
+      </div>
     );
   }
   if (errorMessage || !stats) {
@@ -50,115 +61,125 @@ export function OwnerDashboardView({
   }
 
   const { overview, billing } = stats;
+  const owesNothing = billing.outstanding.length === 0;
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <DetailStat
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {/* The one figure that needs action: what is still owed. */}
+        <StatCard
+          variant="plain"
+          size="lead"
+          className="sm:col-span-2"
+          icon={owesNothing ? CheckCircle2 : Wallet}
+          tone={owesNothing ? "green" : "amber"}
+          label={t("dashboard.owner.billing.outstanding")}
+          value={
+            owesNothing
+              ? t("dashboard.owner.billing.nothingOwed")
+              : billing.outstanding.map((row) => (
+                  <p key={row.currency}>
+                    {formatMoney(row.amount, row.currency, intlLocale)}
+                  </p>
+                ))
+          }
+          hint={t("dashboard.owner.billing.outstandingHint", {
+            pending: billing.pending,
+            overdue: billing.overdue,
+          })}
+        />
+        <StatCard
+          variant="plain"
+          icon={Building2}
+          tone="blue"
           label={t("dashboard.owner.stats.totalBusinesses")}
           value={overview.totalBusinesses}
+          hint={t("dashboard.owner.stats.businessesHint", {
+            active: overview.activeBusinesses,
+            suspended: overview.suspendedBusinesses,
+          })}
         />
-        <DetailStat
-          label={t("dashboard.owner.stats.activeBusinesses")}
-          value={overview.activeBusinesses}
-        />
-        <DetailStat
-          label={t("dashboard.owner.stats.suspendedBusinesses")}
-          value={overview.suspendedBusinesses}
-        />
-        <DetailStat
-          label={t("dashboard.owner.stats.subscribedBusinesses")}
-          value={overview.subscribedBusinesses}
+        <StatCard
+          variant="plain"
+          icon={Plug}
+          tone="teal"
+          label={t("dashboard.owner.integrations.title")}
+          value={stats.integrations?.enabled ?? 0}
+          hint={t("dashboard.owner.integrations.configuredCount", {
+            count: stats.integrations?.configured ?? 0,
+          })}
         />
       </div>
 
-      <CardPanel title={t("dashboard.owner.billing.title")}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DetailStat
-            label={t("dashboard.owner.billing.pending")}
-            value={billing.pending}
-          />
-          <DetailStat
-            label={t("dashboard.owner.billing.overdue")}
-            value={billing.overdue}
-          />
-          <DetailStat
-            label={t("dashboard.owner.billing.paid")}
-            value={billing.paid}
-          />
-          <DetailStat
-            label={t("dashboard.owner.billing.outstanding")}
-            value={
-              billing.outstanding.length
-                ? billing.outstanding.map((row) => (
-                    <span key={row.currency} className="block tabular-nums">
-                      {row.amount.toFixed(2)} {row.currency}
-                    </span>
-                  ))
-                : t("dashboard.owner.billing.nothingOwed")
-            }
-          />
-        </div>
-      </CardPanel>
-
-      <CardPanel title={t("dashboard.owner.businesses.title")}>
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">
+          {t("dashboard.owner.businesses.title")}
+        </h2>
         {businesses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboard.owner.noBusiness")}
-          </p>
+          <EmptyState icon={Building2} title={t("dashboard.owner.noBusiness")} />
         ) : (
-          <ul className="divide-y divide-border/60">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {businesses.map((business) => {
               const active = business.status === EBusinessStatus.ACTIVE;
               return (
-                <li
+                <div
                   key={business.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-col gap-4 rounded-xl bg-card ring-1 ring-foreground/5 p-4 shadow-sm"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      <span className="truncate">{business.name}</span>
-                      <Badge variant={active ? "success" : "destructive"}>
-                        {t(
-                          active
-                            ? "dashboard.owner.businesses.active"
-                            : "dashboard.owner.businesses.suspended",
-                        )}
-                      </Badge>
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[
-                        business.domain,
-                        business.planTitle ??
-                          t("dashboard.owner.businesses.noPlan"),
-                        formatDate(business.createdAt),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  {openBusiness.allowed ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={openBusiness.isPending}
-                      onClick={() =>
-                        void openBusiness
-                          .run({ businessId: business.id })
-                          .catch(() => {})
-                      }
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+                      )}
                     >
-                      <ExternalLink className="size-3.5" />
-                      {t("dashboard.owner.openBusiness.action")}
-                    </Button>
-                  ) : null}
-                </li>
+                      <Building2 className="size-4.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{business.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {business.domain ?? t("common.status.dash")}
+                      </p>
+                    </div>
+                    <Badge variant={active ? "success" : "destructive"}>
+                      {t(
+                        active
+                          ? "dashboard.owner.businesses.active"
+                          : "dashboard.owner.businesses.suspended",
+                      )}
+                    </Badge>
+                  </div>
+                  <div className="mt-auto flex items-end justify-between gap-3">
+                    <div className="min-w-0 text-xs text-muted-foreground">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {business.planTitle ??
+                          t("dashboard.owner.businesses.noPlan")}
+                      </p>
+                      <p>{formatDate(business.createdAt)}</p>
+                    </div>
+                    {openBusiness.allowed ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={openBusiness.isPending}
+                        onClick={() =>
+                          void openBusiness
+                            .run({ businessId: business.id })
+                            .catch(() => {})
+                        }
+                      >
+                        <ExternalLink className="size-3.5" />
+                        {t("dashboard.owner.openBusiness.action")}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               );
             })}
-          </ul>
+          </div>
         )}
-      </CardPanel>
+      </section>
     </div>
   );
 }

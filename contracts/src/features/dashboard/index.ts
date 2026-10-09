@@ -9,12 +9,16 @@ export type {
 } from "./platform-owner/index.js";
 
 export {
+  businessDashboardQuerySchema,
   businessDashboardOverviewSchema,
   businessDashboardRecentBillingSchema,
   businessDashboardRenewalSchema,
   businessDashboardStatsSchema,
 } from "./business/index.js";
-export type { IBusinessDashboardStats } from "./business/index.js";
+export type {
+  IBusinessDashboardStats,
+  TBusinessDashboardQuery,
+} from "./business/index.js";
 
 export {
   staffDashboardRenewalSchema,

@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { Link, Outlet } from "react-router";
-import { LanguageToggle, ThemeToggle } from "~/components/layout-ui";
-import { getAppConfig, ROOT_ROUTE } from "~/config";
+import {
+  BrandLogo,
+  LanguageToggle,
+  ThemeToggle,
+  useBrandName,
+} from "~/components/layout-ui";
+import { ROOT_ROUTE } from "~/config";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
 import { AppFooter } from "./footer";
@@ -13,7 +18,8 @@ export type AuthShellProps = {
 
 /** Centered auth column — login / OTP routes. */
 export function AuthShell({ children, className }: AuthShellProps) {
-  const app = getAppConfig();
+  // Null for a moment on a first visit, until the host's brand is known.
+  const name = useBrandName() ?? " ";
   const year = new Date().getFullYear();
   const { t } = useI18n();
 
@@ -29,16 +35,13 @@ export function AuthShell({ children, className }: AuthShellProps) {
             to={ROOT_ROUTE}
             className="inline-flex flex-col items-center gap-3"
           >
-            <img
-              src={app.logoMark}
-              alt=""
+            <BrandLogo
               width={56}
               height={66}
               className="h-14 w-auto object-contain"
-              decoding="async"
             />
             <span className="font-heading text-2xl font-semibold tracking-tight">
-              {app.name}
+              {name}
             </span>
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -49,7 +52,7 @@ export function AuthShell({ children, className }: AuthShellProps) {
       </div>
       <AppFooter className="px-6 py-4">
         <p className="text-center text-xs text-muted-foreground">
-          {t("app.copyright", { year, name: app.name })}
+          {t("app.copyright", { year, name })}
         </p>
       </AppFooter>
     </div>

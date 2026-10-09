@@ -33,6 +33,7 @@ import { ClientSubscriptionPlansService } from "../client-subscription-plans";
 // event listener, which injects this service (circular → DI sees `Object`).
 import { ClientSubscriptionHistoryService } from "./services/client-subscription-history.service";
 import { ClientSubscriptionEntity } from "./entities";
+import { ownClientScope } from "./own-client-scope";
 
 export const CLIENT_SUBSCRIPTION_QUERY: EntityQueryConfig = {
   // Not "clientSubscription": that is this entity's own relation to its plan,
@@ -127,11 +128,16 @@ export class ClientSubscriptionsService implements OnModuleInit {
   }
 
   /** A client may hold several subscriptions — filter by `clientId` / `status`. */
-  list(
+  async list(
     query: TClientSubscriptionListQuery,
   ): Promise<IPaginatedResponse<IClientSubscription>> {
+    const ownClientId = await ownClientScope(this.entityService);
     return this.entity.list(
-      { ...query, _relations: query._relations ?? RELATIONS },
+      {
+        ...query,
+        ...(ownClientId ? { clientId: ownClientId } : {}),
+        _relations: query._relations ?? RELATIONS,
+      },
       { access: [] },
     );
   }
@@ -238,6 +244,12 @@ export class ClientSubscriptionsService implements OnModuleInit {
     cutAccessNow: boolean,
   ): Promise<IMessageResponse> {
     const row = await this.get(id);
+    // A signed-in client acts on their own plans only; anyone else's is
+    // reported as missing rather than forbidden.
+    const ownClientId = await ownClientScope(this.entityService);
+    if (ownClientId && row.clientId !== ownClientId) {
+      throw new NotFoundException("Client subscription not found");
+    }
     if (row.status !== ESubscriptionAssignmentStatus.ACTIVE) {
       throw new BadRequestException("Client subscription is not active");
     }

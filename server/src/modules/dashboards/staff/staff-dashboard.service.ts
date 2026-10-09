@@ -1,119 +1,70 @@
-import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
-import {
-  EBillingStatus,
-  EResource,
-  type IStaffDashboardStats,
-  ESubscriptionAssignmentStatus,
+import { Injectable } from "@nestjs/common";
+import type {
+  IStaffDashboardStats,
+  TBusinessDashboardQuery,
 } from "@payback-billing/contracts";
-import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { BILLING_QUERY } from "../../billings/billings.service";
 import { BillingEntity } from "../../billings/entities/billing.entity";
-import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
-import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
-import { CLIENT_QUERY } from "../../clients/clients.service";
-import { ClientEntity } from "../../clients/entities";
-import { PRODUCT_QUERY } from "../../products/products.service";
-import { ProductEntity } from "../../products/entities";
+import { BusinessDashboardService } from "../business/business-dashboard.service";
 
 @Injectable()
-export class StaffDashboardService implements OnModuleInit {
+export class StaffDashboardService {
   constructor(
     private readonly entityService: EntityService,
-    private readonly permissions: PermissionsService,
+    private readonly business: BusinessDashboardService,
   ) {}
 
-  async onModuleInit() {
-    await this.permissions.ensureResource(EResource.DASHBOARDS);
-  }
-
-  async getStats(): Promise<IStaffDashboardStats> {
-    const tenantId = RequestContext.get("tenantId");
+  /**
+   * The business dashboard with the revenue taken out — staff see the
+   * workload (counts, what is pending and overdue), not what the business
+   * earns — plus what this staff member collected themselves.
+   */
+  async getStats(
+    query: TBusinessDashboardQuery = {},
+  ): Promise<IStaffDashboardStats> {
+    const stats = await this.business.getStats(query);
     const userId = RequestContext.get("userId");
-    if (!tenantId) {
-      throw new ForbiddenException("Tenant context is required");
-    }
 
-    const [
-      totalClients,
-      activeClientSubscriptions,
-      pendingBillings,
-      lowStockProducts,
-      upcomingRenewalsRaw,
-      collectedRow,
-    ] = await Promise.all([
-      this.entityService.query(
-        ClientEntity,
-        CLIENT_QUERY,
-        { page: 1, limit: 1 },
-        { access: [] },
-      ).then((qb) => qb.getCount()),
-      this.entityService.query(
-        ClientSubscriptionEntity,
-        CLIENT_SUBSCRIPTION_QUERY,
-        { page: 1, limit: 1, status: ESubscriptionAssignmentStatus.ACTIVE },
-        { access: [] },
-      ).then((qb) => qb.getCount()),
-      this.entityService.query(
-        BillingEntity,
-        BILLING_QUERY,
-        { page: 1, limit: 1, status: EBillingStatus.PENDING },
-        { access: [] },
-      ).then((qb) => qb.getCount()),
-      this.entityService.query(
-        ProductEntity,
-        PRODUCT_QUERY,
-        { page: 1, limit: 1 },
-        { access: [] },
-      ).then((qb) =>
-        qb
-          .andWhere("product.reorderLevel IS NOT NULL")
-          .andWhere("product.quantityOnHand <= product.reorderLevel")
-          .getCount(),
-      ),
-      this.entityService.query(
-        ClientSubscriptionEntity,
-        CLIENT_SUBSCRIPTION_QUERY,
-        {
-          page: 1,
-          limit: 5,
-          status: ESubscriptionAssignmentStatus.ACTIVE,
-          _relations: ["client", "client.user", "clientSubscription"],
-        },
-        { access: [] },
-      ).then((qb) =>
-        qb.orderBy("assignment.accessUntil", "ASC").take(5).getMany(),
-      ),
-      userId
-        ? this.entityService.query(
+    const collectedRow = userId
+      ? await this.entityService
+          .query(
             BillingEntity,
             BILLING_QUERY,
-            { page: 1, limit: 1, collectedByUserId: userId },
+            {
+              page: 1,
+              limit: 1,
+              collectedByUserId: userId,
+              billingCurrency: stats.currency,
+            },
             { access: [] },
-          ).then((qb) =>
+          )
+          .then((qb) =>
             qb
+              .andWhere('billing."createdAt" BETWEEN :start AND :end', {
+                start: new Date(`${stats.dateRange.from}T00:00:00.000Z`),
+                end: new Date(`${stats.dateRange.to}T23:59:59.999Z`),
+              })
               .select("COALESCE(SUM(billing.paidAmount), 0)", "total")
               // A sum has no rows to order — the list's default sort would
               // make Postgres demand a GROUP BY.
               .orderBy()
               .getRawOne<{ total: string }>(),
           )
-        : Promise.resolve(undefined),
-    ]);
+      : undefined;
 
     return {
-      totalClients,
-      activeClientSubscriptions,
-      pendingBillings,
-      lowStockProducts,
-      collectedAmount: Number(collectedRow?.total ?? 0),
-      upcomingRenewals: upcomingRenewalsRaw.map((row) => ({
-        id: row.id,
-        clientName: row.client?.user?.fullName ?? "—",
-        planTitle: row.clientSubscription?.title ?? "—",
-        accessUntil: row.accessUntil ? row.accessUntil.toISOString() : null,
+      ...stats,
+      overview: { ...stats.overview, paidRevenueThisMonth: 0 },
+      currencyTotals: stats.currencyTotals.map((row) => ({
+        ...row,
+        totalAmount: 0,
+        paidAmount: 0,
+        averageAmount: 0,
       })),
+      revenueTimeline: { ...stats.revenueTimeline, points: [] },
+      collectedAmount: Number(collectedRow?.total ?? 0),
     };
   }
 }

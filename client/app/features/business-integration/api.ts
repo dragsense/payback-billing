@@ -39,6 +39,15 @@ class BusinessIntegrationsService extends BaseService<
     return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
   }
 
+  /** Platform owner only — see the controller. */
+  setEnabled(id: string, enabled: boolean) {
+    return this.patch<IMessageResponse>(
+      {},
+      undefined,
+      `/${id}/${enabled ? "enable" : "disable"}`,
+    );
+  }
+
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
   }

@@ -28,13 +28,21 @@ export const DEFAULT_USER_PREFERENCES: IUserPreferences = {
   },
 };
 
-/** Only PLATFORM_OWNER/ADMIN set their own currency; STAFF/CLIENT omit it entirely. */
+/**
+ * Currency settings belong to whoever issues billings: the platform owner and
+ * a business's admin. SUPER_ADMIN/STAFF/CLIENT neither see nor store them.
+ */
+export function canSetCurrencySettings(level: EUserLevels): boolean {
+  return level === EUserLevels.PLATFORM_OWNER || level === EUserLevels.ADMIN;
+}
+
+/** Levels that cannot set a currency omit it entirely — see {@link canSetCurrencySettings}. */
 export function getDefaultUserPreferences(
   level: EUserLevels,
 ): Partial<IUserPreferences> {
   const { currency, ...rest } = DEFAULT_USER_PREFERENCES;
-  const canSetCurrency =
-    level === EUserLevels.PLATFORM_OWNER || level === EUserLevels.ADMIN;
 
-  return canSetCurrency ? { ...rest, currency: { ...currency } } : rest;
+  return canSetCurrencySettings(level)
+    ? { ...rest, currency: { ...currency } }
+    : rest;
 }

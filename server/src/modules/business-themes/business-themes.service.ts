@@ -22,6 +22,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../common/database";
+import { FileUploadService } from "../../common/file-upload";
 import type { EntityQueryConfig } from "../../common/query";
 import { BusinessSubscriptionsService } from "../business-subscriptions";
 import { BusinessThemeEntity } from "./entities";
@@ -31,6 +32,10 @@ export const BUSINESS_THEME_QUERY: EntityQueryConfig = {
   searchable: ["title"],
   sortable: ["createdAt", "updatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  // Keyed by `businessId`, and usually saved from the main domain, where there
+  // is no tenant to stamp. Scoping by tenant would hide the row on the
+  // business's own host — the one place it is needed.
+  skipTenantScope: true,
 };
 
 type TActor = Pick<UserEntity, "id" | "level" | "tenantId">;
@@ -39,6 +44,9 @@ type TActor = Pick<UserEntity, "id" | "level" | "tenantId">;
 const NO_THEME: IMessageResponse = {
   message: "No theme has been set for this business",
 };
+
+/** The columns that point at an uploaded file. */
+const LOGO_COLUMNS = ["logoLightId", "logoDarkId", "faviconId"] as const;
 
 /** Every column back to "not set" — the portal falls back to the app's own look. */
 const EMPTY_THEME = {
@@ -71,6 +79,7 @@ export class BusinessThemesService implements OnModuleInit {
     private readonly businesses: BaseBusinessService,
     private readonly businessSubscriptions: BusinessSubscriptionsService,
     private readonly permissions: PermissionsService,
+    private readonly files: FileUploadService,
   ) {
     this.entity = this.entityService.bind(BusinessThemeEntity, BUSINESS_THEME_QUERY);
   }
@@ -104,6 +113,14 @@ export class BusinessThemesService implements OnModuleInit {
     const existing = await this.entity.get({ businessId }, { access: [] });
     if (existing) {
       await this.entity.update(existing.id, input, undefined, { access: [] });
+      // A logo that was swapped or removed is no longer used by anything.
+      await this.deleteFiles(
+        businessId,
+        LOGO_COLUMNS.filter(
+          (column) =>
+            input[column] !== undefined && input[column] !== existing[column],
+        ).map((column) => existing[column]),
+      );
     } else {
       await this.entity.create({ businessId, ...input });
     }
@@ -112,7 +129,10 @@ export class BusinessThemesService implements OnModuleInit {
     return { message: "Business theme updated" };
   }
 
-  /** Back to the app's own look — the row stays, every column is cleared. */
+  /**
+   * Back to the app's own look — the row stays, every column is cleared, and
+   * the uploaded logos and favicon are deleted with it.
+   */
   async reset(businessId: string, actor: TActor): Promise<IMessageResponse> {
     await this.assertCanAccess(businessId, actor);
     await this.assertCustomization(businessId);
@@ -122,6 +142,10 @@ export class BusinessThemesService implements OnModuleInit {
       await this.entity.update(existing.id, EMPTY_THEME, undefined, {
         access: [],
       });
+      await this.deleteFiles(
+        businessId,
+        LOGO_COLUMNS.map((column) => existing[column]),
+      );
     }
 
     this.logger.log(`Business theme reset: ${businessId}`);
@@ -146,6 +170,30 @@ export class BusinessThemesService implements OnModuleInit {
         `Portal theme failed for ${businessId}, falling back to none: ${message}`,
       );
       return NO_THEME;
+    }
+  }
+
+  /**
+   * Remove uploads the theme has let go of — the record and the stored file.
+   * Runs after the theme is saved and never fails it: a file that will not
+   * delete is left behind and logged, not turned into a failed save.
+   */
+  private async deleteFiles(
+    businessId: string,
+    ids: (string | null)[],
+  ): Promise<void> {
+    for (const id of new Set(ids.filter((id): id is string => Boolean(id)))) {
+      try {
+        await this.files.deleteFile(id, {
+          allowSystemFolder: true,
+          unscoped: true,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(
+          `Theme file ${id} of business ${businessId} was not deleted: ${message}`,
+        );
+      }
     }
   }
 

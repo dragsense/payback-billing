@@ -15,6 +15,7 @@ import {
 } from "@payback-billing/contracts";
 import { IsNull } from "typeorm";
 import { BaseBusinessService } from "../../../../common/base";
+import { RequestContext } from "../../../../common/context";
 import { EntityService } from "../../../../common/database";
 import {
   BillingIntegrationStatusEntity,
@@ -83,6 +84,42 @@ export class BillingIntegrationSubmissionService {
     private readonly companies: CompaniesService,
     private readonly platformCompany: PlatformCompanyService,
   ) {}
+
+  /**
+   * Integrations the current business can file a new billing with — the same
+   * list as {@link listOptions}, before any billing exists.
+   */
+  async listEnabled(): Promise<IBillingIntegrationOption[]> {
+    const tenantId = RequestContext.get("tenantId") ?? null;
+    if (!tenantId) return [];
+    const { allowed, integrations } = await this.sellerContext({ tenantId });
+
+    return Promise.all(
+      integrations
+        .filter((integration) => allowed.includes(integration.type))
+        .map(async (integration) => {
+          const info = await this.sellerCompany({ tenantId }, integration);
+          return {
+            type: integration.type,
+            companyName: info?.companyName ?? null,
+            ntn: info?.ntn ?? null,
+            status: null,
+            submittedAt: null,
+            invoices: null,
+          };
+        }),
+    );
+  }
+
+  /** Rejects a "file with" choice the current business cannot use. */
+  async assertEnabled(type: EIntegrationType): Promise<void> {
+    const enabled = await this.listEnabled();
+    if (!enabled.some((option) => option.type === type)) {
+      throw new BadRequestException(
+        `${type} is not enabled for this business`,
+      );
+    }
+  }
 
   /** Integrations this billing may be sent to, with their current status. */
   async listOptions(billingId: string): Promise<IBillingIntegrationOption[]> {
@@ -242,7 +279,7 @@ export class BillingIntegrationSubmissionService {
    * business's.
    */
   private async sellerCompany(
-    billing: BillingEntity,
+    billing: Pick<BillingEntity, "tenantId">,
     integration: BusinessIntegrationEntity,
   ): Promise<
     | Pick<
@@ -267,7 +304,9 @@ export class BillingIntegrationSubmissionService {
    * The seller is the business that owns the billing's tenant — its active
    * plan's `integrationTypes` and its enabled integrations.
    */
-  private async sellerContext(billing: BillingEntity): Promise<{
+  private async sellerContext(
+    billing: Pick<BillingEntity, "tenantId">,
+  ): Promise<{
     allowed: EIntegrationType[];
     integrations: BusinessIntegrationEntity[];
   }> {

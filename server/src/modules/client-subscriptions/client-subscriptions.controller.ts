@@ -48,10 +48,11 @@ export class ClientSubscriptionsController {
     return this.clientSubscriptions.list(query);
   }
 
+  // Assigning a plan is a create; suspend and cancel below are updates.
   @Post("activate")
   @RequirePermissions({
     resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionAction.CREATE,
   })
   activate(
     @Body(new ZodValidationPipe(activateClientSubscriptionSchema))

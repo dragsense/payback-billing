@@ -23,6 +23,7 @@ import {
 } from "~/hooks";
 import { queryClient } from "~/lib/query";
 import { withAppBasename } from "~/lib/app-base";
+import { portalBrandInitScript } from "~/lib/portal-brand";
 import { LANGUAGE_STORAGE_KEY } from "~/locales";
 import "./app.css";
 
@@ -76,6 +77,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Links />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script dangerouslySetInnerHTML={{ __html: localeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: portalBrandInitScript }} />
       </head>
       <body suppressHydrationWarning>
         {children}

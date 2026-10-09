@@ -18,6 +18,7 @@ import {
 } from "@payback-billing/contracts";
 import {
   CurrentUser,
+  MaxUserLevel,
   Public,
   RequireFeatures,
   RequirePermissions,
@@ -27,6 +28,7 @@ import { RequestContext } from "../../common/context";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessThemesService } from "./business-themes.service";
 import type { BusinessThemeEntity } from "./entities";
+import { EUserLevels } from "../../../../contracts/src";
 
 /**
  * A business's portal theme.
@@ -38,6 +40,7 @@ import type { BusinessThemeEntity } from "./entities";
  */
 @ApiTags("Business themes")
 @ApiBearerAuth("access-token")
+@MaxUserLevel(EUserLevels.SUPER_ADMIN)
 @RequireFeatures(ESubscriptionFeatures.CUSTOMIZATION)
 @Controller("business-themes")
 export class BusinessThemesController {

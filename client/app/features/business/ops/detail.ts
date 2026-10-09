@@ -128,6 +128,8 @@ export const businessDetailOps = createOps({
       "listBusinessIntegrationsForBusiness",
       "createBusinessIntegration",
       "updateBusinessIntegration",
+      "enableBusinessIntegration",
+      "disableBusinessIntegration",
     ]),
     { getBusinessCompany, createBusinessCompany },
     // Owner panel: the person behind the business, read by user's own op,
@@ -138,7 +140,7 @@ export const businessDetailOps = createOps({
     // the plan picker comes with it.
     businessSubscriptionSectionOps(refreshDetail),
     // Customization modal: the business's portal branding form.
-    pickOps(customizationOpsCore, ["getBranding", "updateBranding"]),
+    pickOps(customizationOpsCore, ["getBranding", "updateBranding", "resetBranding"]),
     // Integration modal: company logo upload (also branding logos).
     pickOps(filesOpsCore, ["uploadFile"]),
     // What the edit-business form mounts (no owner block on edit).

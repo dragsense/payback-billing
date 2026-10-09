@@ -1,28 +1,32 @@
+import type { IPlatformOwnerDashboardStats } from "@payback-billing/contracts";
 import {
-  EBillingStatus,
-  type IPlatformOwnerDashboardStats,
-} from "@payback-billing/contracts";
-import { Building2, CreditCard, Plug, Receipt } from "lucide-react";
-import { CardPanel } from "~/components/layout-ui";
-import { useCurrencyFormat, useDateFormat } from "~/features/settings";
+  ArrowDown,
+  Building2,
+  CreditCard,
+  Layers,
+  LineChart,
+  Plug,
+} from "lucide-react";
+import { CardPanel, EmptyState, StatCard } from "~/components/layout-ui";
+import { Button } from "~/components/ui/button";
+import { formatMoney, formatMoneyCompact } from "~/features/billings/format";
+import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { cn } from "~/lib/utils";
-import type { TranslationKey } from "~/locales";
 import type { QueryOpComponentProps } from "~/ops";
+import { RevenueTrendChart } from "../../business/view/revenue-trend-chart";
+import { AreaChart, type AreaChartPoint } from "../../shared/area-chart";
+import { scrollToSection } from "../../shared/scroll";
+import { Meter, VIZ_VARS } from "../../shared/viz";
 
-/**
- * Keyed by `string`, not `EBillingStatus` — the API returns the status as a
- * plain string, and the lookup already falls back when it isn't one we know.
- */
-const BILLING_STATUS_KEYS: Partial<Record<string, TranslationKey>> = {
-  [EBillingStatus.PENDING]: "billings.status.pending",
-  [EBillingStatus.PAID]: "billings.status.paid",
-  [EBillingStatus.PARTIALLY_PAID]: "billings.status.partiallyPaid",
-  [EBillingStatus.OVERDUE]: "billings.status.overdue",
-  [EBillingStatus.CANCELLED]: "billings.status.cancelled",
-  [EBillingStatus.REFUNDED]: "billings.status.refunded",
-  [EBillingStatus.FAILED]: "billings.status.failed",
-};
+/** Plans that get their own bar; the rest are summed into one line. */
+const TOP_PLANS = 6;
+
+/** Anchor for the "Business at a glance" jump button. */
+const GLANCE_ID = "platform-at-a-glance";
+
+function percent(part: number, whole: number): number {
+  return whole > 0 ? (part / whole) * 100 : 0;
+}
 
 export function PlatformOwnerDashboardView({
   data,
@@ -30,15 +34,14 @@ export function PlatformOwnerDashboardView({
   isError,
   error,
 }: QueryOpComponentProps) {
-  const { t } = useI18n();
-  const { formatCurrency: formatMoney } = useCurrencyFormat();
+  const { t, intlLocale } = useI18n();
   const { formatDate } = useDateFormat();
   const stats = data as IPlatformOwnerDashboardStats | undefined;
   const overview = stats?.overview;
+  const glance = stats?.glance;
   const growth = stats?.businessGrowth ?? [];
   const distribution = stats?.subscriptionDistribution ?? [];
-  const billingMix = stats?.billingStatusMix ?? [];
-  const maxGrowth = Math.max(1, ...growth.map((g) => g.businesses));
+  const timeline = stats?.revenueTimeline?.points ?? [];
   const errorMessage =
     isError && error instanceof Error
       ? error.message
@@ -46,39 +49,84 @@ export function PlatformOwnerDashboardView({
         ? t("dashboard.loadFailed")
         : null;
 
+  // The server filters every amount to the currency picked in the header.
+  const currency = stats?.currency;
+  const money = (value: number) => formatMoney(value, currency, intlLocale);
+  const moneyCompact = (value: number) =>
+    formatMoneyCompact(value, currency, intlLocale);
+
+  const totalBillings = overview?.totalBillings ?? 0;
+  const successRate = percent(overview?.paidBillings ?? 0, totalBillings);
+  const pendingRate = percent(overview?.pendingBillings ?? 0, totalBillings);
+
+  // The top row is the platform's current standing — not the date range.
   const kpis = [
     {
-      label: t("dashboard.kpis.activeBusinesses"),
-      value: overview?.activeBusinesses ?? 0,
-      hint: t("dashboard.kpis.activeBusinessesHint"),
+      label: t("dashboard.glance.totalBusinesses"),
+      value: glance?.totalBusinesses ?? 0,
+      hint: t("dashboard.glance.businessesHint", {
+        active: glance?.activeBusinesses ?? 0,
+        inactive: glance?.inactiveBusinesses ?? 0,
+      }),
       icon: Building2,
-      tone: "from-teal-500/15 to-transparent",
+      tone: "teal" as const,
     },
     {
-      label: t("dashboard.kpis.paidRevenue"),
-      value: formatMoney(overview?.paidRevenue ?? 0),
-      hint: t("dashboard.kpis.paidRevenueHint"),
+      label: t("dashboard.glance.activeSubscriptions"),
+      value: glance?.activeSubscriptions ?? 0,
+      hint: t("dashboard.glance.subscriptionsHint", {
+        without: glance?.unsubscribedBusinesses ?? 0,
+      }),
       icon: CreditCard,
-      tone: "from-amber-500/15 to-transparent",
+      tone: "amber" as const,
     },
     {
-      label: t("dashboard.kpis.pendingBillings"),
-      value: overview?.pendingBillings ?? 0,
-      hint: t("dashboard.kpis.pendingBillingsHint"),
-      icon: Receipt,
-      tone: "from-rose-500/15 to-transparent",
+      label: t("dashboard.glance.totalPlans"),
+      value: glance?.totalPlans ?? 0,
+      hint: t("dashboard.glance.plansHint", {
+        used: distribution.length,
+        disabled: glance?.disabledPlans ?? 0,
+      }),
+      icon: Layers,
+      tone: "violet" as const,
     },
     {
       label: t("dashboard.kpis.integrated"),
       value: overview?.integratedBusinesses ?? 0,
-      hint: t("dashboard.kpis.integratedHint"),
+      hint: t("dashboard.kpis.integrationsHint", {
+        configured: overview?.configuredIntegrations ?? 0,
+      }),
       icon: Plug,
-      tone: "from-sky-500/15 to-transparent",
+      tone: "blue" as const,
     },
   ];
 
+  let runningTotal = 0;
+  const growthPoints: AreaChartPoint[] = growth.map((point) => {
+    const date = new Date(`${point.period}T00:00:00Z`);
+    runningTotal += point.businesses;
+    return {
+      key: point.period,
+      label: new Intl.DateTimeFormat(intlLocale, {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+      }).format(date),
+      title: formatDate(point.period),
+      value: runningTotal,
+      added: point.businesses,
+    };
+  });
+
+  // The server sends plans busiest first. Only the top few get a bar; the
+  // rest are summed into one line, so fifty plans read as well as five.
+  const topPlans = distribution.slice(0, TOP_PLANS);
+  const restPlans = distribution.slice(TOP_PLANS);
+  const restBusinesses = restPlans.reduce((sum, row) => sum + row.count, 0);
+  const planMax = Math.max(1, ...topPlans.map((row) => row.count));
+
   return (
-    <>
+    <div className={VIZ_VARS}>
       {isPending && !stats ? (
         <p className="text-sm text-muted-foreground">
           {t("dashboard.loading")}
@@ -88,154 +136,212 @@ export function PlatformOwnerDashboardView({
         <p className="text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="mb-2 text-xs text-muted-foreground">
-        {stats?.dateRange
-          ? `${formatDate(stats.dateRange.from)} → ${formatDate(stats.dateRange.to)}${
-              stats.dateRange.isDefault ? t("dashboard.range.lastDays") : ""
-            }`
-          : null}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {stats?.dateRange
+            ? `${formatDate(stats.dateRange.from)} → ${formatDate(stats.dateRange.to)}${
+                stats.dateRange.isDefault ? t("dashboard.range.lastDays") : ""
+              }`
+            : null}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={(event) =>
+            scrollToSection(event.currentTarget, GLANCE_ID)
+          }
+        >
+          {t("dashboard.business.sections.glance")}
+          <ArrowDown className="size-3.5" />
+        </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={kpi.label}
-              className={cn(
-                "relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 shadow-sm",
-                kpi.tone,
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {kpi.label}
-                  </p>
-                  <p className="mt-1 font-heading text-2xl font-semibold tracking-tight">
-                    {kpi.value}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {kpi.hint}
-                  </p>
-                </div>
-                <Icon className="size-5 text-muted-foreground/80" />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
         <CardPanel
-          title={t("dashboard.sections.businessGrowth")}
-          description={t("dashboard.sections.businessGrowthHint")}
-        >
-          {growth.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("dashboard.empty.growth")}
-            </p>
-          ) : (
-            <div className="flex h-40 items-end gap-1">
-              {growth.map((point) => (
-                <div
-                  key={point.period}
-                  className="group relative flex min-w-0 flex-1 flex-col items-center justify-end"
-                  title={`${point.period}: ${point.businesses}`}
-                >
-                  <div
-                    className="w-full rounded-t bg-teal-600/80 transition-all group-hover:bg-teal-600"
-                    style={{
-                      height: `${Math.max(8, (point.businesses / maxGrowth) * 100)}%`,
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
+          title={t("dashboard.business.sections.revenueTrend")}
+          description={t(
+            stats?.revenueTimeline?.granularity === "month"
+              ? "dashboard.business.sections.revenueTrendMonth"
+              : "dashboard.business.sections.revenueTrendDay",
           )}
-        </CardPanel>
-
-        <CardPanel
-          title={t("dashboard.sections.planMix")}
-          description={t("dashboard.sections.planMixHint")}
-        >
-          {distribution.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("dashboard.empty.plans")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {distribution.map((row) => (
-                <div key={row.subscriptionTitle} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex items-center gap-2 truncate font-medium">
-                      <span
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{
-                          backgroundColor: row.color || "var(--primary)",
-                        }}
-                      />
-                      {row.subscriptionTitle}
-                    </span>
-                    <span className="shrink-0 text-muted-foreground">
-                      {row.count} · {formatMoney(row.revenue)}
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-foreground/70"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          (row.count /
-                            Math.max(
-                              1,
-                              distribution.reduce((s, d) => s + d.count, 0),
-                            )) *
-                            100,
-                        )}%`,
-                        backgroundColor: row.color || undefined,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardPanel>
-
-        <CardPanel
-          title={t("dashboard.sections.billingStatus")}
-          description={t("dashboard.sections.billingStatusHint")}
           className="lg:col-span-2"
         >
-          {billingMix.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("dashboard.empty.billings")}
-            </p>
+          {timeline.some((point) => point.total > 0) ? (
+            <RevenueTrendChart
+              points={timeline}
+              granularity={stats?.revenueTimeline?.granularity ?? "day"}
+              locale={intlLocale}
+              billedLabel={t("dashboard.business.billing.billed")}
+              collectedLabel={t("dashboard.business.billing.collected")}
+              formatValue={money}
+              formatAxis={moneyCompact}
+            />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {billingMix.map((row) => {
-                const statusKey = BILLING_STATUS_KEYS[row.status];
-                return (
-                <div
-                  key={row.status}
-                  className="rounded-lg border bg-muted/30 px-3 py-2"
-                >
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {statusKey ? t(statusKey) : row.status.replaceAll("_", " ")}
-                  </p>
-                  <p className="mt-1 text-lg font-semibold">{row.count}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatMoney(row.amount)}
-                  </p>
-                </div>
-                );
-              })}
-            </div>
+            <EmptyState
+              bare
+              icon={LineChart}
+              title={t("dashboard.business.empty.range")}
+              description={t("dashboard.business.empty.rangeHint")}
+            />
           )}
         </CardPanel>
+
+        <CardPanel title={t("dashboard.business.sections.performance")}>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span>{t("dashboard.business.performance.successRate")}</span>
+                <span className="font-semibold tabular-nums">
+                  {successRate.toFixed(1)}%
+                </span>
+              </div>
+              <Meter value={successRate} color="var(--viz-good)" />
+              <p className="text-xs text-muted-foreground">
+                {t("dashboard.business.performance.successRateHint", {
+                  paid: overview?.paidBillings ?? 0,
+                  total: totalBillings,
+                })}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span>{t("dashboard.business.performance.pendingRate")}</span>
+                <span className="font-semibold tabular-nums">
+                  {pendingRate.toFixed(1)}%
+                </span>
+              </div>
+              <Meter value={pendingRate} color="var(--viz-warning)" />
+            </div>
+            <div className="space-y-2 border-t pt-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span>{t("dashboard.kpis.totalRevenue")}</span>
+                <span className="font-semibold tabular-nums">
+                  {money(overview?.billedAmount ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>{t("dashboard.kpis.paidRevenue")}</span>
+                <span className="font-semibold tabular-nums">
+                  {money(overview?.paidRevenue ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  {t("dashboard.business.billing.pending")} (
+                  {overview?.pendingBillings ?? 0})
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {money(overview?.pendingAmount ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  {t("dashboard.business.billing.overdue")} (
+                  {overview?.overdueBillings ?? 0})
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {money(overview?.overdueAmount ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>{t("dashboard.business.performance.avgBilling")}</span>
+                <span className="font-semibold tabular-nums">
+                  {money(overview?.averageAmount ?? 0)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </CardPanel>
       </div>
-    </>
+
+      {/* Still the date range: how many businesses joined, as a running total. */}
+      <CardPanel
+        className="mt-4"
+        title={t("dashboard.sections.businessGrowth")}
+        description={t("dashboard.sections.businessGrowthTotalHint", {
+          count: runningTotal,
+        })}
+      >
+        {growthPoints.length === 0 ? (
+          <EmptyState bare icon={Building2} title={t("dashboard.empty.growth")} />
+        ) : (
+          <AreaChart
+            points={growthPoints}
+            totalLabel={t("dashboard.glance.joinedSoFar")}
+            addedLabel={t("dashboard.glance.newBusinesses")}
+          />
+        )}
+      </CardPanel>
+
+      {/* Where the platform stands today — the date range does not apply. */}
+      <section id={GLANCE_ID} className="mt-8 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">
+            {t("dashboard.business.sections.glance")}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {t("dashboard.business.sections.glanceHint")}
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {kpis.map((kpi) => (
+            <StatCard
+              key={kpi.label}
+              icon={kpi.icon}
+              tone={kpi.tone}
+              label={kpi.label}
+              value={kpi.value}
+              hint={kpi.hint}
+            />
+          ))}
+        </div>
+
+        <CardPanel
+          title={t("dashboard.sections.topPlans")}
+          description={t("dashboard.sections.planBusinessesHint")}
+        >
+          {topPlans.length === 0 ? (
+            <EmptyState bare icon={Layers} title={t("dashboard.empty.plans")} />
+          ) : (
+            <>
+              <ul className="space-y-2.5">
+                {topPlans.map((row) => (
+                  <li
+                    key={row.subscriptionTitle}
+                    className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm"
+                  >
+                    <span className="truncate font-medium">
+                      {row.subscriptionTitle}
+                    </span>
+                    <span className="h-2.5 overflow-hidden rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full transition-[width]"
+                        style={{
+                          width: `${Math.max(2, (row.count / planMax) * 100)}%`,
+                          backgroundColor: "var(--viz-billed)",
+                        }}
+                      />
+                    </span>
+                    <span className="text-end font-semibold tabular-nums">
+                      {row.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {restPlans.length > 0 ? (
+                <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                  {t("dashboard.sections.morePlans", {
+                    plans: restPlans.length,
+                    businesses: restBusinesses,
+                  })}
+                </p>
+              ) : null}
+            </>
+          )}
+        </CardPanel>
+      </section>
+    </div>
   );
 }

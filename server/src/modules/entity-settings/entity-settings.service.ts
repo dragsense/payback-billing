@@ -10,7 +10,11 @@ import type {
   TSaveEntitySettingsData,
   TSaveEntitySettingsResponse,
 } from "@payback-billing/contracts";
-import { EPermissionAction, EResource, EUserLevels } from "@payback-billing/contracts";
+import {
+  canSetCurrencySettings,
+  EResource,
+  EUserLevels,
+} from "@payback-billing/contracts";
 import {
   BaseSettingsService,
   PermissionsService,
@@ -39,7 +43,7 @@ export class EntitySettingsService implements OnModuleInit {
 
     return {
       entityId,
-      settings: await this.settings.getSettings(entityId),
+      settings: await this.readSettings(user, entityId),
     };
   }
 
@@ -51,12 +55,29 @@ export class EntitySettingsService implements OnModuleInit {
     const entityId = this.resolveEntityId(user, entityIdParam);
     this.assertCanAccess(user, entityId);
 
-    await this.settings.saveSettings(entityId, body);
+    const own = entityId === user.id;
+    if (
+      own &&
+      body.currency !== undefined &&
+      !canSetCurrencySettings(user.level as EUserLevels)
+    ) {
+      throw new ForbiddenException(
+        "Currency settings are not available for this account",
+      );
+    }
+
+    await this.settings.saveSettings(
+      entityId,
+      body,
+      "",
+      undefined,
+      own ? (user.tenantId ?? null) : undefined,
+    );
 
     return {
       message: "Settings saved",
       entityId,
-      settings: await this.settings.getSettings(entityId),
+      settings: await this.readSettings(user, entityId),
     };
   }
 
@@ -84,9 +105,28 @@ export class EntitySettingsService implements OnModuleInit {
     return entityIdParam;
   }
 
+  /** A user's own settings, minus the sections their level cannot use. */
+  private async readSettings(
+    user: UserEntity,
+    entityId: string,
+  ): Promise<Record<string, unknown>> {
+    const settings = await this.settings.getSettings(entityId);
+    if (
+      entityId === user.id &&
+      !canSetCurrencySettings(user.level as EUserLevels)
+    ) {
+      delete settings.currency;
+    }
+    return settings;
+  }
+
+  /**
+   * Settings are looked up by entity id alone, with no tenant scope, so
+   * reaching another entity's settings is limited to the platform owner.
+   */
   private assertCanAccess(user: UserEntity, entityId: string): void {
     if (entityId === user.id) return;
-    if (user.level <= EUserLevels.ADMIN) return;
+    if (user.level === EUserLevels.PLATFORM_OWNER) return;
     throw new ForbiddenException("Cannot access settings for this entity");
   }
 }

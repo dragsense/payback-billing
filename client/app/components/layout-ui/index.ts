@@ -36,8 +36,11 @@ export {
   SurfaceCard,
   CardPanel,
   CardRow,
+  StatCard,
   type CardPanelProps,
   type CardRowProps,
+  type StatCardProps,
+  type StatCardTone,
 } from "./card";
 
 export {
@@ -48,6 +51,7 @@ export {
 } from "./combobox";
 
 export { AppLoader, type AppLoaderProps } from "./loader";
+export { BrandLogo, useBrandName, type BrandLogoProps } from "./brand-logo";
 
 export { ListPagination, type ListPaginationProps } from "./list-pagination";
 

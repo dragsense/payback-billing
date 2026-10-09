@@ -1,3 +1,7 @@
+import {
+  ESubscriptionBillingCurrency,
+  type TBusinessDashboardQuery,
+} from "@payback-billing/contracts";
 import type { OpConfig } from "~/ops";
 import { staffDashboardService } from "../api";
 import { staffDashboardKeys } from "../query-keys";
@@ -9,7 +13,14 @@ export const staffDashboardOpsCore = {
     initialParams: {},
     queryKey: staffDashboardKeys.stats,
     invalidateKey: staffDashboardKeys.all,
-    fetch: () => staffDashboardService.getStats(),
+    fetch: (params: Record<string, unknown>) =>
+      staffDashboardService.getStats({
+        from: typeof params.from === "string" ? params.from : undefined,
+        to: typeof params.to === "string" ? params.to : undefined,
+        currency: Object.values(ESubscriptionBillingCurrency).find(
+          (code) => code === params.currency,
+        ),
+      } satisfies TBusinessDashboardQuery),
     component: StaffDashboardView,
     auto: false,
   },

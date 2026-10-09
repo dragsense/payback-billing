@@ -10,6 +10,8 @@ import {
   UserPrivilegePermission,
   UserRole,
 } from "./entities";
+import { BusinessPermissionsController } from "./business-permissions.controller";
+import { BusinessPermissionsService } from "./business-permissions.service";
 import { PermissionsService } from "./permissions.service";
 import { RolesController } from "./roles.controller";
 import { RolesService } from "./roles.service";
@@ -28,8 +30,13 @@ import { RolesService } from "./roles.service";
       UserPrivilegePermission,
     ]),
   ],
-  controllers: [RolesController],
-  providers: [PermissionsService, RolesService],
-  exports: [PermissionsService, RolesService, TypeOrmModule],
+  controllers: [RolesController, BusinessPermissionsController],
+  providers: [PermissionsService, RolesService, BusinessPermissionsService],
+  exports: [
+    PermissionsService,
+    RolesService,
+    BusinessPermissionsService,
+    TypeOrmModule,
+  ],
 })
 export class RolesModule {}

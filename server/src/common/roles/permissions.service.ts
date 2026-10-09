@@ -25,6 +25,7 @@ import {
   UserPrivilegePermission,
   UserRole,
 } from "./entities";
+import { defaultPrivilegePermissionsForLevel } from "./level-permissions";
 import { permissionNamesAllow } from "./permission-check.util";
 
 type TPermissionSubject = { id: string; level: EUserLevels };
@@ -239,7 +240,11 @@ export class PermissionsService implements OnModuleInit {
       return [WILDCARD];
     }
 
-    const names = new Set<string>();
+    // The level's current defaults, not only the snapshot stored when the
+    // user was created — so adding a default reaches existing users too.
+    const names = new Set<string>(
+      defaultPrivilegePermissionsForLevel(user.level),
+    );
 
     const direct = await this.userPermissions
       .getRepository()
@@ -296,6 +301,12 @@ export class PermissionsService implements OnModuleInit {
   async listGrantable(
     grantor: TPermissionSubject,
     search?: string,
+    /**
+     * Leave out what the platform owner has hidden from businesses — for the
+     * pickers only. Enforcement ({@link assertGrantable}) never passes this, so
+     * a role that already holds a since-hidden permission can still be saved.
+     */
+    options?: { businessAllowedOnly?: boolean },
   ): Promise<Permission[]> {
     const held = await this.resolveForUser(grantor);
     const qb = this.permissions
@@ -305,6 +316,9 @@ export class PermissionsService implements OnModuleInit {
       .where("permission.deletedAt IS NULL")
       .andWhere("permission.name != :wildcard", { wildcard: WILDCARD })
       .orderBy("permission.name", "ASC");
+    if (options?.businessAllowedOnly) {
+      qb.andWhere("permission.isAllowedForBusiness = true");
+    }
     if (search?.trim()) {
       qb.andWhere(
         "(permission.name ILIKE :search OR permission.displayName ILIKE :search)",

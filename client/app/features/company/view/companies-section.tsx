@@ -1,5 +1,8 @@
-import { Pencil } from "lucide-react";
+import { ArrowUpRight, Pencil } from "lucide-react";
+import { Link } from "react-router";
 import type { ICompany } from "@payback-billing/contracts";
+import { APP_ROUTES } from "~/config/routes.config";
+import { useLevelRoute } from "~/lib/level-route";
 import { Button } from "~/components/ui/button";
 import { DetailBoolean, DetailField } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
@@ -27,6 +30,7 @@ export function CompaniesSection({
   compact?: boolean;
 }) {
   const { t } = useI18n();
+  const toRoute = useLevelRoute();
 
   const heading = (
     <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
@@ -49,20 +53,33 @@ export function CompaniesSection({
       {companies.map((company) => (
         <div
           key={company.id}
-          className="relative grid gap-3 rounded-xl border border-border/70 bg-background p-4"
+          className="grid gap-3 rounded-xl border border-border/70 bg-background p-4"
         >
-          {onEdit ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="absolute top-2 right-2 size-7"
-              aria-label={t("common.actions.edit")}
-              onClick={() => onEdit(company)}
-            >
-              <Pencil className="size-3.5" />
+          {/* Same actions as the business page's company panel: open, then edit. */}
+          <div className="flex items-center justify-end gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link
+                to={toRoute(APP_ROUTES.COMPANY_DETAIL).replace(
+                  ":id",
+                  company.id,
+                )}
+              >
+                {t("companyInformation.detail.open")}
+                <ArrowUpRight className="size-3.5" />
+              </Link>
             </Button>
-          ) : null}
+            {onEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEdit(company)}
+              >
+                <Pencil className="size-3.5" />
+                {t("common.actions.edit")}
+              </Button>
+            ) : null}
+          </div>
           <div className={compact ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
             {(
               [

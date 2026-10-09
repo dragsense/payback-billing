@@ -80,7 +80,7 @@ export function AppShell({ user, children, className }: AppShellProps) {
             {children}
           </main>
           <footer className="shrink-0 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
-            {t("app.copyright", { year, name: app.name })}
+            {t("app.copyright", { year, name: portal?.title ?? app.name })}
           </footer>
         </SidebarInset>
       </SidebarProvider>

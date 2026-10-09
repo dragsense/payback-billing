@@ -65,6 +65,42 @@ export const currencySettingsSchema = z.object({
   currencySymbol: z.string().max(10).default("$"),
 });
 
+/**
+ * PUT /entity-settings/me — any subset of the preferences, nothing else.
+ * No defaults here: an omitted key must stay untouched, not be reset.
+ * Whether `currency` is allowed depends on the user's level, checked server-side.
+ */
+export const saveUserPreferencesSchema = z
+  .object({
+    language: z.nativeEnum(ELanguage),
+    theme: z.object({ theme: z.nativeEnum(ETheme) }).partial().strict(),
+    time: z
+      .object({
+        dateFormat: z.nativeEnum(EDateFormat),
+        timeFormat: z.nativeEnum(ETimeFormat),
+        timezone: z.string().min(1).max(100).nullable(),
+      })
+      .partial()
+      .strict(),
+    currency: z
+      .object({
+        defaultCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
+        currencySymbol: z.string().trim().min(1).max(10),
+      })
+      .partial()
+      .strict(),
+    notifications: z
+      .object({
+        pushEnabled: z.boolean(),
+        inAppEnabled: z.boolean(),
+        bellEnabled: z.boolean(),
+      })
+      .partial()
+      .strict(),
+  })
+  .partial()
+  .strict();
+
 /** User preferences persisted via entity-settings/me. */
 export const userPreferencesSchema = z.object({
   language: z.preprocess(

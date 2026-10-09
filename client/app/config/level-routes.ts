@@ -22,6 +22,7 @@ const PROTECTED_ROUTE_FILES: Partial<Record<keyof typeof APP_ROUTES, string>> = 
   SUBSCRIPTIONS: "pages/protected/subscriptions.tsx",
   PRODUCTS: "pages/protected/products.tsx",
   LOOKUPS: "pages/protected/lookups.tsx",
+  BUSINESS_PERMISSIONS: "pages/protected/business-permissions.tsx",
   BILLINGS: "pages/protected/billings.tsx",
   BILLING_DETAIL: "pages/protected/billing-detail.tsx",
   TICKETS: "pages/protected/tickets.tsx",

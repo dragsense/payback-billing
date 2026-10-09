@@ -36,6 +36,11 @@ class BusinessThemesService extends BaseService<IBusinessTheme> {
     );
   }
 
+  /** Back to the app's own look — every theme column cleared. */
+  reset(businessId: string) {
+    return this.post<IMessageResponse>({}, undefined, `/${businessId}/reset`);
+  }
+
   /** Public — the host business's theme row (nothing on the main domain). */
   portal() {
     return this.getSingle<IBusinessTheme | IMessageResponse>(

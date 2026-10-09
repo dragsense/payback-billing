@@ -98,9 +98,10 @@ export const clientSubscriptionOpsCore = {
   /** `POST /client-subscriptions/activate` — re-activates (client, plan) or creates it. */
   activateClientSubscription: {
     kind: "mutation" as const,
+    // Assigning a plan is a create; suspend and cancel below are updates.
     permission: {
       resource: EResource.CLIENT_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionAction.CREATE,
     },
     mutate: (body: unknown) =>
       clientSubscriptionsService.activate(

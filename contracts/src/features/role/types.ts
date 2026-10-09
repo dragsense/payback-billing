@@ -5,6 +5,7 @@ import {
   permissionListQuerySchema,
   roleListQuerySchema,
   updateRoleSchema,
+  setBusinessPermissionAccessSchema,
 } from "./schema.js";
 import type { IRole } from "./interface.js";
 
@@ -17,3 +18,7 @@ export type TPermissionListQuery = z.infer<typeof permissionListQuerySchema>;
 export type TCreateRoleResponse = IMessageResponse & {
   role: IRole;
 };
+
+export type TSetBusinessPermissionAccessData = z.infer<
+  typeof setBusinessPermissionAccessSchema
+>;

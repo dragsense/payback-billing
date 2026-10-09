@@ -12,11 +12,13 @@
  *   1. Subtotal of the line items
  *   2. Sales tax on the taxable part of it
  *      (when FED payable is set, it REPLACES sales tax and uses the FED rate)
- *   3. Extra tax and further tax, each a percentage of the subtotal
+ *   3. Extra tax and further tax, each a percentage of that same taxable
+ *      part — a non-taxable line item attracts neither
  *      = SUB TOTAL, the figure the tax authority is told about. It covers the
  *      TAXABLE items only — non-taxable line items are added back further down,
  *      so the two are never mixed in one figure.
- *   4. Minus ST withheld at source (% of the sales tax / FED amount)
+ *   4. Minus ST withheld at source (% of the sales tax / FED amount only —
+ *      extra and further tax are never withheld)
  *      = TOTAL
  *   5. Minus the discount (% of subtotal), plus bed tax (% of subtotal)
  *      = GRAND TOTAL, what the customer actually pays
@@ -40,9 +42,9 @@ export interface IBillingTotalsInput {
   fedPayable?: number | string | null;
   /** Discount rate %, taken off the subtotal. */
   discount?: number | string | null;
-  /** Extra tax rate %, charged on the base. */
+  /** Extra tax rate %, charged on the taxable part of the base. */
   extraTax?: number | string | null;
-  /** Further tax rate %, charged on the base. */
+  /** Further tax rate %, charged on the taxable part of the base. */
   furtherTax?: number | string | null;
   /** ST withheld at source rate %, taken off the sales tax / FED amount. */
   stWithheldAtSource?: number | string | null;
@@ -114,17 +116,17 @@ export function calculateBillingTotals(
   const mainTaxRate = usesFed ? fedRate : salesTaxRate;
   const mainTaxAmount = taxableBase > 0 ? (taxableBase * mainTaxRate) / 100 : 0;
 
-  // Charged on the subtotal.
+  // Charged on the taxable part only, like sales tax / FED.
   const extraTaxRate = num(input.extraTax);
   const furtherTaxRate = num(input.furtherTax);
-  const extraTaxAmount = (base * extraTaxRate) / 100;
-  const furtherTaxAmount = (base * furtherTaxRate) / 100;
+  const extraTaxAmount = (taxableBase * extraTaxRate) / 100;
+  const furtherTaxAmount = (taxableBase * furtherTaxRate) / 100;
 
   // Bed tax is a percentage of the subtotal — never sent to the authority.
   const bedTaxRate = num(input.bedTax);
   const bedTaxAmount = (subtotal * bedTaxRate) / 100;
 
-  // Withheld from the sales tax / FED amount.
+  // Withheld from the sales tax / FED amount only — not extra or further tax.
   const withholdingRate = num(input.stWithheldAtSource);
   const withholdingAmount = (mainTaxAmount * withholdingRate) / 100;
 

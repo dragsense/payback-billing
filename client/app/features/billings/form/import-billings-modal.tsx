@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { IBillingImportResult } from "@payback-billing/contracts";
+import type {
+  EIntegrationType,
+  IBillingImportResult,
+} from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -7,6 +10,7 @@ import { FieldShell } from "~/lib/form";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 import { billingDownloadUrls } from "../api";
+import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
 
 /**
  * `POST /billings/import/excel` — multipart upload, so this stays a
@@ -32,7 +36,10 @@ export function ImportBillingsModal({
   };
   const [file, setFile] = useState<File | null>(null);
   const [createClient, setCreateClient] = useState(false);
-  const [sendToTaxAuthority, setSendToTaxAuthority] = useState(false);
+  // Which tax authority every imported row is filed with — `null` files none.
+  const [sendToIntegration, setSendToIntegration] =
+    useState<EIntegrationType | null>(null);
+  const integrations = useEnabledIntegrations(isOpen);
   const [result, setResult] = useState<IBillingImportResult | null>(null);
 
   if (!isOpen) return null;
@@ -40,6 +47,7 @@ export function ImportBillingsModal({
   const handleClose = () => {
     setFile(null);
     setCreateClient(false);
+    setSendToIntegration(null);
     setResult(null);
     close();
   };
@@ -72,7 +80,7 @@ export function ImportBillingsModal({
                 companyId: pinned.companyId,
                 // A pinned company never creates new clients.
                 createClient: pinned.companyId ? false : createClient,
-                sendToTaxAuthority,
+                sendToIntegration,
               })
                 .then((res) => setResult(res as IBillingImportResult))
                 .catch(() => {})
@@ -127,23 +135,14 @@ export function ImportBillingsModal({
           </label>
         )}
 
-        {/* Each row is filed with its own buyer's authority; rows whose buyer
-            has none set are imported and simply left unfiled. */}
-        <label className="group/field flex items-start gap-2 text-sm">
-          <Checkbox
-            className="mt-0.5"
-            checked={sendToTaxAuthority}
-            onCheckedChange={(checked) =>
-              setSendToTaxAuthority(checked === true)
-            }
-          />
-          <span>
-            {t("billings.create.sendToTaxAuthority")}
-            <span className="block text-xs text-muted-foreground">
-              {t("billings.create.sendToTaxAuthorityHint")}
-            </span>
-          </span>
-        </label>
+        {/* One choice for the whole file: every imported row goes to it. */}
+        <FilingChoice
+          options={integrations.options}
+          loading={integrations.loading}
+          value={sendToIntegration}
+          onChange={setSendToIntegration}
+          noneHint={t("billings.import.filingNoneHint")}
+        />
 
         {result ? (
           <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm">

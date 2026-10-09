@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   businessIntegrationListQuerySchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
@@ -25,7 +26,7 @@ import {
   type TCreateBusinessIntegrationResponse,
   type TUpdateBusinessIntegrationInput,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions, RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessIntegrationsService } from "./business-integrations.service";
 
@@ -84,6 +85,27 @@ export class BusinessIntegrationsController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IMessageResponse> {
     return this.businessIntegrations.remove(id);
+  }
+
+  /** Switching an integration on or off is the platform owner's alone. */
+  @Patch(":id/enable")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  enable(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessIntegrations.setEnabled(id, true);
+  }
+
+  @Patch(":id/disable")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  disable(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.businessIntegrations.setEnabled(id, false);
   }
 
   @Patch(":id/restore")

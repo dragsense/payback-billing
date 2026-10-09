@@ -225,16 +225,28 @@ export class FileUploadService implements OnModuleInit {
 
   async deleteFile(
     id: string,
-    options?: { allowSystemFolder?: boolean },
+    options?: {
+      allowSystemFolder?: boolean;
+      /**
+       * Find the file whoever's tenant it was filed under. For a caller that
+       * has already established the file is its own to remove — a theme's
+       * logo may have been uploaded from the main domain, under no tenant.
+       */
+      unscoped?: boolean;
+    },
   ): Promise<IMessageResponse> {
-    await this.entity.softDelete(id, {
-      beforeDelete: async (file) => {
-        if (!options?.allowSystemFolder) {
-          this.assertCanDeleteFromFileManager(file);
-        }
-        await this.deleteStoredFile(file.path);
+    await this.entity.softDelete(
+      id,
+      {
+        beforeDelete: async (file) => {
+          if (!options?.allowSystemFolder) {
+            this.assertCanDeleteFromFileManager(file);
+          }
+          await this.deleteStoredFile(file.path);
+        },
       },
-    });
+      options?.unscoped ? { access: [], skipTenantScope: true } : undefined,
+    );
     return { message: "File deleted" };
   }
 

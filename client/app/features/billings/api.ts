@@ -73,6 +73,14 @@ class BillingsService extends BaseService<IBilling> {
     return this.post(body, undefined, `/${id}/duplicate`) as Promise<TCreateBillingResponse>;
   }
 
+  /** Tax authorities a new billing can be filed with. */
+  listEnabledIntegrations() {
+    return this.getSingle<IBillingIntegrationOption[]>(
+      undefined,
+      "/integrations",
+    );
+  }
+
   /** Tax authorities this billing may be sent to, with their status. */
   listIntegrations(id: string) {
     return this.getSingle<IBillingIntegrationOption[]>(
@@ -154,6 +162,8 @@ class BillingsService extends BaseService<IBilling> {
       integrationType?: string;
       /** File each imported row with its own buyer's tax authority. */
       sendToTaxAuthority?: boolean;
+      /** File every imported row with this tax authority. */
+      sendToIntegration?: string | null;
     },
   ) {
     const form = new FormData();
@@ -161,6 +171,8 @@ class BillingsService extends BaseService<IBilling> {
     if (body.recipientUserId) form.append("recipientUserId", body.recipientUserId);
     if (body.companyId) form.append("companyId", body.companyId);
     if (body.integrationType) form.append("integrationType", body.integrationType);
+    if (body.sendToIntegration)
+      form.append("sendToIntegration", body.sendToIntegration);
     form.append("createClient", String(Boolean(body.createClient)));
     form.append(
       "sendToTaxAuthority",

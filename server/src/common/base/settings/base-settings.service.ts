@@ -14,6 +14,11 @@ import { SettingEntity } from "./entities";
 
 export const SETTING_QUERY: EntityQueryConfig = {
   alias: "setting",
+  // A setting is identified by (entityId, key) across the whole table — that
+  // is its unique index. Scoping lookups by the request's tenant hides rows
+  // written under another context (e.g. defaults seeded by whoever created
+  // the user) and turns the next save into a duplicate insert.
+  skipTenantScope: true,
   sortable: ["createdAt", "key"],
   defaultSort: { field: "key", order: "ASC" },
   searchable: ["key", "description"],
@@ -74,6 +79,7 @@ export class BaseSettingsService {
     type: ESettingType = ESettingType.STRING,
     description?: string,
     manager?: EntityManager,
+    tenantId?: string | null,
   ): Promise<SettingEntity> {
     try {
       return await this.writeSetting(
@@ -83,12 +89,21 @@ export class BaseSettingsService {
         type,
         description,
         manager,
+        tenantId,
       );
     } catch (error) {
       // Concurrent writers can both miss the existing row and race to
       // insert; retry once as an update once the other insert has landed.
       if (!this.isDuplicateSettingError(error)) throw error;
-      return this.writeSetting(entityId, key, value, type, description, manager);
+      return this.writeSetting(
+        entityId,
+        key,
+        value,
+        type,
+        description,
+        manager,
+        tenantId,
+      );
     }
   }
 
@@ -99,6 +114,7 @@ export class BaseSettingsService {
     type: ESettingType,
     description: string | undefined,
     manager: EntityManager | undefined,
+    tenantId: string | null | undefined,
   ): Promise<SettingEntity> {
     const stringValue = this.stringifyValue(value, type);
     const existing = await this.entity.get(
@@ -107,18 +123,32 @@ export class BaseSettingsService {
       manager,
     );
 
+    // Rows stamped with the wrong tenant are corrected as they are rewritten.
+    const fixTenant = tenantId !== undefined && existing?.tenantId !== tenantId;
+
     if (existing) {
       if (manager) {
         existing.value = stringValue;
         existing.type = type;
         if (description !== undefined) existing.description = description;
+        if (fixTenant) existing.tenantId = tenantId;
         return manager.save(existing);
       }
-      return this.entity.update(existing.id, {
-        value: stringValue,
-        type,
-        ...(description !== undefined ? { description } : {}),
-      });
+      // Scoped by owner entity, like the read above. Left to the default, the
+      // update would look the row up by *who created it* — and a user's
+      // default settings are created by whoever created the user, so the
+      // user's own save would not find them ("Entity not found").
+      return this.entity.update(
+        existing.id,
+        {
+          value: stringValue,
+          type,
+          ...(description !== undefined ? { description } : {}),
+          ...(fixTenant ? { tenantId } : {}),
+        },
+        undefined,
+        { access: { type: "eq", column: "entityId", value: entityId } },
+      );
     }
 
     const row = {
@@ -129,6 +159,8 @@ export class BaseSettingsService {
       description: description ?? undefined,
       isPublic: false,
       isEditable: true,
+      // Left unset, the row takes the request's tenant.
+      ...(tenantId !== undefined ? { tenantId } : {}),
     };
 
     return this.entity.create(row, undefined, manager);
@@ -141,11 +173,17 @@ export class BaseSettingsService {
     );
   }
 
+  /**
+   * `tenantId` is the tenant the settings' owner belongs to. Pass it for
+   * user-owned settings: the request's tenant is the *caller's*, which is not
+   * the owner's when one user writes another's settings.
+   */
   async saveSettings(
     entityId: string,
     data: Record<string, unknown>,
     prefix = "",
     manager?: EntityManager,
+    tenantId?: string | null,
   ): Promise<SettingEntity[]> {
     const batch: Record<string, TSettingWriteData> = {};
     this.processObject(data, batch, prefix);
@@ -164,6 +202,7 @@ export class BaseSettingsService {
           config.type ?? ESettingType.STRING,
           config.description,
           manager,
+          tenantId,
         ),
       );
     }
@@ -185,7 +224,9 @@ export class BaseSettingsService {
     if (manager) {
       await manager.delete(SettingEntity, row.id);
     } else {
-      await this.entity.hardDelete(row.id);
+      await this.entity.hardDelete(row.id, undefined, {
+        access: { type: "eq", column: "entityId", value: entityId },
+      });
     }
     return true;
   }

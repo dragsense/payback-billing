@@ -214,6 +214,8 @@ export class BillingImportService {
            * unfiled rather than failing the import.
            */
           sendToTaxAuthority: body.sendToTaxAuthority === true,
+          // The dialog's explicit choice — wins over the flag above.
+          sendToIntegration: body.sendToIntegration ?? null,
           lineItems:
             saleValue > 0
               ? [

@@ -19,6 +19,7 @@ import {
   Users,
   Contact,
   type LucideIcon,
+  KeyRound,
 } from "lucide-react";
 import {
   ESubscriptionFeatures,
@@ -92,6 +93,19 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.SUBSCRIPTIONS,
           requiredFeature: ROUTE_FEATURE_ACCESS.SUBSCRIPTIONS,
         },
+        {
+          titleKey: "nav.items.clients",
+          url: APP_ROUTES.CLIENTS,
+          icon: Users,
+          levels: ROUTE_ACCESS.CLIENTS,
+        },
+        {
+          titleKey: "nav.items.products",
+          url: APP_ROUTES.PRODUCTS,
+          icon: Package,
+          levels: ROUTE_ACCESS.PRODUCTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCTS,
+        },
       ],
     },
     {
@@ -104,23 +118,10 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.BILLINGS,
         },
         {
-          titleKey: "nav.items.clients",
-          url: APP_ROUTES.CLIENTS,
-          icon: Users,
-          levels: ROUTE_ACCESS.CLIENTS,
-        },
-        {
           titleKey: "nav.items.companies",
           url: APP_ROUTES.COMPANIES,
           icon: Landmark,
           levels: ROUTE_ACCESS.COMPANIES,
-        },
-        {
-          titleKey: "nav.items.products",
-          url: APP_ROUTES.PRODUCTS,
-          icon: Package,
-          levels: ROUTE_ACCESS.PRODUCTS,
-          requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCTS,
         },
       ],
     },
@@ -157,6 +158,12 @@ function buildNavItems(): NavItemGroup[] {
           url: APP_ROUTES.LOOKUPS,
           icon: Library,
           levels: ROUTE_ACCESS.LOOKUPS,
+        },
+        {
+          titleKey: "nav.items.businessPermissions",
+          url: APP_ROUTES.BUSINESS_PERMISSIONS,
+          icon: KeyRound,
+          levels: ROUTE_ACCESS.BUSINESS_PERMISSIONS,
         },
         {
           titleKey: "nav.items.schedules",

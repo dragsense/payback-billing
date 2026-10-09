@@ -1,4 +1,7 @@
-import type { IStaffDashboardStats } from "@payback-billing/contracts";
+import type {
+  IStaffDashboardStats,
+  TBusinessDashboardQuery,
+} from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
 class StaffDashboardService extends BaseService<IStaffDashboardStats> {
@@ -6,8 +9,8 @@ class StaffDashboardService extends BaseService<IStaffDashboardStats> {
     super("/dashboards/staff");
   }
 
-  getStats() {
-    return this.getSingle<IStaffDashboardStats>({});
+  getStats(query: TBusinessDashboardQuery = {}) {
+    return this.getSingle<IStaffDashboardStats>(query);
   }
 }
 

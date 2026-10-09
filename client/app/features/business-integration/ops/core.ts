@@ -1,6 +1,7 @@
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   type TCreateBusinessIntegrationData,
   type TUpdateBusinessIntegrationData,
 } from "@payback-billing/contracts";
@@ -77,6 +78,36 @@ export const businessIntegrationOpsCore = {
     },
     component: IntegrateModal,
     auto: true,
+    onSuccess: refreshIntegrations,
+  },
+  /**
+   * Switching an integration on or off — its own action, never part of the
+   * form, and the platform owner's alone.
+   */
+  enableBusinessIntegration: {
+    kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
+    permission: {
+      resource: EResource.BUSINESS_INTEGRATIONS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      businessIntegrationsService.setEnabled((vars as { id: string }).id, true),
+    confirm: true,
+    auto: false,
+    onSuccess: refreshIntegrations,
+  },
+  disableBusinessIntegration: {
+    kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
+    permission: {
+      resource: EResource.BUSINESS_INTEGRATIONS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) =>
+      businessIntegrationsService.setEnabled((vars as { id: string }).id, false),
+    confirm: { tone: "destructive" as const },
+    auto: false,
     onSuccess: refreshIntegrations,
   },
   deleteBusinessIntegration: {

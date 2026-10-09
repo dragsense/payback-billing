@@ -306,6 +306,7 @@ export const en = {
       subscriptions: "Subscriptions",
       products: "Products",
       lookups: "Lookups",
+      businessPermissions: "Business permissions",
       billings: "Billings",
       schedules: "Schedules",
       activityLogs: "Activity logs",
@@ -340,6 +341,7 @@ export const en = {
     subscriptions: "Subscriptions",
     products: "Products",
     lookups: "Lookups",
+    businessPermissions: "Business permissions",
     billings: "Billings",
     schedules: "Schedules",
     activityLogs: "Activity logs",
@@ -404,11 +406,30 @@ export const en = {
       lastDays: " (last 30 days)",
       label: "Date range",
     },
+    glance: {
+      businessesHint: "{{active}} active · {{inactive}} inactive",
+      subscriptionsHint: "{{without}} unsubscribed",
+      totalPlans: "Subscription plans",
+      plansHint: "{{used}} in use · {{disabled}} disabled",
+      newBusinesses: "New businesses",
+      otherPlans: "Other plans",
+      joinedSoFar: "Joined so far",
+      totalBusinesses: "Total businesses",
+      activeBusinesses: "Active",
+      inactiveBusinesses: "Inactive",
+      subscribedBusinesses: "With a subscription",
+      unsubscribedBusinesses: "Without a subscription",
+      activeSubscriptions: "Active subscriptions",
+    },
     kpis: {
       activeBusinesses: "Active businesses",
       activeBusinessesHint: "With an active subscription in range",
       paidRevenue: "Paid revenue",
       paidRevenueHint: "From all paid billings",
+      totalRevenue: "Total revenue",
+      activeSubscriptions: "Active subscriptions",
+      activeSubscriptionsHint: "Started in range",
+      integrationsHint: "{{configured}} configured",
       pendingBillings: "Pending billings",
       pendingBillingsHint: "Awaiting payment",
       integrated: "Integrated",
@@ -419,6 +440,12 @@ export const en = {
       businessGrowthHint: "New businesses created per day",
       planMix: "Plan mix",
       planMixHint: "Active plan uptake and paid revenue",
+      planBusinesses: "Businesses per plan",
+      planBusinessesHint: "Businesses with an active subscription to each plan",
+      planBusinessesUnit: "businesses",
+      topPlans: "Top plans",
+      morePlans: "+{{plans}} more plans · {{businesses}} businesses",
+      businessGrowthTotalHint: "{{count}} joined in the selected range",
       billingStatus: "Billing status",
       billingStatusHint: "Invoice volume by status",
     },
@@ -430,7 +457,34 @@ export const en = {
     business: {
       title: "Business dashboard",
       description: "Clients, staff, inventory, and billing at a glance",
+      billing: {
+        billed: "Billed",
+        collected: "Collected",
+        collectedOf: "of {{total}} billed across {{count}} billings",
+        collectionRate: "Collection rate",
+        pending: "Pending",
+        pendingHint: "{{count}} awaiting payment",
+        overdue: "Overdue",
+        overdueHint: "{{count}} past due",
+      },
+      performance: {
+        successRate: "Payment success rate",
+        successRateHint: "{{paid}} of {{total}} billings paid",
+        pendingRate: "Pending rate",
+        clientEngagement: "Client engagement",
+        clientEngagementHint: "{{active}} of {{total}} clients active",
+        avgBilling: "Average billing",
+        alertPending: "{{rate}}% of billings in this range are still pending.",
+        alertNoPayments: "No billing in this range has been paid yet.",
+      },
       kpis: {
+        newClientsHint: "{{count}} new in the selected range",
+        clientsHint: "{{active}} active · {{inactive}} inactive",
+        subscriptionsHint: "{{without}} unsubscribed",
+        totalPlans: "Subscription plans",
+        plansHint: "{{used}} in use · {{disabled}} disabled",
+        overdueBillings: "Overdue billings",
+        overdueBillingsHint: "Past due and still unpaid",
         totalClients: "Clients",
         activeClientSubscriptions: "Active subscriptions",
         totalStaff: "Staff",
@@ -441,8 +495,19 @@ export const en = {
       sections: {
         recentBillings: "Recent billings",
         upcomingRenewals: "Upcoming renewals",
+        revenueTrend: "Revenue trend",
+        revenueTrendDay: "Billed and collected per day",
+        revenueTrendMonth: "Billed and collected per month",
+        performance: "Performance",
+        statusMix: "Billing status",
+        statusMixHint: "Billings in the selected range",
+        glance: "Business at a glance",
+        glanceHint:
+          "Current totals — not affected by the date range or currency",
       },
       empty: {
+        range: "No billings in this date range",
+        rangeHint: "Try a wider date range.",
         billings: "No billings yet.",
         renewals: "No upcoming renewals.",
       },
@@ -456,8 +521,11 @@ export const en = {
         pendingBillings: "Pending billings",
         lowStockProducts: "Low stock",
         collectedAmount: "Collected",
+        collectedAmountHint: "Payments you have recorded",
       },
       sections: {
+        activity: "Billing activity",
+        activityHint: "Billing status, recent billings and upcoming renewals",
         upcomingRenewals: "Upcoming renewals",
       },
       empty: {
@@ -468,6 +536,10 @@ export const en = {
       title: "My subscription",
       description: "Your plan, access, and recent invoices",
       noSubscription: "You don't have an active subscription yet.",
+      latestPlan: "Latest plan",
+      viewPlans: "All plans and history",
+      morePlans: "+{{count}} more active",
+      trialEnds: "Trial ends {{date}}",
       trialBadge: "Trial",
       kpis: {
         plan: "Plan",
@@ -477,20 +549,32 @@ export const en = {
       },
       sections: {
         recentInvoices: "Recent invoices",
+        upcomingRenewals: "Upcoming renewals",
       },
       empty: {
         invoices: "No invoices yet.",
+        renewals: "No upcoming renewals.",
       },
     },
     owner: {
       title: "My businesses",
       description: "Your businesses, their status, and what you have been billed",
       noBusiness: "You don't have a business associated with your account yet.",
+      integrations: {
+        title: "Tax integrations",
+        total: "Integrations",
+        totalHint: "Switched on across your businesses",
+        configured: "Configured",
+        configuredHint: "Have a token saved and can file",
+        configuredCount: "{{count}} configured",
+      },
       stats: {
         totalBusinesses: "Businesses",
         activeBusinesses: "Active",
         suspendedBusinesses: "Suspended",
         subscribedBusinesses: "With an active plan",
+        businessesHint: "{{active}} active · {{suspended}} suspended",
+        subscribedHint: "of {{total}} businesses",
       },
       billing: {
         title: "Billing",
@@ -499,6 +583,7 @@ export const en = {
         paid: "Paid invoices",
         outstanding: "Outstanding",
         nothingOwed: "Nothing owed",
+        outstandingHint: "{{pending}} pending · {{overdue}} overdue invoices",
       },
       businesses: {
         title: "Your businesses",
@@ -742,6 +827,8 @@ export const en = {
       failed: "Update failed",
     },
     integrate: {
+      enable: "Enable",
+      disable: "Disable",
       notAllowedByPlan:
         "The active subscription does not include any integration. Activate a plan that allows FBR or PRA first.",
       title: "Integrate provider",
@@ -956,6 +1043,7 @@ export const en = {
   },
 
   clientSubscriptionPlans: {
+    filingNoneHint: "Invoices from this plan are created but not filed.",
     title: "Client plans",
     description: "Plans your business offers to its clients.",
     new: "New plan",
@@ -1270,6 +1358,14 @@ export const en = {
     saving: "Saving…",
     saved: "Saved — the portal uses the new branding.",
     saveFailed: "Could not save branding.",
+    defaultFont: "Default (app font)",
+    reset: {
+      action: "Reset to default",
+      resetting: "Resetting…",
+      confirmTitle: "Reset this portal's branding?",
+      confirmDescription:
+        "The title, logos, colours and font are cleared and the portal goes back to the default look. This cannot be undone.",
+    },
     sections: {
       identity: "Identity",
       logos: "Logos",
@@ -1494,6 +1590,20 @@ export const en = {
       noMatches: "No users match",
     },
   },
+  businessPermissions: {
+    title: "Business permissions",
+    description:
+      "Choose which permissions business admins can give to their roles and staff.",
+    loading: "Loading permissions…",
+    loadFailed: "Failed to load permissions",
+    search: "Search permissions or modules",
+    summary: "{{visible}} of {{total}} allowed for businesses",
+    groupSummary: "{{visible}} of {{total}} allowed",
+    all: "All",
+    visibleLabel: "Allowed for businesses: {{name}}",
+    empty: "No permissions match",
+  },
+
   lookups: {
     title: "Lookups",
     description: "Global FBR / tax catalog values (HS, rates, items, SROs, UOMs)",
@@ -1690,6 +1800,14 @@ export const en = {
     },
     create: {
       title: "New billing",
+      filing: {
+        title: "File with tax authority",
+        none: "Don't file",
+        noneHint: "Create the billing only. You can send it later.",
+        noneEnabled:
+          "No tax authority is enabled for this business, so this billing will not be filed.",
+        buyerAuthority: "Buyer's authority",
+      },
       sendToTaxAuthority: "File with the buyer's tax authority",
       sendToTaxAuthorityHint:
         "Filed with whichever authority the buyer's company is registered with. Buyers with none set are never filed.",
@@ -1824,6 +1942,7 @@ export const en = {
       failed: "Status update failed",
     },
     import: {
+      filingNoneHint: "Import the billings only. They can be sent later.",
       title: "Import billings",
       description:
         "Upload a filled FBR DSI template. Rows are matched to recipients by NTN.",

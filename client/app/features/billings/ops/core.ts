@@ -213,18 +213,21 @@ export const billingsOpsCore = {
         createClient,
         integrationType,
         sendToTaxAuthority,
+        sendToIntegration,
       } = vars as {
         file: File;
         companyId?: string;
         createClient?: boolean;
         integrationType?: string;
         sendToTaxAuthority?: boolean;
+        sendToIntegration?: string | null;
       };
       return billingsService.importExcel(file, {
         companyId,
         createClient,
         integrationType,
         sendToTaxAuthority,
+        sendToIntegration,
       });
     },
     component: ImportBillingsModal,

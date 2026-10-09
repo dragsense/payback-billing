@@ -270,6 +270,8 @@ export class UsersService implements OnModuleInit {
       getDefaultUserPreferences(level),
       "",
       manager,
+      // The new user's tenant, not the creator's request context.
+      user.tenantId ?? null,
     );
   }
 }

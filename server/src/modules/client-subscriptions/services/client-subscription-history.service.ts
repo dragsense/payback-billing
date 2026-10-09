@@ -10,6 +10,7 @@ import {
 } from "../../../common/database";
 import type { EntityQueryConfig } from "../../../common/query";
 import { ClientSubscriptionHistoryEntity } from "../entities";
+import { ownClientScope } from "../own-client-scope";
 
 export const CLIENT_SUBSCRIPTION_HISTORY_QUERY: EntityQueryConfig = {
   alias: "clientSubscriptionHistory",
@@ -35,17 +36,23 @@ export const CLIENT_SUBSCRIPTION_HISTORY_QUERY: EntityQueryConfig = {
 export class ClientSubscriptionHistoryService {
   private readonly entity: IBoundEntityService<ClientSubscriptionHistoryEntity>;
 
-  constructor(entityService: EntityService) {
+  constructor(private readonly entityService: EntityService) {
     this.entity = entityService.bind(
       ClientSubscriptionHistoryEntity,
       CLIENT_SUBSCRIPTION_HISTORY_QUERY,
     );
   }
 
-  list(
+  async list(
     query: TClientSubscriptionHistoryListQuery,
   ): Promise<IPaginatedResponse<ClientSubscriptionHistoryEntity>> {
-    return this.entity.list(query, { access: [] });
+    // Added on top of any `clientClientSubscriptionId`, so a client cannot
+    // read another client's timeline by naming its subscription.
+    const ownClientId = await ownClientScope(this.entityService);
+    return this.entity.list(
+      { ...query, ...(ownClientId ? { clientId: ownClientId } : {}) },
+      { access: [] },
+    );
   }
 
   async append(input: {
