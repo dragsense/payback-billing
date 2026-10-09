@@ -1796,6 +1796,13 @@ export const ur: EnDict = {
     },
     create: {
       title: "نئی بلنگ",
+      conversion: {
+        placeholder: "1 {{currency}} کے بدلے PKR",
+        loading: "PKR کی تازہ شرح حاصل کی جا رہی ہے…",
+        suggested: "تازہ شرح: 1 {{currency}} ≈ {{rate}} PKR",
+        unavailable: "تازہ شرح حاصل نہیں ہو سکی — خود درج کریں۔",
+        use: "تازہ شرح استعمال کریں",
+      },
       filing: {
         title: "ٹیکس ادارے کے پاس جمع کریں",
         none: "جمع نہ کریں",

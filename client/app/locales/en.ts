@@ -1800,6 +1800,13 @@ export const en = {
     },
     create: {
       title: "New billing",
+      conversion: {
+        placeholder: "PKR per 1 {{currency}}",
+        loading: "Fetching live PKR rate…",
+        suggested: "Live rate: 1 {{currency}} ≈ {{rate}} PKR",
+        unavailable: "Could not fetch a live rate — enter one.",
+        use: "Use live rate",
+      },
       filing: {
         title: "File with tax authority",
         none: "Don't file",

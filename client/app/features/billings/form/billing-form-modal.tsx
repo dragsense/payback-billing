@@ -14,6 +14,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
+import { ConversionRateInput } from "./conversion-rate-input";
 import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
 import {
   LineItemsInput,
@@ -92,6 +93,8 @@ export function BillingFormModal({
   const [sendToIntegration, setSendToIntegration] =
     useState<EIntegrationType | null>(null);
   const integrations = useEnabledIntegrations(isOpen && !isEdit);
+  // Rate to PKR for a billing in another currency; text while being edited.
+  const [conversionRate, setConversionRate] = useState("");
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
@@ -126,6 +129,9 @@ export function BillingFormModal({
     setAdditionalInformation(row.additionalInformation ?? []);
     setInvoiceSettings(row.invoiceSettings ?? {});
     setSendToIntegration(null);
+    setConversionRate(
+      row.conversionRate != null ? String(row.conversionRate) : "",
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row.id]);
 
@@ -243,11 +249,20 @@ export function BillingFormModal({
           }}
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={async (values) => {
+            const rate = Number(conversionRate);
             const extras = {
               additionalInformation: toAdditionalInformation(
                 additionalInformation,
               ),
               invoiceSettings,
+              // Only a billing outside PKR carries a rate.
+              conversionRate:
+                values.billingCurrency !== "PKR" &&
+                conversionRate.trim() !== "" &&
+                Number.isFinite(rate) &&
+                rate > 0
+                  ? rate
+                  : null,
             };
             if (isEdit) {
               await submit({ id: row.id, ...values, ...extras });
@@ -286,6 +301,14 @@ export function BillingFormModal({
                 {fields.billingCurrency}
                 {fields.issueDate}
                 {fields.dueDate}
+              </div>
+              <div className="sm:col-span-2 sm:max-w-sm empty:hidden">
+                <ConversionRateInput
+                  currency={form.watch("billingCurrency")}
+                  value={conversionRate}
+                  onChange={setConversionRate}
+                  disabled={isPending}
+                />
               </div>
               <div className="sm:col-span-2">{fields.description}</div>
 

@@ -237,5 +237,28 @@ class BillingBackupsService extends BaseService<IBillingBackup> {
   }
 }
 
+/** One live exchange rate, as the server's `/exchange-rates/convert` returns it. */
+export type TExchangeRate = {
+  from: string;
+  to: string;
+  rate: number;
+  amount: number;
+  converted: number;
+  updatedAt: string;
+};
+
+/** Live rates come through the server, which caches them — never straight from the browser. */
+class ExchangeRatesService extends BaseService<TExchangeRate> {
+  constructor() {
+    super("/exchange-rates");
+  }
+
+  rate(from: string, to: string) {
+    return this.getSingle<TExchangeRate>({ from, to }, "/convert");
+  }
+}
+
+export const exchangeRatesService = new ExchangeRatesService();
+
 export const billingsService = new BillingsService();
 export const billingBackupsService = new BillingBackupsService();
