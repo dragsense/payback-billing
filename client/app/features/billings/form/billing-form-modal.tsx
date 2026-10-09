@@ -14,7 +14,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { IBillingWithDetails } from "../api";
-import { ConversionRateInput } from "./conversion-rate-input";
+import { ConversionRateHint } from "./conversion-rate-input";
 import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
 import {
   LineItemsInput,
@@ -93,8 +93,6 @@ export function BillingFormModal({
   const [sendToIntegration, setSendToIntegration] =
     useState<EIntegrationType | null>(null);
   const integrations = useEnabledIntegrations(isOpen && !isEdit);
-  // Rate to PKR for a billing in another currency; text while being edited.
-  const [conversionRate, setConversionRate] = useState("");
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
@@ -129,9 +127,6 @@ export function BillingFormModal({
     setAdditionalInformation(row.additionalInformation ?? []);
     setInvoiceSettings(row.invoiceSettings ?? {});
     setSendToIntegration(null);
-    setConversionRate(
-      row.conversionRate != null ? String(row.conversionRate) : "",
-    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row.id]);
 
@@ -192,6 +187,8 @@ export function BillingFormModal({
             companyId: row.companyId ?? "",
             type: row.type,
             billingCurrency: row.billingCurrency ?? defaultCurrency,
+            conversionRate:
+              row.conversionRate != null ? Number(row.conversionRate) : null,
             // String, so it matches the rates picker's option values.
             taxRate: row.taxRate != null ? String(Number(row.taxRate)) : "",
             bedTax: row.bedTax != null ? Number(row.bedTax) : null,
@@ -222,6 +219,11 @@ export function BillingFormModal({
             furtherTax: { label: t("invoiceTax.furtherTax") },
             stWithheldAtSource: { label: t("invoiceTax.stWithheldAtSource") },
             billingCurrency: { label: t("common.fields.billingCurrency") },
+            // Only a billing outside PKR converts.
+            conversionRate: {
+              label: t("billings.fields.conversionRate"),
+              hidden: (values) => values.billingCurrency === "PKR",
+            },
             notes: { label: t("common.fields.notes") },
             ...(isEdit
               ? { companyId: { hidden: true as const } }
@@ -249,20 +251,16 @@ export function BillingFormModal({
           }}
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={async (values) => {
-            const rate = Number(conversionRate);
             const extras = {
               additionalInformation: toAdditionalInformation(
                 additionalInformation,
               ),
               invoiceSettings,
-              // Only a billing outside PKR carries a rate.
+              // A PKR billing carries no rate, whatever the field last held.
               conversionRate:
-                values.billingCurrency !== "PKR" &&
-                conversionRate.trim() !== "" &&
-                Number.isFinite(rate) &&
-                rate > 0
-                  ? rate
-                  : null,
+                values.billingCurrency === "PKR"
+                  ? null
+                  : (values.conversionRate ?? null),
             };
             if (isEdit) {
               await submit({ id: row.id, ...values, ...extras });
@@ -302,14 +300,22 @@ export function BillingFormModal({
                 {fields.issueDate}
                 {fields.dueDate}
               </div>
-              <div className="sm:col-span-2 sm:max-w-sm empty:hidden">
-                <ConversionRateInput
-                  currency={form.watch("billingCurrency")}
-                  value={conversionRate}
-                  onChange={setConversionRate}
-                  disabled={isPending}
-                />
-              </div>
+              {form.watch("billingCurrency") !== "PKR" ? (
+                <div className="sm:col-span-2 sm:max-w-sm">
+                  {fields.conversionRate}
+                  <ConversionRateHint
+                    currency={form.watch("billingCurrency")}
+                    value={form.watch("conversionRate")}
+                    onUse={(rate) =>
+                      form.setValue("conversionRate", rate, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    disabled={isPending}
+                  />
+                </div>
+              ) : null}
               <div className="sm:col-span-2">{fields.description}</div>
 
               <FormSection

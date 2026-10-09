@@ -371,6 +371,22 @@ export const createBillingFormSchema = z.object({
       })),
     },
   ),
+  /**
+   * Exchange rate at the time of billing, `billingCurrency` → PKR (Payback's
+   * `conversionRate`). Tax authorities are filed in PKR, so a billing in any
+   * other currency needs it; a PKR billing leaves it empty.
+   */
+  conversionRate: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().positive().nullable().optional(),
+    ),
+    {
+      type: "number",
+      label: "Conversion rate (to PKR)",
+      order: 6,
+    },
+  ),
   taxRate: field(z.coerce.number().nonnegative().optional().default(0), {
     type: "select",
     label: "Tax rate (%)",
