@@ -1,5 +1,6 @@
 import { Download, Trash2 } from "lucide-react";
 import {
+  EBillingBackupStatus,
   billingBackupListQuerySchema,
   type IBillingBackup,
   type IPaginatedResponse,
@@ -116,12 +117,22 @@ export function BillingBackupsPanel({
         meta: { align: "right" },
         cell: ({ row }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" asChild>
-              <a href={billingDownloadUrls.backup(row.original.id)}>
+            {/* Only a finished backup has a file — one still pending or
+                processing (or failed, or empty) has nothing to download. */}
+            {row.original.status === EBillingBackupStatus.COMPLETED &&
+            row.original.filePath ? (
+              <Button type="button" variant="outline" size="sm" asChild>
+                <a href={billingDownloadUrls.backup(row.original.id)}>
+                  <Download className="size-3.5" />
+                  {t("billings.backups.download")}
+                </a>
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" disabled>
                 <Download className="size-3.5" />
                 {t("billings.backups.download")}
-              </a>
-            </Button>
+              </Button>
+            )}
             {/* Narrowed here, not at the guard below — the guard runs after
                 this memo is built, so `remove` is still a bare OpView inside. */}
             {remove.kind === "mutation" && remove.allowed ? (

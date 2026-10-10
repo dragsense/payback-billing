@@ -1,5 +1,7 @@
+import { InjectQueue } from "@nestjs/bull";
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,19 +10,29 @@ import {
   ECompanyType,
   EBillingType,
   EIntegrationType,
+  ENotificationType,
   ESubscriptionBillingCurrency,
   type IBillingImportResult,
+  type IMessageResponse,
   type TBillingImportData,
   type TCreateBillingData,
 } from "@payback-billing/contracts";
+import type { Queue } from "bull";
 import ExcelJS from "exceljs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { NotificationDispatcher } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
+import {
+  FileUploadService,
+  STORAGE_PROVIDER,
+  type StorageProvider,
+} from "../../../common/file-upload";
 import { BusinessIntegrationsService } from "../../business-integrations";
 import { ClientsService } from "../../clients";
 import { CompaniesService } from "../../companies";
 import { BillingsService } from "../billings.service";
+import { BILLING_QUEUE } from "./billing-backup.service";
 
 const TEMPLATE_FILENAME = "billing-import-template.xlsm";
 
@@ -63,14 +75,46 @@ const toSafeNumber = (value: unknown): number => {
   return Number.isNaN(num) ? 0 : num;
 };
 
+export const PREPARE_BILLING_IMPORT_JOB = "prepare-billing-import";
+export const PROCESS_BILLING_IMPORT_BATCH_JOB = "process-billing-import-batch";
+
+/** File-manager folder the uploaded workbooks sit in while they are imported. */
+const IMPORT_FOLDER = "billing-imports";
+/** Data rows per batch job. */
+const IMPORT_BATCH_SIZE = 50;
+/** Errors and unmatched NTNs kept on the result — it travels in job data. */
+const IMPORT_RESULT_DETAIL_LIMIT = 50;
+/** Never retried: a re-run would create the rows it already got through twice. */
+const IMPORT_JOB_OPTIONS = { attempts: 1, removeOnComplete: 100 };
+
+/** What every import job carries: the stored file and who asked for it. */
+export type BillingImportJobData = {
+  /** The uploaded workbook's row in the file manager. */
+  fileId: string;
+  /** Its storage key. */
+  fileKey: string;
+  fileName: string;
+  body: TBillingImportData;
+  tenantId: string | null;
+  userId: string | null;
+  userLevel: number | null;
+};
+
+export type BillingImportBatchJobData = BillingImportJobData & {
+  /** Inclusive sheet row ranges, one per batch. */
+  batches: [number, number][];
+  /** The batch this job imports. */
+  index: number;
+  /** Running totals from the batches before it. */
+  result: IBillingImportResult;
+};
+
 /**
  * Bulk billing creation from the FBR DSI Excel template.
  *
- * Deviation from the old system: the old controller uploaded the file, emitted
- * `billing.import.requested` and processed it on a Bull queue. Here the parse
- * runs inline on the request and returns the per-row result directly — the
- * queue only existed to keep the HTTP request short, and no other part of the
- * import depended on it.
+ * As in the old system, the request only uploads the file; the import itself
+ * runs on the billing queue. It goes further than the old one by splitting the
+ * sheet into batches, each its own job, run one after another.
  */
 @Injectable()
 export class BillingImportService {
@@ -81,6 +125,10 @@ export class BillingImportService {
     private readonly clients: ClientsService,
     private readonly companies: CompaniesService,
     private readonly businessIntegrations: BusinessIntegrationsService,
+    private readonly dispatcher: NotificationDispatcher,
+    private readonly fileUploads: FileUploadService,
+    @InjectQueue(BILLING_QUEUE) private readonly queue: Queue,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
   /** Bundled template — `dist/assets` in a build, `src/assets` in dev. */
@@ -97,18 +145,239 @@ export class BillingImportService {
     return found;
   }
 
-  async importFromExcel(
+  /**
+   * Step 1, on the request: store the uploaded workbook and queue the import.
+   * Nothing is parsed here, so the request returns at once.
+   */
+  async queueImport(
     file: Express.Multer.File,
     body: TBillingImportData,
-  ): Promise<IBillingImportResult> {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(file.buffer as unknown as ArrayBuffer);
+  ): Promise<IMessageResponse> {
+    const tenantId = RequestContext.get("tenantId") ?? null;
+    const userId = RequestContext.get("userId") ?? null;
+    // Through the file manager, so a copy that outlives its import is listed
+    // there and an admin or the platform owner can delete it.
+    const upload = await this.fileUploads.createFile(
+      { name: file.originalname, folder: IMPORT_FOLDER },
+      file,
+      true,
+      userId ? { id: userId, tenantId } : undefined,
+    );
 
+    try {
+      await this.queue.add(
+        PREPARE_BILLING_IMPORT_JOB,
+        {
+          fileId: upload.id,
+          fileKey: upload.path,
+          fileName: file.originalname,
+          body,
+          tenantId,
+          userId,
+          userLevel: RequestContext.get("userLevel") ?? null,
+        } satisfies BillingImportJobData,
+        IMPORT_JOB_OPTIONS,
+      );
+    } catch (error) {
+      // Nothing will ever import it — do not leave it behind.
+      await this.removeFile(upload.id);
+      throw error;
+    }
+
+    this.logger.log(`Billing import queued: ${upload.path}`);
+    return {
+      message:
+        "Billing import started. You will be notified when it finishes.",
+    };
+  }
+
+  /**
+   * Step 2, on the queue: split the sheet's data rows into batches and queue
+   * the first. A workbook that cannot be read ends the import here.
+   */
+  async prepare(data: BillingImportJobData): Promise<void> {
+    try {
+      const worksheet = await this.loadWorksheet(data.fileKey);
+      const rows: number[] = [];
+      for (
+        let rowNumber = DATA_START_ROW;
+        rowNumber <= worksheet.rowCount;
+        rowNumber++
+      ) {
+        if (cell(worksheet.getRow(rowNumber), COL.registrationNo)) {
+          rows.push(rowNumber);
+        }
+      }
+
+      // Each batch is an inclusive range of sheet rows.
+      const batches: [number, number][] = [];
+      for (let i = 0; i < rows.length; i += IMPORT_BATCH_SIZE) {
+        batches.push([
+          rows[i],
+          rows[Math.min(i + IMPORT_BATCH_SIZE, rows.length) - 1],
+        ]);
+      }
+
+      const result: IBillingImportResult = {
+        success: 0,
+        failed: 0,
+        notFoundNtns: [],
+        errors: [],
+        message: "",
+      };
+      if (batches.length === 0) return await this.finish(data, result);
+
+      this.logger.log(
+        `Billing import ${data.fileKey}: ${rows.length} rows in ${batches.length} batches`,
+      );
+      await this.queueBatch({ ...data, batches, index: 0, result });
+    } catch (error) {
+      await this.fail(data, error);
+    }
+  }
+
+  /**
+   * Step 3, on the queue: import one batch, then queue the next — batches run
+   * strictly one after another, each as its own job, carrying the running
+   * totals. The last one reports the outcome.
+   */
+  async processBatch(data: BillingImportBatchJobData): Promise<void> {
+    const [from, to] = data.batches[data.index];
+    const result = data.result;
+    try {
+      const worksheet = await this.loadWorksheet(data.fileKey);
+      await this.importRows(worksheet, from, to, data.body, result);
+    } catch (error) {
+      // A batch that cannot run at all does not stop the ones after it.
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Billing import ${data.fileKey} rows ${from}-${to} failed: ${message}`,
+      );
+      result.errors.push({ ntn: `rows ${from}-${to}`, error: message });
+    }
+    // Kept short — the whole result rides in the next job's data.
+    result.errors = result.errors.slice(0, IMPORT_RESULT_DETAIL_LIMIT);
+    result.notFoundNtns = [...new Set(result.notFoundNtns)].slice(
+      0,
+      IMPORT_RESULT_DETAIL_LIMIT,
+    );
+
+    if (data.index + 1 < data.batches.length) {
+      try {
+        await this.queueBatch({ ...data, index: data.index + 1, result });
+      } catch (error) {
+        // The chain cannot continue, so this is where the import ends.
+        await this.fail(data, error);
+      }
+    } else {
+      await this.finish(data, result);
+    }
+  }
+
+  private async queueBatch(data: BillingImportBatchJobData): Promise<void> {
+    await this.queue.add(
+      PROCESS_BILLING_IMPORT_BATCH_JOB,
+      data,
+      IMPORT_JOB_OPTIONS,
+    );
+  }
+
+  /** Tell whoever uploaded the file how it went, and drop the stored copy. */
+  private async finish(
+    data: BillingImportJobData,
+    result: IBillingImportResult,
+  ): Promise<void> {
+    const unmatched = result.notFoundNtns.length
+      ? ` Unmatched NTNs: ${result.notFoundNtns.join(", ")}.`
+      : "";
+    const skipped = result.errors.length - result.failed;
+    try {
+      await this.dispatcher.notify({
+        recipients: [data.userId],
+        includeActor: true,
+        title: "Billing import completed",
+        message: `${data.fileName}: ${result.success} created, ${result.failed} failed${
+          skipped > 0 ? `, ${skipped} skipped` : ""
+        }.${unmatched}`,
+        type: result.failed
+          ? ENotificationType.WARNING
+          : ENotificationType.SUCCESS,
+        entityType: "billing",
+        metadata: {
+          event: "import",
+          fileName: data.fileName,
+          success: result.success,
+          failed: result.failed,
+          errors: result.errors,
+        },
+      });
+      this.logger.log(
+        `Billing import ${data.fileKey} complete: ${result.success} created, ${result.failed} failed`,
+      );
+    } finally {
+      await this.removeFile(data.fileId);
+    }
+  }
+
+  private async fail(data: BillingImportJobData, error: unknown): Promise<void> {
+    const message = error instanceof Error ? error.message : String(error);
+    this.logger.error(`Billing import ${data.fileKey} failed: ${message}`);
+    try {
+      await this.dispatcher.notify({
+        recipients: [data.userId],
+        includeActor: true,
+        title: "Billing import failed",
+        message: `${data.fileName}: ${message}`,
+        type: ENotificationType.ERROR,
+        entityType: "billing",
+        metadata: { event: "import", fileName: data.fileName },
+      });
+    } finally {
+      await this.removeFile(data.fileId);
+    }
+  }
+
+  /**
+   * Deletes the uploaded workbook — its file-manager row and the stored copy.
+   * Called on every way out of an import; never throws, and deleting a file
+   * that is already gone is not an error.
+   */
+  async removeFile(fileId: string): Promise<void> {
+    await this.fileUploads
+      .deleteFile(fileId, { unscoped: true })
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `Could not delete import file ${fileId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
+  }
+
+  private async loadWorksheet(fileKey: string): Promise<ExcelJS.Worksheet> {
+    const stream = await this.storage.getReadStream(fileKey);
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      Buffer.concat(chunks) as unknown as ArrayBuffer,
+    );
     const worksheet = workbook.worksheets[0];
     if (!worksheet) {
       throw new BadRequestException("Excel file is empty or invalid");
     }
+    return worksheet;
+  }
 
+  /** Creates a billing for every data row in `from..to`, adding to `result`. */
+  private async importRows(
+    worksheet: ExcelJS.Worksheet,
+    from: number,
+    to: number,
+    body: TBillingImportData,
+    result: IBillingImportResult,
+  ): Promise<void> {
     const tenantId = RequestContext.get("tenantId") ?? null;
     // The sheet is an FBR DSI template, so imported lines are taxable as long
     // as the business can file at all — which authority they go to is decided
@@ -117,19 +386,7 @@ export class BillingImportService {
       await this.businessIntegrations.listEnabledTypesForTenant(tenantId)
     ).includes(EIntegrationType.FBR);
 
-    const result: IBillingImportResult = {
-      success: 0,
-      failed: 0,
-      notFoundNtns: [],
-      errors: [],
-      message: "",
-    };
-
-    for (
-      let rowNumber = DATA_START_ROW;
-      rowNumber <= worksheet.rowCount;
-      rowNumber++
-    ) {
+    for (let rowNumber = from; rowNumber <= to; rowNumber++) {
       const row = worksheet.getRow(rowNumber);
       const registrationNo = cell(row, COL.registrationNo);
       if (!registrationNo) continue;
@@ -208,14 +465,8 @@ export class BillingImportService {
           extraTax: toSafeNumber(cell(row, COL.extraTax)),
           furtherTax: toSafeNumber(cell(row, COL.furtherTax)),
           stWithheldAtSource: toSafeNumber(cell(row, COL.stWithheldAtSource)),
-          /**
-           * Carried per row, so an import files exactly the invoices whose buyer
-           * is registered with an authority — the rest are created and left
-           * unfiled rather than failing the import.
-           */
-          sendToTaxAuthority: body.sendToTaxAuthority === true,
-          // The dialog's explicit choice — wins over the flag above.
-          sendToIntegration: body.sendToIntegration ?? null,
+          // The dialog's ticked authorities — every row is filed with them.
+          integrationTypes: body.integrationTypes ?? [],
           lineItems:
             saleValue > 0
               ? [
@@ -243,9 +494,6 @@ export class BillingImportService {
         result.errors.push({ ntn: registrationNo, error: message });
       }
     }
-
-    result.message = `Import complete: ${result.success} created, ${result.failed} failed.`;
-    return result;
   }
 
   /**
@@ -280,12 +528,17 @@ export class BillingImportService {
     let company = await this.companies.findBuyerByNtn(registrationNo, tenantId);
 
     if (!company && body.createClient) {
+      // The sheet has one name column: its last word is the last name and the
+      // rest the first name. A single word serves as both.
+      const words = buyerName.trim().split(/\s+/);
+      const lastName = words[words.length - 1];
+      const firstName = words.slice(0, -1).join(" ") || lastName;
       try {
         await this.clients.create({
           user: {
             mode: "new",
-            firstName: buyerName,
-            lastName: buyerName,
+            firstName,
+            lastName,
             email: `client-${registrationNo}@email.com`,
           },
           company: {

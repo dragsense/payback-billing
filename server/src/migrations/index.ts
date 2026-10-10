@@ -10,6 +10,9 @@ import { Platform1787700000000 } from "./1787700000000-platform";
 import { BusinessDomain1787800000000 } from "./1787800000000-business-domain";
 import { BusinessPermissions1787900000000 } from "./1787900000000-business-permissions";
 import { BusinessIntegrationPosId1788000000000 } from "./1788000000000-business-integration-pos-id";
+import { SubscriptionSettings1788100000000 } from "./1788100000000-subscription-settings";
+import { AdminEmailTenantSuffix1788200000000 } from "./1788200000000-admin-email-tenant-suffix";
+import { PortalAccess1788300000000 } from "./1788300000000-portal-access";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -34,6 +37,11 @@ import { BusinessIntegrationPosId1788000000000 } from "./1788000000000-business-
  *                          plus the plan flag that entitles a business to one
  *  9. `business-permissions` — which catalog permissions businesses are offered
  * 10. `business-integration-pos-id` — the POS registration number PRA files under
+ * 11. `subscription-settings` — a plan's own settings, first of them where its
+ *                          invoices are filed
+ * 12. `admin-email-tenant-suffix` — business admins lose the `_<tenantId>`
+ *                          Payback appended to their email
+ * 13. `portal-access`    — per-person portal rights for staff and clients
  *
  * The order matters: 1 and 2 hand data to each other, and 3 reads the client and
  * business links that 1 creates. Each carries its own data migration, and each is
@@ -56,4 +64,7 @@ export const migrations: (new () => MigrationInterface)[] = [
   BusinessDomain1787800000000,
   BusinessPermissions1787900000000,
   BusinessIntegrationPosId1788000000000,
+  SubscriptionSettings1788100000000,
+  AdminEmailTenantSuffix1788200000000,
+  PortalAccess1788300000000,
 ];

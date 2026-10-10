@@ -123,6 +123,7 @@ export class InvoiceService {
           bankNotes: platform.bankNotes,
           branding: { accent: DEFAULT_ACCENT, accent2: DEFAULT_ACCENT_2 },
           tax,
+          taxType: type,
         });
       }
     }
@@ -130,20 +131,19 @@ export class InvoiceService {
     // Seller: the business's own company — or, on a tax-authority copy, the
     // seller identity the business files under with that authority.
     const integration =
-      business && tax
+      business && type
         ? await this.entityService
             .getRepository(BusinessIntegrationEntity)
             .findOne({
-              where: { businessId: business.id, type: tax.type, deletedAt: IsNull() },
+              where: { businessId: business.id, type, deletedAt: IsNull() },
             })
         : null;
+    // An integration with no seller company of its own still prints a seller —
+    // the business's company — rather than an empty letterhead.
     const sellerCompany = business
-      ? integration
-        ? await this.companies.findForIntegration(
-            business.id,
-            integration.companyId,
-          )
-        : await this.companies.findForBusiness(business.id)
+      ? ((integration
+          ? await this.companies.findForIntegration(integration.companyId)
+          : null) ?? (await this.companies.findForBusiness(business.id)))
       : null;
     const theme = business
       ? await this.entityService
@@ -176,6 +176,7 @@ export class InvoiceService {
         accent2: cssColor(theme?.secondaryColorLight) ?? DEFAULT_ACCENT_2,
       },
       tax,
+      taxType: type,
     });
   }
 
@@ -240,6 +241,7 @@ export class InvoiceService {
       bankNotes: string | null;
       branding: Branding;
       tax: TaxIdentity | null;
+      taxType: EIntegrationType | null;
     },
   ): string {
     // Buyer: the company the invoice names, and its owning portal user for the
@@ -263,6 +265,7 @@ export class InvoiceService {
       bankNotes: opts.bankNotes,
       branding: opts.branding,
       tax: opts.tax,
+      taxType: opts.taxType,
     });
   }
 
@@ -295,9 +298,10 @@ export class InvoiceService {
       bankNotes: string | null;
       branding: Branding;
       tax: TaxIdentity | null;
+      taxType: EIntegrationType | null;
     },
   ): string {
-    const { seller, buyer, logoUrl, bankNotes, branding, tax } = context;
+    const { seller, buyer, logoUrl, bankNotes, branding, tax, taxType } = context;
     const currency = billing.billingCurrency;
     const fmt = (value: number | string) => money(value, currency);
     const settings: TBillingInvoiceSettings = billing.invoiceSettings ?? {};
@@ -313,7 +317,8 @@ export class InvoiceService {
     const statusColor = STATUS_COLOR[billing.status] ?? "#6b7280";
     const statusLabel = billing.status.replaceAll("_", " ");
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
-    const invoiceTitle = tax ? "Sales Tax Invoice" : "Commercial Invoice";
+    // The copy that was asked for decides the heading — filed yet or not.
+    const invoiceTitle = taxType ? "Sales Tax Invoice" : "Commercial Invoice";
     const invoiceNo = billing.invoiceRef || billing.id.slice(0, 8).toUpperCase();
 
     // ── Line items ──────────────────────────────────────────────────────────
@@ -358,29 +363,39 @@ export class InvoiceService {
         : "",
     ].join("");
 
-    // Bed tax, then the discount — each on the taxable total and the
-    // non-taxable items together.
-    const grandRowsHtml = [
-      totals.bedTaxRate
-        ? `<div class="t-row"><span>Bed Tax (${totals.bedTaxRate}%)</span><span>${fmt(totals.bedTaxAmount)}</span></div>`
-        : "",
+    // Bed tax is on the line items before any tax; the discount comes off the
+    // total that includes it.
+    const bedTaxRowHtml = totals.bedTaxRate
+      ? `<div class="t-row"><span>Bed Tax (${totals.bedTaxRate}%)</span><span>${fmt(totals.bedTaxAmount)}</span></div>`
+      : "";
+    const discountRowHtml =
       totals.discountRate && !settings.hideDiscount
         ? `<div class="t-row"><span>Discount (${totals.discountRate}%)</span><span>-${fmt(totals.discountAmount)}</span></div>`
-        : "",
-    ].join("");
+        : "";
 
     // The block reads top to bottom the way it is worked out:
-    //   taxable items → their taxes → taxable total
-    //   → non-taxable items → total of both → bed tax, discount → grand total.
-    // With no taxable item there are no taxes at all: subtotal, then bed tax
-    // and the discount.
+    //   taxable items → their taxes → taxable total → non-taxable items
+    //   → bed tax → total of it all → discount → grand total.
+    // With no taxable item there are no taxes at all: subtotal, bed tax, then
+    // the discount.
     const hasNonTaxable = hasTaxableItems && totals.nonTaxableSubtotal > 0;
     const band = (label: string, value: number) =>
       `<div class="t-row t-subtotal"><span>${label}</span><span>${fmt(value)}</span></div>`;
     const plain = (label: string, value: number) =>
       `<div class="t-row"><span>${label}</span><span>${fmt(value)}</span></div>`;
+    // The total is only worth its own line when something follows it or it
+    // sums two groups — otherwise the grand total says the same thing.
+    const totalBandHtml =
+      hasNonTaxable || discountRowHtml
+        ? band("Total", totals.combinedTotal)
+        : "";
     const totalsRowsHtml = !hasTaxableItems
-      ? [plain("Subtotal", totals.subtotal), grandRowsHtml].join("")
+      ? [
+          plain("Subtotal", totals.subtotal),
+          bedTaxRowHtml,
+          totalBandHtml,
+          discountRowHtml,
+        ].join("")
       : [
           plain(
             hasNonTaxable ? "Subtotal (Taxable Items)" : "Subtotal",
@@ -391,12 +406,11 @@ export class InvoiceService {
             ? [
                 band("Taxable Total", totals.total),
                 plain("Subtotal (Non-taxable Items)", totals.nonTaxableSubtotal),
-                band("Total", totals.combinedTotal),
               ].join("")
-            : grandRowsHtml
-              ? band("Total", totals.total)
-              : "",
-          grandRowsHtml,
+            : "",
+          bedTaxRowHtml,
+          totalBandHtml,
+          discountRowHtml,
         ].join("");
 
     // ── Invoice meta rows (right-hand panel) ────────────────────────────────
@@ -829,4 +843,70 @@ function money(value: number | string, currency: string): string {
 function dateStr(value: Date | string): string {
   const d = value instanceof Date ? value : new Date(value);
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+/**
+ * The invoice as opened in a browser tab: the same document with a small bar
+ * to zoom and print it, as the old Payback viewer had. Added only on that
+ * route — the emailed invoice is the bare document.
+ *
+ * The zoom is applied to the invoice itself, so the printed page comes out at
+ * the size shown; the bar is hidden on paper.
+ */
+export function withInvoiceToolbar(html: string): string {
+  const toolbar = `
+  <style>
+    .viewer-bar {
+      position: fixed; top: 12px; right: 12px; z-index: 10;
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px; border-radius: 10px;
+      background: #fff; border: 1px solid #d8dbe2;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+      font: 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .viewer-bar button {
+      min-width: 32px; height: 32px; padding: 0 10px;
+      border: 1px solid #d8dbe2; border-radius: 7px;
+      background: #fff; color: #1f2937; font: inherit; cursor: pointer;
+    }
+    .viewer-bar button:hover:not(:disabled) { background: #f3f4f6; }
+    .viewer-bar button:disabled { opacity: 0.45; cursor: default; }
+    .viewer-bar .viewer-print { background: #1f2937; border-color: #1f2937; color: #fff; }
+    .viewer-bar .viewer-print:hover:not(:disabled) { background: #111827; }
+    .viewer-bar .viewer-zoom { width: 46px; text-align: center; color: #6b7280; font-variant-numeric: tabular-nums; }
+    @media print { .viewer-bar { display: none !important; } }
+  </style>
+  <div class="viewer-bar">
+    <button type="button" id="viewer-zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
+    <span class="viewer-zoom" id="viewer-zoom-value">100%</span>
+    <button type="button" id="viewer-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+    <button type="button" id="viewer-zoom-reset" title="Reset zoom">Reset</button>
+    <button type="button" class="viewer-print" id="viewer-print">Print</button>
+  </div>
+  <script>
+    (function () {
+      var MIN = 0.5, MAX = 2, STEP = 0.1, zoom = 1;
+      var invoice = document.querySelector(".invoice");
+      var value = document.getElementById("viewer-zoom-value");
+      var out = document.getElementById("viewer-zoom-out");
+      var into = document.getElementById("viewer-zoom-in");
+      var reset = document.getElementById("viewer-zoom-reset");
+      function apply(next) {
+        zoom = Math.min(Math.max(Math.round(next * 10) / 10, MIN), MAX);
+        if (invoice) invoice.style.zoom = zoom;
+        value.textContent = Math.round(zoom * 100) + "%";
+        out.disabled = zoom <= MIN;
+        into.disabled = zoom >= MAX;
+        reset.disabled = zoom === 1;
+      }
+      out.addEventListener("click", function () { apply(zoom - STEP); });
+      into.addEventListener("click", function () { apply(zoom + STEP); });
+      reset.addEventListener("click", function () { apply(1); });
+      document.getElementById("viewer-print").addEventListener("click", function () { window.print(); });
+      apply(1);
+    })();
+  </script>`;
+  return html.includes("</body>")
+    ? html.replace("</body>", `${toolbar}\n</body>`)
+    : html + toolbar;
 }

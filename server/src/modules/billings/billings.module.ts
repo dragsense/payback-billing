@@ -34,6 +34,7 @@ import {
   BillingEventListenerService,
   BillingExportService,
   BillingHistoryService,
+  BillingImportProcessor,
   BillingImportService,
   BillingIntegrationSubmissionService,
 } from "./services";
@@ -77,6 +78,7 @@ import { BillingNotificationService } from "./services/billing-notification.serv
     BillingNotificationService,
     BillingExportService,
     BillingImportService,
+    BillingImportProcessor,
     BillingBackupService,
     BillingBackupProcessor,
     BillingIntegrationSubmissionService,

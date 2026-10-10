@@ -161,7 +161,7 @@ export class ClientsService implements OnModuleInit {
     let password: string | null = null;
 
     const client = await this.entity.create(
-      {},
+      portalRights(input.portalAccess, input.canCancelSubscription),
       {
         beforeCreate: async (data, manager) => {
           // Existing user, or a new one — the same person may already be a
@@ -248,8 +248,39 @@ export class ClientsService implements OnModuleInit {
       }
     }
 
+    if (
+      input.portalAccess !== undefined ||
+      input.canCancelSubscription !== undefined
+    ) {
+      await this.entity.update(
+        existing.id,
+        portalRights(
+          input.portalAccess ?? existing.portalAccess,
+          input.canCancelSubscription ?? existing.canCancelSubscription,
+        ),
+        undefined,
+        { access: [] },
+      );
+    }
+
     this.logger.log(`Client updated: ${existing.id}`);
     return { message: "Client updated successfully" };
   }
 
+}
+
+/**
+ * A client's portal rights as stored. Access defaults to on; cancelling one's
+ * own subscription defaults to off, and is always off without access — a
+ * client who cannot sign in has nothing to cancel from.
+ */
+function portalRights(
+  portalAccess: boolean | undefined,
+  canCancelSubscription: boolean | undefined,
+): { portalAccess: boolean; canCancelSubscription: boolean } {
+  const access = portalAccess ?? true;
+  return {
+    portalAccess: access,
+    canCancelSubscription: access && (canCancelSubscription ?? false),
+  };
 }

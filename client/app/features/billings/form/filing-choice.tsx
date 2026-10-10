@@ -19,10 +19,10 @@ export function useEnabledIntegrations(enabled: boolean) {
 }
 
 /**
- * "File with": one explicit choice among the tax authorities the business has
- * enabled, or none. Shared by the billing form, the Excel import and the
- * client subscription plan. The buyer's own authority is only marked, never
- * assumed — the user decides where the invoice goes.
+ * "File with": tick any of the tax authorities the seller has enabled, or
+ * none. Shared by the billing form, the Excel import and the client
+ * subscription plan. The buyer's own authority is only marked, never assumed —
+ * the user decides where the invoice goes.
  */
 export function FilingChoice({
   options,
@@ -35,33 +35,21 @@ export function FilingChoice({
 }: {
   options: IBillingIntegrationOption[];
   loading: boolean;
-  value: EIntegrationType | null;
-  onChange: (value: EIntegrationType | null) => void;
+  value: EIntegrationType[];
+  onChange: (value: EIntegrationType[]) => void;
   buyerAuthority?: EIntegrationType | null;
-  /** What "Don't file" means here; defaults to the single-billing wording. */
+  /** What ticking nothing means here; defaults to the single-billing wording. */
   noneHint?: string;
   className?: string;
 }) {
   const { t } = useI18n();
-  const choices: Array<{
-    type: EIntegrationType | null;
-    title: string;
-    detail: string;
-  }> = [
-    {
-      type: null,
-      title: t("billings.create.filing.none"),
-      detail: noneHint ?? t("billings.create.filing.noneHint"),
-    },
-    ...options.map((option) => ({
-      type: option.type,
-      title: option.type,
-      detail:
-        [option.companyName, option.ntn && `NTN ${option.ntn}`]
-          .filter(Boolean)
-          .join(" · ") || t("common.status.dash"),
-    })),
-  ];
+  const choices = options.map((option) => ({
+    type: option.type,
+    detail:
+      [option.companyName, option.ntn && `NTN ${option.ntn}`]
+        .filter(Boolean)
+        .join(" · ") || t("common.status.dash"),
+  }));
 
   return (
     <fieldset className={cn("space-y-2", className)}>
@@ -77,12 +65,13 @@ export function FilingChoice({
           {t("billings.create.filing.noneEnabled")}
         </p>
       ) : (
+        <>
         <div className="grid gap-2 sm:grid-cols-3">
           {choices.map((choice) => {
-            const selected = choice.type === value;
+            const selected = value.includes(choice.type);
             return (
               <label
-                key={choice.type ?? "none"}
+                key={choice.type}
                 className={cn(
                   "flex cursor-pointer items-start gap-2 rounded-lg border p-3 transition-colors hover:border-primary/60",
                   "has-focus-visible:ring-2 has-focus-visible:ring-ring",
@@ -90,16 +79,22 @@ export function FilingChoice({
                 )}
               >
                 <input
-                  type="radio"
-                  name="sendToIntegration"
+                  type="checkbox"
+                  name="integrationTypes"
                   className="mt-1 accent-primary"
                   checked={selected}
-                  onChange={() => onChange(choice.type)}
+                  onChange={() =>
+                    onChange(
+                      selected
+                        ? value.filter((type) => type !== choice.type)
+                        : [...value, choice.type],
+                    )
+                  }
                 />
                 <span className="grid min-w-0 gap-0.5">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {choice.title}
-                    {choice.type && choice.type === buyerAuthority ? (
+                    {choice.type}
+                    {choice.type === buyerAuthority ? (
                       <Badge variant="outline">
                         {t("billings.create.filing.buyerAuthority")}
                       </Badge>
@@ -113,6 +108,12 @@ export function FilingChoice({
             );
           })}
         </div>
+        {value.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {noneHint ?? t("billings.create.filing.noneHint")}
+          </p>
+        ) : null}
+        </>
       )}
     </fieldset>
   );

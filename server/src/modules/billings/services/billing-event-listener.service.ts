@@ -80,36 +80,25 @@ export class BillingEventListenerService {
   }
 
   /**
-   * File a new billing with the authority its buyer is registered with.
+   * File a new billing with the tax authorities it was created for.
    *
    * Runs for every creation path — the billing form, the Excel import and the
-   * subscription invoices — because all three come through here. Whether
-   * anything is actually filed is decided by the buyer company's tax authority,
-   * so a billing raised against an unregistered buyer is simply left alone.
-   *
-   * `sendToTaxAuthority` is the caller's opt-in: the flag says "file this one",
-   * the company says where.
-   *
-   * `sendToIntegration` is the billing form naming the authority outright, and
-   * wins: the billing goes to that one, whatever the buyer is registered with.
+   * subscription invoices — because all of them come through here, each naming
+   * its authorities in `integrationTypes`. None named, nothing is filed.
    */
   @OnEvent("billing.created")
   async onCreated(payload: EventPayload): Promise<void> {
     await runWithEventContext(payload, async () => {
-      // Before filing, which is slow and may bail out early below.
+      // Before filing, which is slow.
       await this.notifyRecipient("created", payload);
 
-      const data = payload.data as
-        | {
-            sendToTaxAuthority?: boolean;
-            sendToIntegration?: EIntegrationType | null;
-          }
-        | undefined;
       const billingId = payload.entityId;
       if (!billingId) return;
+      const types =
+        (payload.data as { integrationTypes?: EIntegrationType[] } | undefined)
+          ?.integrationTypes ?? [];
 
-      if (data?.sendToIntegration) {
-        const type = data.sendToIntegration;
+      for (const type of types) {
         // Never throws out of the listener: the billing is already saved, and
         // the attempt is recorded against it for the integrations panel.
         await this.submissions
@@ -126,21 +115,6 @@ export class BillingEventListenerService {
               }`,
             ),
           );
-        return;
-      }
-
-      if (!data?.sendToTaxAuthority) return;
-
-      const { submitted, skipped } =
-        await this.submissions.sendToTaxpayerAuthority(billingId);
-
-      if (submitted.length > 0) {
-        this.logger.log(
-          `Billing ${billingId} filed with ${submitted.join(", ")}`,
-        );
-      }
-      for (const reason of skipped) {
-        this.logger.warn(`Billing ${billingId} not filed — ${reason}`);
       }
     });
   }

@@ -21,7 +21,14 @@ import { FieldShell } from "~/lib/form";
 import type { MutationOpComponentProps } from "~/ops";
 import { StaffCredentialModal } from "./staff-credential-modal";
 
-type StaffPayload = IStaff & Record<string, unknown>;
+/**
+ * `access` narrows the edit form to one grant list — the detail page's
+ * "Assign roles" / "Assign permissions" actions. Only that list is shown and
+ * only that list is sent, so the other is never touched.
+ */
+export type StaffAccessSection = "roles" | "permissions";
+type StaffPayload = IStaff &
+  Record<string, unknown> & { access?: StaffAccessSection };
 
 const CREATE_COPY = {
   title: "staff.create.title",
@@ -59,7 +66,16 @@ export function StaffFormModal({
 
   const row = (payload as StaffPayload | null) ?? null;
   const isEdit = Boolean(row?.id);
-  const copy = isEdit ? EDIT_COPY : CREATE_COPY;
+  const access = isEdit ? (row?.access ?? null) : null;
+  const copy = access
+    ? {
+        ...EDIT_COPY,
+        title: `staff.assign.${access}.title`,
+        description: `staff.assign.${access}.description`,
+      } as const
+    : isEdit
+      ? EDIT_COPY
+      : CREATE_COPY;
   const formId = isEdit ? "edit-staff-form" : "create-staff-form";
 
   /**
@@ -90,6 +106,8 @@ export function StaffFormModal({
     },
     specialization: row?.specialization ?? null,
     experience: row?.experience ?? null,
+    // On unless it was switched off — a new staff member can sign in.
+    portalAccess: row?.portalAccess ?? true,
     roleIds: row?.user?.roles?.map((link) => link.roleId) ?? [],
     permissionIds:
       row?.user?.permissions?.map((link) => link.permissionId) ?? [],
@@ -141,6 +159,7 @@ export function StaffFormModal({
               "user.dateOfBirth": { hidden: true },
               specialization: { label: t("staff.fields.specialization") },
               experience: { label: t("staff.fields.experience") },
+              portalAccess: { label: t("staff.fields.portalAccess") },
               roleIds: {
                 hidden: !canAssignAccess,
                 render: ({ name, field, error: fieldError, disabled }) => (
@@ -187,6 +206,16 @@ export function StaffFormModal({
                 ? { ...base, roleIds, permissionIds }
                 : base;
 
+              if (row && access) {
+                // One grant list only — the other stays exactly as it is.
+                await submit({
+                  id: row.id,
+                  ...(access === "roles" ? { roleIds } : { permissionIds }),
+                } as { id: string } & TUpdateStaffData);
+                close();
+                return;
+              }
+
               if (row) {
                 // The owner's account isn't editable here, only their profile.
                 const { user: _user, ...rest } = values;
@@ -207,7 +236,10 @@ export function StaffFormModal({
               });
             }}
           >
-            {({ fields }) => (
+            {({ fields }) =>
+              access ? (
+                <>{access === "roles" ? fields.roleIds : fields.permissionIds}</>
+              ) : (
               <>
                 {isEdit ? null : (
                   <>
@@ -222,6 +254,7 @@ export function StaffFormModal({
                   {fields.specialization}
                   {fields.experience}
                 </div>
+                {fields.portalAccess}
                 {canAssignAccess ? (
                   <fieldset className="grid gap-4 rounded-lg border p-4">
                     <legend className="px-1 text-sm font-medium">
@@ -232,7 +265,8 @@ export function StaffFormModal({
                   </fieldset>
                 ) : null}
               </>
-            )}
+              )
+            }
           </SchemaForm>
         </Modal>
       ) : null}

@@ -79,6 +79,9 @@ export function CreateClientModal({
             defaultValues={{
               // Start on the picker; "Create a new person" sits at the top of it.
               user: { mode: "existing", userId: "" },
+              // A new client can sign in; cancelling their own plan is opt-in.
+              portalAccess: true,
+              canCancelSubscription: false,
             }}
             fieldConfig={{
               "user.firstName": { label: t("clients.fields.firstName") },
@@ -110,6 +113,13 @@ export function CreateClientModal({
                 label: t("clients.fields.isRegistered"),
               },
               "company.companyLogoId": { hidden: true },
+              portalAccess: { label: t("clients.fields.portalAccess") },
+              // Only offered with portal access — without it there is no portal
+              // to cancel from.
+              canCancelSubscription: {
+                label: t("clients.fields.canCancelSubscription"),
+                hidden: (values) => values.portalAccess !== true,
+              },
               ...lookupPickerFieldAt(
                 store,
                 "company.companyCountry",
@@ -124,9 +134,13 @@ export function CreateClientModal({
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
-              const result = (await submit(
-                values as TCreateClientData,
-              )) as TCreateClientResponse;
+              const result = (await submit({
+                ...values,
+                // Hidden while access is off, so whatever it last held is dropped.
+                canCancelSubscription:
+                  values.portalAccess === true &&
+                  values.canCancelSubscription === true,
+              } as TCreateClientData)) as TCreateClientResponse;
               close();
               /**
                * Only a newly created person has a password to hand over; picking
@@ -187,6 +201,19 @@ export function CreateClientModal({
                     {fields["company.companyAddress"]}
                     {fields["company.bankNotes"]}
                     {fields["company.isRegistered"]}
+                  </div>
+                </FormSection>
+
+                <FormSection
+                  title={t("clients.portal.heading")}
+                  form={form}
+                  names={["portalAccess", "canCancelSubscription"]}
+                  grid={false}
+                  defaultOpen
+                >
+                  <div className="grid gap-3">
+                    {fields.portalAccess}
+                    {fields.canCancelSubscription}
                   </div>
                 </FormSection>
               </>

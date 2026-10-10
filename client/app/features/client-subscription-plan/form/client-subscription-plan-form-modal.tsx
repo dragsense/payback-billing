@@ -63,14 +63,19 @@ export function ClientSubscriptionPlanFormModal({
   const row = isPlan(payload) ? payload : null;
   const copy = row ? "edit" : "create";
   // Where this plan's invoices are filed — kept in the plan's `settings`.
-  const [sendToIntegration, setSendToIntegration] =
-    useState<EIntegrationType | null>(null);
+  const [integrationTypes, setIntegrationTypes] =
+    useState<EIntegrationType[]>([]);
   const integrations = useEnabledIntegrations(isOpen);
   useEffect(() => {
     if (!isOpen) return;
-    setSendToIntegration(
-      (row?.settings?.sendToIntegration as EIntegrationType | undefined) ??
-        null,
+    // A plan saved before this was a list carries one `sendToIntegration`.
+    const legacy = row?.settings?.sendToIntegration as
+      | EIntegrationType
+      | null
+      | undefined;
+    setIntegrationTypes(
+      (row?.settings?.integrationTypes as EIntegrationType[] | undefined) ??
+        (legacy ? [legacy] : []),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row?.id]);
@@ -212,9 +217,8 @@ export function ClientSubscriptionPlanFormModal({
         onSubmit={async (values) => {
           const body: Record<string, unknown> = {
             ...values,
-            // Always written, so the plan's invoices follow this choice rather
-            // than the pre-setting rule (the buyer's own authority).
-            settings: { ...(row?.settings ?? {}), sendToIntegration },
+            // Always written, so the plan's invoices follow this choice.
+            settings: { ...(row?.settings ?? {}), integrationTypes },
           };
           for (const key of NULLABLE_TEXT) {
             if (body[key] === "") body[key] = null;
@@ -301,8 +305,8 @@ export function ClientSubscriptionPlanFormModal({
               <FilingChoice
                 options={integrations.options}
                 loading={integrations.loading}
-                value={sendToIntegration}
-                onChange={setSendToIntegration}
+                value={integrationTypes}
+                onChange={setIntegrationTypes}
                 noneHint={t("clientSubscriptionPlans.filingNoneHint")}
               />
 

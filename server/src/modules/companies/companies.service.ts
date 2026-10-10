@@ -86,8 +86,8 @@ export class CompaniesService implements OnModuleInit {
     }) as unknown as Promise<ICompany>;
   }
 
-  findById(id: string): Promise<CompanyEntity | null> {
-    return this.entity.get(id, { access: [], _relations: ["user"] });
+  findById(id: string, skipTenantScope: boolean = false): Promise<CompanyEntity | null> {
+    return this.entity.get(id, { access: [], _relations: ["user"], skipTenantScope }) as Promise<CompanyEntity | null>;
   }
 
   /** Every company one user owns — a person may be a client of several businesses. */
@@ -244,19 +244,17 @@ export class CompaniesService implements OnModuleInit {
   }
 
   /**
-   * The seller identity a submission files under: the integration's own company,
-   * falling back to the business's. A business may register separately with FBR
-   * and PRA, which is what the per-integration company is for.
+   * The seller identity a submission files under: the integration's own
+   * `SELLER` company, and nothing else — never the business's company. A
+   * business may register separately with FBR and PRA, which is what the
+   * per-integration company is for.
    */
   async findForIntegration(
-    businessId: string,
     integrationCompanyId: string | null,
   ): Promise<CompanyEntity | null> {
-    if (integrationCompanyId) {
-      const own = await this.findById(integrationCompanyId);
-      if (own) return own;
-    }
-    return this.findForBusiness(businessId);
+    if (!integrationCompanyId) return null;
+    const own = await this.findById(integrationCompanyId, true);
+    return own?.type === ECompanyType.SELLER ? own : null;
   }
 
   // ── NTN uniqueness ───────────────────────────────────────────────────────

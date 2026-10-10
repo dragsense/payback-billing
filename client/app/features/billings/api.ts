@@ -3,7 +3,6 @@ import type {
   IBillingBackup,
   IBillingCollectedSummary,
   IBillingHistory,
-  IBillingImportResult,
   IBillingIntegrationOption,
   IBillingOutstandingSummary,
   IInvoiceNumberPreview,
@@ -160,10 +159,8 @@ class BillingsService extends BaseService<IBilling> {
       createClient?: boolean;
       /** Company profile the sheet's NTNs match; omitted = the default one. */
       integrationType?: string;
-      /** File each imported row with its own buyer's tax authority. */
-      sendToTaxAuthority?: boolean;
-      /** File every imported row with this tax authority. */
-      sendToIntegration?: string | null;
+      /** File every imported row with these tax authorities. */
+      integrationTypes?: string[];
     },
   ) {
     const form = new FormData();
@@ -171,14 +168,10 @@ class BillingsService extends BaseService<IBilling> {
     if (body.recipientUserId) form.append("recipientUserId", body.recipientUserId);
     if (body.companyId) form.append("companyId", body.companyId);
     if (body.integrationType) form.append("integrationType", body.integrationType);
-    if (body.sendToIntegration)
-      form.append("sendToIntegration", body.sendToIntegration);
+    if (body.integrationTypes?.length)
+      form.append("integrationTypes", body.integrationTypes.join(","));
     form.append("createClient", String(Boolean(body.createClient)));
-    form.append(
-      "sendToTaxAuthority",
-      String(Boolean(body.sendToTaxAuthority)),
-    );
-    return apiRequest<IBillingImportResult>("/billings/import/excel", {
+    return apiRequest<IMessageResponse>("/billings/import/excel", {
       method: "POST",
       data: form,
     });

@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import {
+  EUserLevels,
   businessListQuerySchema,
   filtersFromListSchema,
   type TCreateBusinessData,
@@ -11,7 +12,12 @@ import {
   type IBoundEntityService,
   type ICreateEntityCallbacks,
 } from "../../database";
-import type { EntityQueryConfig, ListQueryInput } from "../../query";
+import { RequestContext } from "../../context";
+import type {
+  AccessScope,
+  EntityQueryConfig,
+  ListQueryInput,
+} from "../../query";
 import { BusinessEntity } from "./entities";
 
 export const BUSINESS_QUERY: EntityQueryConfig = {
@@ -49,8 +55,22 @@ export class BaseBusinessService {
     this.entity = this.entityService.bind(BusinessEntity, BUSINESS_QUERY);
   }
 
+  /**
+   * Who may reach which business. Only the platform owner is unrestricted.
+   * Anyone else — a business owner (SUPER_ADMIN) carries no tenant, so tenant
+   * scoping cannot narrow them — gets the business they own and no other.
+   */
+  private access(): AccessScope | [] {
+    if (RequestContext.get("userLevel") === EUserLevels.PLATFORM_OWNER) return [];
+    return {
+      type: "eq",
+      column: "userId",
+      value: RequestContext.get("userId") ?? null,
+    };
+  }
+
   list(query: ListQueryInput) {
-    return this.entity.list(query, { access: [] });
+    return this.entity.list(query, { access: this.access() });
   }
 
   /**
@@ -114,11 +134,11 @@ export class BaseBusinessService {
   }
 
   async remove(id: string): Promise<BusinessEntity> {
-    return this.entity.softDelete(id, undefined, { access: [] });
+    return this.entity.softDelete(id, undefined, { access: this.access() });
   }
 
   async restore(id: string): Promise<BusinessEntity> {
-    return this.entity.restore(id, { access: [] });
+    return this.entity.restore(id, { access: this.access() });
   }
 
   /**
@@ -171,7 +191,7 @@ export class BaseBusinessService {
     query: Pick<ListQueryInput, "_relations" | "_select"> = {},
   ): Promise<BusinessEntity> {
     return this.entity.require(id, {
-      access: [],
+      access: this.access(),
       _relations: query._relations,
       _select: query._select,
     });

@@ -267,19 +267,10 @@ export const billingListQuerySchema = querySchema.extend({
 export const createBillingSchema = z.object({
   title: z.string().min(1).max(255),
   /**
-   * File this billing with a tax authority once it is created.
-   *
-   * Only the opt-in: *which* authority comes from the buyer company's
-   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
-   * registered nowhere is not filed at all.
+   * The tax authorities this billing is filed with once it is created — the
+   * ones ticked on the form. Empty or omitted files nowhere.
    */
-  sendToTaxAuthority: z.boolean().optional().default(false),
-  /**
-   * File this billing with this specific tax authority once it is created —
-   * the billing form's explicit choice. It must be on the business's plan and
-   * enabled for it. Takes precedence over `sendToTaxAuthority`.
-   */
-  sendToIntegration: z.nativeEnum(EIntegrationType).nullable().optional(),
+  integrationTypes: z.array(z.nativeEnum(EIntegrationType)).optional(),
   description: z.string().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().max(100).nullable().optional(),
@@ -625,7 +616,7 @@ export const billingStatusChangeSchema = z.object({
 
 /**
  * `POST /billings/:id/send-integration` body — which tax authority to submit
- * to. The type must be on the business's active plan and enabled for it.
+ * to. The business must have that integration enabled.
  */
 export const sendBillingIntegrationSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
@@ -636,7 +627,7 @@ export const sendBillingIntegrationSchema = z.object({
  * (the create form's "file with" choice), with the status fields `null`.
  *
  * `GET /billings/:id/integrations` — one entry per integration the billing
- * may be sent to (active plan ∩ the business's enabled integrations), with
+ * may be sent to (the seller's enabled integrations), with
  * the latest submission state for this billing.
  */
 export const billingIntegrationOptionSchema = z.object({
@@ -692,24 +683,17 @@ export const billingImportSchema = z.object({
       z.boolean().optional().default(false),
     ),
   /**
-   * File every imported row with this tax authority — the import dialog's
-   * explicit choice. Omitted (or blank, as multipart sends it) files nothing.
+   * The tax authorities every imported row is filed with — the import dialog's
+   * ticked choices, comma-separated as multipart sends them. Blank or omitted
+   * files nothing.
    */
-  sendToIntegration: z.preprocess(
-    (v) => (v === "" ? undefined : v),
-    z.nativeEnum(EIntegrationType).optional(),
+  integrationTypes: z.preprocess(
+    (v) =>
+      typeof v === "string"
+        ? v.split(",").map((type) => type.trim()).filter(Boolean)
+        : v,
+    z.array(z.nativeEnum(EIntegrationType)).optional(),
   ),
-  /**
-   * File this billing with a tax authority once it is created.
-   *
-   * Only the opt-in: *which* authority comes from the buyer company's
-   * `integrationType`, so a buyer registered with PRA is filed with PRA and one
-   * registered nowhere is not filed at all.
-   */
-  sendToTaxAuthority: z
-    .preprocess((v) => (v === "true" ? true : v === "false" ? false : v),
-      z.boolean().optional().default(false),
-    ),
 });
 
 export const billingImportResultSchema = z.object({

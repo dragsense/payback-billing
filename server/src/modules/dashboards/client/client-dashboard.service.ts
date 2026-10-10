@@ -43,6 +43,7 @@ export class ClientDashboardService implements OnModuleInit {
     if (!client) {
       return {
         clientId: null,
+        canCancelSubscription: false,
         subscription: null,
         activeSubscriptions: 0,
         outstandingBalance: 0,
@@ -135,6 +136,7 @@ export class ClientDashboardService implements OnModuleInit {
 
     return {
       clientId: client.id,
+      canCancelSubscription: client.portalAccess && client.canCancelSubscription,
       subscription,
       activeSubscriptions,
       // Kept for older clients of this endpoint; it mixes currencies, so the

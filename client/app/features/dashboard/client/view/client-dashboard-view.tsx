@@ -247,7 +247,11 @@ export function ClientDashboardView({
           onClose={() => setPlansOpen(false)}
           className={MODAL_LARGE_CLASS}
         >
-          <ClientSubscriptionsCard store={store} clientId={stats.clientId} />
+          <ClientSubscriptionsCard
+            store={store}
+            clientId={stats.clientId}
+            canEnd={stats.canCancelSubscription === true}
+          />
         </Modal>
       ) : null}
 

@@ -5,7 +5,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { EUserLevels } from "@payback-billing/contracts";
+import { EPortalAccessReason, EUserLevels } from "@payback-billing/contracts";
 import { BusinessSubscriptionsService } from "../../../modules/business-subscriptions";
 import {
   IS_PUBLIC_KEY,
@@ -48,8 +48,11 @@ export class BusinessAccessGuard implements CanActivate {
         statusCode: 403,
         code: "BUSINESS_PORTAL_INACTIVE",
         reason: status.reason,
+        // The business itself is fine when only this person is switched off.
         message:
-          "This business is not active. Contact your business owner to renew the subscription.",
+          status.reason === EPortalAccessReason.PORTAL_ACCESS_DISABLED
+            ? "Your access to this portal has been switched off. Contact the business to have it turned back on."
+            : "This business is not active. Contact your business owner to renew the subscription.",
       });
     }
     return true;

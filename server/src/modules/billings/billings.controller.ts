@@ -54,7 +54,7 @@ import { RequestContext } from "../../common/context";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { BillingsService } from "./billings.service";
-import { InvoiceService } from "./invoice.service";
+import { InvoiceService, withInvoiceToolbar } from "./invoice.service";
 import {
   BillingExportService,
   BillingHistoryService,
@@ -87,14 +87,14 @@ export class BillingsController {
   }
 
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
-  /** Tax authorities a new billing can be filed with (active plan ∩ enabled integrations). */
+  /** Tax authorities a new billing can be filed with. */
   @Get("integrations")
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
   })
   listEnabledIntegrations(): Promise<IBillingIntegrationOption[]> {
-    return this.submissions.listEnabled();
+    return this.billings.listEnabledIntegrations();
   }
 
   @Get("preview-invoice-number")
@@ -198,15 +198,10 @@ export class BillingsController {
     resource: EResource.BILLINGS,
     action: EPermissionAction.CREATE,
   })
-  async create(
+  create(
     @Body(new ZodValidationPipe(createBillingSchema))
     body: TCreateBillingData,
   ): Promise<TCreateBillingResponse> {
-    // Checked before anything is saved, so a bad choice is an error on the
-    // form rather than a billing that silently never gets filed.
-    if (body.sendToIntegration) {
-      await this.submissions.assertEnabled(body.sendToIntegration);
-    }
     return this.billings.create(body);
   }
 
@@ -324,7 +319,7 @@ export class BillingsController {
     return this.billings.sendEmailManually(id, invoiceHtml);
   }
 
-  /** Tax authorities this billing may be sent to (active plan ∩ enabled integrations). */
+  /** Tax authorities this billing may be sent to. */
   @Get(":id/integrations")
   @RequirePermissions({
     resource: EResource.BILLINGS,
@@ -333,7 +328,7 @@ export class BillingsController {
   listIntegrations(
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IBillingIntegrationOption[]> {
-    return this.submissions.listOptions(id);
+    return this.billings.listIntegrationOptions(id);
   }
 
   @Post(":id/send-integration")
@@ -397,6 +392,7 @@ export class BillingsController {
       (value) => value === String(type ?? "").toUpperCase(),
     );
     const html = await this.invoices.render(id, { integrationType });
-    res.type("html").send(html);
+    // Opened in a browser tab — give it the zoom and print bar.
+    res.type("html").send(withInvoiceToolbar(html));
   }
 }

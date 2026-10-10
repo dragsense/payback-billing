@@ -1,10 +1,20 @@
 import { useEffect } from "react";
-import type { IBilling, IBillingCollectedSummary, IPaginatedResponse, IStaff } from "@payback-billing/contracts";
+import {
+  ESubscriptionFeatures,
+  EUserLevels,
+  type IBilling,
+  type IBillingCollectedSummary,
+  type IPaginatedResponse,
+  type IStaff,
+} from "@payback-billing/contracts";
+import { useSession } from "~/features/auth";
+import { UserSummarySection } from "~/features/user";
 import { useI18n } from "~/hooks";
-import { useOp, type QueryOpComponentProps } from "~/ops";
+import { useMaybeOp, useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingsSection } from "./sections/billings-section";
 import { CollectedSection } from "./sections/collected-section";
 import { StaffDetailSidebar } from "./staff-detail-sidebar";
+import { StaffPortalSection } from "./staff-portal-section";
 
 export function StaffDetail({
   data,
@@ -16,6 +26,16 @@ export function StaffDetail({
   const { t } = useI18n();
   const billingsOp = useOp(store, "listBillingsCollectedBy");
   const collectedOp = useOp(store, "getBillingsCollected");
+  const editStaff = useMaybeOp(store, "updateStaff");
+  const editUser = useMaybeOp(store, "updateUser");
+  // Roles and direct permissions are a plan feature — the same rule the staff
+  // form applies before it shows those fields.
+  const session = useSession();
+  const hasRolesFeature =
+    session?.user.level === EUserLevels.PLATFORM_OWNER ||
+    Boolean(
+      session?.user.subscriptionFeatures?.includes(ESubscriptionFeatures.ROLES),
+    );
 
   const staff = data as IStaff | null | undefined;
 
@@ -64,10 +84,37 @@ export function StaffDetail({
       : undefined;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
-      <StaffDetailSidebar staff={staff} />
+    <div className="grid gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+      <StaffDetailSidebar
+        staff={staff}
+        onEdit={
+          editStaff?.kind === "mutation" && editStaff.allowed
+            ? () => editStaff.open(staff)
+            : undefined
+        }
+        onAssign={
+          editStaff?.kind === "mutation" && editStaff.allowed && hasRolesFeature
+            ? (access) => editStaff.open({ ...staff, access })
+            : undefined
+        }
+      >
+        <StaffPortalSection store={store} staff={staff} />
+      </StaffDetailSidebar>
 
       <div className="min-w-0 space-y-6">
+        {/* Pinned on top, as on the client page. The link leads to the user
+            page, where the profile and login state live, keyed on `userId`. */}
+        <UserSummarySection
+          store={store}
+          userId={staff.userId}
+          title={t("users.detail.title")}
+          fallback={staff.user}
+          onEdit={
+            editUser?.kind === "mutation" && editUser.allowed
+              ? (user) => editUser.open({ user })
+              : undefined
+          }
+        />
         <CollectedSection
           summary={collectedSummary}
           isPending={collectedOp.kind === "query" ? collectedOp.isPending : false}

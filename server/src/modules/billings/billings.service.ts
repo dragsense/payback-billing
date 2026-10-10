@@ -18,6 +18,7 @@ import {
   resolveBillingSettings,
   type TBillingSettings,
   type IBilling,
+  type IBillingIntegrationOption,
   type IBillingOutstandingSummary,
   type IBillingTotals,
   calculateBillingTotals,
@@ -43,6 +44,7 @@ import {
 import { DomainEventRegistry, EventService } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
+import { BillingIntegrationStatusEntity } from "../business-integrations/entities";
 import { CompaniesService } from "../companies";
 import { ProductsService } from "../products";
 import { UserEntity } from "../../common/base/users/entities/user.entity";
@@ -155,17 +157,31 @@ export class BillingsService implements OnModuleInit {
    * no-op for them) and their own billing view is only the platform's own
    * custom billings, never a cross-tenant aggregate of every business's
    * billings — so force `tenantId IS NULL` explicitly for that level.
+   *
+   * A business owner (SUPER_ADMIN) has no tenant either, so the same filter
+   * would hand them every platform billing. They get only the ones raised to a
+   * company they own — their own subscription invoices.
    */
   list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
-    const isPlatformOwner =
-      RequestContext.get("userLevel") === EUserLevels.PLATFORM_OWNER;
+    const level = RequestContext.get("userLevel");
+    const userId = RequestContext.get("userId") ?? null;
     return this.entity.list(query, {
-      access: isPlatformOwner
-        ? {
-            type: "custom",
-            apply: (qb, alias) => qb.andWhere(`${alias}.tenantId IS NULL`),
-          }
-        : [],
+      access:
+        level === EUserLevels.PLATFORM_OWNER
+          ? {
+              type: "custom",
+              apply: (qb, alias) => qb.andWhere(`${alias}.tenantId IS NULL`),
+            }
+          : level === EUserLevels.SUPER_ADMIN
+            ? {
+                type: "custom",
+                apply: (qb, alias) =>
+                  qb.andWhere(
+                    `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
+                    { ownerUserId: userId },
+                  ),
+              }
+            : [],
     });
   }
 
@@ -286,8 +302,8 @@ export class BillingsService implements OnModuleInit {
     /**
      * Emitted rather than submitted here: filing with a tax authority is a slow
      * outbound call, and the submission service already depends on this one, so
-     * calling it back would be a cycle. The listener decides whether anything is
-     * filed, from the buyer's own tax authority.
+     * calling it back would be a cycle. The listener files it with each named
+     * authority.
      */
     this.events.emitEntity({
       source: "billing",
@@ -296,8 +312,7 @@ export class BillingsService implements OnModuleInit {
       entityId: row.id,
       tableName: "billings",
       data: {
-        sendToTaxAuthority: input.sendToTaxAuthority === true,
-        sendToIntegration: input.sendToIntegration ?? null,
+        integrationTypes: input.integrationTypes ?? [],
       },
     });
 
@@ -973,6 +988,38 @@ export class BillingsService implements OnModuleInit {
         "Line items can't be marked taxable — the business has no enabled tax integration",
       );
     }
+  }
+
+  /** Tax authorities the current business can file a new billing with. */
+  listEnabledIntegrations(): Promise<IBillingIntegrationOption[]> {
+    return this.businessIntegrations.listEnabledOptions(
+      RequestContext.get("tenantId") ?? null,
+    );
+  }
+
+  /** Tax authorities this billing may be sent to, with their current status. */
+  async listIntegrationOptions(
+    billingId: string,
+  ): Promise<IBillingIntegrationOption[]> {
+    const billing = await this.getWithDetails(billingId);
+    if (!billing) throw new NotFoundException("Billing not found");
+
+    const [options, statuses] = await Promise.all([
+      this.businessIntegrations.listEnabledOptions(billing.tenantId),
+      this.entityService
+        .getRepository(BillingIntegrationStatusEntity)
+        .find({ where: { billingId, deletedAt: IsNull() } }),
+    ]);
+
+    return options.map((option) => {
+      const status = statuses.find((row) => row.type === option.type);
+      return {
+        ...option,
+        status: status?.status ?? null,
+        submittedAt: status?.submittedAt?.toISOString() ?? null,
+        invoices: status?.invoices ?? null,
+      };
+    });
   }
 
   get(id: string): Promise<BillingEntity | null> {

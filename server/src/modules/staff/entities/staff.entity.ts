@@ -17,4 +17,11 @@ export class StaffEntity extends GeneralBaseEntity {
 
   @Column({ type: "int", nullable: true })
   experience!: number | null;
+
+  /**
+   * Whether this staff member may use the business portal. Off keeps the
+   * record and everything they collected; every portal request is turned away.
+   */
+  @Column({ type: "boolean", default: true })
+  portalAccess!: boolean;
 }

@@ -14,7 +14,7 @@ import {
   EPermissionAction,
   EResource,
   billingImportSchema,
-  type IBillingImportResult,
+  type IMessageResponse,
   type TBillingImportData,
 } from "@payback-billing/contracts";
 import type { Response } from "express";
@@ -23,7 +23,6 @@ import { RequirePermissions } from "../../../common/auth";
 import { SkipEncryption } from "../../../common/security";
 import { ZodValidationPipe } from "../../../common/validation";
 import { BillingImportService } from "../services";
-import { BillingIntegrationSubmissionService } from "../services/integrations/billing-integration-submission.service";
 
 const EXCEL_MIME_TYPES = [
   "application/vnd.ms-excel",
@@ -38,7 +37,6 @@ const EXCEL_MIME_TYPES = [
 export class BillingImportController {
   constructor(
     private readonly imports: BillingImportService,
-    private readonly submissions: BillingIntegrationSubmissionService,
   ) {}
 
   @Get("template")
@@ -62,17 +60,14 @@ export class BillingImportController {
     @Body(new ZodValidationPipe(billingImportSchema))
     body: TBillingImportData,
     @UploadedFile() file?: Express.Multer.File,
-  ): Promise<IBillingImportResult> {
-    // Before any row is created — see `BillingsController.create`.
-    if (body.sendToIntegration) {
-      await this.submissions.assertEnabled(body.sendToIntegration);
-    }
+  ): Promise<IMessageResponse> {
     if (!file) throw new BadRequestException("Excel file is required");
     if (!EXCEL_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
         "Invalid file type. Please upload an Excel file (.xlsx / .xlsm)",
       );
     }
-    return this.imports.importFromExcel(file, body);
+    // Only stores the file and queues it — the rows are imported on the queue.
+    return this.imports.queueImport(file, body);
   }
 }

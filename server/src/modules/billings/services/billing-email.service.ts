@@ -183,8 +183,8 @@ export class BillingEmailService {
           totals.withholdingAmount > 0
             ? totalRow("ST withheld at source", -totals.withholdingAmount)
             : "",
-          totals.discountAmount > 0 ? totalRow("Discount", -totals.discountAmount) : "",
           totals.bedTaxAmount > 0 ? totalRow("Bed tax", totals.bedTaxAmount) : "",
+          totals.discountAmount > 0 ? totalRow("Discount", -totals.discountAmount) : "",
           totalRow("Grand total", totals.grandTotal, true),
         ].join("")
       : "";

@@ -430,15 +430,15 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     const creditNote = credit > 0 ? ` (upgrade, credited ${credit.toFixed(2)})` : "";
     const titleSuffix = opts.recurring ? " (Recurring)" : `${feeNote}${creditNote}`;
 
-    const storedFiling = plan.settings?.sendToIntegration;
-    const planFiling =
-      storedFiling === undefined
-        ? undefined
-        : Object.values(EIntegrationType).includes(
-              storedFiling as EIntegrationType,
-            )
-          ? (storedFiling as EIntegrationType)
-          : null;
+    // Where the invoice is filed is the plan's own setting. A plan saved before
+    // it was a list still carries the single `sendToIntegration`.
+    const storedFiling =
+      plan.settings?.integrationTypes ?? plan.settings?.sendToIntegration ?? [];
+    const integrationTypes = (
+      Array.isArray(storedFiling) ? storedFiling : [storedFiling]
+    ).filter((type): type is EIntegrationType =>
+      Object.values(EIntegrationType).includes(type as EIntegrationType),
+    );
 
     const created = await this.billings.create({
       title: `Client Subscription Payment - ${plan.title}${titleSuffix}`,
@@ -461,15 +461,7 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       stWithheldAtSource: plan.stWithheldAtSource,
       extraTax: plan.extraTax,
       fedPayable: plan.fedPayable,
-      /**
-       * Where the invoice is filed is the plan's own setting
-       * (`settings.sendToIntegration`): a named authority, or `null` for
-       * "don't file". A plan saved before that setting existed has no such key
-       * and keeps the old rule — file with the buyer company's own authority.
-       */
-      ...(planFiling === undefined
-        ? { sendToTaxAuthority: true }
-        : { sendToTaxAuthority: false, sendToIntegration: planFiling }),
+      integrationTypes,
     });
 
     await this.links.create({

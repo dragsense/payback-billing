@@ -1,5 +1,6 @@
 import {
   createSubscriptionSchema,
+  type EIntegrationType,
   ESubscriptionFeatures,
   ESubscriptionFrequency,
   ESubscriptionStatus,
@@ -8,7 +9,7 @@ import {
   type TUpdateSubscriptionData,
   updateSubscriptionSchema,
 } from "@payback-billing/contracts";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
@@ -25,6 +26,10 @@ import {
   FrequencyPicker,
   IntegrationTypesPicker,
 } from "./subscription-pickers";
+import {
+  FilingChoice,
+  useEnabledIntegrations,
+} from "~/features/billings/form/filing-choice";
 import { taxLookupFields } from "~/features/lookups";
 import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
@@ -87,6 +92,16 @@ export function SubscriptionFormModal({
   const isEdit = Boolean(row);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
   const formId = isEdit ? "edit-subscription-form" : "create-subscription-form";
+  // Where this plan's invoices are filed — kept in the plan's `settings`.
+  const [filingTypes, setFilingTypes] = useState<EIntegrationType[]>([]);
+  const integrations = useEnabledIntegrations(isOpen);
+  useEffect(() => {
+    if (!isOpen) return;
+    setFilingTypes(
+      (row?.settings?.integrationTypes as EIntegrationType[] | undefined) ?? [],
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, row?.id]);
   if (!isOpen) return null;
 
   return (
@@ -193,6 +208,7 @@ export function SubscriptionFormModal({
           frequency: { hidden: true },
           features: { hidden: true },
           integrationTypes: { hidden: true },
+          settings: { hidden: true },
           // The six catalogue pickers, defined once in the lookups feature.
           ...taxLookupFields(store, t),
           fedPayable: { label: t("invoiceTax.fedPayable") },
@@ -202,12 +218,17 @@ export function SubscriptionFormModal({
         }}
         className="grid gap-4"
         onSubmit={async (values) => {
+          // Always written, so the plan's invoices follow this choice.
+          const body = {
+            ...values,
+            settings: { ...(row?.settings ?? {}), integrationTypes: filingTypes },
+          };
           if (row) {
-            await submit({ id: row.id, ...values } as TUpdateSubscriptionData & {
+            await submit({ id: row.id, ...body } as TUpdateSubscriptionData & {
               id: string;
             });
           } else {
-            await submit(values as TCreateSubscriptionData);
+            await submit(body as TCreateSubscriptionData);
           }
           close();
         }}
@@ -258,6 +279,15 @@ export function SubscriptionFormModal({
             />
             {fields.autoRenewal}
             {fields.supportsCustomDomain}
+            {/* Where this plan's invoices are filed — the platform's own tax
+                authorities, kept in the plan's `settings`. */}
+            <FilingChoice
+              options={integrations.options}
+              loading={integrations.loading}
+              value={filingTypes}
+              onChange={setFilingTypes}
+              noneHint={t("clientSubscriptionPlans.filingNoneHint")}
+            />
             {/* Split in two: the filing identifiers, and the rates that
                 seed every invoice this plan raises. */}
             <FormSection

@@ -36,6 +36,8 @@ export const clientDashboardRenewalSchema = z.object({
 export const clientDashboardStatsSchema = z.object({
   /** The signed-in user's client record — `null` when they have none. */
   clientId: z.string().nullable(),
+  /** Whether this client may cancel their own subscription from the portal. */
+  canCancelSubscription: z.boolean().optional(),
   /** The most recently started active plan — a client may hold several. */
   subscription: clientDashboardSubscriptionSchema.nullable(),
   /** How many active plans the client holds in all. */

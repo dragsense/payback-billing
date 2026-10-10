@@ -83,8 +83,10 @@ export class BillingHistoryService {
       .andWhere("billingHistory.status IN (:...statuses)", {
         statuses: [EBillingStatus.PAID, EBillingStatus.PARTIALLY_PAID],
       })
-      .andWhere('billingHistory."createdAt" >= :fromDate', { fromDate })
-      .andWhere('billingHistory."createdAt" <= :toDate', { toDate })
+      // Property paths, not raw SQL: the alias is mixed-case, and Postgres
+      // lower-cases an unquoted `billingHistory` into a table that is not there.
+      .andWhere("billingHistory.createdAt >= :fromDate", { fromDate })
+      .andWhere("billingHistory.createdAt <= :toDate", { toDate })
       .select("billingHistory.metadata", "metadata")
       .addSelect('billing."billingCurrency"', "currency")
       .getRawMany<{

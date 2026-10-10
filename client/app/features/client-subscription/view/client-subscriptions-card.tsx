@@ -29,9 +29,15 @@ import { ClientSubscriptionHistoryModal } from "./client-subscription-history-mo
 export function ClientSubscriptionsCard({
   store,
   clientId,
+  canEnd = true,
 }: {
   store: OpsStore;
   clientId: string;
+  /**
+   * Whether suspend and cancel are offered. A client looking at their own
+   * plans gets them only when the business has allowed it on their record.
+   */
+  canEnd?: boolean;
 }) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
@@ -106,7 +112,8 @@ export function ClientSubscriptionsCard({
                 {t("clientSubscriptions.card.assign")}
               </Button>
             ) : null}
-            {row.original.status === ESubscriptionAssignmentStatus.ACTIVE &&
+            {canEnd &&
+            row.original.status === ESubscriptionAssignmentStatus.ACTIVE &&
             suspend.kind === "mutation" &&
             suspend.allowed ? (
               <Button
@@ -119,7 +126,8 @@ export function ClientSubscriptionsCard({
                 {t("clientSubscriptions.card.suspend")}
               </Button>
             ) : null}
-            {row.original.status === ESubscriptionAssignmentStatus.ACTIVE &&
+            {canEnd &&
+            row.original.status === ESubscriptionAssignmentStatus.ACTIVE &&
             cancel.kind === "mutation" &&
             cancel.allowed ? (
               <Button
@@ -146,7 +154,7 @@ export function ClientSubscriptionsCard({
         ),
       },
     ],
-    [t, formatDate, activate, suspend, cancel, clientId],
+    [t, formatDate, activate, suspend, cancel, clientId, canEnd],
   );
 
   if (listOp.kind !== "query") return null;

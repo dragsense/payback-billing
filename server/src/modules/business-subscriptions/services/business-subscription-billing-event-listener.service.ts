@@ -7,6 +7,7 @@ import {
 import { OnEvent } from "@nestjs/event-emitter";
 import {
   EBillingType,
+  EIntegrationType,
   EScheduleFrequency,
   EScheduleTargetType,
   ESubscriptionBillingCurrency,
@@ -449,13 +450,14 @@ export class BusinessSubscriptionBillingEventListener
       stWithheldAtSource: subscription.stWithheldAtSource,
       extraTax: subscription.extraTax,
       fedPayable: subscription.fedPayable,
-      /**
-       * Subscription invoices always opt in: whether anything is filed is then
-       * decided by the buyer company's own tax authority, and by whether the
-       * seller's plan permits that authority. A buyer registered nowhere is
-       * simply never filed.
-       */
-      sendToTaxAuthority: true,
+      // Where the invoice is filed is the plan's own setting. The platform is
+      // the seller here, so these are its authorities; none ticked files nowhere.
+      integrationTypes: (Array.isArray(subscription.settings?.integrationTypes)
+        ? subscription.settings.integrationTypes
+        : []
+      ).filter((type): type is EIntegrationType =>
+        Object.values(EIntegrationType).includes(type as EIntegrationType),
+      ),
     });
 
     await this.links.create({

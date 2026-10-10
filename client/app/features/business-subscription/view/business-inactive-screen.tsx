@@ -19,6 +19,8 @@ const REASON_KEYS: Record<EPortalAccessReason, TranslationKey> = {
     "businessSubscriptions.inactive.reasons.OWNER_INACTIVE",
   [EPortalAccessReason.SUBSCRIPTION_INACTIVE]:
     "businessSubscriptions.inactive.reasons.SUBSCRIPTION_INACTIVE",
+  [EPortalAccessReason.PORTAL_ACCESS_DISABLED]:
+    "businessSubscriptions.inactive.reasons.PORTAL_ACCESS_DISABLED",
 };
 
 /**
@@ -53,7 +55,13 @@ export function BusinessInactiveScreen({
           </span>
 
           <h1 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
-            {t("businessSubscriptions.inactive.title")}
+            {/* The business itself is fine when only this person is switched
+                off — saying it is "not active" would be wrong. */}
+            {t(
+              reason === EPortalAccessReason.PORTAL_ACCESS_DISABLED
+                ? "businessSubscriptions.inactive.accessOffTitle"
+                : "businessSubscriptions.inactive.title",
+            )}
           </h1>
           {status?.businessName ? (
             <p className="mt-1 text-sm font-medium text-muted-foreground">

@@ -207,8 +207,18 @@ export class BaseUsersService {
     return this.entity.require(key, { access: [], ...options });
   }
 
+  /**
+   * Inside a business the tenant scope already isolates the rows and the
+   * route's permission decides who may list them — the default "only rows I
+   * created" rule would hand permitted staff an empty list. With no tenant
+   * (platform level) that default stays, so one business owner never lists
+   * another.
+   */
   list(query: ListQueryInput) {
-    return this.entity.list(query);
+    return this.entity.list(
+      query,
+      RequestContext.get("tenantId") ? { access: [] } : undefined,
+    );
   }
 
   /** Soft delete — the row stays (and can be restored); login is disabled separately. */
@@ -231,7 +241,8 @@ export class BaseUsersService {
     password: string,
   ): Promise<UserEntity> {
     await this.entity.require(userId, { access: [] });
-    return this.entity.update(userId, { password });
+    // Same reach as the lookup above — not narrowed to rows the caller created.
+    return this.entity.update(userId, { password }, undefined, { access: [] });
   }
 
   /**
@@ -284,7 +295,13 @@ export class BaseUsersService {
       }
     }
 
-    const updated = await this.entity.update(userId, toUserColumns(input));
+    // Same reach as the lookup above — not narrowed to rows the caller created.
+    const updated = await this.entity.update(
+      userId,
+      toUserColumns(input),
+      undefined,
+      { access: [] },
+    );
 
     // Paired ADMIN rows (`refUserId`) share the owner's email — keep them on it.
     if (email) {

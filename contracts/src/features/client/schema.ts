@@ -15,12 +15,26 @@ export const clientSchema = z.object({
   /** Exactly one company per client, enforced by a unique key on the column. */
   companyId: z.string().uuid().nullable(),
   tenantId: z.string().uuid().nullable(),
+  /** Whether this client may use the business portal. */
+  portalAccess: z.boolean().optional(),
+  /** Whether the client may cancel their own subscription from the portal. */
+  canCancelSubscription: z.boolean().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   user: userSchema.nullish(),
   subscription: clientSubscriptionSchema.nullish(),
 });
 
+
+/**
+ * What the client may do in the business portal. `canCancelSubscription` only
+ * means anything while `portalAccess` is on — a client who cannot sign in
+ * cannot cancel anything — so the server stores it off otherwise.
+ */
+const clientPortalFields = {
+  portalAccess: z.boolean().optional(),
+  canCancelSubscription: z.boolean().optional(),
+};
 
 /**
  * POST /clients — an existing or new portal user, plus the client's one company.
@@ -31,12 +45,14 @@ export const createClientSchema = z.object({
   user: ownerRefSchema,
   /** The client's company — exactly one, and the buyer on its invoices. */
   company: companyFieldsSchema.optional(),
+  ...clientPortalFields,
 });
 
-/** PATCH /clients/:id — the portal user and/or its company. */
+/** PATCH /clients/:id — the portal user, its company and/or its portal rights. */
 export const updateClientSchema = z.object({
   user: updateUserSchema.optional(),
   company: companyFieldsSchema.optional(),
+  ...clientPortalFields,
 });
 
 

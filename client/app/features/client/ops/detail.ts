@@ -78,6 +78,7 @@ export const clientDetailOps = createOps({
     pickOps(clientOpsCore, [
       "getClient",
       "updateClientCompany",
+      "updateClientPortal",
     ]),
     { getClientCompanies },
     // The portal user behind this client: personal details and a password the

@@ -10,6 +10,7 @@ import {
   ESubscriptionAssignmentStatus,
   ESubscriptionFeatures,
   ESubscriptionStatus,
+  EUserLevels,
   EPortalAccessReason,
   type IBusinessSubscription,
   type IPortalAccessStatus,
@@ -18,6 +19,7 @@ import {
   type TActivateBusinessSubscriptionData,
   type TActivateBusinessSubscriptionResponse,
 } from "@payback-billing/contracts";
+import { IsNull } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
   BaseBusinessService,
@@ -38,6 +40,8 @@ import { BusinessIntegrationsService } from "../business-integrations";
 // Direct file import, not the `./services` barrel — the barrel re-exports the
 // event listener, which injects this service (circular → DI sees `Object`).
 import { BusinessSubscriptionHistoryService } from "./services/business-subscription-history.service";
+import { ClientEntity } from "../clients/entities/client.entity";
+import { StaffEntity } from "../staff/entities/staff.entity";
 import { BusinessSubscriptionEntity } from "./entities";
 
 export const BUSINESS_SUBSCRIPTION_QUERY: EntityQueryConfig = {
@@ -235,12 +239,43 @@ export class BusinessSubscriptionsService implements OnModuleInit {
   }
 
   /**
+   * `portalAccess` on the caller's own staff or client record. Admins have no
+   * such record and always pass; so does a staff or client user whose record
+   * cannot be found, which is not this check's business to refuse.
+   */
+  private async hasPersonalPortalAccess(user: {
+    id?: string;
+    level?: EUserLevels | number;
+    tenantId: string | null;
+  }): Promise<boolean> {
+    if (!user.id || !user.tenantId) return true;
+    const where = {
+      userId: user.id,
+      tenantId: user.tenantId,
+      deletedAt: IsNull(),
+    };
+    const row =
+      user.level === EUserLevels.STAFF
+        ? await this.entityService
+            .getRepository(StaffEntity)
+            .findOne({ where, select: ["id", "portalAccess"] })
+        : user.level === EUserLevels.CLIENT
+          ? await this.entityService
+              .getRepository(ClientEntity)
+              .findOne({ where, select: ["id", "portalAccess"] })
+          : null;
+    return row?.portalAccess !== false;
+  }
+
+  /**
    * Whether a business user's (admin / staff / client) portal is open — old
    * Payback's `BusinessGuard`: the host subdomain's business (else the user's
    * own) must match the user's tenant, its owner must be active, and its
    * subscription must grant access (trial or paid-through `accessUntil`).
    */
   async getPortalStatus(user: {
+    id?: string;
+    level?: EUserLevels | number;
     tenantId: string | null;
   }): Promise<IPortalAccessStatus> {
     const subdomain = RequestContext.get("subdomain");
@@ -270,6 +305,11 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       : null;
     if (!owner?.isActive) {
       return blocked(EPortalAccessReason.OWNER_INACTIVE, business.name);
+    }
+    // The business is open — but this staff member or client may have had
+    // their own access to it switched off.
+    if (!(await this.hasPersonalPortalAccess(user))) {
+      return blocked(EPortalAccessReason.PORTAL_ACCESS_DISABLED, business.name);
     }
 
     const access = await this.getPortalAccess(business.id);

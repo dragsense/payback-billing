@@ -59,6 +59,7 @@ const HEADERS = [
   "Description",
   "Email",
   "Due Date",
+  "Title",
 ];
 
 @Processor(BILLING_QUEUE)
@@ -106,6 +107,7 @@ export class BillingBackupProcessor {
       applyBackupScope(repo.createQueryBuilder("billing"), {
         tenantId: backup.tenantId ?? null,
         userId: backup.userId,
+        companyId: backup.companyId,
         filters: backup.filters,
       });
 
@@ -253,6 +255,7 @@ export class BillingBackupProcessor {
           row.getCell(28).value = billing.dueDate
             ? new Date(billing.dueDate)
             : null;
+          row.getCell(29).value = billing.title ?? "";
           rowIndex++;
         }
       }

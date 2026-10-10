@@ -17,6 +17,7 @@ import {
   type QueryOpComponentProps,
 } from "~/ops";
 import { ClientDetailSidebar } from "./client-detail-sidebar";
+import { ClientPortalSection } from "./client-portal-section";
 import { ClientDetailNav, type ClientTab } from "./client-detail-nav";
 import { CompaniesSection } from "~/features/company";
 
@@ -104,6 +105,7 @@ export function ClientDetail({
           onChange={setTab}
           hidden={hasSubscriptions ? [] : ["subscription"]}
         />
+        <ClientPortalSection store={store} client={client} />
       </ClientDetailSidebar>
 
       <div className="min-w-0 space-y-6">

@@ -17,6 +17,8 @@ export const staffSchema = z.object({
   tenantId: z.string().uuid().nullable(),
   specialization: z.string().nullable(),
   experience: z.number().int().nullable(),
+  /** Whether this staff member may use the business portal. */
+  portalAccess: z.boolean().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   /** `user.roles` / `user.permissions` present when requested via `_relations`. */
@@ -59,6 +61,15 @@ export const createStaffSchema = z.object({
       order: 5,
     },
   ),
+  /**
+   * Whether this staff member may use the business portal. Off keeps the
+   * record and its history, and turns every portal request away.
+   */
+  portalAccess: field(z.boolean().optional(), {
+    type: "switch",
+    label: "Portal access",
+    order: 6,
+  }),
   /** Roles granted to the staff user (`user_roles`) — replaces on update. */
   roleIds: field(z.array(z.string().uuid()).optional(), {
     type: "hidden",

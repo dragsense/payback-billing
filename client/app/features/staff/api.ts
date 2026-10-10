@@ -24,7 +24,12 @@ class StaffService extends BaseService<IStaff, TCreateStaffData, TUpdateStaffDat
   }
 
   getOne(id: string) {
-    return this.getSingle<IStaff & Record<string, unknown>>(undefined, `/${id}`);
+    return this.getSingle<IStaff & Record<string, unknown>>(
+      // Roles / direct grants prefill the edit form, as on the list — without
+      // them the form opens empty and saving it would clear the grants.
+      { _relations: ["user", "user.roles", "user.permissions"] },
+      `/${id}`,
+    );
   }
 
   create(body: TCreateStaffData) {

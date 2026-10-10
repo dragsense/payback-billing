@@ -173,5 +173,13 @@ export class SubscriptionEntity extends GeneralBaseEntity {
   })
   fedPayable!: number | null;
 
+  /**
+   * Free-form plan settings. `integrationTypes` holds the tax authorities this
+   * plan's invoices are filed with — the platform files them, so they are its
+   * own authorities from env.
+   */
+  @Column({ type: "jsonb", nullable: true })
+  settings!: Record<string, unknown> | null;
+
 
 }

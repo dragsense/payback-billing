@@ -50,6 +50,8 @@ export const subscriptionSchema = z.object({
   stWithheldAtSource: z.number().nullable().optional(),
   /** When above zero it replaces sales tax. */
   fedPayable: z.number().nullable().optional(),
+  /** Free-form plan settings — `integrationTypes` is where its invoices are filed. */
+  settings: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -290,6 +292,11 @@ export const createSubscriptionSchema = z.object({
     ),
     { type: "number", label: "FED payable (%)", order: 24 },
   ),
+  /**
+   * Free-form plan settings. `integrationTypes` holds the tax authorities the
+   * plan's invoices are filed with — the form's "File with" choice.
+   */
+  settings: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export const updateSubscriptionSchema = createSubscriptionSchema.partial();

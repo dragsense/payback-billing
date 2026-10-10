@@ -129,4 +129,24 @@ export const clientOpsCore = {
     auto: true,
     onSuccess: refreshDetail,
   },
+  /**
+   * `PATCH /clients/:id` — the client's portal rights, switched straight from
+   * the detail page (no form of its own).
+   */
+  updateClientPortal: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & Pick<
+        TUpdateClientData,
+        "portalAccess" | "canCancelSubscription"
+      >;
+      return clientsService.update(id, rest);
+    },
+    auto: false,
+    onSuccess: refreshDetail,
+  },
 } satisfies Record<string, OpConfig>;

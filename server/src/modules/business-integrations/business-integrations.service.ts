@@ -10,6 +10,7 @@ import {
   ECompanyType,
   EIntegrationType,
   EResource,
+  type IBillingIntegrationOption,
   type IBusinessIntegration,
   type IMessageResponse,
   type IPaginatedResponse,
@@ -19,7 +20,9 @@ import {
   type TUpdateBusinessIntegrationInput,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
+import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
+import type { PlatformOwnerConfig } from "../../config";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { BaseBusinessService, PermissionsService } from "../../common/base";
 import {
@@ -29,8 +32,29 @@ import {
 import { DomainEventRegistry } from "../../common/events";
 import type { EntityQueryConfig } from "../../common/query";
 import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/business-subscription.entity";
-import { CompaniesService } from "../companies";
+import {
+  CompaniesService,
+  type CompanyEntity,
+  PlatformCompanyService,
+} from "../companies";
 import { BusinessIntegrationEntity } from "./entities";
+
+/** What a billing is filed with: the seller's credentials and tax profile. */
+export type IntegrationFiling = {
+  /** The authority's API token — the submission refuses to file without one. */
+  token: string | null;
+  /** PRA's POS registration number. Unused by FBR. */
+  posId: string | null;
+  company: Pick<
+    CompanyEntity,
+    | "companyName"
+    | "ntn"
+    | "companyProvince"
+    | "companyAddress"
+    | "companyCountry"
+    | "isRegistered"
+  > | null;
+};
 
 export const BUSINESS_INTEGRATION_QUERY: EntityQueryConfig = {
   alias: "businessIntegration",
@@ -53,11 +77,18 @@ export class BusinessIntegrationsService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
+    private readonly platformCompany: PlatformCompanyService,
+    private readonly config: ConfigService,
   ) {
     this.entity = this.entityService.bind(
       BusinessIntegrationEntity,
       BUSINESS_INTEGRATION_QUERY,
     );
+  }
+
+  /** The platform's own integrations, from env (`PLATFORM_*`). */
+  private get platform(): PlatformOwnerConfig {
+    return this.config.getOrThrow<PlatformOwnerConfig>("platformOwner");
   }
 
   async onModuleInit() {
@@ -95,7 +126,8 @@ export class BusinessIntegrationsService implements OnModuleInit {
   async listEnabledTypesForTenant(
     tenantId: string | null,
   ): Promise<EIntegrationType[]> {
-    if (!tenantId) return [];
+    // No tenant is the platform itself — its integrations come from env.
+    if (!tenantId) return this.platform.integrationTypes;
     const business = await this.businesses.findByTenantId(tenantId);
     if (!business) return [];
 
@@ -121,6 +153,101 @@ export class BusinessIntegrationsService implements OnModuleInit {
         `This business does not have an enabled ${type} integration`,
       );
     }
+  }
+
+  /** Enabled integrations of the business owning `tenantId`. */
+  async listEnabledForTenant(
+    tenantId: string | null,
+  ): Promise<BusinessIntegrationEntity[]> {
+    if (!tenantId) return [];
+    const business = await this.businesses.findByTenantId(tenantId);
+    if (!business) return [];
+
+    return this.entity.getRepository().find({
+      where: { businessId: business.id, isEnabled: true, deletedAt: IsNull() },
+    });
+  }
+
+  /**
+   * The tax authorities the seller can file a new billing with, each with the
+   * seller profile it files under. No tenant is the platform itself, whose
+   * integrations and company come from env.
+   */
+  async listEnabledOptions(
+    tenantId: string | null,
+  ): Promise<IBillingIntegrationOption[]> {
+    if (!tenantId) {
+      const company = this.platformCompany.get();
+      return this.platform.integrationTypes.map((type) => ({
+        type,
+        companyName: company?.companyName ?? null,
+        ntn: company?.ntn ?? null,
+        status: null,
+        submittedAt: null,
+        invoices: null,
+      }));
+    }
+    const integrations = await this.listEnabledForTenant(tenantId);
+
+    return Promise.all(
+      integrations.map(async (integration) => {
+        const info = await this.companies.findForIntegration(
+          integration.companyId,
+        );
+        return {
+          type: integration.type,
+          companyName: info?.companyName ?? null,
+          ntn: info?.ntn ?? null,
+          status: null,
+          submittedAt: null,
+          invoices: null,
+        };
+      }),
+    );
+  }
+
+  /**
+   * What a billing is filed with for one authority: the seller's token, POS and
+   * tax profile. Null when the seller has no enabled integration of that type.
+   *
+   * No tenant is the platform itself, read from env. Otherwise it is the
+   * business's row, read directly by type — `(businessId, type)` is unique.
+   * Token is `select: false` on the entity, so it is selected here and nowhere
+   * else.
+   */
+  async findFiling(
+    tenantId: string | null,
+    type: EIntegrationType,
+  ): Promise<IntegrationFiling | null> {
+    if (!tenantId) {
+      const { integrationTypes, integrations } = this.platform;
+      if (!integrationTypes.includes(type)) return null;
+      return {
+        ...integrations[type],
+        company: this.platformCompany.get(),
+      };
+    }
+
+    const business = await this.businesses.findByTenantId(tenantId);
+    if (!business) return null;
+    const row = await this.entity
+      .getRepository()
+      .createQueryBuilder("integration")
+      .addSelect("integration.token")
+      .where("integration.businessId = :businessId", { businessId: business.id })
+      .andWhere("integration.type = :type", { type })
+      .andWhere("integration.isEnabled = true")
+      .andWhere("integration.deletedAt IS NULL")
+      .getOne();
+    if (!row) return null;
+
+
+    return {
+      token: row.token,
+      posId: row.posId,
+      // The integration's own seller company — never the business's.
+      company: await this.companies.findForIntegration(row.companyId),
+    };
   }
 
   /**

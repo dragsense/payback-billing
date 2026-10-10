@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type {
   EIntegrationType,
-  IBillingImportResult,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
@@ -36,19 +35,19 @@ export function ImportBillingsModal({
   };
   const [file, setFile] = useState<File | null>(null);
   const [createClient, setCreateClient] = useState(false);
-  // Which tax authority every imported row is filed with — `null` files none.
-  const [sendToIntegration, setSendToIntegration] =
-    useState<EIntegrationType | null>(null);
+  // Which tax authorities every imported row is filed with — none files nothing.
+  const [integrationTypes, setIntegrationTypes] =
+    useState<EIntegrationType[]>([]);
   const integrations = useEnabledIntegrations(isOpen);
-  const [result, setResult] = useState<IBillingImportResult | null>(null);
+  const [queued, setQueued] = useState(false);
 
   if (!isOpen) return null;
 
   const handleClose = () => {
     setFile(null);
     setCreateClient(false);
-    setSendToIntegration(null);
-    setResult(null);
+    setIntegrationTypes([]);
+    setQueued(false);
     close();
   };
 
@@ -80,9 +79,9 @@ export function ImportBillingsModal({
                 companyId: pinned.companyId,
                 // A pinned company never creates new clients.
                 createClient: pinned.companyId ? false : createClient,
-                sendToIntegration,
+                integrationTypes,
               })
-                .then((res) => setResult(res as IBillingImportResult))
+                .then(() => setQueued(true))
                 .catch(() => {})
             }
           >
@@ -135,28 +134,20 @@ export function ImportBillingsModal({
           </label>
         )}
 
-        {/* One choice for the whole file: every imported row goes to it. */}
+        {/* One choice for the whole file: every imported row goes to each. */}
         <FilingChoice
           options={integrations.options}
           loading={integrations.loading}
-          value={sendToIntegration}
-          onChange={setSendToIntegration}
+          value={integrationTypes}
+          onChange={setIntegrationTypes}
           noneHint={t("billings.import.filingNoneHint")}
         />
 
-        {result ? (
+        {/* The import runs in the background — its outcome arrives as a
+            notification, not in this response. */}
+        {queued ? (
           <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm">
-            <p>
-              {t("billings.import.result", {
-                success: result.success,
-                failed: result.failed,
-              })}
-            </p>
-            {result.notFoundNtns.length > 0 ? (
-              <p className="mt-1 text-muted-foreground">
-                {t("billings.import.unmatched")}: {result.notFoundNtns.join(", ")}
-              </p>
-            ) : null}
+            <p>{t("billings.import.queued")}</p>
           </div>
         ) : null}
       </div>

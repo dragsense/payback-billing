@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -33,6 +34,7 @@ import { ClientSubscriptionPlansService } from "../client-subscription-plans";
 // event listener, which injects this service (circular → DI sees `Object`).
 import { ClientSubscriptionHistoryService } from "./services/client-subscription-history.service";
 import { ClientSubscriptionEntity } from "./entities";
+import { ClientEntity } from "../clients/entities";
 import { ownClientScope } from "./own-client-scope";
 
 export const CLIENT_SUBSCRIPTION_QUERY: EntityQueryConfig = {
@@ -249,6 +251,18 @@ export class ClientSubscriptionsService implements OnModuleInit {
     const ownClientId = await ownClientScope(this.entityService);
     if (ownClientId && row.clientId !== ownClientId) {
       throw new NotFoundException("Client subscription not found");
+    }
+    // A client ends their own plan only when the business has allowed it on
+    // their record (`canCancelSubscription`, which needs portal access).
+    if (ownClientId) {
+      const client = await this.entityService
+        .getRepository(ClientEntity)
+        .findOne({ where: { id: ownClientId } });
+      if (!client?.portalAccess || !client.canCancelSubscription) {
+        throw new ForbiddenException(
+          "You are not allowed to cancel this subscription. Contact the business.",
+        );
+      }
     }
     if (row.status !== ESubscriptionAssignmentStatus.ACTIVE) {
       throw new BadRequestException("Client subscription is not active");

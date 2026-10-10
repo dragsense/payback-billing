@@ -132,7 +132,8 @@ export class StaffService implements OnModuleInit {
     id: string,
     input: TUpdateStaffData,
   ): Promise<IMessageResponse> {
-    const { user, specialization, experience, roleIds, permissionIds } = input;
+    const { user, specialization, experience, portalAccess, roleIds, permissionIds } =
+      input;
     const existing = await this.entity.require(id, {
       access: [],
       _relations: ["user"],
@@ -143,7 +144,7 @@ export class StaffService implements OnModuleInit {
 
     await this.entity.update(
       id,
-      { specialization, experience },
+      { specialization, experience, portalAccess },
       {
         afterUpdate: async (row, manager) => {
           if (!row.userId) return;

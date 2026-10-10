@@ -94,14 +94,22 @@ export function BusinessFormModal({
     name: row?.name ?? "",
     domain: row?.domain ?? "",
     /**
-     * The picker is the default: you look for the person first, and create one
-     * from the top of that dropdown when they are not already there.
+     * Create only. `updateBusinessSchema` is strict and carries none of these,
+     * so seeding them on an edit fails validation on keys the form never
+     * shows — and the save then does nothing.
      */
-    user: row?.user
-      ? { mode: "existing", userId: row.user.id }
-      : { mode: "existing", userId: "" },
-    company: withoutNulls(row?.company),
-    features: { includeFeatures: [], excludeFeatures: [] },
+    ...(isEdit
+      ? null
+      : {
+          /**
+           * The picker is the default: you look for the person first, and
+           * create one from the top of that dropdown when they are not already
+           * there.
+           */
+          user: { mode: "existing", userId: "" },
+          company: withoutNulls(row?.company),
+          features: { includeFeatures: [], excludeFeatures: [] },
+        }),
   } as unknown as Partial<
     | z.output<typeof createBusinessSchema>
     | z.output<typeof updateBusinessSchema>

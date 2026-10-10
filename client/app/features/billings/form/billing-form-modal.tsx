@@ -89,9 +89,9 @@ export function BillingFormModal({
   >([]);
   const [invoiceSettings, setInvoiceSettings] =
     useState<TBillingInvoiceSettings>({});
-  // Which tax authority to file the new billing with — `null` files nowhere.
-  const [sendToIntegration, setSendToIntegration] =
-    useState<EIntegrationType | null>(null);
+  // Which tax authorities to file the new billing with — none files nowhere.
+  const [integrationTypes, setIntegrationTypes] =
+    useState<EIntegrationType[]>([]);
   const integrations = useEnabledIntegrations(isOpen && !isEdit);
 
   useEffect(() => {
@@ -126,7 +126,7 @@ export function BillingFormModal({
     setLineItems([emptyLineItem()]);
     setAdditionalInformation(row.additionalInformation ?? []);
     setInvoiceSettings(row.invoiceSettings ?? {});
-    setSendToIntegration(null);
+    setIntegrationTypes([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row.id]);
 
@@ -202,11 +202,11 @@ export function BillingFormModal({
             discount: row.discount != null ? Number(row.discount) : null,
             issueDate: row.issueDate ? new Date(row.issueDate) : undefined,
             dueDate: row.dueDate ? new Date(row.dueDate) : undefined,
-            hsCode: "",
-            uoM: "",
-            saleType: "",
-            sroNo: "",
-            itemNo: "",
+            hsCode: row.hsCode ?? "",
+            uoM: row.uoM ?? "",
+            saleType: row.saleType ?? "",
+            sroNo: row.sroNo ?? "",
+            itemNo: row.itemNo ?? "",
             notes: row.notes ?? "",
           }}
           fieldConfig={{
@@ -224,6 +224,9 @@ export function BillingFormModal({
               label: t("billings.fields.conversionRate"),
               hidden: (values) => values.billingCurrency === "PKR",
             },
+            title: { label: t("common.fields.title") },
+            description: { label: t("common.fields.description") },
+            type: { label: t("common.fields.type") },
             notes: { label: t("common.fields.notes") },
             ...(isEdit
               ? { companyId: { hidden: true as const } }
@@ -280,7 +283,7 @@ export function BillingFormModal({
               ...values,
               ...extras,
               lineItems: items,
-              sendToIntegration,
+              integrationTypes,
             });
             close();
           }}
@@ -289,10 +292,10 @@ export function BillingFormModal({
             <>
               {/* The general fields are not collapsible — they are the form, so
                   they sit outside the sections rather than behind a toggle. */}
-              <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
-                {fields.title}
-                {isEdit ? null : fields.companyId}
-              </div>
+              <div className="sm:col-span-2">{fields.title}</div>
+              {isEdit ? null : (
+                <div className="sm:col-span-2">{fields.companyId}</div>
+              )}
               <div className="sm:col-span-2">{fields.description}</div>
               {/* Currency and its rate to PKR sit together, then the dates. The
                   rate only exists for a billing outside PKR. */}
@@ -344,30 +347,28 @@ export function BillingFormModal({
                 {fields.stWithheldAtSource}
               </FormSection>
 
-              {isEdit ? null : (
-                <>
-                  <FormSection
-                    title={t("billings.create.sections.filingDetails")}
-                    form={form}
-                    names={["hsCode", "uoM", "saleType", "sroNo", "itemNo"]}
-                  >
-                    {fields.hsCode}
-                    {fields.uoM}
-                    {fields.saleType}
-                    {fields.sroNo}
-                    {fields.itemNo}
-                  </FormSection>
+              <FormSection
+                title={t("billings.create.sections.filingDetails")}
+                form={form}
+                names={["hsCode", "uoM", "saleType", "sroNo", "itemNo"]}
+              >
+                {fields.hsCode}
+                {fields.uoM}
+                {fields.saleType}
+                {fields.sroNo}
+                {fields.itemNo}
+              </FormSection>
 
-                  <FormSection
-                    title={t("billings.create.sections.lineItems")}
-                    form={form}
-                    names={["lineItems"]}
-                    defaultOpen
-                    grid={false}
-                  >
-                    <LineItemsInput items={lineItems} onChange={setLineItems} />
-                  </FormSection>
-                </>
+              {isEdit ? null : (
+                <FormSection
+                  title={t("billings.create.sections.lineItems")}
+                  form={form}
+                  names={["lineItems"]}
+                  defaultOpen
+                  grid={false}
+                >
+                  <LineItemsInput items={lineItems} onChange={setLineItems} />
+                </FormSection>
               )}
 
               <FormSection
@@ -414,8 +415,8 @@ export function BillingFormModal({
                   className="sm:col-span-2"
                   options={integrations.options}
                   loading={integrations.loading}
-                  value={sendToIntegration}
-                  onChange={setSendToIntegration}
+                  value={integrationTypes}
+                  onChange={setIntegrationTypes}
                   buyerAuthority={
                     companies.find((c) => c.id === form.watch("companyId"))
                       ?.integrationType ??

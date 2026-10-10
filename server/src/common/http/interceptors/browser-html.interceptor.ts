@@ -25,6 +25,9 @@ export class BrowserHtmlInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       map((data) => {
+        // A handler that writes the response itself (`@Res()`, e.g. a file
+        // download) returns nothing — there is no body to wrap.
+        if (data === undefined) return data;
         res.type("html");
         return `<!DOCTYPE html>
 <html lang="en">

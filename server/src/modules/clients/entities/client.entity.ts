@@ -29,4 +29,18 @@ export class ClientEntity extends GeneralBaseEntity {
   @ManyToOne("CompanyEntity", { onDelete: "SET NULL", nullable: true })
   @JoinColumn({ name: "companyId" })
   company?: CompanyEntity | null;
+
+  /**
+   * Whether this client may use the business portal. Off keeps the client and
+   * their billings; every portal request is turned away.
+   */
+  @Column({ type: "boolean", default: true })
+  portalAccess!: boolean;
+
+  /**
+   * Whether the client may cancel their own subscription from the portal. Only
+   * meaningful with `portalAccess` on, and stored off without it.
+   */
+  @Column({ type: "boolean", default: false })
+  canCancelSubscription!: boolean;
 }

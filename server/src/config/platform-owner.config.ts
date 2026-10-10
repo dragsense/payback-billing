@@ -1,4 +1,5 @@
 import { registerAs } from "@nestjs/config";
+import { EIntegrationType } from "@payback-billing/contracts";
 
 /**
  * The platform's own seller identity — printed on, and filed for, billings that
@@ -23,12 +24,24 @@ export type PlatformCompanyConfig = {
   logoUrl: string | null;
 };
 
+/** The platform's own credentials for one tax authority. */
+export type PlatformIntegrationConfig = {
+  /** The authority's API token — nothing is filed without one. */
+  token: string | null;
+  /** PRA's POS registration number. Unused by FBR. */
+  posId: string | null;
+};
+
 export type PlatformOwnerConfig = {
   email: string;
   password: string;
   firstName: string;
   lastName: string;
   company: PlatformCompanyConfig;
+  /** The tax authorities enabled for the platform's own billings. */
+  integrationTypes: EIntegrationType[];
+  /** The platform's credentials per authority. */
+  integrations: Record<EIntegrationType, PlatformIntegrationConfig>;
 };
 
 /** Trimmed env value, or null when unset/blank. */
@@ -57,6 +70,22 @@ export default registerAs(
         "true",
       bankNotes: env("PLATFORM_COMPANY_BANK_NOTES"),
       logoUrl: env("PLATFORM_COMPANY_LOGO_URL"),
+    },
+    integrationTypes: (env("PLATFORM_INTEGRATION_TYPES") ?? "")
+      .split(",")
+      .map((type) => type.trim().toUpperCase())
+      .filter((type): type is EIntegrationType =>
+        Object.values(EIntegrationType).includes(type as EIntegrationType),
+      ),
+    integrations: {
+      [EIntegrationType.FBR]: {
+        token: env("PLATFORM_FBR_TOKEN"),
+        posId: null,
+      },
+      [EIntegrationType.PRA]: {
+        token: env("PLATFORM_PRA_TOKEN"),
+        posId: env("PLATFORM_PRA_POS_ID"),
+      },
     },
   }),
 );

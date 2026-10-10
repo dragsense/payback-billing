@@ -26,6 +26,31 @@ export function getFieldMeta(schema: z.ZodTypeAny): IFieldMeta | undefined {
 }
 
 /**
+ * The meta `field()` attached, at whichever wrapper level it sits. `.partial()`
+ * wraps the tagged schema in an optional, and the tag itself may be on a
+ * `.preprocess()` or `.default()` — so every level is checked on the way down.
+ */
+function findFieldMeta(schema: z.ZodTypeAny): IFieldMeta | undefined {
+  let current: z.ZodTypeAny = schema;
+  for (;;) {
+    const meta = getFieldMeta(current);
+    if (meta) return meta;
+    const typeName = current._def?.typeName;
+    if (
+      typeName === "ZodOptional" ||
+      typeName === "ZodNullable" ||
+      typeName === "ZodDefault"
+    ) {
+      current = (current as z.ZodOptional<z.ZodTypeAny>)._def.innerType;
+    } else if (typeName === "ZodEffects") {
+      current = (current as z.ZodEffects<z.ZodTypeAny>)._def.schema;
+    } else {
+      return undefined;
+    }
+  }
+}
+
+/**
  * Peel optional/nullable/default wrappers, plus `.preprocess()` /
  * `.transform()` effects — a coerced enum is still a select, not a text box.
  */
@@ -59,7 +84,7 @@ function unwrapObject(schema: z.ZodTypeAny): z.ZodObject<z.ZodRawShape> {
 }
 
 function inferMeta(schema: z.ZodTypeAny): IFieldMeta {
-  const attached = getFieldMeta(schema) ?? getFieldMeta(unwrap(schema));
+  const attached = findFieldMeta(schema);
   const inner = unwrap(schema);
   const typeName = inner._def?.typeName as string | undefined;
 
@@ -173,7 +198,7 @@ function collectFormFields(
 
   return entries.flatMap(({ name, zodField, meta }) => {
     const labelled =
-      Boolean(getFieldMeta(zodField)) || Boolean(getFieldMeta(unwrap(zodField)));
+      Boolean(findFieldMeta(zodField));
 
     if (remaining > 0 && !labelled) {
       if (isObjectSchema(zodField)) {
@@ -290,7 +315,7 @@ export function filtersFromListSchema(
   for (const [name, fieldSchema] of Object.entries(schema.shape)) {
     if (internal.has(name)) continue;
     const zodField = fieldSchema as z.ZodTypeAny;
-    const meta = getFieldMeta(zodField) ?? getFieldMeta(unwrap(zodField));
+    const meta = findFieldMeta(zodField);
     if (!meta?.filter) continue;
 
     const kind = meta.filter as TQueryFilterKind;

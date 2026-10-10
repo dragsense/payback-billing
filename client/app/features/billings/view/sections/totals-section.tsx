@@ -81,6 +81,10 @@ function TotalsRows({
   // Non-taxable items only join below the sub total when some items are taxable.
   const showNonTaxable =
     totals.taxableSubtotal > 0 && totals.nonTaxableSubtotal > 0;
+  // The figure after taxes is only "the total" when nothing else is added to
+  // it — with non-taxable items or bed tax still to come it is the taxable one.
+  const splitTotal =
+    showNonTaxable || (totals.bedTaxAmount > 0 && totals.taxableSubtotal > 0);
   const hasGrandTotalRows =
     showNonTaxable || totals.discountAmount > 0 || totals.bedTaxAmount > 0;
 
@@ -127,7 +131,7 @@ function TotalsRows({
         label={
           hasWithholding
             ? t("billings.totals.subTotal")
-            : showNonTaxable
+            : splitTotal
               ? t("billings.totals.taxableTotal")
               : t("billings.totals.total")
         }
@@ -144,7 +148,7 @@ function TotalsRows({
           />
           <Row
             label={
-              showNonTaxable
+              splitTotal
                 ? t("billings.totals.taxableTotal")
                 : t("billings.totals.total")
             }
@@ -158,24 +162,25 @@ function TotalsRows({
       {hasGrandTotalRows ? (
         <>
           {showNonTaxable ? (
-            <>
-              <Row
-                label={t("billings.totals.nonTaxableSubtotal")}
-                value={money(totals.nonTaxableSubtotal)}
-              />
-              {/* Taxable and non-taxable together — what bed tax and the
-                  discount are worked out on. */}
-              <Row
-                label={t("billings.totals.total")}
-                value={money(totals.combinedTotal)}
-                strong
-              />
-            </>
+            <Row
+              label={t("billings.totals.nonTaxableSubtotal")}
+              value={money(totals.nonTaxableSubtotal)}
+            />
           ) : null}
+          {/* On the line items before any tax, taxable and non-taxable alike. */}
           {totals.bedTaxAmount > 0 ? (
             <Row
               label={`${t("billings.totals.bedTax")}${rate(totals.bedTaxRate)}`}
               value={money(totals.bedTaxAmount)}
+            />
+          ) : null}
+          {/* Everything charged, bed tax included — what the discount comes
+              off. Without a discount the grand total says the same thing. */}
+          {showNonTaxable || totals.discountAmount > 0 ? (
+            <Row
+              label={t("billings.totals.total")}
+              value={money(totals.combinedTotal)}
+              strong
             />
           ) : null}
           {totals.discountAmount > 0 ? (

@@ -610,6 +610,7 @@ export const en = {
   businessSubscriptions: {
     inactive: {
       title: "Business not active",
+      accessOffTitle: "Portal access switched off",
       contact: "Need help? Contact your business administrator.",
       logout: "Sign out",
       checkAgain: "Check again",
@@ -619,6 +620,7 @@ export const en = {
         TENANT_MISMATCH: "Your account doesn't belong to this business. Sign in from your own business's address.",
         OWNER_INACTIVE: "The business owner's account is inactive, so this business is paused. Contact your business owner.",
         SUBSCRIPTION_INACTIVE: "This business's platform subscription isn't active. Ask your business owner to activate or renew it — you'll be able to use the app once it's active.",
+        PORTAL_ACCESS_DISABLED: "Your access to this portal has been switched off. Contact the business to have it turned back on.",
       },
     },
     activate: {
@@ -971,6 +973,13 @@ export const en = {
       province: "Province",
       bankNotes: "Bank notes",
       isRegistered: "Registered sales tax payer",
+      portalAccess: "Portal access",
+      canCancelSubscription: "Can cancel their own subscriptions",
+    },
+    portal: {
+      heading: "Portal",
+      accessHint: "Lets this client sign in to the business portal.",
+      cancelHint: "Lets this client cancel their own subscription from the portal.",
     },
     company: {
       heading: "Company information",
@@ -1179,8 +1188,22 @@ export const en = {
       experience: "Experience (years)",
       roles: "Roles",
       permissions: "Extra permissions",
+      portalAccess: "Portal access",
     },
     access: "Access",
+    portalAccessHint: "Lets this staff member sign in to the business portal.",
+    assign: {
+      roles: {
+        action: "Assign roles",
+        title: "Assign roles",
+        description: "Choose the roles this staff member holds.",
+      },
+      permissions: {
+        action: "Assign permissions",
+        title: "Assign permissions",
+        description: "Choose the extra permissions granted directly to this staff member.",
+      },
+    },
     create: {
       title: "New staff",
       description: "Create a staff portal account.",
@@ -1970,7 +1993,7 @@ export const en = {
       submit: "Import",
       submitting: "Importing…",
       failed: "Import failed",
-      result: "Imported {{success}}, failed {{failed}}.",
+      queued: "Import started. You will get a notification when it finishes.",
       unmatched: "Unmatched NTNs",
       company: "Company",
       companyHint: "Every row is billed to this company — rows with another NTN are skipped.",

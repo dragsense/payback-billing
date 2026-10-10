@@ -22,6 +22,8 @@ import { StaffDetail } from "../view/staff-detail";
  */
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listStaff");
+  // On the detail page, where the edit form is opened from the staff member.
+  refetchOp(ops, "getStaff");
   invalidateQueriesKey(staffKeys.lists());
 };
 
@@ -70,6 +72,23 @@ export const staffOpsCore = {
     },
     component: StaffFormModal,
     auto: true,
+    onSuccess,
+  },
+  /**
+   * `PATCH /staff/:id` — the staff member's portal access, switched straight
+   * from the detail page (no form of its own).
+   */
+  updateStaffPortal: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.STAFF,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, portalAccess } = vars as { id: string; portalAccess: boolean };
+      return staffService.update(id, { portalAccess });
+    },
+    auto: false,
     onSuccess,
   },
   getStaff: {

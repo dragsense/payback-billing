@@ -9,26 +9,17 @@ import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
   ESubscriptionBillingCurrency,
-  type IBillingIntegrationOption,
   type TSendBillingIntegrationResponse,
-  ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
 import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
 import type { TaxAuthoritiesConfig } from "../../../../config";
-import { BaseBusinessService } from "../../../../common/base";
-import { RequestContext } from "../../../../common/context";
 import { EntityService } from "../../../../common/database";
 import {
-  BillingIntegrationStatusEntity,
-  BusinessIntegrationEntity,
-} from "../../../business-integrations/entities";
-import { BusinessSubscriptionEntity } from "../../../business-subscriptions/entities/business-subscription.entity";
-import {
-  CompaniesService,
-  type CompanyEntity,
-  PlatformCompanyService,
-} from "../../../companies";
+  BusinessIntegrationsService,
+  type IntegrationFiling,
+} from "../../../business-integrations";
+import { BillingIntegrationStatusEntity } from "../../../business-integrations/entities";
 import { BillingsService } from "../../billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "../../entities";
 import { BillingHistoryService } from "../billing-history.service";
@@ -69,10 +60,10 @@ const toNumber = (value: unknown) => {
 };
 
 /**
- * Sends a billing to a tax authority (FBR / PRA) through the business's own
- * integration. The type must be on the business's active plan and the
- * business must have that integration enabled; every attempt is recorded in
- * `billing_integration_statuses` and the billing history.
+ * Sends a billing to a tax authority (FBR / PRA) through the seller's own
+ * integration — the business's, or the platform's from env for a billing with
+ * no tenant. Every attempt is recorded in `billing_integration_statuses` and
+ * the billing history.
  */
 @Injectable()
 export class BillingIntegrationSubmissionService {
@@ -82,9 +73,7 @@ export class BillingIntegrationSubmissionService {
     private readonly entityService: EntityService,
     private readonly billings: BillingsService,
     private readonly history: BillingHistoryService,
-    private readonly businesses: BaseBusinessService,
-    private readonly companies: CompaniesService,
-    private readonly platformCompany: PlatformCompanyService,
+    private readonly businessIntegrations: BusinessIntegrationsService,
     private readonly config: ConfigService,
   ) {}
 
@@ -93,87 +82,19 @@ export class BillingIntegrationSubmissionService {
     return this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities");
   }
 
-  /**
-   * Integrations the current business can file a new billing with — the same
-   * list as {@link listOptions}, before any billing exists.
-   */
-  async listEnabled(): Promise<IBillingIntegrationOption[]> {
-    const tenantId = RequestContext.get("tenantId") ?? null;
-    if (!tenantId) return [];
-    const { allowed, integrations } = await this.sellerContext({ tenantId });
-
-    return Promise.all(
-      integrations
-        .filter((integration) => allowed.includes(integration.type))
-        .map(async (integration) => {
-          const info = await this.sellerCompany({ tenantId }, integration);
-          return {
-            type: integration.type,
-            companyName: info?.companyName ?? null,
-            ntn: info?.ntn ?? null,
-            status: null,
-            submittedAt: null,
-            invoices: null,
-          };
-        }),
-    );
-  }
-
-  /** Rejects a "file with" choice the current business cannot use. */
-  async assertEnabled(type: EIntegrationType): Promise<void> {
-    const enabled = await this.listEnabled();
-    if (!enabled.some((option) => option.type === type)) {
-      throw new BadRequestException(
-        `${type} is not enabled for this business`,
-      );
-    }
-  }
-
-  /** Integrations this billing may be sent to, with their current status. */
-  async listOptions(billingId: string): Promise<IBillingIntegrationOption[]> {
-    const billing = await this.requireBilling(billingId);
-    const { allowed, integrations } = await this.sellerContext(billing);
-    const statuses = await this.entityService
-      .getRepository(BillingIntegrationStatusEntity)
-      .find({ where: { billingId, deletedAt: IsNull() } });
-
-    return Promise.all(
-      integrations
-        .filter((integration) => allowed.includes(integration.type))
-        .map(async (integration) => {
-          const status = statuses.find((row) => row.type === integration.type);
-          // The integration's own seller profile — its company row, falling
-          // back to the business's default company.
-          const info = await this.sellerCompany(billing, integration);
-          return {
-            type: integration.type,
-            companyName: info?.companyName ?? null,
-            ntn: info?.ntn ?? null,
-            status: status?.status ?? null,
-            submittedAt: status?.submittedAt?.toISOString() ?? null,
-            invoices: status?.invoices ?? null,
-          };
-        }),
-    );
-  }
-
   async send(
     billingId: string,
     type: EIntegrationType,
   ): Promise<TSendBillingIntegrationResponse> {
     const billing = await this.requireBilling(billingId);
-    const { allowed, integrations } = await this.sellerContext(billing);
-
-    // Validation — plan allows it, the business has it enabled.
-    if (!allowed.includes(type)) {
+    const filing = await this.businessIntegrations.findFiling(
+      billing.tenantId,
+      type,
+    );
+    const token = filing?.token;
+    if (!filing || !token) {
       throw new BadRequestException(
-        `The business's active subscription does not include ${type}`,
-      );
-    }
-    const integration = integrations.find((row) => row.type === type);
-    if (!integration) {
-      throw new BadRequestException(
-        `The business has no enabled ${type} integration`,
+        `${type} integration is not configured for this seller`,
       );
     }
 
@@ -184,19 +105,7 @@ export class BillingIntegrationSubmissionService {
       throw new ConflictException(`This billing was already sent to ${type}`);
     }
 
-    // Token is `select: false` on the entity — read it only here.
-    const withToken = await this.entityService
-      .getRepository(BusinessIntegrationEntity)
-      .createQueryBuilder("integration")
-      .addSelect("integration.token")
-      .where("integration.id = :id", { id: integration.id })
-      .getOne();
-
-    const outcome = await this.submit(
-      type,
-      billing,
-      withToken ?? integration,
-    ).catch(
+    const outcome = await this.submit(type, billing, filing, token).catch(
       (error: unknown): Outcome => ({
         status: EIntegrationSubmissionStatus.FAILED,
         message: `${type} submission failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -207,161 +116,20 @@ export class BillingIntegrationSubmissionService {
     return { message: outcome.message, status: outcome.status };
   }
 
-  /**
-   * Submit a billing to the authority its buyer is registered with.
-   *
-   * Which authority is not a property of the seller but of the **taxpayer being
-   * invoiced**: a buyer registered with PRA must have their invoice filed with
-   * PRA, not with every authority the seller happens to hold a token for. So the
-   * target is the buyer company's `integrationType`, narrowed to what the
-   * seller's plan allows and has switched on.
-   *
-   * A buyer with no authority set is not registered anywhere and nothing is
-   * filed — that is the common case, and it is not an error.
-   *
-   * Used by the create, import and subscription paths, so it never throws: a tax
-   * submission failing must not roll back the billing that was just raised. Each
-   * attempt is recorded against the billing either way, which is what the
-   * integrations panel reads.
-   */
-  async sendToTaxpayerAuthority(billingId: string): Promise<{
-    submitted: EIntegrationType[];
-    skipped: string[];
-  }> {
-    const submitted: EIntegrationType[] = [];
-    const skipped: string[] = [];
-
-    const targets = await this.taxpayerTargets(billingId).catch(
-      (error: unknown) => {
-        skipped.push(
-          `Could not resolve the tax authority: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        return [] as EIntegrationType[];
-      },
-    );
-
-    for (const type of targets) {
-      await this.send(billingId, type)
-        .then(() => {
-          submitted.push(type);
-        })
-        .catch((error: unknown) => {
-          const reason = error instanceof Error ? error.message : String(error);
-          skipped.push(`${type}: ${reason}`);
-          this.logger.warn(
-            `Automatic ${type} submission skipped for billing ${billingId}: ${reason}`,
-          );
-        });
-    }
-
-    return { submitted, skipped };
-  }
-
-  /**
-   * The authorities a billing should be filed with: what the buyer is registered
-   * with, intersected with what the seller's plan permits and has enabled.
-   */
-  private async taxpayerTargets(
-    billingId: string,
-  ): Promise<EIntegrationType[]> {
-    const billing = await this.requireBilling(billingId);
-    const buyerAuthority = billing.company?.integrationType ?? null;
-    if (!buyerAuthority) return [];
-
-    const { allowed, integrations } = await this.sellerContext(billing);
-    const enabled = integrations.some((row) => row.type === buyerAuthority);
-
-    return allowed.includes(buyerAuthority) && enabled ? [buyerAuthority] : [];
-  }
-
   private async requireBilling(id: string): Promise<BillingWithItems> {
     const billing = await this.billings.getWithDetails(id);
     if (!billing) throw new NotFoundException("Billing not found");
     return billing;
   }
 
-  /**
-   * The seller identity filed with the authority. A billing with no tenant was
-   * issued by the platform itself, so its seller is the platform company from
-   * env; otherwise it is the integration's own company, falling back to the
-   * business's.
-   */
-  private async sellerCompany(
-    billing: Pick<BillingEntity, "tenantId">,
-    integration: BusinessIntegrationEntity,
-  ): Promise<
-    | Pick<
-        CompanyEntity,
-        | "companyName"
-        | "ntn"
-        | "companyProvince"
-        | "companyAddress"
-        | "companyCountry"
-        | "isRegistered"
-      >
-    | null
-  > {
-    if (!billing.tenantId) return this.platformCompany.get();
-    return this.companies.findForIntegration(
-      integration.businessId,
-      integration.companyId,
-    );
-  }
-
-  /**
-   * The seller is the business that owns the billing's tenant — its active
-   * plan's `integrationTypes` and its enabled integrations.
-   */
-  private async sellerContext(
-    billing: Pick<BillingEntity, "tenantId">,
-  ): Promise<{
-    allowed: EIntegrationType[];
-    integrations: BusinessIntegrationEntity[];
-  }> {
-    const business = billing.tenantId
-      ? await this.businesses.findByTenantId(billing.tenantId)
-      : null;
-    if (!business) {
-      throw new BadRequestException(
-        "Only a business's billings can be sent to a tax authority",
-      );
-    }
-
-    const active = await this.entityService
-      .getRepository(BusinessSubscriptionEntity)
-      .findOne({
-        where: {
-          businessId: business.id,
-          status: ESubscriptionAssignmentStatus.ACTIVE,
-          deletedAt: IsNull(),
-        },
-        relations: ["subscription"],
-      });
-    const integrations = await this.entityService
-      .getRepository(BusinessIntegrationEntity)
-      .find({
-        where: { businessId: business.id, isEnabled: true, deletedAt: IsNull() },
-      });
-
-    return {
-      allowed: active?.subscription?.integrationTypes ?? [],
-      integrations,
-    };
-  }
-
   private async submit(
     type: EIntegrationType,
     billing: BillingWithItems,
-    integration: BusinessIntegrationEntity,
+    filing: IntegrationFiling,
+    token: string,
   ): Promise<Outcome> {
     // Verification — shared by every authority.
-    if (!integration.token) {
-      return this.skipped(`${type} integration has no API token`);
-    }
-    // The seller's profile for this authority: the integration's own company,
-    // else the business's default one. A business may be registered separately
-    // with FBR and PRA, which is exactly what the per-integration row is for.
-    const sellerInfo = await this.sellerCompany(billing, integration);
+    const sellerInfo = filing.company;
     if (!sellerInfo) {
       return this.failed(`${type} integration has no company information`);
     }
@@ -401,14 +169,9 @@ export class BillingIntegrationSubmissionService {
 
     switch (type) {
       case EIntegrationType.FBR:
-        return this.submitToFbr(billing, items, seller, buyer, integration.token);
+        return this.submitToFbr(billing, items, seller, buyer, token);
       case EIntegrationType.PRA:
-        return this.submitToPra(
-          billing,
-          items,
-          integration.token,
-          integration.posId,
-        );
+        return this.submitToPra(billing, items, token, filing.posId);
     }
   }
 
@@ -436,38 +199,28 @@ export class BillingIntegrationSubmissionService {
   /**
    * The FBR scenario a billing is filed under: the serial number its sale type
    * carries in the sale types catalogue — one for a registered buyer, one for
-   * an unregistered one. The business's own row wins over a shared one. A sale
-   * type with no serial falls back to the standard-rate scenario, as Payback
-   * did.
+   * an unregistered one. A sale type that is missing, or has no serial, cannot
+   * be filed.
    */
   private async fbrScenarioId(
-    billing: Pick<BillingEntity, "saleType" | "tenantId">,
+    saleType: string | null,
     buyerRegistered: boolean,
   ): Promise<string> {
-    const fallback = buyerRegistered ? "SN001" : "SN002";
-    const value = clean(billing.saleType);
-    if (!value) return fallback;
-
-    const rows = await this.entityService.getRepository(SaleTypeEntity).find({
-      where: [
-        ...(billing.tenantId
-          ? [{ value, tenantId: billing.tenantId, deletedAt: IsNull() }]
-          : []),
-        { value, tenantId: IsNull(), deletedAt: IsNull() },
-      ],
-    });
-    const row =
-      rows.find((candidate) => candidate.tenantId === billing.tenantId) ??
-      rows[0];
+    const value = clean(saleType);
+    const row = value
+      ? await this.entityService
+          .getRepository(SaleTypeEntity)
+          .findOne({ where: { value, deletedAt: IsNull() } })
+      : null;
     const serial = clean(
       buyerRegistered ? row?.registeredSerialNo : row?.unregisteredSerialNo,
     );
     if (!serial) {
-      this.logger.warn(
-        `Sale type "${value}" has no FBR scenario serial — filing as ${fallback}`,
+      throw new BadRequestException(
+        `Sale type "${value}" has no FBR scenario serial`,
       );
     }
-    return serial || fallback;
+    return serial;
   }
 
   /**
@@ -498,7 +251,10 @@ export class BillingIntegrationSubmissionService {
       seller,
       buyer,
       invoiceRefNo: billing.invoiceRef ?? "",
-      scenarioId: await this.fbrScenarioId(billing, buyer.isRegistered),
+      scenarioId: await this.fbrScenarioId(
+        billing.saleType,
+        buyer.isRegistered,
+      ),
       hsCode: billing.hsCode,
       uoM: billing.uoM,
       saleType: billing.saleType,

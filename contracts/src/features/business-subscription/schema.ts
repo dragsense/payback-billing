@@ -100,6 +100,8 @@ export enum EPortalAccessReason {
   TENANT_MISMATCH = "TENANT_MISMATCH",
   OWNER_INACTIVE = "OWNER_INACTIVE",
   SUBSCRIPTION_INACTIVE = "SUBSCRIPTION_INACTIVE",
+  /** The staff member or client has had their own portal access switched off. */
+  PORTAL_ACCESS_DISABLED = "PORTAL_ACCESS_DISABLED",
 }
 
 /**
