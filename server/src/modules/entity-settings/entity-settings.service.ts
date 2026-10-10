@@ -12,6 +12,7 @@ import type {
 } from "@payback-billing/contracts";
 import {
   canSetCurrencySettings,
+  resolveBillingSettings,
   EResource,
   EUserLevels,
 } from "@payback-billing/contracts";
@@ -58,11 +59,11 @@ export class EntitySettingsService implements OnModuleInit {
     const own = entityId === user.id;
     if (
       own &&
-      body.currency !== undefined &&
+      (body.currency !== undefined || body.billing !== undefined) &&
       !canSetCurrencySettings(user.level as EUserLevels)
     ) {
       throw new ForbiddenException(
-        "Currency settings are not available for this account",
+        "Currency and invoice settings are not available for this account",
       );
     }
 
@@ -116,6 +117,12 @@ export class EntitySettingsService implements OnModuleInit {
       !canSetCurrencySettings(user.level as EUserLevels)
     ) {
       delete settings.currency;
+      delete settings.billing;
+    } else if (entityId === user.id && settings.billing) {
+      // Shown as it will be applied — see `resolveBillingSettings`.
+      settings.billing = resolveBillingSettings(
+        settings.billing as Record<string, unknown>,
+      );
     }
     return settings;
   }

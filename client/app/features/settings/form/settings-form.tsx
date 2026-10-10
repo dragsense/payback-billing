@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  buildInvoiceNumber,
   canSetCurrencySettings,
   EDateFormat,
   ELanguage,
@@ -41,8 +42,8 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
-      const { currency, ...rest } = values;
-      await update.run(showCurrency ? { ...rest, currency } : rest);
+      const { currency, billing, ...rest } = values;
+      await update.run(showCurrency ? { ...rest, currency, billing } : rest);
       setTheme(values.theme.theme as Theme);
       setLanguage(values.language);
       setSavedFlash(true);
@@ -109,14 +110,34 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
       label: t("settings.currency.currencySymbol"),
       disabled: busy,
     },
-    "notifications.inAppEnabled": {
-      label: t("settings.notifications.inApp"),
-      placeholder: t("settings.notifications.inAppHint"),
+    "billing.invoicePrefix": {
+      label: t("settings.billing.prefix"),
       disabled: busy,
     },
-    "notifications.bellEnabled": {
-      label: t("settings.notifications.bell"),
-      placeholder: t("settings.notifications.bellHint"),
+    "billing.invoicePostfix": {
+      label: t("settings.billing.postfix"),
+      disabled: busy,
+    },
+    "billing.invoiceDateSegment": {
+      label: t("settings.billing.dateSegment"),
+      disabled: busy,
+    },
+    "billing.invoiceSequenceFormat": {
+      label: t("settings.billing.sequenceFormat"),
+      disabled: busy,
+    },
+    "billing.invoiceSequenceLength": {
+      type: "number",
+      label: t("settings.billing.sequenceLength"),
+      disabled: busy,
+    },
+    "billing.invoiceSequenceStart": {
+      type: "number",
+      label: t("settings.billing.sequenceStart"),
+      disabled: busy,
+    },
+    "billing.invoiceSaperatorEnabled": {
+      label: t("settings.billing.separator"),
       disabled: busy,
     },
     "notifications.pushEnabled": {
@@ -159,7 +180,7 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
           </div>
         )}
       >
-        {({ fields }) => (
+        {({ fields, form }) => (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="grid gap-6">
               <CardPanel
@@ -197,13 +218,40 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
                 </CardPanel>
               ) : null}
 
+              {showCurrency ? (
+                <CardPanel
+                  title={t("settings.billing.title")}
+                  description={t("settings.billing.description")}
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {fields["billing.invoicePrefix"]}
+                    {fields["billing.invoicePostfix"]}
+                    {fields["billing.invoiceDateSegment"]}
+                    {fields["billing.invoiceSequenceFormat"]}
+                    {fields["billing.invoiceSequenceLength"]}
+                    {fields["billing.invoiceSequenceStart"]}
+                    <div className="sm:col-span-2">
+                      {fields["billing.invoiceSaperatorEnabled"]}
+                    </div>
+                    {/* What the first invoice would be numbered with these settings. */}
+                    <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm sm:col-span-2">
+                      <span className="text-muted-foreground">
+                        {t("settings.billing.preview")}{" "}
+                      </span>
+                      <span className="font-mono font-medium">
+                        {buildInvoiceNumber(form.watch("billing") ?? {}, 0) ||
+                          t("settings.billing.previewEmpty")}
+                      </span>
+                    </p>
+                  </div>
+                </CardPanel>
+              ) : null}
+
               <CardPanel
                 title={t("settings.notifications.title")}
                 description={t("settings.notifications.description")}
               >
                 <div className="grid gap-3">
-                  {fields["notifications.inAppEnabled"]}
-                  {fields["notifications.bellEnabled"]}
                   {fields["notifications.pushEnabled"]}
                 </div>
               </CardPanel>

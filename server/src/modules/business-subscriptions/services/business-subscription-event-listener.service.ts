@@ -1,6 +1,13 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
-import { BaseUsersService } from "../../../common/base";
+import {
+  ENotificationPriority,
+  ENotificationType,
+} from "@payback-billing/contracts";
+import {
+  BaseUsersService,
+  NotificationDispatcher,
+} from "../../../common/base";
 import {
   runWithEventContext,
   type EventPayload,
@@ -21,7 +28,79 @@ export class BusinessSubscriptionEventListener {
     private readonly businessSubscriptions: BusinessSubscriptionsService,
     private readonly users: BaseUsersService,
     private readonly emails: BusinessSubscriptionEmailService,
+    private readonly notifications: NotificationDispatcher,
   ) {}
+
+  /**
+   * A business's own plan changed — tell its owner and its admins. Their
+   * portal depends on it, so a suspension is urgent.
+   */
+  private async notifyBusiness(
+    row: BusinessSubscriptionEntity,
+    kind: "activated" | "upgraded" | "cancelled" | "suspended",
+  ): Promise<void> {
+    const business = row.business;
+    if (!business) return;
+    const plan = row.subscription?.title ?? "its plan";
+    const content = {
+      activated: {
+        title: "Plan active",
+        message: `${business.name} is now on the "${plan}" plan.`,
+        type: ENotificationType.SUCCESS,
+        priority: ENotificationPriority.NORMAL,
+      },
+      upgraded: {
+        title: "Plan changed",
+        message: `${business.name} has moved to the "${plan}" plan.`,
+        type: ENotificationType.SUCCESS,
+        priority: ENotificationPriority.NORMAL,
+      },
+      cancelled: {
+        title: "Plan cancelled",
+        message: `The "${plan}" plan for ${business.name} has been cancelled. Portal access ends when the paid period does.`,
+        type: ENotificationType.WARNING,
+        priority: ENotificationPriority.HIGH,
+      },
+      suspended: {
+        title: "Plan suspended",
+        message: `The "${plan}" plan for ${business.name} has been suspended. Its portal is closed until the plan is reactivated.`,
+        type: ENotificationType.ERROR,
+        priority: ENotificationPriority.URGENT,
+      },
+    }[kind];
+
+    await this.notifications.notify({
+      recipients: [
+        business.userId,
+        ...(await this.notifications.tenantAdmins(business.tenantId)),
+      ],
+      ...content,
+      entityType: "business-subscription",
+      metadata: {
+        businessSubscriptionId: row.id,
+        businessId: business.id,
+        event: kind,
+      },
+    });
+  }
+
+  @OnEvent("businesssubscription.upgraded")
+  async onUpgraded(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, async () => {
+      if (!payload.entityId) return;
+      const row = await this.resolveRow(payload);
+      if (row) await this.notifyBusiness(row, "upgraded");
+    });
+  }
+
+  @OnEvent("businesssubscription.suspended")
+  async onSuspended(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, async () => {
+      if (!payload.entityId) return;
+      const row = await this.resolveRow(payload);
+      if (row) await this.notifyBusiness(row, "suspended");
+    });
+  }
 
   @OnEvent("businesssubscription.activated")
   async onActivated(payload: EventPayload): Promise<void> {
@@ -30,6 +109,7 @@ export class BusinessSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
+        await this.notifyBusiness(row, "activated");
         await this.sendFor(row, "activated");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -47,6 +127,7 @@ export class BusinessSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
+        await this.notifyBusiness(row, "cancelled");
         await this.sendFor(row, "cancelled");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

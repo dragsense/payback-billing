@@ -56,18 +56,43 @@ export class Subscriptions1787400000000 implements MigrationInterface {
           ADD COLUMN IF NOT EXISTS "trialEndsAt" TIMESTAMP WITH TIME ZONE,
           ADD COLUMN IF NOT EXISTS "accessUntil" TIMESTAMP WITH TIME ZONE
       `);
-      // Carry the boolean across before it goes.
+      // Carry the boolean across before it goes. A subscription Payback had
+      // switched off is one that ended, so it becomes CANCELLED — a status the
+      // app has. (There is no INACTIVE: written here, it would show up in the
+      // UI as a status nothing knows how to name or act on.)
       await queryRunner.query(`
         DO $$ BEGIN
           IF EXISTS (SELECT 1 FROM information_schema.columns
                      WHERE table_name = '${table}' AND column_name = 'isActive') THEN
             UPDATE "${table}"
-            SET "status" = CASE WHEN "isActive" THEN 'ACTIVE' ELSE 'INACTIVE' END;
+            SET "status" = CASE WHEN "isActive" THEN 'ACTIVE' ELSE 'CANCELLED' END;
           END IF;
         END $$;
       `);
       await queryRunner.query(`
         ALTER TABLE "${table}" DROP COLUMN IF EXISTS "isActive"
+      `);
+
+      // Portal access is now decided by `accessUntil` (the period already paid
+      // for), which Payback never stored — there, an active subscription was
+      // simply open. Left empty, every migrated subscription would read as
+      // lapsed and its business as "not active". The paid-through date is
+      // recovered from the subscription's own billing schedule: the next run
+      // of its active schedule is when the current period ends.
+      await queryRunner.query(`
+        UPDATE "${table}" sub
+        SET "accessUntil" = sched."nextRunDate"
+        FROM (
+          SELECT s."entityId", MAX(s."nextRunDate") AS "nextRunDate"
+          FROM "schedules" s
+          WHERE s."status"::text = 'active'
+            AND s."nextRunDate" IS NOT NULL
+            AND s."deletedAt" IS NULL
+          GROUP BY s."entityId"
+        ) sched
+        WHERE sched."entityId" = sub."id"::text
+          AND sub."status" = 'ACTIVE'
+          AND sub."accessUntil" IS NULL
       `);
     }
 
@@ -201,6 +226,48 @@ export class Subscriptions1787400000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE INDEX IF NOT EXISTS "idx_business_status"
         ON "businesses" ("status")
+    `);
+
+    // ── Integrations follow the subscription ──────────────────────────────
+    // The integrations migration gave every business that filed with FBR an
+    // FBR integration, before plans and assignment status existed in their new
+    // form. Two things are settled here, now that they do.
+    //
+    // 1. Entitlement. A business that already filed with FBR keeps the right
+    //    to: the plan it is subscribed to gains FBR if it did not carry it.
+    await queryRunner.query(`
+      UPDATE "subscriptions" s
+      SET "integrationTypes" = array_append(
+            s."integrationTypes",
+            'FBR'::"public"."subscriptions_integrationtypes_enum"
+          )
+      WHERE NOT ('FBR' = ANY(s."integrationTypes"::text[]))
+        AND EXISTS (
+          SELECT 1
+          FROM "business_subscriptions" bs
+          JOIN "business_integrations" bi
+            ON bi."businessId" = bs."businessId"
+           AND bi."type"::text = 'FBR'
+           AND bi."deletedAt" IS NULL
+          WHERE bs."subscriptionId" = s."id"
+            AND bs."deletedAt" IS NULL
+        )
+    `);
+
+    // 2. On / off. An integration is enabled exactly when its business holds
+    //    an ACTIVE subscription to a plan that includes its type — the same
+    //    rule the app applies whenever a subscription changes (`syncWithPlan`).
+    await queryRunner.query(`
+      UPDATE "business_integrations" bi
+      SET "isEnabled" = EXISTS (
+        SELECT 1
+        FROM "business_subscriptions" bs
+        JOIN "subscriptions" s ON s."id" = bs."subscriptionId"
+        WHERE bs."businessId" = bi."businessId"
+          AND bs."status" = 'ACTIVE'
+          AND bs."deletedAt" IS NULL
+          AND bi."type"::text = ANY(s."integrationTypes"::text[])
+      )
     `);
   }
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
 import { ESubscriptionFeatures } from "../subscription/enum.js";
+import { EUserGender } from "../user/enum.js";
 import { EOtpPurpose } from "./enum";
 
 export const loginSchema = z.object({
@@ -81,6 +82,10 @@ export const authUserSchema = z.object({
   lastName: z.string(),
   level: z.number().int(),
   isActive: z.boolean(),
+  /** Personal details shown and edited on the account page. */
+  gender: z.nativeEnum(EUserGender).nullable().default(null),
+  /** `YYYY-MM-DD`. */
+  dateOfBirth: z.string().nullable().default(null),
   /** Signed-in user's business's active plan features (empty for platform owner — unrestricted). */
   subscriptionFeatures: z.array(z.nativeEnum(ESubscriptionFeatures)).default([]),
   /** The signed-in user's business (null for platform owner) — for business-scoped pages like branding. */

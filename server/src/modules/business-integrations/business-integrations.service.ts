@@ -226,6 +226,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
       // New integrations start on; only the platform owner turns one off.
       isEnabled: true,
       token: input.token ?? null,
+      posId: input.posId ?? null,
       companyId: company?.id ?? null,
     });
 

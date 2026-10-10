@@ -4,7 +4,11 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { BullBoardModule } from "@bull-board/nestjs";
 import { BullAdapter } from "@bull-board/api/bullAdapter";
 import { isBullBoardEnabled } from "../../config/bull-board.config";
-import { BaseBusinessModule, RolesModule } from "../../common/base";
+import {
+  BaseBusinessModule,
+  BaseNotificationsModule,
+  RolesModule,
+} from "../../common/base";
 import { EventsModule } from "../../common/events";
 import { FileUploadModule } from "../../common/file-upload";
 import { ClientsModule } from "../clients";
@@ -33,6 +37,7 @@ import {
   BillingImportService,
   BillingIntegrationSubmissionService,
 } from "./services";
+import { BillingNotificationService } from "./services/billing-notification.service";
 
 @Module({
   imports: [
@@ -54,6 +59,7 @@ import {
     ClientsModule,
     FileUploadModule,
     EventsModule,
+    BaseNotificationsModule,
   ],
   // `billings/import` and `billings-backups` are declared before
   // `BillingsController` so their static paths win over its `:id` route.
@@ -68,6 +74,7 @@ import {
     BillingHistoryService,
     BillingEmailService,
     BillingEventListenerService,
+    BillingNotificationService,
     BillingExportService,
     BillingImportService,
     BillingBackupService,

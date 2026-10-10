@@ -107,6 +107,16 @@ export function BillingDetail({
           currency={billing.billingCurrency}
           locale={intlLocale}
         />
+        {billing.notes ? (
+          <section id="notes" className="scroll-mt-20 space-y-3">
+            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+              {t("common.fields.notes")}
+            </h2>
+            <div className="rounded-xl border border-border/70 p-4">
+              <p className="text-sm whitespace-pre-wrap">{billing.notes}</p>
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <BillingHistoryModal

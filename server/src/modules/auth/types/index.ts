@@ -26,6 +26,8 @@ export function toAuthUser(
     lastName: user.lastName,
     level: user.level,
     isActive: user.isActive,
+    gender: user.gender ?? null,
+    dateOfBirth: user.dateOfBirth ?? null,
     subscriptionFeatures,
     businessId,
     permissions,

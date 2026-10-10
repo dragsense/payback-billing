@@ -125,7 +125,11 @@ function TotalsRows({
       {/* The figure reported to the authority, before withholding. */}
       <Row
         label={
-          hasWithholding ? t("billings.totals.subTotal") : t("billings.totals.total")
+          hasWithholding
+            ? t("billings.totals.subTotal")
+            : showNonTaxable
+              ? t("billings.totals.taxableTotal")
+              : t("billings.totals.total")
         }
         value={money(totals.subTotal)}
         strong
@@ -139,7 +143,11 @@ function TotalsRows({
             value={`-${money(totals.withholdingAmount)}`}
           />
           <Row
-            label={t("billings.totals.total")}
+            label={
+              showNonTaxable
+                ? t("billings.totals.taxableTotal")
+                : t("billings.totals.total")
+            }
             value={money(totals.total)}
             strong
             final={!hasGrandTotalRows}
@@ -150,21 +158,30 @@ function TotalsRows({
       {hasGrandTotalRows ? (
         <>
           {showNonTaxable ? (
+            <>
+              <Row
+                label={t("billings.totals.nonTaxableSubtotal")}
+                value={money(totals.nonTaxableSubtotal)}
+              />
+              {/* Taxable and non-taxable together — what bed tax and the
+                  discount are worked out on. */}
+              <Row
+                label={t("billings.totals.total")}
+                value={money(totals.combinedTotal)}
+                strong
+              />
+            </>
+          ) : null}
+          {totals.bedTaxAmount > 0 ? (
             <Row
-              label={t("billings.totals.nonTaxableSubtotal")}
-              value={money(totals.nonTaxableSubtotal)}
+              label={`${t("billings.totals.bedTax")}${rate(totals.bedTaxRate)}`}
+              value={money(totals.bedTaxAmount)}
             />
           ) : null}
           {totals.discountAmount > 0 ? (
             <Row
               label={`${t("billings.totals.discount")}${rate(totals.discountRate)}`}
               value={`-${money(totals.discountAmount)}`}
-            />
-          ) : null}
-          {totals.bedTaxAmount > 0 ? (
-            <Row
-              label={`${t("billings.totals.bedTax")}${rate(totals.bedTaxRate)}`}
-              value={money(totals.bedTaxAmount)}
             />
           ) : null}
           <Divider />

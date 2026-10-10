@@ -1,5 +1,9 @@
 import type { IUserPreferences } from "../features/settings/interface.js";
 import {
+  EInvoiceDateSegment,
+  EInvoiceSequenceFormat,
+} from "../features/customization/enum.js";
+import {
   EDateFormat,
   ELanguage,
   ETheme,
@@ -21,16 +25,25 @@ export const DEFAULT_USER_PREFERENCES: IUserPreferences = {
     defaultCurrency: ESubscriptionBillingCurrency.USD,
     currencySymbol: "$",
   },
+  // `INV-20261010-00001` — the number generated before these settings existed.
+  billing: {
+    invoicePrefix: "INV",
+    invoicePostfix: "",
+    invoiceDateSegment: EInvoiceDateSegment.YYYYMMDD,
+    invoiceSequenceFormat: EInvoiceSequenceFormat.ZERO_PADDING,
+    invoiceSequenceLength: 5,
+    invoiceSequenceStart: 1,
+    invoiceSaperatorEnabled: true,
+  },
   notifications: {
     pushEnabled: true,
-    inAppEnabled: true,
-    bellEnabled: true,
   },
 };
 
 /**
- * Currency settings belong to whoever issues billings: the platform owner and
- * a business's admin. SUPER_ADMIN/STAFF/CLIENT neither see nor store them.
+ * Currency and invoice-numbering (`billing`) settings belong to whoever issues
+ * billings: the platform owner and a business's admin. SUPER_ADMIN/STAFF/CLIENT
+ * neither see nor store them — the same rule Payback applied to both blocks.
  */
 export function canSetCurrencySettings(level: EUserLevels): boolean {
   return level === EUserLevels.PLATFORM_OWNER || level === EUserLevels.ADMIN;
@@ -40,9 +53,9 @@ export function canSetCurrencySettings(level: EUserLevels): boolean {
 export function getDefaultUserPreferences(
   level: EUserLevels,
 ): Partial<IUserPreferences> {
-  const { currency, ...rest } = DEFAULT_USER_PREFERENCES;
+  const { currency, billing, ...rest } = DEFAULT_USER_PREFERENCES;
 
   return canSetCurrencySettings(level)
-    ? { ...rest, currency: { ...currency } }
+    ? { ...rest, currency: { ...currency }, billing: { ...billing } }
     : rest;
 }

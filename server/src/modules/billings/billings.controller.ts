@@ -15,6 +15,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import {
+  EIntegrationType,
   EPermissionAction,
   EResource,
   billingCollectedQuerySchema,
@@ -389,8 +390,13 @@ export class BillingsController {
   async invoice(
     @Param("id", ParseUUIDPipe) id: string,
     @Res() res: Response,
+    /** `?type=FBR` — the copy filed with that tax authority. */
+    @Query("type") type?: string,
   ): Promise<void> {
-    const html = await this.invoices.render(id);
+    const integrationType = Object.values(EIntegrationType).find(
+      (value) => value === String(type ?? "").toUpperCase(),
+    );
+    const html = await this.invoices.render(id, { integrationType });
     res.type("html").send(html);
   }
 }

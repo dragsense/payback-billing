@@ -13,7 +13,9 @@ import {
   type TSendBillingIntegrationResponse,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
+import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
+import type { TaxAuthoritiesConfig } from "../../../../config";
 import { BaseBusinessService } from "../../../../common/base";
 import { RequestContext } from "../../../../common/context";
 import { EntityService } from "../../../../common/database";
@@ -30,7 +32,13 @@ import {
 import { BillingsService } from "../../billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "../../entities";
 import { BillingHistoryService } from "../billing-history.service";
-import { fbrScenarioId } from "./fbr-scenarios";
+import { SaleTypeEntity } from "../../../lookups/entities";
+import { buildFbrInvoice, parseFbrResponse } from "./fbr-invoice";
+import {
+  buildPraInvoice,
+  parsePraResponse,
+  praPctCode,
+} from "./pra-invoice";
 
 type BillingWithItems = BillingEntity & { lineItems: BillingLineItemEntity[] };
 
@@ -50,12 +58,6 @@ type Outcome = {
   metadata?: Record<string, unknown>;
 };
 
-const FBR_POST_API =
-  process.env.FBR_POST_API ??
-  "https://gw.fbr.gov.pk/di_data/v1/di/postinvoicedata_sb";
-const FBR_VALIDATE_API =
-  process.env.FBR_VALIDATE_API ??
-  "https://gw.fbr.gov.pk/di_data/v1/di/validateinvoicedata_sb";
 /** Invoice dates are filed in Pakistan time — both authorities are Pakistani. */
 const FILING_TIMEZONE = "Asia/Karachi";
 
@@ -83,7 +85,13 @@ export class BillingIntegrationSubmissionService {
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
     private readonly platformCompany: PlatformCompanyService,
+    private readonly config: ConfigService,
   ) {}
+
+  /** The authorities' endpoints — sandbox unless the environment says otherwise. */
+  private get endpoints(): TaxAuthoritiesConfig {
+    return this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities");
+  }
 
   /**
    * Integrations the current business can file a new billing with — the same
@@ -395,8 +403,12 @@ export class BillingIntegrationSubmissionService {
       case EIntegrationType.FBR:
         return this.submitToFbr(billing, items, seller, buyer, integration.token);
       case EIntegrationType.PRA:
-        // No PRA e-invoicing API is wired yet (old Payback only filed FBR).
-        return this.skipped("PRA submission is not available yet");
+        return this.submitToPra(
+          billing,
+          items,
+          integration.token,
+          integration.posId,
+        );
     }
   }
 
@@ -421,7 +433,47 @@ export class BillingIntegrationSubmissionService {
     };
   }
 
-  /** FBR Digital Invoicing — payload and response handling as in Payback. */
+  /**
+   * The FBR scenario a billing is filed under: the serial number its sale type
+   * carries in the sale types catalogue — one for a registered buyer, one for
+   * an unregistered one. The business's own row wins over a shared one. A sale
+   * type with no serial falls back to the standard-rate scenario, as Payback
+   * did.
+   */
+  private async fbrScenarioId(
+    billing: Pick<BillingEntity, "saleType" | "tenantId">,
+    buyerRegistered: boolean,
+  ): Promise<string> {
+    const fallback = buyerRegistered ? "SN001" : "SN002";
+    const value = clean(billing.saleType);
+    if (!value) return fallback;
+
+    const rows = await this.entityService.getRepository(SaleTypeEntity).find({
+      where: [
+        ...(billing.tenantId
+          ? [{ value, tenantId: billing.tenantId, deletedAt: IsNull() }]
+          : []),
+        { value, tenantId: IsNull(), deletedAt: IsNull() },
+      ],
+    });
+    const row =
+      rows.find((candidate) => candidate.tenantId === billing.tenantId) ??
+      rows[0];
+    const serial = clean(
+      buyerRegistered ? row?.registeredSerialNo : row?.unregisteredSerialNo,
+    );
+    if (!serial) {
+      this.logger.warn(
+        `Sale type "${value}" has no FBR scenario serial — filing as ${fallback}`,
+      );
+    }
+    return serial || fallback;
+  }
+
+  /**
+   * FBR Digital Invoicing — the invoice is validated first outside production
+   * (as Payback did), then posted; FBR answers with one invoice number per item.
+   */
   private async submitToFbr(
     billing: BillingWithItems,
     items: BillingLineItemEntity[],
@@ -437,72 +489,36 @@ export class BillingIntegrationSubmissionService {
         `FBR amounts must be in PKR — set a conversion rate for ${billing.billingCurrency}`,
       );
     }
-    const salesTaxRate = toNumber(billing.taxRate);
-    // FED payable takes the place of sales tax when set above zero.
-    const usesFed = toNumber(billing.fedPayable) > 0;
-    const appliedTaxRate = usesFed
-      ? toNumber(billing.fedPayable)
-      : salesTaxRate;
 
-    const payload = {
+    const payload = buildFbrInvoice({
       invoiceType: billing.type,
       invoiceDate: new Intl.DateTimeFormat("en-CA", {
         timeZone: FILING_TIMEZONE,
       }).format(new Date(billing.issueDate)),
-      sellerNTNCNIC: seller.ntn,
-      sellerBusinessName: seller.businessName,
-      sellerProvince: seller.province,
-      sellerAddress: seller.address,
-      buyerNTNCNIC: buyer.ntn,
-      buyerBusinessName: buyer.businessName,
-      buyerProvince: buyer.province,
-      buyerAddress: buyer.address,
-      buyerRegistrationType: buyer.isRegistered ? "Registered" : "Unregistered",
+      seller,
+      buyer,
       invoiceRefNo: billing.invoiceRef ?? "",
-      scenarioId: fbrScenarioId(billing.saleType ?? "", buyer.isRegistered),
+      scenarioId: await this.fbrScenarioId(billing, buyer.isRegistered),
+      hsCode: billing.hsCode,
+      uoM: billing.uoM,
+      saleType: billing.saleType,
+      sroNo: billing.sroNo,
+      itemNo: billing.itemNo,
+      salesTaxRate: toNumber(billing.taxRate),
+      fedPayableRate: toNumber(billing.fedPayable),
+      extraTaxRate: toNumber(billing.extraTax),
+      furtherTaxRate: toNumber(billing.furtherTax),
+      withholdingRate: toNumber(billing.stWithheldAtSource),
+      discountRate: toNumber(billing.discount),
       items: items.map((item) => {
         const original = toNumber(item.quantity) * toNumber(item.unitPrice);
-        const value = needsConversion
-          ? Number((original * rate).toFixed(2))
-          : original;
-
-        // Every rate is a percentage of this item's value.
-        const pct = (percent: number) =>
-          Number(((value * percent) / 100).toFixed(2));
-
-        // FED payable replaces sales tax when it is set: the amount moves to
-        // `fedPayable` and `salesTaxApplicable` goes to zero, but `rate` still
-        // reports the sales tax rate, which is what FBR expects.
-        const appliedTaxAmount = pct(appliedTaxRate);
-
         return {
-          hsCode: billing.hsCode || "0000.0000",
-          productDescription: clean(item.description),
-          rate: salesTaxRate > 0 ? `${salesTaxRate}%` : "0%",
-          uoM: billing.uoM ?? "",
+          description: clean(item.description),
           quantity: toNumber(item.quantity),
-          totalValues: value,
-          valueSalesExcludingST: value,
-          fixedNotifiedValueOrRetailPrice: value,
-          salesTaxApplicable: usesFed ? 0 : appliedTaxAmount,
-          // Withheld from the applied tax amount, not from the item value.
-          salesTaxWithheldAtSource: Number(
-            (
-              (appliedTaxAmount * toNumber(billing.stWithheldAtSource)) /
-              100
-            ).toFixed(2),
-          ),
-          extraTax: String(pct(toNumber(billing.extraTax))),
-          furtherTax: pct(toNumber(billing.furtherTax)),
-          sroScheduleNo: billing.sroNo ?? "",
-          fedPayable: usesFed ? appliedTaxAmount : 0,
-          // The discount percentage as the amount it comes to on this item.
-          discount: pct(toNumber(billing.discount)),
-          saleType: billing.saleType ?? "",
-          sroItemSerialNo: billing.itemNo ?? "",
+          value: needsConversion ? Number((original * rate).toFixed(2)) : original,
         };
       }),
-    };
+    });
 
     const headers = {
       "Content-Type": "application/json",
@@ -511,7 +527,7 @@ export class BillingIntegrationSubmissionService {
 
     // Sandbox pre-check outside production, as Payback did.
     if (process.env.NODE_ENV !== "production") {
-      const check = await fetch(FBR_VALIDATE_API, {
+      const check = await fetch(this.endpoints.fbr.validateApi, {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
@@ -523,24 +539,12 @@ export class BillingIntegrationSubmissionService {
       }
     }
 
-    const response = await fetch(FBR_POST_API, {
+    const response = await fetch(this.endpoints.fbr.postApi, {
       method: "POST",
       headers,
       body: JSON.stringify(payload),
     });
     const text = await response.text();
-    let body: {
-      validationResponse?: {
-        status?: string;
-        statusCode?: string;
-        invoiceStatuses?: { invoiceNo?: string }[];
-      };
-    } | null = null;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      this.logger.warn(`FBR response is not JSON: ${text}`);
-    }
 
     if (!response.ok) {
       return this.failed(`FBR API error ${response.status}: ${text}`, {
@@ -548,20 +552,106 @@ export class BillingIntegrationSubmissionService {
         response: text,
       });
     }
-    const validation = body?.validationResponse;
-    if (validation?.status === "Invalid" || validation?.statusCode !== "00") {
-      return this.failed(`FBR rejected the invoice: ${JSON.stringify(validation)}`, {
-        request: payload,
-        response: body,
-      });
+    const result = parseFbrResponse(text);
+    if (!result.ok) {
+      return this.failed(
+        `FBR rejected the invoice: ${JSON.stringify(result.validation)}`,
+        { request: payload, response: result.validation },
+      );
     }
 
-    const invoices = (validation?.invoiceStatuses ?? [])
-      .map((row) => row.invoiceNo)
-      .filter((no): no is string => Boolean(no));
+    const invoices = result.invoiceNumbers;
     return {
       status: EIntegrationSubmissionStatus.SUBMITTED,
       message: `Sent to FBR${invoices.length ? ` (${invoices.join(", ")})` : ""}`,
+      invoices,
+      metadata: { invoices },
+    };
+  }
+
+  /**
+   * PRA invoice monitoring — one POST of the whole invoice with the POS's
+   * bearer token; PRA answers with the fiscal invoice number to print.
+   */
+  private async submitToPra(
+    billing: BillingWithItems,
+    items: BillingLineItemEntity[],
+    token: string,
+    posId: string | null,
+  ): Promise<Outcome> {
+    const pos = Number(clean(posId));
+    if (!clean(posId) || !Number.isSafeInteger(pos) || pos <= 0) {
+      return this.failed("PRA integration has no POS ID");
+    }
+
+    const needsConversion =
+      billing.billingCurrency !== ESubscriptionBillingCurrency.PKR;
+    const rate = toNumber(billing.conversionRate);
+    if (needsConversion && !rate) {
+      return this.failed(
+        `PRA amounts must be in PKR — set a conversion rate for ${billing.billingCurrency}`,
+      );
+    }
+
+    const profile = billing.company;
+    // `yyyy-MM-dd HH:mm:ss` in Pakistan time ("sv-SE" formats exactly so).
+    const dateTime = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: FILING_TIMEZONE,
+      dateStyle: "short",
+      timeStyle: "medium",
+    }).format(new Date(billing.issueDate));
+
+    const payload = buildPraInvoice({
+      posId: pos,
+      usin: clean(billing.invoiceRef) || billing.id,
+      dateTime,
+      type: billing.type,
+      buyerName: clean(profile?.companyName) || null,
+      buyerPntn: clean(profile?.ntn) || null,
+      buyerPhone: clean(profile?.companyPhoneNumber) || null,
+      pctCode: praPctCode(billing.hsCode),
+      taxRate: toNumber(billing.taxRate),
+      furtherTaxRate: toNumber(billing.furtherTax),
+      discountRate: toNumber(billing.discount),
+      items: items.map((item, index) => {
+        const original = toNumber(item.quantity) * toNumber(item.unitPrice);
+        return {
+          code: item.productId ?? `ITEM-${index + 1}`,
+          name: clean(item.description).slice(0, 150),
+          quantity: toNumber(item.quantity),
+          value: needsConversion ? original * rate : original,
+        };
+      }),
+    });
+
+    const response = await fetch(this.endpoints.pra.postApi, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const text = await response.text();
+
+    if (!response.ok) {
+      return this.failed(`PRA API error ${response.status}: ${text}`, {
+        request: payload,
+        response: text,
+      });
+    }
+    const result = parsePraResponse(text);
+    if (!result.ok || !result.invoiceNumber) {
+      return this.failed(
+        `PRA rejected the invoice: ${result.message ?? text}`,
+        { request: payload, response: text },
+      );
+    }
+
+    const invoices = [result.invoiceNumber];
+    return {
+      status: EIntegrationSubmissionStatus.SUBMITTED,
+      message: `Sent to PRA (${result.invoiceNumber})`,
       invoices,
       metadata: { invoices },
     };

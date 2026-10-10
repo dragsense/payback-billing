@@ -1,6 +1,13 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
-import { BaseUsersService } from "../../../common/base";
+import {
+  ENotificationPriority,
+  ENotificationType,
+} from "@payback-billing/contracts";
+import {
+  BaseUsersService,
+  NotificationDispatcher,
+} from "../../../common/base";
 import {
   runWithEventContext,
   type EventPayload,
@@ -9,7 +16,10 @@ import type { ClientSubscriptionEntity } from "../entities";
 import { ClientSubscriptionsService } from "../client-subscriptions.service";
 import { ClientSubscriptionEmailService } from "./client-subscription-email.service";
 
-/** Payback-style side effects for client-subscription lifecycle (emails). */
+/**
+ * Payback-style side effects for the client-subscription lifecycle: the
+ * emails, and a notification to the client at every step.
+ */
 @Injectable()
 export class ClientSubscriptionEventListener {
   private readonly logger = new Logger(ClientSubscriptionEventListener.name);
@@ -18,7 +28,70 @@ export class ClientSubscriptionEventListener {
     private readonly clientSubscriptions: ClientSubscriptionsService,
     private readonly users: BaseUsersService,
     private readonly emails: ClientSubscriptionEmailService,
+    private readonly notifications: NotificationDispatcher,
   ) {}
+
+  /**
+   * Tell the two sides of a client subscription: the client, and the admins of
+   * the business it is with. Whoever made the change is left out by the
+   * dispatcher, so each side hears about what the other did.
+   */
+  private async notifyClient(
+    row: ClientSubscriptionEntity,
+    kind: "activated" | "cancelled" | "suspended",
+  ): Promise<void> {
+    const plan = row.clientSubscription?.title ?? "a plan";
+    const who = row.client?.user?.fullName ?? "A client";
+    const metadata = { clientSubscriptionId: row.id, event: kind };
+    const content = {
+      activated: {
+        title: "Subscription active",
+        client: `Your subscription to "${plan}" is now active.`,
+        admins: `${who} is now subscribed to "${plan}".`,
+        type: ENotificationType.SUCCESS,
+      },
+      cancelled: {
+        title: "Subscription cancelled",
+        client: `Your subscription to "${plan}" has been cancelled. No further invoices will be raised for it.`,
+        admins: `${who}'s subscription to "${plan}" was cancelled.`,
+        type: ENotificationType.WARNING,
+      },
+      suspended: {
+        title: "Subscription suspended",
+        client: `Your subscription to "${plan}" has been suspended and access has ended.`,
+        admins: `${who}'s subscription to "${plan}" was suspended.`,
+        type: ENotificationType.WARNING,
+      },
+    }[kind];
+
+    await this.notifications.notify({
+      recipients: [row.client?.userId],
+      title: content.title,
+      message: content.client,
+      type: content.type,
+      priority: ENotificationPriority.NORMAL,
+      entityType: "client-subscription",
+      metadata,
+    });
+    await this.notifications.notify({
+      recipients: await this.notifications.tenantAdmins(row.tenantId),
+      title: content.title,
+      message: content.admins,
+      type: content.type,
+      priority: ENotificationPriority.NORMAL,
+      entityType: "client-subscription",
+      metadata,
+    });
+  }
+
+  @OnEvent("clientsubscription.suspended")
+  async onSuspended(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, async () => {
+      if (!payload.entityId) return;
+      const row = await this.resolveRow(payload);
+      if (row) await this.notifyClient(row, "suspended");
+    });
+  }
 
   @OnEvent("clientsubscription.activated")
   async onActivated(payload: EventPayload): Promise<void> {
@@ -27,6 +100,7 @@ export class ClientSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
+        await this.notifyClient(row, "activated");
         await this.sendFor(row, "activated");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -44,6 +118,7 @@ export class ClientSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
+        await this.notifyClient(row, "cancelled");
         await this.sendFor(row, "cancelled");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

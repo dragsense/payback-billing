@@ -4,9 +4,16 @@ import { OnEvent } from "@nestjs/event-emitter";
 import { runWithEventContext, type EventPayload } from "../../../common/events";
 import type { BillingEntity } from "../entities";
 import { BillingEmailService } from "./billing-email.service";
+import {
+  BillingNotificationService,
+  type TBillingNotificationKind,
+} from "./billing-notification.service";
 import { BillingIntegrationSubmissionService } from "./integrations/billing-integration-submission.service";
 
-/** Side effects for the billing lifecycle: tax filing and the paid-invoice email. */
+/**
+ * Side effects for the billing lifecycle: tax filing, the paid-invoice email,
+ * and a notification to the recipient at every step.
+ */
 @Injectable()
 export class BillingEventListenerService {
   private readonly logger = new Logger(BillingEventListenerService.name);
@@ -14,7 +21,63 @@ export class BillingEventListenerService {
   constructor(
     private readonly emails: BillingEmailService,
     private readonly submissions: BillingIntegrationSubmissionService,
+    private readonly notifications: BillingNotificationService,
   ) {}
+
+  /** Tell the recipient. The service itself never throws. */
+  private async notifyRecipient(
+    kind: TBillingNotificationKind,
+    payload: EventPayload,
+  ): Promise<void> {
+    const billing = payload.entity as BillingEntity | undefined;
+    if (!billing) {
+      this.logger.warn(
+        `billing.${kind} for ${payload.entityId}: no entity on payload — no notification`,
+      );
+      return;
+    }
+    const reason = (payload.data as { reason?: unknown } | undefined)?.reason;
+    await this.notifications.notify(
+      kind,
+      billing,
+      typeof reason === "string" ? reason : undefined,
+    );
+  }
+
+  @OnEvent("billing.updated")
+  async onUpdated(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, () =>
+      this.notifyRecipient("updated", payload),
+    );
+  }
+
+  @OnEvent("billing.deleted")
+  async onDeleted(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, () =>
+      this.notifyRecipient("deleted", payload),
+    );
+  }
+
+  @OnEvent("billing.failed")
+  async onFailed(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, () =>
+      this.notifyRecipient("failed", payload),
+    );
+  }
+
+  @OnEvent("billing.cancelled")
+  async onCancelledBilling(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, () =>
+      this.notifyRecipient("cancelled", payload),
+    );
+  }
+
+  @OnEvent("billing.refunded")
+  async onRefunded(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, () =>
+      this.notifyRecipient("refunded", payload),
+    );
+  }
 
   /**
    * File a new billing with the authority its buyer is registered with.
@@ -33,6 +96,9 @@ export class BillingEventListenerService {
   @OnEvent("billing.created")
   async onCreated(payload: EventPayload): Promise<void> {
     await runWithEventContext(payload, async () => {
+      // Before filing, which is slow and may bail out early below.
+      await this.notifyRecipient("created", payload);
+
       const data = payload.data as
         | {
             sendToTaxAuthority?: boolean;
@@ -89,6 +155,7 @@ export class BillingEventListenerService {
         );
         return;
       }
+      await this.notifications.notify("paid", billing);
       try {
         await this.emails.sendPaid(billing);
       } catch (error) {

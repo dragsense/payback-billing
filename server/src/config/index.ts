@@ -82,6 +82,10 @@ export {
   type NotificationConfig,
 } from "./notification.config";
 export {
+  default as taxAuthoritiesConfig,
+  type TaxAuthoritiesConfig,
+} from "./tax-authorities.config";
+export {
   parseRedisUrl,
   redisConnectionToUrl,
   type RedisConnection,

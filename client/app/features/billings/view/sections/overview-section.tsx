@@ -79,14 +79,6 @@ export function OverviewSection({ billing }: { billing: BillingDetailRow }) {
       {billing.description ? (
         <p className="text-sm text-muted-foreground">{billing.description}</p>
       ) : null}
-      {billing.notes ? (
-        <div className="rounded-xl border border-border/70 p-4">
-          <p className="text-xs text-muted-foreground">
-            {t("common.fields.notes")}
-          </p>
-          <p className="mt-1 text-sm whitespace-pre-wrap">{billing.notes}</p>
-        </div>
-      ) : null}
     </section>
   );
 }

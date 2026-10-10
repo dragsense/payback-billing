@@ -39,6 +39,10 @@ export {
   type HostResolution,
 } from "./domain";
 export {
+  buildInvoiceNumber,
+  type IInvoiceNumberSettings,
+} from "./invoice-number";
+export {
   calculateBillingTotals,
   type IBillingTotals,
   type IBillingTotalsInput,

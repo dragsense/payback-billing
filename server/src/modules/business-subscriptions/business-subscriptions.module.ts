@@ -4,6 +4,7 @@ import {
   BaseBusinessModule,
   BaseUsersModule,
   RolesModule,
+  BaseNotificationsModule,
 } from "../../common/base";
 import { EventsModule } from "../../common/events";
 import { ScheduleModule } from "../../common/schedule";
@@ -38,6 +39,7 @@ import {
     RolesModule,
     EventsModule,
     BaseUsersModule,
+    BaseNotificationsModule,
     BaseBusinessModule,
     SubscriptionsModule,
     ScheduleModule,

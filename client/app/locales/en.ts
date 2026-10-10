@@ -612,6 +612,8 @@ export const en = {
       title: "Business not active",
       contact: "Need help? Contact your business administrator.",
       logout: "Sign out",
+      checkAgain: "Check again",
+      endedOn: "Access ended on {{date}}",
       reasons: {
         BUSINESS_NOT_FOUND: "This business could not be found. Check the address you signed in from.",
         TENANT_MISMATCH: "Your account doesn't belong to this business. Sign in from your own business's address.",
@@ -841,6 +843,8 @@ export const en = {
       submitting: "Saving…",
       failed: "Integrate failed",
       tokenKeep: "Leave blank to keep the current token",
+      posId: "POS ID",
+      posIdHint: "The POS registration number PRA issued for this business.",
       fields: {
         ntn: "NTN",
         strn: "STRN",
@@ -1668,6 +1672,11 @@ export const en = {
   },
 
   billings: {
+    invoiceMenu: {
+      title: "Which invoice?",
+      standard: "Commercial invoice",
+      tax: "{{type}} tax invoice",
+    },
     integrations: {
       title: "Send to tax authority",
       description: "Choose which tax authority to submit this invoice to.",
@@ -1760,7 +1769,8 @@ export const en = {
       grandTotal: "Grand total",
       payable: "Payable",
       taxableSubtotal: "Subtotal (taxable items)",
-      nonTaxableSubtotal: "Non-taxable items",
+      nonTaxableSubtotal: "Subtotal (non-taxable items)",
+      taxableTotal: "Taxable total",
       fedPayable: "FED payable",
     },
     history: {
@@ -2225,6 +2235,14 @@ export const en = {
       firstName: "First name",
       lastName: "Last name",
       email: "Email",
+      gender: "Gender",
+      genderOptions: {
+        male: "Male",
+        female: "Female",
+        other: "Other",
+        prefer_not_to_say: "Prefer not to say",
+      },
+      dateOfBirth: "Date of birth",
       submit: "Save profile",
       submitting: "Saving…",
       saved: "Profile saved.",
@@ -2311,6 +2329,19 @@ export const en = {
         "12h": "12-hour",
         "24h": "24-hour",
       },
+    },
+    billing: {
+      title: "Invoice numbering",
+      description: "How new invoice numbers are generated.",
+      prefix: "Prefix",
+      postfix: "Postfix",
+      dateSegment: "Date part",
+      sequenceFormat: "Sequence format",
+      sequenceLength: "Sequence length",
+      sequenceStart: "Sequence starts at",
+      separator: "Separate the parts with a dash",
+      preview: "First invoice:",
+      previewEmpty: "Choose a date part or a sequence format",
     },
     currency: {
       title: "Currency",

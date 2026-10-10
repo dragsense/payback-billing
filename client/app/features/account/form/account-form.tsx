@@ -1,4 +1,5 @@
 import {
+  EUserGender,
   updateUserSchema,
   type IAuthUser,
   type TUpdateUserData,
@@ -34,12 +35,16 @@ export function AccountForm({
       ) : null}
       {profile ? (
         <SchemaForm
-          key={`${profile.id}:${profile.firstName}:${profile.lastName}:${profile.email}`}
+          key={`${profile.id}:${profile.firstName}:${profile.lastName}:${profile.email}:${profile.gender}:${profile.dateOfBirth}`}
           schema={updateUserSchema}
           defaultValues={{
             firstName: profile.firstName,
             lastName: profile.lastName,
             email: profile.email,
+            gender: profile.gender ?? undefined,
+            dateOfBirth: profile.dateOfBirth
+              ? new Date(profile.dateOfBirth)
+              : undefined,
           }}
           fieldConfig={{
             firstName: {
@@ -50,6 +55,16 @@ export function AccountForm({
             },
             email: {
               label: t("account.profile.email"),
+            },
+            gender: {
+              label: t("account.profile.gender"),
+              options: Object.values(EUserGender).map((value) => ({
+                label: t(`account.profile.genderOptions.${value}`),
+                value,
+              })),
+            },
+            dateOfBirth: {
+              label: t("account.profile.dateOfBirth"),
             },
           }}
           onSubmit={async (values) => {
@@ -64,6 +79,10 @@ export function AccountForm({
                 {fields.lastName}
               </div>
               {fields.email}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {fields.gender}
+                {fields.dateOfBirth}
+              </div>
               {isError ? (
                 <p className="text-sm text-destructive">
                   {error instanceof Error

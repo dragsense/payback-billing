@@ -10,5 +10,7 @@ export enum EUserLevels {
 export enum EUserGender {
   MALE = "male",
   FEMALE = "female", 
-  OTHER = "other"
+  OTHER = "other",
+  /** Payback offered this too — kept so migrated users stay valid. */
+  PREFER_NOT_TO_SAY = "prefer_not_to_say",
 }

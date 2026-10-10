@@ -12,6 +12,7 @@ import {
   BaseNotificationsService,
   EmailNotificationService,
   FcmPushService,
+  NotificationDispatcher,
   NotificationSenderService,
   PushNotificationService,
 } from "./services";
@@ -30,6 +31,7 @@ import {
   providers: [
     BaseNotificationsService,
     NotificationSenderService,
+    NotificationDispatcher,
     PushNotificationService,
     FcmPushService,
     EmailNotificationService,
@@ -37,6 +39,7 @@ import {
   exports: [
     BaseNotificationsService,
     NotificationSenderService,
+    NotificationDispatcher,
     PushNotificationService,
     FcmPushService,
     EmailNotificationService,

@@ -3,6 +3,7 @@ export {
   BaseNotificationsService,
   NOTIFICATION_QUERY,
   NotificationSenderService,
+  NotificationDispatcher,
   PushNotificationService,
   FcmPushService,
   EmailNotificationService,

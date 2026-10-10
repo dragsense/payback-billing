@@ -14,6 +14,9 @@ import {
   filtersFromListSchema,
   EResource,
   EUserLevels,
+  buildInvoiceNumber,
+  resolveBillingSettings,
+  type TBillingSettings,
   type IBilling,
   type IBillingOutstandingSummary,
   type IBillingTotals,
@@ -29,7 +32,7 @@ import {
   type TPayBillingData,
   type TUpdateBillingData,
 } from "@payback-billing/contracts";
-import { In, IsNull, Not } from "typeorm";
+import { In, IsNull, Like, Not } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -42,6 +45,8 @@ import type { EntityQueryConfig } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
 import { CompaniesService } from "../companies";
 import { ProductsService } from "../products";
+import { UserEntity } from "../../common/base/users/entities/user.entity";
+import { SettingEntity } from "../../common/base/settings/entities";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
 // `billing-import.service`, which imports this file back (circular → undefined).
@@ -90,6 +95,13 @@ export const BILLING_LINE_ITEM_QUERY: EntityQueryConfig = {
   },
 };
 
+/** The event announced for each non-payment status change. */
+const STATUS_EVENTS: Partial<Record<EBillingStatus, string>> = {
+  [EBillingStatus.FAILED]: "failed",
+  [EBillingStatus.CANCELLED]: "cancelled",
+  [EBillingStatus.REFUNDED]: "refunded",
+};
+
 @Injectable()
 export class BillingsService implements OnModuleInit {
   private readonly logger = new Logger(BillingsService.name);
@@ -125,7 +137,15 @@ export class BillingsService implements OnModuleInit {
       events: {
         endpoint: "/api/billings",
         source: "billing",
-        operations: ["created", "paid"],
+        operations: [
+          "created",
+          "updated",
+          "deleted",
+          "paid",
+          "failed",
+          "cancelled",
+          "refunded",
+        ],
       },
     });
   }
@@ -353,6 +373,7 @@ export class BillingsService implements OnModuleInit {
       status: row.status,
       source: "update",
     });
+    await this.emitLifecycle("updated", id);
 
     return { message: "Billing updated successfully" };
   }
@@ -381,7 +402,18 @@ export class BillingsService implements OnModuleInit {
       status: row.status,
       source: "delete",
     });
+    // Loaded before the delete — afterwards the row can no longer be read.
+    const withRecipient = await this.get(id).catch(() => null);
     await this.entity.softDelete(id, undefined, { access: [] });
+    if (withRecipient) {
+      this.events.emitEntity({
+        source: "billing",
+        operation: "deleted",
+        entity: withRecipient,
+        entityId: id,
+        tableName: "billings",
+      });
+    }
     return { message: "Billing deleted successfully" };
   }
 
@@ -529,7 +561,33 @@ export class BillingsService implements OnModuleInit {
       },
     });
 
+    const operation = STATUS_EVENTS[status];
+    if (operation) {
+      await this.emitLifecycle(operation, id, { reason: input?.message });
+    }
+
     return { message };
+  }
+
+  /**
+   * Announce a lifecycle step with the billing as it now stands, its company
+   * and portal user loaded — what the listeners need to notify the recipient.
+   */
+  private async emitLifecycle(
+    operation: string,
+    id: string,
+    data?: Record<string, unknown>,
+  ): Promise<void> {
+    const entity = await this.get(id).catch(() => null);
+    if (!entity) return;
+    this.events.emitEntity({
+      source: "billing",
+      operation,
+      entity,
+      entityId: id,
+      tableName: "billings",
+      ...(data ? { data } : {}),
+    });
   }
 
   /** Undo a soft delete — `PATCH /billings/:id/restore`. */
@@ -545,10 +603,8 @@ export class BillingsService implements OnModuleInit {
 
   /**
    * Next invoice number for the current tenant, nothing persisted.
-   * The old system drove prefix / date-segment / sequence format from the
-   * owner's billing settings; this project has no billing settings block yet,
-   * so it falls back to the old `generateInvoiceRef` shape with a sequential
-   * (rather than random) suffix derived from the tenant's billing count.
+   * Prefix, date segment and sequence format come from the issuer's billing
+   * settings, as in Payback — see `invoiceNumberSettings`.
    */
   async previewInvoiceNumber(): Promise<IInvoiceNumberPreview> {
     return { invoiceNumber: await this.nextInvoiceNumber() };
@@ -582,21 +638,44 @@ export class BillingsService implements OnModuleInit {
    * it finds one nobody holds.
    */
   private async nextInvoiceNumber(): Promise<string> {
-    const total = await this.entity
-      .getRepository()
-      .count({ where: this.tenantWhere() });
-    const date = new Date();
-    const datePart = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, "0"),
-      String(date.getDate()).padStart(2, "0"),
-    ].join("");
+    const [total, settings] = await Promise.all([
+      this.entity.getRepository().count({ where: this.tenantWhere() }),
+      this.invoiceNumberSettings(),
+    ]);
 
-    for (let offset = 1; offset <= 100; offset++) {
-      const candidate = `INV-${datePart}-${String(total + offset).padStart(5, "0")}`;
+    for (let offset = 0; offset < 100; offset++) {
+      const candidate = buildInvoiceNumber(settings, total + offset);
+      // No date segment and no sequence configured — nothing to number with.
+      if (!candidate) break;
       if (!(await this.isInvoiceRefTaken(candidate))) return candidate;
     }
     throw new BadRequestException("Could not generate a free invoice number");
+  }
+
+  /**
+   * The invoice-numbering settings in force, as Payback resolved them: they
+   * are the `billing.*` settings of whoever issues the invoices — the
+   * business's admin inside a tenant, the platform owner outside one. How
+   * gaps are filled is `resolveBillingSettings`'s call.
+   */
+  private async invoiceNumberSettings(): Promise<TBillingSettings> {
+    const tenantId = RequestContext.get("tenantId");
+    const owner = await this.entityService.getRepository(UserEntity).findOne({
+      where: tenantId
+        ? { tenantId: String(tenantId), level: EUserLevels.ADMIN }
+        : { level: EUserLevels.PLATFORM_OWNER },
+      order: { createdAt: "ASC" },
+    });
+
+    const stored: Record<string, string> = {};
+    if (owner) {
+      const rows = await this.entityService
+        .getRepository(SettingEntity)
+        .find({ where: { entityId: owner.id, key: Like("billing.%") } });
+      for (const row of rows) stored[row.key.slice("billing.".length)] = row.value;
+    }
+
+    return resolveBillingSettings(stored);
   }
 
   /**

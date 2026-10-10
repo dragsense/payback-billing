@@ -82,6 +82,8 @@ export {
   ESettingType,
   ETheme,
   EDateFormat,
+  billingSettingsSchema,
+  resolveBillingSettings,
   ETimeFormat,
   ELanguage,
   saveEntitySettingsSchema,
@@ -100,6 +102,7 @@ export type {
   TSaveEntitySettingsResponse,
   TSettingWriteData,
   TCurrencySettings,
+  TBillingSettings,
 } from "./settings/index";
 export {
   EFileType,

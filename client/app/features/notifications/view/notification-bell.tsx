@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { Link } from "react-router";
 import { BellIcon } from "lucide-react";
 import {
-  DEFAULT_USER_PREFERENCES,
   type INotification,
   type IPaginatedNotifications,
 } from "@payback-billing/contracts";
@@ -34,7 +33,6 @@ export function NotificationBell({ store }: { store: OpsStore }) {
   const { t } = useI18n();
   const session = useSession();
   const toRoute = useLevelRoute();
-  const preferences = DEFAULT_USER_PREFERENCES.notifications;
 
   const listOp = useOp(store, "listNotifications");
   const unreadOp = useOp(store, "unreadCount");
@@ -70,8 +68,6 @@ export function NotificationBell({ store }: { store: OpsStore }) {
     onNotificationRead: refresh,
   });
 
-  if (!preferences.bellEnabled) return null;
-  if (!preferences.inAppEnabled) return null;
 
   return (
     <DropdownMenu>

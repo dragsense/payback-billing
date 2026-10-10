@@ -59,6 +59,53 @@ export class BillingsCompanyAndLineItems1787300000000
       WHERE c."userId" = b."recipientUserId" AND b."companyId" IS NULL
     `);
 
+    // A billing Payback raised against a user who has no company at all — no
+    // company profile, no client record — would otherwise be left naming
+    // nobody: no "Bill To" on its invoice, no recipient to notify. Such a user
+    // is given a minimal buyer company in their own name, so the billing has
+    // something to point at. One per user, in the billing's tenant.
+    await queryRunner.query(`
+      INSERT INTO "companies" ("type", "companyName", "userId", "tenantId")
+      SELECT DISTINCT ON (u."id")
+             'buyer',
+             COALESCE(
+               NULLIF(TRIM(u."fullName"), ''),
+               NULLIF(TRIM(CONCAT_WS(' ', u."firstName", u."lastName")), ''),
+               u."email"
+             ),
+             u."id",
+             b."tenantId"
+      FROM "billings" b
+      JOIN "users" u ON u."id" = b."recipientUserId"
+      WHERE b."companyId" IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "companies" c
+          WHERE c."userId" = u."id" AND c."deletedAt" IS NULL
+        )
+      ORDER BY u."id", b."createdAt" ASC
+    `);
+    await queryRunner.query(`
+      UPDATE "billings" b SET "companyId" = c."id"
+      FROM (
+        SELECT DISTINCT ON ("userId") "id", "userId"
+        FROM "companies"
+        WHERE "deletedAt" IS NULL
+        ORDER BY "userId", "createdAt" ASC, "id" ASC
+      ) c
+      WHERE c."userId" = b."recipientUserId" AND b."companyId" IS NULL
+    `);
+
+    // Payback's line items carried no tenant; a billing's lines belong to the
+    // billing's tenant. Left empty, a business reading its own billing would
+    // be shown no line items at all — and totals worked out from none.
+    await queryRunner.query(`
+      UPDATE "billing_line_items" li
+      SET "tenantId" = b."tenantId"
+      FROM "billings" b
+      WHERE b."id" = li."billingId"
+        AND li."tenantId" IS DISTINCT FROM b."tenantId"
+    `);
+
     await queryRunner.query(`
       CREATE INDEX IF NOT EXISTS "idx_billings_companyId"
         ON "billings" ("companyId")

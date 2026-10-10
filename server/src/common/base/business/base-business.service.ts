@@ -15,18 +15,18 @@ import type { EntityQueryConfig, ListQueryInput } from "../../query";
 import { BusinessEntity } from "./entities";
 
 export const BUSINESS_QUERY: EntityQueryConfig = {
-  // One search box covers the business and its owner — name, subdomain,
+  // One search box covers the business and its owner — name, domain,
   // owner's full name and email (the owner join is added automatically).
   alias: "business",
   searchable: [
     "name",
-    "subdomain",
+    "domain",
     "user.fullName",
     "user.firstName",
     "user.lastName",
     "user.email",
   ],
-  sortable: ["createdAt", "updatedAt", "name", "subdomain"],
+  sortable: ["createdAt", "updatedAt", "name", "domain"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(businessListQuerySchema),
   skipTenantScope: true

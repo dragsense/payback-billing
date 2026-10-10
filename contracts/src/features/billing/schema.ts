@@ -81,6 +81,8 @@ export const billingTotalsSchema = z.object({
   subTotal: z.number(),
   /** Sub total after ST withheld at source. */
   total: z.number(),
+  /** Taxable total + non-taxable items — the base of bed tax and discount. */
+  combinedTotal: z.number(),
   /** After discount and bed tax — what is actually payable. */
   grandTotal: z.number(),
 });

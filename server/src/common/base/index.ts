@@ -14,6 +14,7 @@ export {
   BaseNotificationsModule,
   BaseNotificationsService,
   NotificationSenderService,
+  NotificationDispatcher,
   PushNotificationService,
   FcmPushService,
   EmailNotificationService,

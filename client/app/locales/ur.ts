@@ -609,6 +609,8 @@ export const ur: EnDict = {
       title: "کاروبار فعال نہیں",
       contact: "مدد چاہیے؟ اپنے کاروبار کے منتظم سے رابطہ کریں۔",
       logout: "سائن آؤٹ",
+      checkAgain: "دوبارہ چیک کریں",
+      endedOn: "رسائی {{date}} کو ختم ہوئی",
       reasons: {
         BUSINESS_NOT_FOUND: "یہ کاروبار نہیں ملا۔ جس پتے سے آپ نے سائن ان کیا وہ چیک کریں۔",
         TENANT_MISMATCH: "آپ کا اکاؤنٹ اس کاروبار سے تعلق نہیں رکھتا۔ اپنے کاروبار کے پتے سے سائن ان کریں۔",
@@ -838,6 +840,8 @@ export const ur: EnDict = {
       submitting: "محفوظ ہو رہا ہے…",
       failed: "منسلک نہیں ہو سکا",
       tokenKeep: "موجودہ ٹوکن رکھنے کے لیے خالی چھوڑیں",
+      posId: "پی او ایس آئی ڈی",
+      posIdHint: "پی آر اے کی جانب سے اس کاروبار کو جاری کردہ پی او ایس رجسٹریشن نمبر۔",
       fields: {
         ntn: "این ٹی این",
         strn: "STRN",
@@ -1664,6 +1668,11 @@ export const ur: EnDict = {
   },
 
   billings: {
+    invoiceMenu: {
+      title: "کون سی انوائس؟",
+      standard: "کمرشل انوائس",
+      tax: "{{type}} ٹیکس انوائس",
+    },
     integrations: {
       title: "ٹیکس اتھارٹی کو بھیجیں",
       description: "منتخب کریں کہ یہ انوائس کس ٹیکس اتھارٹی کو جمع کرانی ہے۔",
@@ -1756,7 +1765,8 @@ export const ur: EnDict = {
       grandTotal: "کل میزان",
       payable: "قابل ادائیگی",
       taxableSubtotal: "ذیلی مجموعہ (قابل ٹیکس اشیاء)",
-      nonTaxableSubtotal: "غیر ٹیکس اشیاء",
+      nonTaxableSubtotal: "ذیلی مجموعہ (غیر ٹیکس اشیاء)",
+      taxableTotal: "قابل ٹیکس کل",
       fedPayable: "FED قابل ادائیگی",
     },
     history: {
@@ -2216,6 +2226,14 @@ export const ur: EnDict = {
       firstName: "پہلا نام",
       lastName: "آخری نام",
       email: "ای میل",
+      gender: "جنس",
+      genderOptions: {
+        male: "مرد",
+        female: "عورت",
+        other: "دیگر",
+        prefer_not_to_say: "بتانا نہیں چاہتے",
+      },
+      dateOfBirth: "تاریخ پیدائش",
       submit: "پروفائل محفوظ کریں",
       submitting: "محفوظ ہو رہا ہے…",
       saved: "پروفائل محفوظ ہو گئی۔",
@@ -2302,6 +2320,19 @@ export const ur: EnDict = {
         "12h": "12 گھنٹے",
         "24h": "24 گھنٹے",
       },
+    },
+    billing: {
+      title: "انوائس نمبرنگ",
+      description: "نئے انوائس نمبر کیسے بنائے جائیں۔",
+      prefix: "سابقہ",
+      postfix: "لاحقہ",
+      dateSegment: "تاریخ کا حصہ",
+      sequenceFormat: "ترتیب کی شکل",
+      sequenceLength: "ترتیب کی لمبائی",
+      sequenceStart: "ترتیب کا آغاز",
+      separator: "حصوں کے درمیان ڈیش لگائیں",
+      preview: "پہلا انوائس:",
+      previewEmpty: "تاریخ کا حصہ یا ترتیب کی شکل منتخب کریں",
     },
     currency: {
       title: "کرنسی",

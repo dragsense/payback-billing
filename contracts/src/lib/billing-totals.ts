@@ -3,10 +3,11 @@
  * generated invoice) and the client (billing view, confirm modal) both use
  * this, so a change here changes every screen at once.
  *
- * Ported from Payback's `shared/lib/billing-totals.ts`. The only adaptation is
- * the taxable flag: Payback's line items carry `isFbrTaxable`, ours carry
- * `isTaxable` — renamed here because this project files with more than one
- * authority. Same meaning.
+ * Ported from Payback's `shared/lib/billing-totals.ts`. Two adaptations: the
+ * taxable flag (Payback's line items carry `isFbrTaxable`, ours `isTaxable`,
+ * because this project files with more than one authority — same meaning), and
+ * the discount and bed tax, which Payback worked out on the bare subtotal and
+ * are worked out here on the last total, taxable and non-taxable together.
  *
  * Order of calculation:
  *   1. Subtotal of the line items
@@ -20,7 +21,10 @@
  *   4. Minus ST withheld at source (% of the sales tax / FED amount only —
  *      extra and further tax are never withheld)
  *      = TOTAL
- *   5. Minus the discount (% of subtotal), plus bed tax (% of subtotal)
+ *   5. Plus the non-taxable items
+ *   6. Minus the discount, plus bed tax — each a percentage of TOTAL + the
+ *      non-taxable items, i.e. of everything charged so far, taxable and
+ *      non-taxable together
  *      = GRAND TOTAL, what the customer actually pays
  *
  * Neither the withholding, the discount nor bed tax is part of the sub total.
@@ -36,11 +40,11 @@ export interface IBillingTotalsInput {
   }[];
   /** Sales tax rate %, charged on the taxable part of the base. */
   taxRate?: number | string | null;
-  /** Bed tax rate %, charged on the subtotal. Never sent to the authority. */
+  /** Bed tax rate %, charged on the total of taxable and non-taxable items. Never sent to the authority. */
   bedTax?: number | string | null;
   /** FED payable rate %. When above zero it replaces sales tax. */
   fedPayable?: number | string | null;
-  /** Discount rate %, taken off the subtotal. */
+  /** Discount rate %, taken off the total of taxable and non-taxable items. */
   discount?: number | string | null;
   /** Extra tax rate %, charged on the taxable part of the base. */
   extraTax?: number | string | null;
@@ -81,6 +85,11 @@ export interface IBillingTotals {
   subTotal: number;
   /** The sub total after ST withheld at source. */
   total: number;
+  /**
+   * The taxable total and the non-taxable items together — what bed tax and
+   * the discount are worked out on.
+   */
+  combinedTotal: number;
   /** The total after discount and bed tax — what is actually payable. */
   grandTotal: number;
 }
@@ -102,12 +111,9 @@ export function calculateBillingTotals(
     if (item?.isTaxable) taxableSubtotal += lineTotal;
   }
 
-  // Taxes are charged on the full subtotal; the discount comes off at the end.
+  // Taxes are charged on the taxable part; the discount comes off at the end.
   const base = subtotal;
   const taxableBase = taxableSubtotal;
-
-  const discountRate = Math.min(Math.max(num(input.discount), 0), 100);
-  const discountAmount = (subtotal * discountRate) / 100;
 
   // FED payable replaces sales tax when it is set.
   const fedRate = num(input.fedPayable);
@@ -121,10 +127,6 @@ export function calculateBillingTotals(
   const furtherTaxRate = num(input.furtherTax);
   const extraTaxAmount = (taxableBase * extraTaxRate) / 100;
   const furtherTaxAmount = (taxableBase * furtherTaxRate) / 100;
-
-  // Bed tax is a percentage of the subtotal — never sent to the authority.
-  const bedTaxRate = num(input.bedTax);
-  const bedTaxAmount = (subtotal * bedTaxRate) / 100;
 
   // Withheld from the sales tax / FED amount only — not extra or further tax.
   const withholdingRate = num(input.stWithheldAtSource);
@@ -142,8 +144,16 @@ export function calculateBillingTotals(
 
   const total = subTotal - withholdingAmount;
 
+  // The discount and bed tax come last, each on the taxable total and the
+  // non-taxable items together — neither is sent to the authority.
+  const lastTotal = total + nonTaxableItems;
+  const discountRate = Math.min(Math.max(num(input.discount), 0), 100);
+  const discountAmount = (lastTotal * discountRate) / 100;
+  const bedTaxRate = num(input.bedTax);
+  const bedTaxAmount = (lastTotal * bedTaxRate) / 100;
+
   // What the customer pays: the non-taxable items join here, never above.
-  const grandTotal = total + nonTaxableItems - discountAmount + bedTaxAmount;
+  const grandTotal = lastTotal + bedTaxAmount - discountAmount;
 
   return {
     subtotal,
@@ -168,6 +178,7 @@ export function calculateBillingTotals(
     withholdingAmount,
     subTotal: Math.max(subTotal, 0),
     total: Math.max(total, 0),
+    combinedTotal: Math.max(lastTotal, 0),
     grandTotal: Math.max(grandTotal, 0),
   };
 }

@@ -476,4 +476,22 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   FIREBASE_PRIVATE_KEY?: string;
+
+  // ─── Tax authorities (sandbox when unset) ─────────────────────────────────
+
+  @IsOptional()
+  @IsString()
+  FBR_POST_API?: string;
+
+  @IsOptional()
+  @IsString()
+  FBR_VALIDATE_API?: string;
+
+  @IsOptional()
+  @IsString()
+  PRA_POST_API?: string;
+
+  @IsOptional()
+  @IsString()
+  PRA_VERIFY_URL?: string;
 }

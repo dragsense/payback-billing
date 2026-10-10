@@ -15,6 +15,7 @@ import securitySkipConfig from "./security-skip.config";
 import storageConfig from "./storage.config";
 import tenantConfig from "./tenant.config";
 import notificationConfig from "./notification.config";
+import taxAuthoritiesConfig from "./tax-authorities.config";
 import { validateEnvironment } from "./environment.validation";
 
 export const configOptions: ConfigModuleOptions = {
@@ -39,5 +40,6 @@ export const configOptions: ConfigModuleOptions = {
     encryptionConfig,
     tenantConfig,
     notificationConfig,
+    taxAuthoritiesConfig,
   ],
 };

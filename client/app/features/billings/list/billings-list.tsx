@@ -40,7 +40,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
-import { API_BASE_URL } from "~/lib/api";
+import { InvoiceMenu } from "../view/invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import { cn } from "~/lib/utils";
 import { useOp, type OpsStore, type QueryOpComponentProps } from "~/ops";
@@ -350,16 +350,7 @@ function BillingRow({
           <RestoreRowButton op={restore} id={billing.id} />
         ) : (
           <>
-            <Button type="button" variant="ghost" size="sm" asChild>
-              <a
-                href={`${API_BASE_URL}/billings/${billing.id}/invoice`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <FileText className="size-3.5" />
-                {t("billings.actions.invoice")}
-              </a>
-            </Button>
+            <InvoiceMenu billingId={billing.id} variant="ghost" size="sm" />
             {editBilling.allowed ? (
               <Button
                 type="button"

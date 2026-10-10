@@ -37,6 +37,10 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 512, nullable: true, select: false })
   token!: string | null;
 
+  /** PRA's POS registration number, sent on every PRA invoice. Unused by FBR. */
+  @Column({ type: "varchar", length: 32, nullable: true })
+  posId!: string | null;
+
   /** The seller profile to file under. Null falls back to the business's company. */
   @Column({ type: "uuid", nullable: true })
   companyId!: string | null;

@@ -1,15 +1,28 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
   EBillingStatus,
+  EIntegrationSubmissionStatus,
+  EIntegrationType,
   type IBillingTotals,
   type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
+import * as QRCode from "qrcode";
+import { ConfigService } from "@nestjs/config";
+import { IsNull } from "typeorm";
+import type { TaxAuthoritiesConfig } from "../../config";
 import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
-import { FileUploadService } from "../../common/file-upload";
+import { EntityService } from "../../common/database";
+import { FileUploadEntity } from "../../common/file-upload/entities/file-upload.entity";
+import { BillingIntegrationStatusEntity } from "../business-integrations/entities/billing-integration-status.entity";
+import { BusinessIntegrationEntity } from "../business-integrations/entities/business-integration.entity";
+import { BusinessThemeEntity } from "../business-themes/entities";
 import { CompaniesService, PlatformCompanyService } from "../companies";
 import { BillingsService } from "./billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "./entities";
+import { praVerifyLink } from "./services/integrations/pra-invoice";
 
 const STATUS_COLOR: Record<EBillingStatus, string> = {
   [EBillingStatus.PENDING]: "#b45309",
@@ -20,6 +33,23 @@ const STATUS_COLOR: Record<EBillingStatus, string> = {
   [EBillingStatus.REFUNDED]: "#7c3aed",
   [EBillingStatus.FAILED]: "#b91c1c",
 };
+
+/** Payback Billing's own colours — used when a business has set none. */
+const DEFAULT_ACCENT = "#1800a0";
+const DEFAULT_ACCENT_2 = "#fca014";
+
+/** What a tax-authority copy of the invoice adds to the plain one. */
+type TaxIdentity = {
+  type: EIntegrationType;
+  /** Invoice numbers the authority issued for this billing. */
+  invoices: string[];
+  /** Those numbers as a QR code (data URL), as Payback printed them. */
+  qrDataUrl: string | null;
+  /** The authority's logo (data URL) — only FBR has one. */
+  logoDataUrl: string | null;
+};
+
+type Branding = { accent: string; accent2: string };
 
 type Party = {
   name: string;
@@ -38,20 +68,41 @@ type Party = {
  */
 @Injectable()
 export class InvoiceService {
+  private readonly logger = new Logger(InvoiceService.name);
+
   constructor(
     private readonly billings: BillingsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
     private readonly platformCompany: PlatformCompanyService,
-    private readonly files: FileUploadService,
+    private readonly entityService: EntityService,
+    private readonly config: ConfigService,
   ) {}
 
-  async render(billingId: string): Promise<string> {
+  /**
+   * `integrationType` asks for the copy filed with that tax authority: the
+   * seller becomes the identity the business files under with it, and the
+   * authority's invoice numbers, QR code and logo are printed. A billing that
+   * was never filed there renders as the plain invoice.
+   */
+  async render(
+    billingId: string,
+    options?: { integrationType?: EIntegrationType | null },
+  ): Promise<string> {
     const details = await this.billings.getWithDetails(billingId);
     if (!details) throw new NotFoundException("Billing not found");
 
-    const businessId = RequestContext.get("businessId");
-    const business = businessId ? await this.businesses.findById(businessId) : null;
+    // The business that issued it is the one owning the billing's tenant —
+    // not whoever is looking (a client or the platform owner has no business
+    // of their own in context, and the invoice would lose its seller and logo).
+    const contextBusinessId = RequestContext.get("businessId");
+    const business = details.tenantId
+      ? await this.businesses.findByTenantId(details.tenantId)
+      : contextBusinessId
+        ? await this.businesses.findById(contextBusinessId)
+        : null;
+    const type = options?.integrationType ?? null;
+    const tax = type ? await this.taxIdentity(details.id, type) : null;
 
     // No tenant → the platform itself issued this billing (e.g. a business's
     // subscription invoice): the seller is the platform company from env.
@@ -70,14 +121,38 @@ export class InvoiceService {
           },
           logoUrl: platform.logoUrl,
           bankNotes: platform.bankNotes,
+          branding: { accent: DEFAULT_ACCENT, accent2: DEFAULT_ACCENT_2 },
+          tax,
         });
       }
     }
 
-    // Seller: the business's own company (no integration scope — a plain
-    // invoice is not a submission).
+    // Seller: the business's own company — or, on a tax-authority copy, the
+    // seller identity the business files under with that authority.
+    const integration =
+      business && tax
+        ? await this.entityService
+            .getRepository(BusinessIntegrationEntity)
+            .findOne({
+              where: { businessId: business.id, type: tax.type, deletedAt: IsNull() },
+            })
+        : null;
     const sellerCompany = business
-      ? await this.companies.findForBusiness(business.id)
+      ? integration
+        ? await this.companies.findForIntegration(
+            business.id,
+            integration.companyId,
+          )
+        : await this.companies.findForBusiness(business.id)
+      : null;
+    const theme = business
+      ? await this.entityService
+          .getRepository(BusinessThemeEntity)
+          .findOne({
+            where: { businessId: business.id },
+            relations: ["logoLight"],
+          })
+          .catch(() => null)
       : null;
 
     return this.renderParties(details, {
@@ -90,9 +165,68 @@ export class InvoiceService {
         phone: sellerCompany?.companyPhoneNumber ?? null,
         email: null,
       },
-      logoUrl: await this.resolveLogoUrl(sellerCompany?.companyLogoId ?? null),
+      // The company's own logo, else the one the business set for its portal.
+      logoUrl:
+        (await this.resolveLogoUrl(sellerCompany?.companyLogoId ?? null)) ??
+        theme?.logoLight?.url ??
+        null,
       bankNotes: sellerCompany?.bankNotes ?? null,
+      branding: {
+        accent: cssColor(theme?.primaryColorLight) ?? DEFAULT_ACCENT,
+        accent2: cssColor(theme?.secondaryColorLight) ?? DEFAULT_ACCENT_2,
+      },
+      tax,
     });
+  }
+
+  /**
+   * The filing of this billing with one authority, if it went through: the
+   * numbers it issued, and Payback's QR code of them.
+   */
+  private async taxIdentity(
+    billingId: string,
+    type: EIntegrationType,
+  ): Promise<TaxIdentity | null> {
+    const row = await this.entityService
+      .getRepository(BillingIntegrationStatusEntity)
+      .findOne({
+        where: {
+          billingId,
+          type,
+          status: EIntegrationSubmissionStatus.SUBMITTED,
+          deletedAt: IsNull(),
+        },
+      });
+    const invoices = (row?.invoices ?? []).filter(Boolean);
+    if (!row || invoices.length === 0) return null;
+
+    let qrDataUrl: string | null = null;
+    try {
+      // PRA's QR opens its verification page for the invoice; FBR's carries
+      // the invoice numbers themselves.
+      const qrText =
+        type === EIntegrationType.PRA
+          ? praVerifyLink(
+              this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities").pra
+                .verifyUrl,
+              invoices[0],
+            )
+          : JSON.stringify(invoices);
+      qrDataUrl = await QRCode.toDataURL(qrText, {
+        width: 96,
+        margin: 1,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `QR for billing ${billingId} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return {
+      type,
+      invoices,
+      qrDataUrl,
+      logoDataUrl: type === EIntegrationType.FBR ? fbrLogoDataUrl() : null,
+    };
   }
 
   /** Adds the buyer (the company the billing names) and builds the HTML. */
@@ -100,7 +234,13 @@ export class InvoiceService {
     details: NonNullable<
       Awaited<ReturnType<BillingsService["getWithDetails"]>>
     >,
-    opts: { seller: Party; logoUrl: string | null; bankNotes: string | null },
+    opts: {
+      seller: Party;
+      logoUrl: string | null;
+      bankNotes: string | null;
+      branding: Branding;
+      tax: TaxIdentity | null;
+    },
   ): string {
     // Buyer: the company the invoice names, and its owning portal user for the
     // contact name and email.
@@ -121,15 +261,24 @@ export class InvoiceService {
       buyer,
       logoUrl: opts.logoUrl,
       bankNotes: opts.bankNotes,
+      branding: opts.branding,
+      tax: opts.tax,
     });
   }
 
-  /** Stored file id → its public URL (the same one `FileUploadService` stamps). */
+  /**
+   * Stored file id → its public URL. Read straight from the table: the file
+   * service scopes by tenant and by who uploaded, and a logo uploaded by the
+   * business owner (no tenant) would then be "not found" for everyone inside
+   * the business — which is how invoices lost their logo.
+   */
   private async resolveLogoUrl(fileId: string | null): Promise<string | null> {
     if (!fileId) return null;
     try {
-      const file = await this.files.get(fileId);
-      return file.url || null;
+      const file = await this.entityService
+        .getRepository(FileUploadEntity)
+        .findOne({ where: { id: fileId } });
+      return file?.url || null;
     } catch {
       return null;
     }
@@ -144,9 +293,11 @@ export class InvoiceService {
       buyer: Party;
       logoUrl: string | null;
       bankNotes: string | null;
+      branding: Branding;
+      tax: TaxIdentity | null;
     },
   ): string {
-    const { seller, buyer, logoUrl, bankNotes } = context;
+    const { seller, buyer, logoUrl, bankNotes, branding, tax } = context;
     const currency = billing.billingCurrency;
     const fmt = (value: number | string) => money(value, currency);
     const settings: TBillingInvoiceSettings = billing.invoiceSettings ?? {};
@@ -162,7 +313,7 @@ export class InvoiceService {
     const statusColor = STATUS_COLOR[billing.status] ?? "#6b7280";
     const statusLabel = billing.status.replaceAll("_", " ");
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
-    const invoiceTitle = hasTaxableItems ? "Sales Tax Invoice" : "Commercial Invoice";
+    const invoiceTitle = tax ? "Sales Tax Invoice" : "Commercial Invoice";
     const invoiceNo = billing.invoiceRef || billing.id.slice(0, 8).toUpperCase();
 
     // ── Line items ──────────────────────────────────────────────────────────
@@ -195,7 +346,7 @@ export class InvoiceService {
           : `<div class="t-row"><span>FED Payable (${totals.mainTaxRate}%)</span><span>${fmt(totals.fedPayableAmount)}</span></div>`
         : hasTaxableItems
           ? `<div class="t-row"><span>Sales Tax (${totals.mainTaxRate}%)</span><span>${fmt(totals.salesTaxAmount)}</span></div>`
-          : `<div class="t-row t-muted"><span>Sales Tax (${totals.mainTaxRate}%)</span><span>${fmt(0)}</span></div>`,
+          : "",
       totals.extraTaxRate && !settings.hideExtraTax
         ? `<div class="t-row"><span>Extra Tax (${totals.extraTaxRate}%)</span><span>${fmt(totals.extraTaxAmount)}</span></div>`
         : "",
@@ -205,17 +356,64 @@ export class InvoiceService {
       totals.withholdingRate && !settings.hideStWithheld
         ? `<div class="t-row"><span>ST Withheld at Source (${totals.withholdingRate}%)</span><span>-${fmt(totals.withholdingAmount)}</span></div>`
         : "",
-      totals.discountRate && !settings.hideDiscount
-        ? `<div class="t-row"><span>Discount (${totals.discountRate}%)</span><span>-${fmt(totals.discountAmount)}</span></div>`
-        : "",
+    ].join("");
+
+    // Bed tax, then the discount — each on the taxable total and the
+    // non-taxable items together.
+    const grandRowsHtml = [
       totals.bedTaxRate
         ? `<div class="t-row"><span>Bed Tax (${totals.bedTaxRate}%)</span><span>${fmt(totals.bedTaxAmount)}</span></div>`
         : "",
+      totals.discountRate && !settings.hideDiscount
+        ? `<div class="t-row"><span>Discount (${totals.discountRate}%)</span><span>-${fmt(totals.discountAmount)}</span></div>`
+        : "",
     ].join("");
+
+    // The block reads top to bottom the way it is worked out:
+    //   taxable items → their taxes → taxable total
+    //   → non-taxable items → total of both → bed tax, discount → grand total.
+    // With no taxable item there are no taxes at all: subtotal, then bed tax
+    // and the discount.
+    const hasNonTaxable = hasTaxableItems && totals.nonTaxableSubtotal > 0;
+    const band = (label: string, value: number) =>
+      `<div class="t-row t-subtotal"><span>${label}</span><span>${fmt(value)}</span></div>`;
+    const plain = (label: string, value: number) =>
+      `<div class="t-row"><span>${label}</span><span>${fmt(value)}</span></div>`;
+    const totalsRowsHtml = !hasTaxableItems
+      ? [plain("Subtotal", totals.subtotal), grandRowsHtml].join("")
+      : [
+          plain(
+            hasNonTaxable ? "Subtotal (Taxable Items)" : "Subtotal",
+            totals.taxableSubtotal,
+          ),
+          taxRowsHtml,
+          hasNonTaxable
+            ? [
+                band("Taxable Total", totals.total),
+                plain("Subtotal (Non-taxable Items)", totals.nonTaxableSubtotal),
+                band("Total", totals.combinedTotal),
+              ].join("")
+            : grandRowsHtml
+              ? band("Total", totals.total)
+              : "",
+          grandRowsHtml,
+        ].join("");
 
     // ── Invoice meta rows (right-hand panel) ────────────────────────────────
     const metaRows: [string, string][] = [
       ["Invoice No", invoiceNo],
+      // The numbers the tax authority issued, on its copy of the invoice.
+      ...(tax
+        ? tax.invoices.map(
+            (number, index) =>
+              [
+                tax.invoices.length > 1
+                  ? `${tax.type} Invoice No ${index + 1}`
+                  : `${tax.type} Invoice No`,
+                number,
+              ] as [string, string],
+          )
+        : []),
       ["Issue Date", dateStr(billing.issueDate)],
       ...(settings.hideDueDate ? [] : [["Due Date", dateStr(billing.dueDate)] as [string, string]]),
     ];
@@ -272,19 +470,36 @@ export class InvoiceService {
     href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Geist:wght@100..900&display=swap"
   />
   <style>
-    /* Payback Billing brand: royal blue #1800a0 + logo orange #fca014 */
+    /*
+     * The business's own colours (its portal theme), or Payback Billing's
+     * royal blue and logo orange when it has set none. Only the two accents
+     * come from the brand; every tint is mixed from them at a fixed, light
+     * strength, so the sheet prints the same weight whatever the colours are
+     * and text stays dark ink on a pale band.
+     */
     :root {
       --ink: #1c1936;
-      --accent: #1800a0;
-      --accent-2: #fca014;
+      --accent: ${branding.accent};
+      --accent-2: ${branding.accent2};
       --rule: #8b88a6;
       --rule-soft: #c8c5dc;
       --text: #1c1936;
       --muted: #1c1936;
       --band: #f6f5fb;
+      /* Fallback tints for a browser without color-mix(). */
       --band-accent: #fff4e2;
       --band-blue: #edebf9;
+      --band-row: #fffaf1;
       --font: Inter, Geist, 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    }
+    @supports (color: color-mix(in srgb, red 50%, white)) {
+      :root {
+        --band-blue: color-mix(in srgb, var(--accent) 8%, #fff);
+        --band-accent: color-mix(in srgb, var(--accent-2) 12%, #fff);
+        --band-row: color-mix(in srgb, var(--accent-2) 5%, #fff);
+        --rule: color-mix(in srgb, var(--accent) 22%, #8b88a6);
+        --rule-soft: color-mix(in srgb, var(--accent) 12%, #d9d7e6);
+      }
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -313,7 +528,8 @@ export class InvoiceService {
       border-bottom: 2px solid var(--accent);
     }
     .company { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
-    .company-logo { width: 58px; height: 58px; flex-shrink: 0; object-fit: contain; }
+    .company-logo { height: 62px; width: auto; max-width: 150px; flex-shrink: 0; object-fit: contain; }
+
     .company-name { font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
     .company-line { font-size: 13px; color: var(--ink); margin-top: 1px; }
     .company-line b { color: var(--ink); font-weight: 700; }
@@ -325,8 +541,16 @@ export class InvoiceService {
     .doc-ref { font-size: 14px; color: var(--ink); margin-top: 6px; }
     .doc-ref strong { color: var(--ink); font-weight: 700; }
     .status {
-      display: inline-block; margin-top: 8px; padding: 2px 10px;
+      display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 999px;
       font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    /* Tax authority: its logo and the QR code of the numbers it issued. */
+    .tax-id { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; }
+    .tax-id img { height: 68px; width: auto; }
+    .tax-id .tax-qr { height: 76px; width: 76px; border: 1px solid var(--rule-soft); background: #fff; padding: 2px; }
+    .tax-id .tax-name {
+      font-size: 13px; font-weight: 700; letter-spacing: 0.12em; color: var(--accent);
+      border: 1px solid var(--accent); padding: 4px 10px;
     }
 
     /* Parties + meta */
@@ -336,7 +560,7 @@ export class InvoiceService {
     .meta { background: var(--band-blue); border-left: 1px solid var(--rule); flex: 0 1 320px; }
     .label {
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
-      color: var(--ink); margin-bottom: 8px;
+      color: var(--accent); margin-bottom: 8px;
     }
     .party-name { font-size: 16px; font-weight: 700; color: var(--ink); }
     .party-line { font-size: 13.5px; color: var(--muted); margin-top: 1px; }
@@ -397,7 +621,7 @@ export class InvoiceService {
       border-right: 1px solid var(--rule-soft); vertical-align: top; color: var(--text);
     }
     tbody td:last-child { border-right: 0; }
-    .row-alt td { background: #fffaf1; }
+    .row-alt td { background: var(--band-row); }
     .row-fbr td { background: #fff; }
     .c-num { width: 36px; color: var(--muted); }
     .c-center { text-align: center; white-space: nowrap; width: 80px; }
@@ -429,7 +653,9 @@ export class InvoiceService {
       color: var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
       font-size: 12px; align-self: center;
     }
-    .t-total span:last-child { color: var(--accent); font-size: 18px; font-weight: 700; }
+    .t-total span:last-child { color: var(--accent); font-size: 19px; font-weight: 700; }
+    .t-subtotal { background: var(--band-blue); }
+    .t-subtotal span:first-child { color: var(--ink); font-weight: 600; }
 
     /* Closing */
     .auto-note {
@@ -453,7 +679,7 @@ export class InvoiceService {
     @media print {
       body { background: #fff; padding: 12mm; }
       .invoice { border: 1px solid var(--rule); max-width: 100%; }
-      tr, .totals, .bank-box, .extra-info { page-break-inside: avoid; }
+      tr, .totals, .bank-box, .extra-info, .letterhead { page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -475,6 +701,11 @@ export class InvoiceService {
         <h1>${invoiceTitle}</h1>
         <div class="doc-ref">No. <strong>#${esc(invoiceNo)}</strong></div>
         <span class="status" style="background:${statusColor}1a;color:${statusColor};border:1px solid ${statusColor}40;">${esc(statusLabel)}</span>
+        ${tax ? `
+        <div class="tax-id">
+          ${tax.logoDataUrl ? `<img src="${tax.logoDataUrl}" alt="${tax.type}" />` : `<span class="tax-name">${tax.type}</span>`}
+          ${tax.qrDataUrl ? `<img class="tax-qr" src="${tax.qrDataUrl}" alt="${tax.type} QR" />` : ""}
+        </div>` : ""}
       </div>
     </div>
 
@@ -539,12 +770,7 @@ export class InvoiceService {
       </div>
 
       <div class="totals">
-        <div class="t-row"><span>Subtotal</span><span>${fmt(totals.subtotal)}</span></div>
-        ${taxRowsHtml}
-        <!-- Sub Total is the taxable items plus their taxes: the figure the tax
-             authority is told about. Non-taxable lines join at the Grand Total. -->
-        <div class="t-row t-subtotal"><span>Sub Total</span><span>${fmt(totals.subTotal)}</span></div>
-        ${totals.nonTaxableSubtotal > 0 ? `<div class="t-row"><span>Non-taxable Items</span><span>${fmt(totals.nonTaxableSubtotal)}</span></div>` : ""}
+        ${totalsRowsHtml}
         ${paid > 0 ? `<div class="t-row t-paid"><span>Paid Amount</span><span>${fmt(paid)}</span></div>` : ""}
         ${remaining > 0 && paid > 0 ? `<div class="t-row t-remaining"><span>Remaining</span><span>${fmt(remaining)}</span></div>` : ""}
         <div class="t-row t-total"><span>Grand Total</span><span>${fmt(totals.grandTotal)}</span></div>
@@ -557,6 +783,34 @@ export class InvoiceService {
 </body>
 </html>`;
   }
+}
+
+/**
+ * A colour from the business's theme, if it is one — hex, or a functional
+ * notation such as `oklch(...)`. It is written into a stylesheet, so anything
+ * that could break out of a declaration is refused.
+ */
+function cssColor(value: string | null | undefined): string | null {
+  const color = String(value ?? "").trim();
+  if (!color || color.length > 50) return null;
+  return /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+\([0-9a-zA-Z.,%\s/+-]+\))$/.test(color)
+    ? color
+    : null;
+}
+
+let fbrLogoCache: string | null | undefined;
+/** The FBR logo as a data URL, so the invoice needs no second request. */
+function fbrLogoDataUrl(): string | null {
+  if (fbrLogoCache !== undefined) return fbrLogoCache;
+  const file = [
+    join(process.cwd(), "dist", "assets", "fbr-logo.png"),
+    join(process.cwd(), "src", "assets", "fbr-logo.png"),
+    join(__dirname, "..", "..", "assets", "fbr-logo.png"),
+  ].find((candidate) => existsSync(candidate));
+  fbrLogoCache = file
+    ? `data:image/png;base64,${readFileSync(file).toString("base64")}`
+    : null;
+  return fbrLogoCache;
 }
 
 function esc(value: string | null | undefined): string {

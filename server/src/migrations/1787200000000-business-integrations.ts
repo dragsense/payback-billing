@@ -112,12 +112,104 @@ export class BusinessIntegrations1787200000000 implements MigrationInterface {
     `);
 
     // ── Data migration ────────────────────────────────────────────────────
-    // Each business that already had FBR credentials or a seller NTN gets an FBR
-    // integration. `sellerNtn` was the number it filed under, distinct from the
-    // company's own `ntn`, so where the two differ the integration is given its
-    // own SELLER company carrying it — which is exactly what the per-integration
-    // company is for. Where they match, the integration files under the
-    // business's company and `companyId` stays null.
+    // In Payback a business's FBR identity was a company attached to its
+    // **admin** — the user inside the business's tenant. That row carried the
+    // `sellerNtn` the business filed under and its `fbrToken`.
+    //
+    // Here that same company row becomes the business's FBR integration:
+    //
+    //   - the company moves to the **business owner** (`businesses.userId`) and
+    //     becomes a `seller` company — the row and its id are kept, not copied;
+    //   - its `ntn` takes the `sellerNtn`, the number it actually files under
+    //     (in Payback the admin company's own `ntn` was left empty);
+    //   - a `business_integrations` row of type FBR points at it and takes the
+    //     token.
+    //
+    // Everything Payback filed went to FBR, so every integration is FBR.
+    // Whether each one is switched on is settled in the subscriptions
+    // migration, once assignment status exists.
+    //
+    // How an admin leads to its business: `users.refUserId` on the admin is
+    // the business owner, and the business is the one that owner holds
+    // (`businesses.userId`). The tenant is matched as well, so an owner with
+    // several businesses still resolves to the admin's own.
+    //
+    // The integration row carries **no tenant**. Integrations are managed from
+    // the business page by the platform owner and the business owner, neither
+    // of whom has a tenant, and a tenant-less request only ever sees
+    // tenant-less rows — stamped with the business's tenant, the migrated
+    // integrations would exist but never be listed.
+    //
+    // One per business: where a business has more than one admin company, the
+    // one that holds a token wins, then the most recently updated. A client's
+    // company is never a source — it is the buyer, not the filer.
+    await queryRunner.query(`
+      CREATE TEMP TABLE "_fbr_integration_source" AS
+      SELECT DISTINCT ON (b."id")
+             b."id"       AS "businessId",
+             b."tenantId" AS "tenantId",
+             b."userId"   AS "ownerUserId",
+             c."id"       AS "companyId"
+      FROM "users" u
+      JOIN "businesses" b
+        ON b."userId" = u."refUserId"
+       AND b."deletedAt" IS NULL
+       AND (u."tenantId" IS NULL OR b."tenantId" = u."tenantId")
+      JOIN "companies" c ON c."userId" = u."id" AND c."deletedAt" IS NULL
+      WHERE u."level" = 2
+        AND u."deletedAt" IS NULL
+        AND u."refUserId" IS NOT NULL
+        AND (
+          (c."fbrToken" IS NOT NULL AND c."fbrToken" <> '')
+          OR (c."sellerNtn" IS NOT NULL AND c."sellerNtn" <> '')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "clients" cl WHERE cl."companyId" = c."id"
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "business_company" bc WHERE bc."companyId" = c."id"
+        )
+      ORDER BY b."id",
+               (c."fbrToken" IS NOT NULL AND c."fbrToken" <> '') DESC,
+               c."updatedAt" DESC
+    `);
+
+    // The integration first — it reads the token, which is dropped below.
+    await queryRunner.query(`
+      INSERT INTO "business_integrations"
+        ("businessId", "type", "isEnabled", "token", "companyId", "tenantId")
+      SELECT src."businessId",
+             'FBR',
+             true,
+             NULLIF(c."fbrToken", ''),
+             c."id",
+             NULL
+      FROM "_fbr_integration_source" src
+      JOIN "companies" c ON c."id" = src."companyId"
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "business_integrations" bi
+        WHERE bi."businessId" = src."businessId" AND bi."type" = 'FBR'
+      )
+    `);
+
+    // Then the company itself moves to the owner and becomes the seller.
+    await queryRunner.query(`
+      UPDATE "companies" c
+      SET "type" = 'seller',
+          "userId" = COALESCE(src."ownerUserId", c."userId"),
+          "ntn" = COALESCE(NULLIF(c."sellerNtn", ''), c."ntn"),
+          "tenantId" = NULL
+      FROM "_fbr_integration_source" src
+      WHERE c."id" = src."companyId"
+    `);
+
+    await queryRunner.query(`DROP TABLE IF EXISTS "_fbr_integration_source"`);
+
+    // A business whose credentials sat on its own linked company instead (the
+    // owner's) still gets its integration. Where the seller NTN differs from
+    // the company's own, the integration gets a SELLER company carrying it;
+    // where they match it files under the business's company and `companyId`
+    // stays null.
     await queryRunner.query(`
       INSERT INTO "companies"
         ("type", "ntn", "strn", "companyName", "companyAddress",
@@ -131,6 +223,10 @@ export class BusinessIntegrations1787200000000 implements MigrationInterface {
       WHERE c."sellerNtn" IS NOT NULL
         AND c."sellerNtn" <> COALESCE(c."ntn", '')
         AND c."deletedAt" IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "business_integrations" bi
+          WHERE bi."businessId" = bc."businessId" AND bi."type" = 'FBR'
+        )
     `);
 
     await queryRunner.query(`
@@ -141,7 +237,7 @@ export class BusinessIntegrations1787200000000 implements MigrationInterface {
              true,
              c."fbrToken",
              seller."id",
-             bc."tenantId"
+             NULL
       FROM "business_company" bc
       JOIN "companies" c ON c."id" = bc."companyId"
       LEFT JOIN "companies" seller
@@ -149,6 +245,10 @@ export class BusinessIntegrations1787200000000 implements MigrationInterface {
        AND seller."userId" = c."userId"
        AND seller."ntn" = c."sellerNtn"
        AND seller."deletedAt" IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM "business_integrations" used
+         WHERE used."companyId" = seller."id"
+       )
       WHERE (c."fbrToken" IS NOT NULL OR c."sellerNtn" IS NOT NULL)
         AND c."deletedAt" IS NULL
         AND NOT EXISTS (

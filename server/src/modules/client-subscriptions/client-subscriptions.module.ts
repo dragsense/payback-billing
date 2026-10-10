@@ -1,6 +1,10 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { BaseUsersModule, RolesModule } from "../../common/base";
+import {
+  BaseNotificationsModule,
+  BaseUsersModule,
+  RolesModule,
+} from "../../common/base";
 import { EventsModule } from "../../common/events";
 import { ScheduleModule } from "../../common/schedule";
 import { BillingsModule } from "../billings";
@@ -31,6 +35,7 @@ import {
     RolesModule,
     EventsModule,
     BaseUsersModule,
+    BaseNotificationsModule,
     ClientSubscriptionPlansModule,
     ScheduleModule,
     BillingsModule,

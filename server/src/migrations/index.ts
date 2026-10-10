@@ -9,6 +9,7 @@ import { Lookups1787600000000 } from "./1787600000000-lookups";
 import { Platform1787700000000 } from "./1787700000000-platform";
 import { BusinessDomain1787800000000 } from "./1787800000000-business-domain";
 import { BusinessPermissions1787900000000 } from "./1787900000000-business-permissions";
+import { BusinessIntegrationPosId1788000000000 } from "./1788000000000-business-integration-pos-id";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -32,6 +33,7 @@ import { BusinessPermissions1787900000000 } from "./1787900000000-business-permi
  *  8. `business-domain`  — `subdomain` → `domain` (a label *or* a whole domain),
  *                          plus the plan flag that entitles a business to one
  *  9. `business-permissions` — which catalog permissions businesses are offered
+ * 10. `business-integration-pos-id` — the POS registration number PRA files under
  *
  * The order matters: 1 and 2 hand data to each other, and 3 reads the client and
  * business links that 1 creates. Each carries its own data migration, and each is
@@ -53,4 +55,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   Platform1787700000000,
   BusinessDomain1787800000000,
   BusinessPermissions1787900000000,
+  BusinessIntegrationPosId1788000000000,
 ];

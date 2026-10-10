@@ -18,7 +18,7 @@ import { EBillingStatus } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
-import { API_BASE_URL } from "~/lib/api";
+import { InvoiceMenu } from "./invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import type { OpView } from "~/ops";
 import {
@@ -65,7 +65,6 @@ export function BillingDetailSidebar({
   const navigate = useNavigate();
   const toRoute = useLevelRoute();
 
-  const invoiceUrl = `${API_BASE_URL}/billings/${billing.id}/invoice`;
   const payable = isBillingPayable(billing.status);
 
   return (
@@ -237,12 +236,7 @@ export function BillingDetailSidebar({
             {t("billings.actions.history")}
           </Button>
         ) : null}
-        <Button type="button" variant="secondary" className="w-full" asChild>
-          <a href={invoiceUrl} target="_blank" rel="noreferrer">
-            <FileText className="size-4" />
-            {t("billings.actions.invoice")}
-          </a>
-        </Button>
+        <InvoiceMenu billingId={billing.id} className="w-full" />
       </div>
 
       {(refundBilling.allowed && isBillingRefundable(billing.status)) ||

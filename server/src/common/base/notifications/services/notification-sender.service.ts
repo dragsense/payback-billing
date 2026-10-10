@@ -1,5 +1,4 @@
 import { Injectable, Logger } from "@nestjs/common";
-import type { TNotificationPreferences } from "@payback-billing/contracts";
 import { BaseSettingsService } from "../../settings/base-settings.service";
 import { BaseUsersService } from "../../users/base-users.service";
 import { ServerGateway } from "../../../gateways/server.gateway";
@@ -17,6 +16,7 @@ export class NotificationSenderService {
     private readonly settings: BaseSettingsService,
     private readonly usersService: BaseUsersService,
     private readonly pushService: PushNotificationService,
+    // Unused while notification emails are off — see `send`.
     private readonly emailService: EmailNotificationService,
     private readonly notificationsService: BaseNotificationsService,
   ) {}
@@ -47,24 +47,23 @@ export class NotificationSenderService {
       return result;
     }
 
-    const prefs = await this.getPreferences(recipientId);
-
-    if (prefs.inAppEnabled) {
-      try {
-        this.gateway.emitToRoom(
-          this.userRoom(recipientId),
-          "notification",
-          notification,
-        );
-        result.inApp = true;
-      } catch (error) {
-        this.logger.error(
-          `In-app notification failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+    // In-app is not a preference: the notification is already stored and
+    // listed, this only delivers it live to an open session.
+    try {
+      this.gateway.emitToRoom(
+        this.userRoom(recipientId),
+        "notification",
+        notification,
+      );
+      result.inApp = true;
+    } catch (error) {
+      this.logger.error(
+        `In-app notification failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
 
-    if (prefs.pushEnabled) {
+    // Push is the one channel a user chooses.
+    if (await this.pushEnabled(recipientId)) {
       try {
         const push = await this.pushService.sendPushNotification(
           recipientId,
@@ -78,15 +77,14 @@ export class NotificationSenderService {
       }
     }
 
-    if (prefs.emailEnabled) {
-      try {
-        result.email = await this.emailService.sendForNotification(notification);
-      } catch (error) {
-        this.logger.error(
-          `Email notification failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
+    // No email here. A notification is not automatically an email: the
+    // emails the product sends (paid invoice, subscription changes, …) are
+    // written and sent on purpose by the features that own them. Mirroring
+    // every notification to the inbox as well would be noise.
+    //
+    // if (prefs.emailEnabled) {
+    //   result.email = await this.emailService.sendForNotification(notification);
+    // }
 
     return result;
   }
@@ -103,27 +101,16 @@ export class NotificationSenderService {
     return `user:${userId}`;
   }
 
-  private async getPreferences(
-    recipientId: string,
-  ): Promise<TNotificationPreferences> {
+  /** `notifications.pushEnabled` in the user's settings — off unless set. */
+  private async pushEnabled(recipientId: string): Promise<boolean> {
     try {
       const settings = await this.settings.getSettings(recipientId);
-      const notifications = (settings.notifications ?? {}) as Partial<
-        TNotificationPreferences
-      >;
-      return {
-        inAppEnabled: notifications.inAppEnabled ?? true,
-        pushEnabled: notifications.pushEnabled ?? false,
-        emailEnabled: notifications.emailEnabled ?? true,
-        bellEnabled: notifications.bellEnabled ?? true,
+      const notifications = (settings.notifications ?? {}) as {
+        pushEnabled?: unknown;
       };
+      return notifications.pushEnabled === true;
     } catch {
-      return {
-        inAppEnabled: true,
-        pushEnabled: false,
-        emailEnabled: true,
-        bellEnabled: true,
-      };
+      return false;
     }
   }
 }
