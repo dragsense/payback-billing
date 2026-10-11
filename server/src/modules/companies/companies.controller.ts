@@ -18,6 +18,7 @@ import {
   querySchema,
   updateCompanySchema,
   type ICompany,
+  type IListStats,
   type IPaginatedResponse,
   type TCompanyListQuery,
   type TCreateCompanyData,
@@ -50,6 +51,18 @@ export class CompaniesController {
     query: TCompanyListQuery,
   ): Promise<IPaginatedResponse<ICompany>> {
     return this.companies.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.COMPANY,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(companyListQuerySchema))
+    query: TCompanyListQuery,
+  ): Promise<IListStats> {
+    return this.companies.stats(query);
   }
 
   @Get(":id")

@@ -1,4 +1,6 @@
 import {
+  EPermissionAction,
+  EResource,
   ESubscriptionBillingCurrency,
   type TPlatformOwnerDashboardQuery,
 } from "@payback-billing/contracts";
@@ -10,6 +12,10 @@ import { PlatformOwnerDashboardView } from "../view/platform-owner-dashboard-vie
 export const platformOwnerDashboardOpsCore = {
   platformOwnerDashboard: {
     kind: "query" as const,
+    permission: {
+      resource: EResource.DASHBOARDS,
+      action: EPermissionAction.READ,
+    },
     initialParams: {},
     queryKey: platformOwnerDashboardKeys.stats,
     invalidateKey: platformOwnerDashboardKeys.all,

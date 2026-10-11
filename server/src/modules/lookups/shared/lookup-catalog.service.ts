@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
+  type IListStats,
   type ILookupValue,
   type IMessageResponse,
   type IPaginatedResponse,
@@ -21,7 +22,11 @@ import {
   type IBoundEntityService,
 } from "../../../common/database";
 import type { AppConfig } from "../../../config";
-import type { EntityKey, EntityQueryConfig } from "../../../common/query";
+import {
+  countWhere,
+  type EntityKey,
+  type EntityQueryConfig,
+} from "../../../common/query";
 import type { LookupValueEntity } from "../entities";
 import { seedLookupValues } from "../shared/lookup-seed";
 
@@ -87,6 +92,19 @@ export abstract class LookupCatalogService<
 
   list(query: TLookupListQuery): Promise<IPaginatedResponse<ILookupValue>> {
     return this.entity.list(query, GLOBAL_CATALOG);
+  }
+
+  /** The catalogue's figures, over the values the list's filters match. */
+  stats(query: TLookupListQuery): Promise<IListStats> {
+    const alias = this.opts.alias;
+    return this.entity.stats(
+      query,
+      {
+        system: countWhere(`"${alias}"."isSystem" = true`),
+        custom: countWhere(`"${alias}"."isSystem" = false`),
+      },
+      GLOBAL_CATALOG,
+    );
   }
 
   /**

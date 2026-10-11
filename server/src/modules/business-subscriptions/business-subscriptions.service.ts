@@ -6,6 +6,7 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
+  EPermissionExtraAction,
   EResource,
   ESubscriptionAssignmentStatus,
   ESubscriptionFeatures,
@@ -103,7 +104,12 @@ export class BusinessSubscriptionsService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.BUSINESS_SUBSCRIPTIONS);
+    await this.permissions.ensureResource(EResource.BUSINESS_SUBSCRIPTIONS, {
+      extraActions: [
+        EPermissionExtraAction.CANCEL,
+        EPermissionExtraAction.SUSPEND,
+      ],
+    });
     ActivityLogRegistry.register({
       module: "business-subscriptions",
       endpoints: ["/api/business-subscriptions"],

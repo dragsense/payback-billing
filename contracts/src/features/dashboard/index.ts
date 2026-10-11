@@ -2,11 +2,11 @@ export {
   platformOwnerDashboardQuerySchema,
   platformOwnerDashboardOverviewSchema,
   platformOwnerDashboardStatsSchema,
-} from "./platform-owner/index.js";
+} from "./platform-owner/index";
 export type {
   TPlatformOwnerDashboardQuery,
   IPlatformOwnerDashboardStats,
-} from "./platform-owner/index.js";
+} from "./platform-owner/index";
 
 export {
   businessDashboardQuerySchema,
@@ -14,34 +14,34 @@ export {
   businessDashboardRecentBillingSchema,
   businessDashboardRenewalSchema,
   businessDashboardStatsSchema,
-} from "./business/index.js";
+} from "./business/index";
 export type {
   IBusinessDashboardStats,
   TBusinessDashboardQuery,
-} from "./business/index.js";
+} from "./business/index";
 
 export {
   staffDashboardRenewalSchema,
   staffDashboardStatsSchema,
-} from "./staff/index.js";
-export type { IStaffDashboardStats } from "./staff/index.js";
+} from "./staff/index";
+export type { IStaffDashboardStats } from "./staff/index";
 
 export {
   clientDashboardSubscriptionSchema,
   clientDashboardInvoiceSchema,
   clientDashboardStatsSchema,
-} from "./client/index.js";
+} from "./client/index";
 export type {
   IClientDashboardStats,
   IClientDashboardSubscription,
   IClientDashboardInvoice,
-} from "./client/index.js";
+} from "./client/index";
 
 export {
   ownerDashboardBusinessSchema,
   ownerDashboardStatsSchema,
-} from "./owner/index.js";
+} from "./owner/index";
 export type {
   IOwnerDashboardBusiness,
   IOwnerDashboardStats,
-} from "./owner/index.js";
+} from "./owner/index";

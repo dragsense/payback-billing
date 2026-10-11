@@ -4,6 +4,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import type { IStaff } from "@payback-billing/contracts";
+import { STAFF_PAY_TYPE_KEYS } from "../format";
 
 /**
  * The staff member's identity and login status, the edit action, and their
@@ -102,6 +103,14 @@ export function StaffDetailSidebar({
             ? t("staff.yearsExperience", { count: staff.experience })
             : t("common.status.dash")}
         </p>
+        {staff.payType ? (
+          <p>
+            <span className="text-muted-foreground">
+              {t("staff.pay.payType")}:{" "}
+            </span>
+            {t(STAFF_PAY_TYPE_KEYS[staff.payType])}
+          </p>
+        ) : null}
       </div>
 
       {children ? (

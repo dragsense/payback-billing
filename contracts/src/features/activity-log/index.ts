@@ -1,12 +1,12 @@
-export { EActivityStatus, EActivityType } from "./enum.js";
+export { EActivityStatus, EActivityType } from "./enum";
 export {
   createActivityLogSchema,
   activityLogSchema,
   activityLogMetadataSchema,
   activityLogListQuerySchema,
-} from "./schema.js";
-export type { IActivityLog, IActivityLogMetadata } from "./interface.js";
+} from "./schema";
+export type { IActivityLog, IActivityLogMetadata } from "./interface";
 export type {
   TCreateActivityLogData,
   TActivityLogListQuery,
-} from "./types.js";
+} from "./types";

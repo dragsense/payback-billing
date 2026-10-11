@@ -3,10 +3,10 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { userSchema } from "../user/schema.js";
-import { EActivityStatus, EActivityType } from "./enum.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { userSchema } from "../user/schema";
+import { EActivityStatus, EActivityType } from "./enum";
 
 export const createActivityLogSchema = z.object({
   description: z.string().min(1),

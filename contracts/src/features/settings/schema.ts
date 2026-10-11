@@ -1,17 +1,17 @@
-import { timestampSchema } from "../../common/schema.js";
+import { timestampSchema } from "../../common/schema";
 import { z } from "zod";
-import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
+import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import {
   EInvoiceDateSegment,
   EInvoiceSequenceFormat,
-} from "../customization/enum.js";
+} from "../customization/enum";
 import {
   EDateFormat,
   ELanguage,
   ESettingType,
   ETheme,
   ETimeFormat,
-} from "./enum.js";
+} from "./enum";
 
 export const settingRowSchema = z.object({
   id: z.string().uuid(),

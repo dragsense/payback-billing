@@ -3,10 +3,10 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { userSchema } from "../user/schema.js";
-import { ETicketCategory, ETicketPriority, ETicketStatus } from "./enum.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { userSchema } from "../user/schema";
+import { ETicketCategory, ETicketPriority, ETicketStatus } from "./enum";
 
 /** A support ticket a business raises with the platform (Payback `tickets`). */
 export const ticketSchema = z.object({

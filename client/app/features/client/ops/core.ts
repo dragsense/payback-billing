@@ -4,12 +4,14 @@ import {
   type TCreateClientData,
   type TUpdateClientData,
 } from "@payback-billing/contracts";
+import { KeyRound, UserCheck, UserX, Users } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { pickDefined } from "~/lib/api";
 import { opT } from "~/locales";
 import { clientsService } from "../api";
 import { clientKeys } from "../query-keys";
@@ -35,6 +37,16 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(clientKeys.all);
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  isActive: params.isActive === true || undefined,
+  deleted: params.deleted === true || undefined,
+  ...pickDefined(params, ["createdAt"]),
+});
+
 export const clientOpsCore = {
   listClients: {
     kind: "query" as const,
@@ -46,14 +58,17 @@ export const clientOpsCore = {
     queryKey: clientKeys.list,
     invalidateKey: clientKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      clientsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-        _relations: ["user"],
-      }),
+      clientsService.list({ ...listQuery(params), _relations: ["user"] }),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        clientsService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.clients", icon: Users },
+        { key: "active", label: "listStats.active", icon: UserCheck },
+        { key: "inactive", label: "listStats.inactive", icon: UserX },
+        { key: "portalAccess", label: "listStats.portalAccess", icon: KeyRound },
+      ],
+    },
     component: ClientList,
     auto: false,
   },

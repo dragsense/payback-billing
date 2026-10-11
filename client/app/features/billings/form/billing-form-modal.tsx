@@ -27,7 +27,9 @@ import {
   toAdditionalInformation,
   type AdditionalInformationDraft,  INVOICE_SETTING_KEYS,
 } from "./invoice-options-input";
+import { useInventorySettings } from "~/features/inventory-settings";
 import { taxLookupFields } from "~/features/lookups";
+import { useProductOptions } from "~/features/products/hooks/use-product-options";
 import { useCurrencyFormat } from "~/features/settings";
 import { FormSection } from "~/components/form-ui/form-section";
 
@@ -80,6 +82,8 @@ export function BillingFormModal({
   // never calls those APIs itself.
   // Absent on business / client detail stores, where the recipient is fixed.
   const companiesOp = useMaybeOp(store, COMPANIES_OP);
+  const { inventoryEnabled, serialTracking } = useInventorySettings();
+  const productOptions = useProductOptions(store);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
   ]);
@@ -189,8 +193,12 @@ export function BillingFormModal({
             billingCurrency: row.billingCurrency ?? defaultCurrency,
             conversionRate:
               row.conversionRate != null ? Number(row.conversionRate) : null,
-            // String, so it matches the rates picker's option values.
-            taxRate: row.taxRate != null ? String(Number(row.taxRate)) : "",
+            // String, so it matches the rates picker's option values. The
+            // schema coerces it back to a number on submit, which is the type
+            // the form's values are declared with.
+            taxRate: (row.taxRate != null
+              ? String(Number(row.taxRate))
+              : "") as unknown as number,
             bedTax: row.bedTax != null ? Number(row.bedTax) : null,
             extraTax: row.extraTax != null ? Number(row.extraTax) : null,
             furtherTax: row.furtherTax != null ? Number(row.furtherTax) : null,
@@ -278,6 +286,8 @@ export function BillingFormModal({
                 unitPrice: Number(li.unitPrice || 0),
                 notes: li.notes.trim() ? li.notes.trim() : null,
                 isTaxable: li.isTaxable,
+                ...(li.productId ? { productId: li.productId } : {}),
+                ...(li.serialIds?.length ? { serialIds: li.serialIds } : {}),
               }));
             await submit({
               ...values,
@@ -367,7 +377,14 @@ export function BillingFormModal({
                   defaultOpen
                   grid={false}
                 >
-                  <LineItemsInput items={lineItems} onChange={setLineItems} />
+                  <LineItemsInput
+                    items={lineItems}
+                    onChange={setLineItems}
+                    // A line can name a product once the business keeps stock.
+                    products={inventoryEnabled ? productOptions.products : undefined}
+                    onProductSearch={productOptions.search}
+                    serialTracking={serialTracking}
+                  />
                 </FormSection>
               )}
 

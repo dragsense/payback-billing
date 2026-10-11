@@ -24,7 +24,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../database";
-import type { EntityQueryConfig } from "../query";
+import { countWhere, type EntityQueryConfig } from "../query";
 import { ScheduleEntity } from "./entities";
 import { ScheduleUtils } from "./utils/schedule.utils";
 import { ScheduleExecutorService } from "./services/schedule-executor.service";
@@ -284,6 +284,18 @@ export class ScheduleService implements OnModuleInit {
         ? query
         : { ...query, sortFields: ["status:asc", "nextRunDate:asc"] },
     );
+  }
+
+  /** The list page's figures, over the schedules its filters match. */
+  stats(query: TScheduleListQuery) {
+    const status = (value: EScheduleStatus) =>
+      countWhere(`"schedule"."status" = '${value}'`);
+    return this.entity.stats(query, {
+      active: status(EScheduleStatus.ACTIVE),
+      completed: status(EScheduleStatus.COMPLETED),
+      failed: status(EScheduleStatus.FAILED),
+      cancelled: status(EScheduleStatus.CANCELLED),
+    });
   }
 
   async cancel(id: string): Promise<ScheduleEntity> {

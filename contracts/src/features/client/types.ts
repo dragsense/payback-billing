@@ -1,10 +1,10 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   clientListQuerySchema,
   createClientSchema,
   updateClientSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateClientData = z.input<typeof createClientSchema>;
 export type TUpdateClientData = z.input<typeof updateClientSchema>;

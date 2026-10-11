@@ -1,5 +1,6 @@
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   EUserLevels,
 } from "@payback-billing/contracts";
@@ -17,6 +18,10 @@ const SUPER_ADMIN_PREM = [
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.BUSINESS}:${EPermissionAction.READ}`,
   `${EResource.BUSINESS}:${EPermissionAction.UPDATE}`,
+  // Their own business only — the service and the route levels see to that.
+  `${EResource.BUSINESS}:${EPermissionExtraAction.ACTIVATE}`,
+  `${EResource.BUSINESS}:${EPermissionExtraAction.DEACTIVATE}`,
+  `${EResource.BUSINESS}:${EPermissionExtraAction.IMPERSONATE}`,
   `${EResource.COMPANY}:${EPermissionAction.READ}`,
   `${EResource.COMPANY}:${EPermissionAction.UPDATE}`,
   `${EResource.USERS}:${EPermissionAction.READ}`,
@@ -31,16 +36,6 @@ const STAFF_PERMS = [
   `${EResource.SETTINGS}:${EPermissionAction.UPDATE}`,
   `${EResource.NOTIFICATIONS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENTS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENTS}:${EPermissionAction.UPDATE}`,
-  // Read only: a client's company and portal user are shown on its page.
-  // Editing either stays behind its own update permission (role-granted).
-  `${EResource.COMPANY}:${EPermissionAction.READ}`,
-  `${EResource.USERS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENT_SUBSCRIPTION_PLANS}:${EPermissionAction.READ}`,
-  `${EResource.BILLINGS}:${EPermissionAction.READ}`,
-  `${EResource.PRODUCTS}:${EPermissionAction.READ}`,
 ] as const;
 
 const CLIENT_PERMS = [
@@ -51,11 +46,13 @@ const CLIENT_PERMS = [
   `${EResource.FILES}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
-  // Their own plans only — the service narrows every read, and every cancel
-  // or suspend, to the signed-in client (see `ownClientScope`). Assigning a
-  // plan needs `create`, which a client does not get.
+  // Their own plans only — the service narrows every read and every cancel to
+  // the signed-in client (see `ownClientScope`). `cancel` only lets them
+  // reach the endpoint: the service still refuses unless the business has
+  // allowed it on their record (`canCancelSubscription`). Assigning a plan
+  // needs `create` and pausing one needs `suspend`; a client gets neither.
   `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.READ}`,
-  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionAction.UPDATE}`,
+  `${EResource.CLIENT_SUBSCRIPTIONS}:${EPermissionExtraAction.CANCEL}`,
 ] as const;
 
 /**

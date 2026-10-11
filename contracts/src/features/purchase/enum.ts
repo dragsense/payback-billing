@@ -1,6 +1,10 @@
-/** New for payback-billing. Matches DB `purchases_status_enum`. */
+/**
+ * Matches DB `purchases_status_enum`. A draft can be edited or deleted; a
+ * posted invoice is a payable (and, as a purchase bill, has moved stock) and
+ * can only be cancelled.
+ */
 export enum EPurchaseStatus {
-  PENDING = "PENDING",
-  RECEIVED = "RECEIVED",
+  DRAFT = "DRAFT",
+  POSTED = "POSTED",
   CANCELLED = "CANCELLED",
 }

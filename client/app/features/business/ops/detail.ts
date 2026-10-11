@@ -115,7 +115,7 @@ export const businessDetailOps = createOps({
   id: "business-detail",
   scope: "page",
   ops: [
-    pickOps(businessOpsCore, ["getBusiness"]),
+    pickOps(businessOpsCore, ["getBusiness", "impersonateBusiness"]),
     pickOps(businessOpsCore, {
       updateBusiness: { onSuccess: refreshDetail },
       deactivateBusiness: { onSuccess: refreshDetail },

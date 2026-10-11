@@ -47,3 +47,9 @@ export {
   type IBillingTotals,
   type IBillingTotalsInput,
 } from "./billing-totals";
+export {
+  BASE_CURRENCY,
+  baseCurrencyRate,
+  conversionRateField,
+  documentCurrencyField,
+} from "./document-currency";

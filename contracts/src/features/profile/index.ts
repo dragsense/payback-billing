@@ -2,6 +2,6 @@ export {
   profileSchema,
   createProfileSchema,
   updateProfileSchema,
-} from "./schema.js";
-export type { IProfile } from "./interface.js";
-export type { TCreateProfileData, TUpdateProfileData } from "./types.js";
+} from "./schema";
+export type { IProfile } from "./interface";
+export type { TCreateProfileData, TUpdateProfileData } from "./types";

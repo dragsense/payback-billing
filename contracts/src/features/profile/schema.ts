@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
+import { timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
 
 /**
  * The personal details that hang off a user account, one row per user.

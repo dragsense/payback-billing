@@ -1,9 +1,20 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
 
 /** POST /api-keys body. */
 export const createApiKeySchema = z.object({
+  /**
+   * Whose key this is — the account it will sign in as. Omitted, it is the
+   * caller's own. A business owner's id stands for their business: the key
+   * goes to that business's admin account, which is the one with the
+   * business's data.
+   */
+  userId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    label: "User",
+    order: 0,
+  }),
   name: field(z.string().min(1).max(80), {
     type: "text",
     label: "Name",
@@ -56,7 +67,10 @@ export const apiKeyListResponseSchema = z.object({
 });
 
 /** GET /api-keys query */
-export const apiKeyListQuerySchema = querySchema;
+export const apiKeyListQuerySchema = querySchema.extend({
+  /** Whose keys to list — resolved the same way as on create. Default: the caller's. */
+  userId: z.string().uuid().optional(),
+});
 
 export const revokeApiKeyResponseSchema = z.object({
   message: z.string(),

@@ -1,6 +1,6 @@
 import type { IBillingLineItem } from "@payback-billing/contracts";
 import { useMemo } from "react";
-import { DataTable, type TableColumnDef } from "~/components/layout-ui";
+import { DataTable, type TableColumnDef, Money } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
 import { formatMoney } from "../../format";
 
@@ -33,7 +33,7 @@ export function LineItemsSection({
         header: t("billings.fields.unitPrice"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
-          formatMoney(Number(row.original.unitPrice), currency, locale),
+          <Money value={Number(row.original.unitPrice)} currency={currency} />,
       },
       {
         id: "notes",
@@ -59,11 +59,7 @@ export function LineItemsSection({
         header: t("common.fields.amount"),
         meta: { align: "right" },
         cell: ({ row }) =>
-          formatMoney(
-            Number(row.original.quantity) * Number(row.original.unitPrice),
-            currency,
-            locale,
-          ),
+          <Money value={Number(row.original.quantity) * Number(row.original.unitPrice)} currency={currency} />,
       },
     ],
     [t, currency, locale],

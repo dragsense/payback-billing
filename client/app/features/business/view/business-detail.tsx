@@ -31,6 +31,7 @@ export function BusinessDetail({
   const editBusiness = useOp(store, "updateBusiness");
   const deactivate = useOp(store, "deactivateBusiness");
   const activate = useOp(store, "activateBusiness");
+  const impersonate = useOp(store, "impersonateBusiness");
   // Each record is edited on its own endpoint, so each has its own op.
   const editCompany = useMaybeOp(store, "updateCompany");
   const createCompany = useMaybeOp(store, "createBusinessCompany");
@@ -95,6 +96,7 @@ export function BusinessDetail({
         editBusiness={editBusiness}
         deactivate={deactivate}
         activate={activate}
+        impersonate={impersonate.kind === "mutation" ? impersonate : undefined}
         onCustomize={
           brandingOp.kind === "query" && brandingOp.allowed
             ? () => {

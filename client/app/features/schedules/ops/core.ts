@@ -1,10 +1,18 @@
 import { opT } from "~/locales";
 import {
+  Ban,
+  CalendarClock,
+  CircleCheck,
+  CirclePlay,
+  CircleX,
+} from "lucide-react";
+import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { pickDefined } from "~/lib/api";
 import { schedulesService } from "../api";
 import { SchedulesList } from "../list/schedules-list";
 import { scheduleKeys } from "../query-keys";
@@ -22,6 +30,19 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(scheduleKeys.lists());
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 30),
+  ...pickDefined(params, [
+    "search",
+    "status",
+    "frequency",
+    "nextRunDate",
+    "lastRunAt",
+  ]),
+});
+
 export const schedulesOpsCore = {
   listSchedules: {
     kind: "query" as const,
@@ -29,10 +50,18 @@ export const schedulesOpsCore = {
     queryKey: scheduleKeys.list,
     invalidateKey: scheduleKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      schedulesService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 30),
-      }),
+      schedulesService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        schedulesService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.schedules", icon: CalendarClock },
+        { key: "active", label: "listStats.active", icon: CirclePlay },
+        { key: "completed", label: "listStats.completed", icon: CircleCheck },
+        { key: "failed", label: "listStats.failed", icon: CircleX },
+        { key: "cancelled", label: "listStats.cancelled", icon: Ban },
+      ],
+    },
     component: SchedulesList,
     auto: false,
   },

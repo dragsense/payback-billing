@@ -1,6 +1,6 @@
 export {
   businessFeaturesSchema,
   updateBusinessFeaturesSchema,
-} from "./schema.js";
-export type { IBusinessFeatures } from "./interface.js";
-export type { TUpdateBusinessFeaturesData } from "./types.js";
+} from "./schema";
+export type { IBusinessFeatures } from "./interface";
+export type { TUpdateBusinessFeaturesData } from "./types";

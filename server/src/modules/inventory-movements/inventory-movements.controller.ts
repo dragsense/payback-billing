@@ -5,9 +5,12 @@ import {
   EResource,
   ESubscriptionFeatures,
   inventoryMovementListQuerySchema,
+  stockBalanceListQuerySchema,
   type IInventoryMovement,
   type IPaginatedResponse,
+  type IStockBalance,
   type TInventoryMovementListQuery,
+  type TStockBalanceListQuery,
 } from "@payback-billing/contracts";
 import { RequireFeatures, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -30,5 +33,18 @@ export class InventoryMovementsController {
     query: TInventoryMovementListQuery,
   ): Promise<IPaginatedResponse<IInventoryMovement>> {
     return this.movements.list(query);
+  }
+
+  /** Stock in hand — the balances the ledger adds up to. */
+  @Get("balances")
+  @RequirePermissions({
+    resource: EResource.INVENTORY_MOVEMENTS,
+    action: EPermissionAction.READ,
+  })
+  listBalances(
+    @Query(new ZodValidationPipe(stockBalanceListQuerySchema))
+    query: TStockBalanceListQuery,
+  ): Promise<IPaginatedResponse<IStockBalance>> {
+    return this.movements.listBalances(query);
   }
 }

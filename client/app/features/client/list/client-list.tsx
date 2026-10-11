@@ -10,6 +10,7 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
@@ -126,6 +127,7 @@ export function ClientList({
           createdAt: { label: t("common.fields.createdAt") },
         }}
       />
+      <ListStats store={store} name="listClients" />
       <DataTable
         columns={columns}
         items={rows}

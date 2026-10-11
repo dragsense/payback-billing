@@ -1,5 +1,6 @@
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   type TActivateBusinessSubscriptionData,
 } from "@payback-billing/contracts";
@@ -92,7 +93,7 @@ export const businessSubscriptionOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BUSINESS_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionAction.CREATE,
     },
     mutate: (body: unknown) =>
       businessSubscriptionsService.activate(
@@ -106,7 +107,7 @@ export const businessSubscriptionOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BUSINESS_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.SUSPEND,
     },
     mutate: (vars: unknown) =>
       businessSubscriptionsService.suspend((vars as { id: string }).id),
@@ -118,7 +119,7 @@ export const businessSubscriptionOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BUSINESS_SUBSCRIPTIONS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.CANCEL,
     },
     mutate: (vars: unknown) =>
       businessSubscriptionsService.cancel((vars as { id: string }).id),

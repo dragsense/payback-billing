@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type {
   IAuthUser,
+  IListStats,
   IMessageResponse,
   IPaginatedResponse,
   TChangePasswordData,
@@ -60,6 +61,17 @@ export class UsersController {
     return this.users.list(query) as unknown as Promise<
       IPaginatedResponse<IAuthUser>
     >;
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(userListQuerySchema)) query: TUserListQuery,
+  ): Promise<IListStats> {
+    return this.users.stats(query);
   }
 
   @Get("me")

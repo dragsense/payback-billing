@@ -69,6 +69,8 @@ export {
   type QueryOpComponentProps,
   type MutationOpComponentProps,
   type OpFieldProps,
+  type OpStatCard,
+  type OpStatsConfig,
   type OpsMapInput,
   type OpsStore,
   type OpsStoreState,

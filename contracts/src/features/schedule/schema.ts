@@ -3,15 +3,15 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
 import {
   EIntervalUnit,
   EScheduleExecutionStatus,
   EScheduleFrequency,
   EScheduleStatus,
   EScheduleTargetType,
-} from "./enum.js";
+} from "./enum";
 
 /** Schedule list filters — state, cadence, action, and the next-run window. */
 export const scheduleListQuerySchema = querySchema.extend({

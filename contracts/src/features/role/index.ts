@@ -8,13 +8,13 @@ export {
   permissionListQuerySchema,
   businessPermissionSchema,
   setBusinessPermissionAccessSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IPermission,
   IBusinessPermission,
   IRolePermission,
   IRole,
-} from "./interface.js";
+} from "./interface";
 export type {
   TCreateRoleData,
   TUpdateRoleData,
@@ -22,4 +22,4 @@ export type {
   TPermissionListQuery,
   TSetBusinessPermissionAccessData,
   TCreateRoleResponse,
-} from "./types.js";
+} from "./types";

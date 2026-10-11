@@ -29,19 +29,19 @@ export class ClientSubscriptionPlanEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 7, nullable: true })
   color!: string | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
   price!: number | null;
 
   @Column({ type: "int", nullable: true })
   pricePeriod!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
   calculatedPrice!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
   signupFee!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, default: 0, transformer: numericTransformer })
   cancellationFee!: number | null;
 
   @Column({ type: "decimal", precision: 5, scale: 2, nullable: true, default: 0, transformer: numericTransformer })

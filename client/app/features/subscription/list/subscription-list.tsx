@@ -11,6 +11,8 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
+  Money,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
@@ -61,7 +63,10 @@ export function SubscriptionList({
         header: t("subscriptions.fields.price"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
-          `${Number(row.original.price).toFixed(2)} ${row.original.billingCurrency}`,
+          <Money
+            value={Number(row.original.price)}
+            currency={row.original.billingCurrency}
+          />,
       },
         {
         id: "discountPercentage",
@@ -75,7 +80,10 @@ export function SubscriptionList({
         header: t("subscriptions.fields.integrationFee"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
-          `${Number(row.original.integrationFee).toFixed(2)} ${row.original.billingCurrency}`,
+          <Money
+            value={Number(row.original.integrationFee)}
+            currency={row.original.billingCurrency}
+          />,
       },
          {
         id: "yearlyDiscount",
@@ -152,6 +160,7 @@ export function SubscriptionList({
           priceMax: { label: t("subscriptions.filters.priceMax") },
         }}
       />
+      <ListStats store={store} name="listSubscriptions" />
       <DataTable
         columns={columns}
         items={rows}

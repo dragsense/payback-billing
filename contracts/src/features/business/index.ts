@@ -1,4 +1,4 @@
-export { EBusinessStatus } from "./enum.js";
+export { EBusinessStatus } from "./enum";
 export {
   businessSchema,
   createBusinessSchema,
@@ -6,15 +6,15 @@ export {
   businessListQuerySchema,
   customDomainDnsSchema,
   impersonationLinkSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IBusiness,
   ICreateBusinessResponse,
   ICustomDomainDns,
   IImpersonationLink,
-} from "./interface.js";
+} from "./interface";
 export type {
   TCreateBusinessData,
   TUpdateBusinessData,
   TBusinessListQuery,
-} from "./types.js";
+} from "./types";

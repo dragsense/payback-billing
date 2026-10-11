@@ -3,12 +3,12 @@ export {
   createClientSchema,
   updateClientSchema,
   clientListQuerySchema,
-} from "./schema.js";
-export type { IClient, ICreateClientResponse } from "./interface.js";
+} from "./schema";
+export type { IClient, ICreateClientResponse } from "./interface";
 export type {
   TCreateClientData,
   TUpdateClientData,
   TClientListQuery,
   TClientCredentials,
   TCreateClientResponse,
-} from "./types.js";
+} from "./types";

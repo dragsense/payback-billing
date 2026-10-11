@@ -3,7 +3,9 @@ import type {
   UseMutationOptions,
   UseQueryOptions,
 } from "@tanstack/react-query";
+import type { IListStats } from "@payback-billing/contracts";
 import type { OpPermission } from "~/lib/permissions";
+import type { TranslationKey } from "~/locales";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 // Runtime-only edge: compose.ts imports types from here, which erase, so this
 // does not form an import cycle.
@@ -165,6 +167,23 @@ export type MutationOpComponentProps = {
   field?: OpFieldProps;
 };
 
+/** One card of a list's stat row. */
+export type OpStatCard = {
+  /** The figure's key in the stats response (`total`, `active`, …). */
+  key: string;
+  /** i18n key of the card's label. */
+  label: TranslationKey;
+  icon: ComponentType<{ className?: string }>;
+  /** How to show the number (bytes, say). Default: a grouped integer. */
+  format?: (value: number) => string;
+};
+
+export type OpStatsConfig<TParams = Record<string, unknown>> = {
+  /** `GET /<resource>/stats` for the list's current params. */
+  fetch: (params: TParams) => Promise<IListStats>;
+  cards: readonly OpStatCard[];
+};
+
 export type QueryOpConfig<TResult = unknown, TParams = Record<string, unknown>> =
   {
     kind: "query";
@@ -199,6 +218,12 @@ export type QueryOpConfig<TResult = unknown, TParams = Record<string, unknown>> 
     queryKey?: (params: TParams, payload?: unknown) => readonly unknown[];
     /** Prefix for invalidate/refetch — all param variants under this key. */
     invalidateKey?: readonly unknown[];
+    /**
+     * Page-level figures for a list op — `<ListStats store name />` renders
+     * them above the list. Lives on the op so it can build its query from the
+     * list's own params the way `fetch` does: same filters, same figures.
+     */
+    stats?: OpStatsConfig<TParams>;
     /** UI for this query (e.g. list). Gets QueryOpComponentProps. */
     component?: ComponentType<QueryOpComponentProps>;
     /**

@@ -1,4 +1,5 @@
 export { BillingHistoryService } from "./billing-history.service";
+export { BillingStockService } from "./billing-stock.service";
 export { BillingEmailService } from "./billing-email.service";
 export { BillingEventListenerService } from "./billing-event-listener.service";
 export { BillingExportService } from "./billing-export.service";

@@ -11,6 +11,7 @@ import { IsNull, Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
 import type { AppConfig, TenantConfig } from "../../config";
 import {
+  EPermissionExtraAction,
   EResource,
   domainErrorMessage,
   domainSchema,
@@ -68,7 +69,13 @@ export class BusinessService implements OnModuleInit {
   ) { }
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.BUSINESS);
+    await this.permissions.ensureResource(EResource.BUSINESS, {
+      extraActions: [
+        EPermissionExtraAction.ACTIVATE,
+        EPermissionExtraAction.DEACTIVATE,
+        EPermissionExtraAction.IMPERSONATE,
+      ],
+    });
     ActivityLogRegistry.register({
       module: "businesses",
       endpoints: ["/api/businesses"],
@@ -88,6 +95,10 @@ export class BusinessService implements OnModuleInit {
     return this.businesses.list(
       { ...query, _relations: query._relations ?? ["user"] }
     );
+  }
+
+  stats(query: TBusinessListQuery) {
+    return this.businesses.stats(query);
   }
 
   async get(id: string, query: Partial<TQuery> = {}): Promise<IBusiness> {

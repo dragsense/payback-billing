@@ -1,2 +1,2 @@
-export { createContactSchema } from "./schema.js";
-export type { TCreateContactData } from "./types.js";
+export { createContactSchema } from "./schema";
+export type { TCreateContactData } from "./types";

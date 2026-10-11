@@ -3,11 +3,11 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { clientSubscriptionSchema } from "../client-subscription/schema.js";
-import { companyFieldsSchema } from "../company/schema.js";
-import { ownerRefSchema, updateUserSchema, userSchema } from "../index.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { clientSubscriptionSchema } from "../client-subscription/schema";
+import { companyFieldsSchema } from "../company/schema";
+import { ownerRefSchema, updateUserSchema, userSchema } from "../index";
 
 export const clientSchema = z.object({
   id: z.string().uuid(),

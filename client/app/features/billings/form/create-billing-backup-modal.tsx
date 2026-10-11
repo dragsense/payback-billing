@@ -1,3 +1,4 @@
+import { Money } from "~/components/layout-ui";
 import { useEffect, useState } from "react";
 import {
   EBillingStatus,
@@ -189,7 +190,7 @@ export function CreateBillingBackupModal({
                     {t("billings.backups.preview.billings", { count: row.count })}
                   </span>
                   <span className="font-semibold tabular-nums">
-                    {formatMoney(row.amount, row.currency, intlLocale)}
+                    {<Money value={row.amount} currency={row.currency} />}
                   </span>
                 </div>
               ))}

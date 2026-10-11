@@ -3,12 +3,12 @@ import {
   createPaginatedSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
+} from "../../common/schema";
 import {
   EFcmPlatform,
   ENotificationPriority,
   ENotificationType,
-} from "./enum.js";
+} from "./enum";
 
 export const notificationSchema = z.object({
   id: z.string().uuid(),

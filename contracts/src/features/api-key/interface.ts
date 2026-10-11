@@ -3,7 +3,7 @@ import {
   apiKeyListResponseSchema,
   apiKeySchema,
   createApiKeyResponseSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IApiKey extends z.infer<typeof apiKeySchema> {}
 export interface ICreateApiKeyResponse

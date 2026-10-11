@@ -17,7 +17,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../common/database";
-import type { EntityQueryConfig } from "../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { ClientSubscriptionPlanEntity } from "./entities";
 
 export const CLIENT_SUBSCRIPTION_PLAN_QUERY: EntityQueryConfig = {
@@ -79,6 +79,18 @@ export class ClientSubscriptionPlansService implements OnModuleInit {
     query: TClientSubscriptionPlanListQuery,
   ): Promise<IPaginatedResponse<IClientSubscriptionPlan>> {
     return this.entity.list(query, { access: [] });
+  }
+
+  /** The list page's figures, over the plans its filters match. */
+  stats(query: TClientSubscriptionPlanListQuery) {
+    return this.entity.stats(
+      query,
+      {
+        enabled: countWhere(`"clientSubscriptionPlan"."enabled" = true`),
+        disabled: countWhere(`"clientSubscriptionPlan"."enabled" = false`),
+      },
+      { access: [] },
+    );
   }
 
   async get(id: string): Promise<IClientSubscriptionPlan> {

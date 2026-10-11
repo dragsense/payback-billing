@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { z } from "zod";
 import {
   createStaffSchema,
+  EPermissionExtraAction,
+  EResource,
+  EStaffPayType,
   ESubscriptionFeatures,
   EUserLevels,
   updateStaffSchema,
@@ -18,7 +21,9 @@ import { PERMISSION_OPTIONS_OP, PermissionsSelect } from "~/features/permissions
 import { ROLE_OPTIONS_OP, RolesSelect } from "~/features/roles";
 import { useI18n } from "~/hooks";
 import { FieldShell } from "~/lib/form";
+import { hasPermission } from "~/lib/permissions";
 import type { MutationOpComponentProps } from "~/ops";
+import { STAFF_PAY_TYPE_KEYS } from "../format";
 import { StaffCredentialModal } from "./staff-credential-modal";
 
 /**
@@ -93,6 +98,13 @@ export function StaffFormModal({
     Boolean(store.config.ops[ROLE_OPTIONS_OP]) &&
     Boolean(store.config.ops[PERMISSION_OPTIONS_OP]);
 
+  // Pay type and salary belong to whoever may see pay; the server drops them
+  // from anyone else's save, so the form does not offer them either.
+  const canSetPay = hasPermission(session?.user, EResource.STAFF, [
+    EPermissionExtraAction.VIEW_PAY,
+    EPermissionExtraAction.PAY,
+  ]);
+
   /**
    * The row's `user` relation maps straight onto the nested schema, so there is
    * no per-field default map to drift as the schemas change. One cast at the
@@ -106,6 +118,10 @@ export function StaffFormModal({
     },
     specialization: row?.specialization ?? null,
     experience: row?.experience ?? null,
+    payType: row?.payType ?? EStaffPayType.FIXED,
+    salary: row?.salary ?? 0,
+    // Empty on a new staff member — they follow the business's currency.
+    currency: row?.currency ?? undefined,
     // On unless it was switched off — a new staff member can sign in.
     portalAccess: row?.portalAccess ?? true,
     roleIds: row?.user?.roles?.map((link) => link.roleId) ?? [],
@@ -159,6 +175,23 @@ export function StaffFormModal({
               "user.dateOfBirth": { hidden: true },
               specialization: { label: t("staff.fields.specialization") },
               experience: { label: t("staff.fields.experience") },
+              payType: {
+                hidden: !canSetPay,
+                label: t("staff.pay.payType"),
+                options: Object.values(EStaffPayType).map((value) => ({
+                  label: t(STAFF_PAY_TYPE_KEYS[value]),
+                  value,
+                })),
+              },
+              salary: {
+                hidden: !canSetPay,
+                label: t("staff.pay.currentRate"),
+              },
+              currency: {
+                hidden: !canSetPay,
+                label: t("staff.pay.currency"),
+                placeholder: t("staff.pay.currencyDefault"),
+              },
               portalAccess: { label: t("staff.fields.portalAccess") },
               roleIds: {
                 hidden: !canAssignAccess,
@@ -254,6 +287,13 @@ export function StaffFormModal({
                   {fields.specialization}
                   {fields.experience}
                 </div>
+                {canSetPay ? (
+                  <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                    {fields.payType}
+                    {fields.salary}
+                    {fields.currency}
+                  </div>
+                ) : null}
                 {fields.portalAccess}
                 {canAssignAccess ? (
                   <fieldset className="grid gap-4 rounded-lg border p-4">

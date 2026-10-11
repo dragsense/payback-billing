@@ -2,7 +2,7 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
+} from "../../common/schema";
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
 import { EUserGender, EUserLevels } from "./enum";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ESubscriptionAssignmentStatus } from "../../subscription/enum.js";
+import { ESubscriptionAssignmentStatus } from "../../subscription/enum";
 
 export const clientDashboardSubscriptionSchema = z.object({
   id: z.string(),

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ESubscriptionFeatures,
   EUserLevels,
@@ -13,6 +13,9 @@ import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingsSection } from "./sections/billings-section";
 import { CollectedSection } from "./sections/collected-section";
+import { PaySection } from "./sections/pay-section";
+import { PaymentsSection } from "./sections/payments-section";
+import { StaffDetailNav, type StaffTab } from "./staff-detail-nav";
 import { StaffDetailSidebar } from "./staff-detail-sidebar";
 import { StaffPortalSection } from "./staff-portal-section";
 
@@ -24,10 +27,12 @@ export function StaffDetail({
   store,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
+  const [tab, setTab] = useState<StaffTab>("salary");
   const billingsOp = useOp(store, "listBillingsCollectedBy");
   const collectedOp = useOp(store, "getBillingsCollected");
   const editStaff = useMaybeOp(store, "updateStaff");
   const editUser = useMaybeOp(store, "updateUser");
+  const editPayment = useMaybeOp(store, "updateStaffPayment");
   // Roles and direct permissions are a plan feature — the same rule the staff
   // form applies before it shows those fields.
   const session = useSession();
@@ -83,6 +88,11 @@ export function StaffDetail({
       ? (collectedOp.data as IBillingCollectedSummary | null | undefined)
       : undefined;
 
+  // The server leaves the pay fields off for anyone without `staff:view_pay`
+  // — no pay type means no salary tab, whatever tab was last picked.
+  const canSeePay = Boolean(staff.payType);
+  const openTab: StaffTab = canSeePay ? tab : "collections";
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
       <StaffDetailSidebar
@@ -98,6 +108,13 @@ export function StaffDetail({
             : undefined
         }
       >
+        {/* Which section is open; its content sits on the right, under the
+            person — the same arrangement as the business and client pages. */}
+        <StaffDetailNav
+          value={openTab}
+          onChange={setTab}
+          hidden={canSeePay ? [] : ["salary"]}
+        />
         <StaffPortalSection store={store} staff={staff} />
       </StaffDetailSidebar>
 
@@ -115,11 +132,32 @@ export function StaffDetail({
               : undefined
           }
         />
-        <CollectedSection
-          summary={collectedSummary}
-          isPending={collectedOp.kind === "query" ? collectedOp.isPending : false}
-        />
-        <BillingsSection billings={billings} />
+        {openTab === "salary" ? (
+          <>
+            <PaySection store={store} staff={staff} />
+            <PaymentsSection
+              payments={staff.payments ?? []}
+              currencySymbol={staff.currencySymbol}
+              onEdit={
+                editPayment?.kind === "mutation" && editPayment.allowed
+                  ? (payment) => editPayment.open({ staff, payment })
+                  : undefined
+              }
+            />
+          </>
+        ) : null}
+        {openTab === "collections" ? (
+          <>
+            <CollectedSection
+              summary={collectedSummary}
+              defaultCurrency={staff.currency}
+              isPending={
+                collectedOp.kind === "query" ? collectedOp.isPending : false
+              }
+            />
+            <BillingsSection billings={billings} />
+          </>
+        ) : null}
       </div>
     </div>
   );

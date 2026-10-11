@@ -32,6 +32,7 @@ export {
 export {
   applyEntityKey,
   buildEntityQuery,
+  countWhere,
   findOneEntity,
   paginateQuery,
   type BuildEntityQueryOptions,

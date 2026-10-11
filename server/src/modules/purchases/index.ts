@@ -1,3 +1,8 @@
 export { PurchasesModule } from "./purchases.module";
 export { PurchasesService } from "./purchases.service";
-export { PurchaseEntity, PurchaseItemEntity } from "./entities";
+export { InputTaxRecordsService } from "./input-tax-records.service";
+export {
+  InputTaxRecordEntity,
+  PurchaseEntity,
+  PurchaseItemEntity,
+} from "./entities";

@@ -1,5 +1,6 @@
-import { Column, Entity, JoinColumn, ManyToOne } from "typeorm";
-import { GeneralBaseEntity } from "../../../common/entities";
+import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
+import { EStaffPayType } from "@payback-billing/contracts";
+import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
 
 /** Production `staff` table (Payback). */
@@ -24,4 +25,29 @@ export class StaffEntity extends GeneralBaseEntity {
    */
   @Column({ type: "boolean", default: true })
   portalAccess!: boolean;
+
+  /** How they are paid — a fixed monthly salary, by the hour, or per job. */
+  @Index()
+  @Column({ type: "varchar", length: 16, default: EStaffPayType.FIXED })
+  payType!: EStaffPayType;
+
+  /**
+   * The current rate: monthly salary for fixed staff, per hour for hourly
+   * staff, the usual rate for on-demand staff.
+   */
+  @Column({
+    type: "decimal",
+    precision: 20,
+    scale: 2,
+    default: 0,
+    transformer: numericTransformer,
+  })
+  salary!: number;
+
+  /**
+   * The currency they are paid in (ISO code). Null follows the default
+   * currency in the business's settings.
+   */
+  @Column({ type: "varchar", length: 3, nullable: true })
+  currency!: string | null;
 }

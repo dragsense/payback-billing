@@ -4,6 +4,7 @@ import {
   type TSetUserPasswordData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
+import { BadgeCheck, UserCheck, UserX, Users } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
@@ -29,6 +30,23 @@ const refreshUsers = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(userKeys.all);
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => {
+  const level = params.level;
+  return {
+    page: Number(params.page ?? 1),
+    limit: Number(params.limit ?? 20),
+    search:
+      typeof params.search === "string" && params.search
+        ? params.search
+        : undefined,
+    level: level !== undefined && level !== "" ? Number(level) : undefined,
+    isActive: params.isActive === true || undefined,
+    createdAt: params.createdAt as never,
+    deleted: params.deleted === true || undefined,
+  };
+};
+
 export const userOpsCore = {
   /** The users page: every account, with search, level and trash filters. */
   listUsers: {
@@ -40,20 +58,17 @@ export const userOpsCore = {
     initialParams: { page: 1, limit: 20 },
     queryKey: userKeys.list,
     invalidateKey: userKeys.all,
-    fetch: (params: Record<string, unknown>) => {
-      const level = params.level;
-      return usersService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" && params.search
-            ? params.search
-            : undefined,
-        level: level !== undefined && level !== "" ? Number(level) : undefined,
-        isActive: params.isActive === true || undefined,
-        createdAt: params.createdAt as never,
-        deleted: params.deleted === true || undefined,
-      });
+    fetch: (params: Record<string, unknown>) =>
+      usersService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        usersService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.users", icon: Users },
+        { key: "active", label: "listStats.active", icon: UserCheck },
+        { key: "inactive", label: "listStats.inactive", icon: UserX },
+        { key: "verified", label: "listStats.verified", icon: BadgeCheck },
+      ],
     },
     component: UsersList,
     auto: false,

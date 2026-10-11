@@ -3,7 +3,7 @@ import {
   businessListQuerySchema,
   createBusinessSchema,
   updateBusinessSchema,
-} from "./schema.js";
+} from "./schema";
 
 /** Business fields from the API (no user / company). */
 export type TCreateBusinessData = z.input<typeof createBusinessSchema>;

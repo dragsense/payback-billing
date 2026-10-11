@@ -3,6 +3,7 @@ import {
   EResource,
   type TUpdateCompanyData,
 } from "@payback-billing/contracts";
+import { BadgeCheck, Building2, ShoppingCart, Store } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
@@ -25,6 +26,22 @@ const refreshCompanies = (_r: unknown, _v: unknown, ops: OpsBag) => {
  * detail page and an integration row all open this same op — the record is the
  * same shape and the same rules apply to all three.
  */
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search:
+    typeof params.search === "string" && params.search
+      ? params.search
+      : undefined,
+  type:
+    typeof params.type === "string" && params.type
+      ? (params.type as never)
+      : undefined,
+  createdAt: params.createdAt as never,
+  deleted: params.deleted === true || undefined,
+});
+
 export const companyOpsCore = {
   /** Company options (e.g. the billing recipient picker) — no UI of its own. */
   listCompanies: {
@@ -56,19 +73,17 @@ export const companyOpsCore = {
     queryKey: companyKeys.list,
     invalidateKey: companyKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      companiesService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" && params.search
-            ? params.search
-            : undefined,
-        type: typeof params.type === "string" && params.type
-          ? (params.type as never)
-          : undefined,
-        createdAt: params.createdAt as never,
-        deleted: params.deleted === true || undefined,
-      }),
+      companiesService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        companiesService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.companies", icon: Building2 },
+        { key: "sellers", label: "listStats.sellers", icon: Store },
+        { key: "buyers", label: "listStats.buyers", icon: ShoppingCart },
+        { key: "registered", label: "listStats.registered", icon: BadgeCheck },
+      ],
+    },
     component: CompaniesList,
     auto: false,
   },

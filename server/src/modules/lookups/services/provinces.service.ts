@@ -21,7 +21,7 @@ import {
   type IBoundEntityService,
 } from "../../../common/database";
 import type { AppConfig } from "../../../config";
-import type { EntityQueryConfig } from "../../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../../common/query";
 import { ProvinceEntity } from "../entities";
 import { CountriesService } from "./countries.service";
 
@@ -129,6 +129,18 @@ export class ProvincesService implements OnModuleInit {
       { ...query, _relations: query._relations ?? ["country"] },
       GLOBAL_CATALOG,
     ) as unknown as Promise<IPaginatedResponse<IProvince>>;
+  }
+
+  /** The catalogue's figures, over the provinces the list's filters match. */
+  stats(query: TLookupListQuery) {
+    return this.entity.stats(
+      query,
+      {
+        system: countWhere(`"province"."isSystem" = true`),
+        custom: countWhere(`"province"."isSystem" = false`),
+      },
+      GLOBAL_CATALOG,
+    );
   }
 
   async create(

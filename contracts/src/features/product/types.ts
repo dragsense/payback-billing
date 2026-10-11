@@ -1,11 +1,11 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   adjustProductStockSchema,
   createProductSchema,
   productListQuerySchema,
   updateProductSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateProductData = z.infer<typeof createProductSchema>;
 export type TUpdateProductData = z.infer<typeof updateProductSchema>;

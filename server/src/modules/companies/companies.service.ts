@@ -27,7 +27,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../common/database";
-import type { EntityQueryConfig } from "../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { UsersService } from "../users/users.service";
 import { BusinessIntegrationEntity } from "../business-integrations/entities";
 import { BusinessCompanyEntity, CompanyEntity } from "./entities";
@@ -77,6 +77,19 @@ export class CompaniesService implements OnModuleInit {
       { ...query, _relations: query._relations ?? ["user"] },
       { access: [] },
     ) as unknown as Promise<IPaginatedResponse<ICompany>>;
+  }
+
+  /** The list page's figures, over the companies its filters match. */
+  stats(query: TCompanyListQuery) {
+    return this.entity.stats(
+      query,
+      {
+        sellers: countWhere(`"company"."type" = '${ECompanyType.SELLER}'`),
+        buyers: countWhere(`"company"."type" = '${ECompanyType.BUYER}'`),
+        registered: countWhere(`"company"."isRegistered" = true`),
+      },
+      { access: [] },
+    );
   }
 
   get(id: string, query: Partial<TQuery> = {}): Promise<ICompany> {

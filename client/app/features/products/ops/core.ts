@@ -1,10 +1,13 @@
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   type TAdjustProductStockData,
   type TCreateProductData,
   type TUpdateProductData,
 } from "@payback-billing/contracts";
+import { CircleCheck, CircleOff, Package, PackageMinus } from "lucide-react";
+import { pickDefined } from "~/lib/api";
 import {
   invalidateQueriesKey,
   refetchOp,
@@ -22,6 +25,17 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(productKeys.lists());
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  deleted: params.deleted === true || undefined,
+  isActive: params.isActive === true || undefined,
+  lowStock: params.lowStock === true || undefined,
+  ...pickDefined(params, ["priceMin", "priceMax"]),
+});
+
 export const productOpsCore = {
   listProducts: {
     kind: "query" as const,
@@ -33,17 +47,40 @@ export const productOpsCore = {
     queryKey: productKeys.list,
     invalidateKey: productKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
+      productsService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        productsService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.products", icon: Package },
+        { key: "active", label: "listStats.active", icon: CircleCheck },
+        { key: "inactive", label: "listStats.inactive", icon: CircleOff },
+        { key: "lowStock", label: "listStats.lowStock", icon: PackageMinus },
+      ],
+    },
+    component: ProductList,
+    auto: false,
+  },
+  /**
+   * Active products with their units, for a picker in another module's form —
+   * no UI of its own. See `productPickerOps`.
+   */
+  listProductOptions: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.PRODUCTS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { page: 1, limit: 100 },
+    queryKey: productKeys.options,
+    invalidateKey: productKeys.lists(),
+    fetch: (params: Record<string, unknown>) =>
       productsService.list({
         page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
+        limit: Number(params.limit ?? 100),
         search: typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-        isActive:
-          typeof params.isActive === "boolean" ? params.isActive : undefined,
-        lowStock:
-          typeof params.lowStock === "boolean" ? params.lowStock : undefined,
+        isActive: true,
       }),
-    component: ProductList,
     auto: false,
   },
   createProduct: {
@@ -76,7 +113,7 @@ export const productOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.PRODUCTS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.ADJUST_STOCK,
     },
     mutate: (vars: unknown) => {
       const { id, ...body } = vars as { id: string } & TAdjustProductStockData;

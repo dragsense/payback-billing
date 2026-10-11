@@ -34,7 +34,8 @@ import { ApiKeysService } from "./api-keys.service";
 
 /**
  * Platform-owner-only API keys: create, list, revoke (JWT session only —
- * keys cannot mint/revoke keys).
+ * keys cannot mint/revoke keys). The platform owner issues them for their own
+ * account or, with `userId`, for a business — see `ApiKeysService.keyHolder`.
  * Authenticate machine clients with `X-Api-Key` or `Authorization: Bearer <key>`.
  */
 @ApiTags("API Keys")
@@ -78,9 +79,8 @@ export class ApiKeysController {
     action: EPermissionAction.DELETE,
   })
   revoke(
-    @CurrentUser() user: UserEntity,
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<{ message: string }> {
-    return this.apiKeys.revoke(user.id, id);
+    return this.apiKeys.revoke(id);
   }
 }

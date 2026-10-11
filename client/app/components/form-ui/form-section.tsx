@@ -46,18 +46,57 @@ export type FormSectionProps<TValues extends FieldValues = FieldValues> = {
  * it works without JavaScript state and stays keyboard-accessible for free.
  */
 export function FormSection<TValues extends FieldValues = FieldValues>({
+  form,
+  names,
+  invalid = false,
+  ...frame
+}: FormSectionProps<TValues>) {
+  // Errors can only be followed for a section that says which form and which
+  // fields it holds. One that does not — a custom body beside the form —
+  // must not subscribe to form state at all: outside a form provider there is
+  // none to subscribe to, and `useFormState` throws.
+  if (form && names?.length) {
+    return (
+      <TrackedFormSection
+        {...frame}
+        form={form}
+        names={names}
+        invalid={invalid}
+      />
+    );
+  }
+  return <FormSectionFrame {...frame} hasError={invalid} />;
+}
+
+/** A section that follows its fields' validation errors. */
+function TrackedFormSection<TValues extends FieldValues>({
+  form,
+  names,
+  invalid,
+  ...frame
+}: TFrameProps & {
+  form: UseFormReturn<TValues>;
+  names: string[];
+  invalid: boolean;
+}) {
+  const hasError = useSectionError(form, names) || invalid;
+  return <FormSectionFrame {...frame} hasError={hasError} />;
+}
+
+type TFrameProps = Pick<
+  FormSectionProps,
+  "title" | "children" | "defaultOpen" | "grid" | "badge" | "className"
+>;
+
+function FormSectionFrame({
   title,
   children,
   defaultOpen = false,
   grid = true,
   badge,
   className,
-  form,
-  names,
-  invalid = false,
-}: FormSectionProps<TValues>) {
-  const hasError = useSectionError(form, names) || invalid;
-
+  hasError,
+}: TFrameProps & { hasError: boolean }) {
   return (
     <details
       open={defaultOpen}
@@ -106,16 +145,14 @@ export function FormSection<TValues extends FieldValues = FieldValues>({
  * `useFormState` is subscribed to the whole `errors` object rather than to
  * `names`, because its `name` filter matches exact paths only and these
  * sections need prefixes — naming `lineItems` has to catch
- * `lineItems.2.quantity`. The hook is called unconditionally with a `control`
- * that may be undefined, which `useFormState` accepts, so the rules of hooks
- * hold whether or not a form was passed.
+ * `lineItems.2.quantity`. Only ever called with a real form — see
+ * `FormSection`.
  */
 function useSectionError<TValues extends FieldValues>(
-  form: UseFormReturn<TValues> | undefined,
-  names: string[] | undefined,
+  form: UseFormReturn<TValues>,
+  names: string[],
 ): boolean {
-  const { errors } = useFormState({ control: form?.control });
-  if (!form || !names?.length) return false;
+  const { errors } = useFormState({ control: form.control });
 
   const invalidPaths = collectErrorPaths(errors as Record<string, unknown>);
   return names.some((name) =>

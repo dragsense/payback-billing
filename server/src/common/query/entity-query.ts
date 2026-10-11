@@ -98,6 +98,17 @@ export async function paginateQuery<Entity extends ObjectLiteral>(
 }
 
 /**
+ * A stats figure counting the rows that meet `condition` — for
+ * `EntityService.stats`. Quote identifiers yourself: `"user"."isActive"`.
+ *
+ * @example
+ * countWhere(`"business"."status" = 'active'`)
+ */
+export function countWhere(condition: string): string {
+  return `COUNT(*) FILTER (WHERE ${condition})`;
+}
+
+/**
  * Lookup key for retrieve / update / delete.
  * - string | number → `id`
  * - object → AND of column equals (e.g. `{ title: "Ship" }`, `{ type: "x" }`)

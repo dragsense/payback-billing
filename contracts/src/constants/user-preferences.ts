@@ -1,16 +1,16 @@
-import type { IUserPreferences } from "../features/settings/interface.js";
+import type { IUserPreferences } from "../features/settings/interface";
 import {
   EInvoiceDateSegment,
   EInvoiceSequenceFormat,
-} from "../features/customization/enum.js";
+} from "../features/customization/enum";
 import {
   EDateFormat,
   ELanguage,
   ETheme,
   ETimeFormat,
-} from "../features/settings/enum.js";
-import { ESubscriptionBillingCurrency } from "../features/subscription/enum.js";
-import { EUserLevels } from "../features/user/enum.js";
+} from "../features/settings/enum";
+import { ESubscriptionBillingCurrency } from "../features/subscription/enum";
+import { EUserLevels } from "../features/user/enum";
 
 /** Default preferences for a new user (`settings.entityId` = user id). */
 export const DEFAULT_USER_PREFERENCES: IUserPreferences = {

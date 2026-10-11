@@ -3,9 +3,9 @@ import type {
   businessSchema,
   customDomainDnsSchema,
   impersonationLinkSchema,
-} from "./schema.js";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { TUserCredentials } from "../user/types.js";
+} from "./schema";
+import type { IMessageResponse } from "../../common/interface";
+import type { TUserCredentials } from "../user/types";
 
 export interface IBusiness extends z.infer<typeof businessSchema> {}
 

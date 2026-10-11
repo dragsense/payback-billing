@@ -5,12 +5,14 @@ import {
   type TCreateSubscriptionData,
   type TUpdateSubscriptionData,
 } from "@payback-billing/contracts";
+import { CircleCheck, CircleOff, Layers, TimerOff } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { pickDefined } from "~/lib/api";
 import { subscriptionsService } from "../api";
 import { subscriptionKeys } from "../query-keys";
 import { SubscriptionFormModal } from "../form/subscription-form-modal";
@@ -29,6 +31,15 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(subscriptionKeys.lists());
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  deleted: params.deleted === true || undefined,
+  ...pickDefined(params, ["status", "billingCurrency", "priceMin", "priceMax"]),
+});
+
 export const subscriptionOpsCore = {
   listSubscriptions: {
     kind: "query" as const,
@@ -40,13 +51,17 @@ export const subscriptionOpsCore = {
     queryKey: subscriptionKeys.list,
     invalidateKey: subscriptionKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      subscriptionsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-      }),
+      subscriptionsService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        subscriptionsService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.plans", icon: Layers },
+        { key: "active", label: "listStats.active", icon: CircleCheck },
+        { key: "inactive", label: "listStats.inactive", icon: CircleOff },
+        { key: "expired", label: "listStats.expired", icon: TimerOff },
+      ],
+    },
     component: SubscriptionList,
     auto: false,
   },

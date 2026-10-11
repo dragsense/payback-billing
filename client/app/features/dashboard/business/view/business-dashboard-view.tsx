@@ -1,6 +1,7 @@
 import {
   EBillingStatus,
   type IBusinessDashboardStats,
+  type IStaffDashboardStats,
 } from "@payback-billing/contracts";
 import {
   AlertTriangle,
@@ -21,6 +22,8 @@ import {
   EmptyState,
   StatCard,
   StatSkeleton,
+
+  Money,
 } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -36,6 +39,12 @@ import { cn } from "~/lib/utils";
 import type { QueryOpComponentProps } from "~/ops";
 import { scrollToSection } from "../../shared/scroll";
 import { BillingStatusMix, Meter, VIZ_VARS } from "../../shared/viz";
+import {
+  InsightPanels,
+  PayablesGlance,
+  PerformanceInsights,
+  StockGlance,
+} from "./business-insights";
 import { RevenueTrendChart } from "./revenue-trend-chart";
 
 /** Anchor for the "Business at a glance" jump button. */
@@ -83,6 +92,24 @@ export function BusinessDashboardView({
   }
 
   const { overview, recentBillings, upcomingRenewals } = stats;
+  // Staff see a block only with the permission for its data; the server sends
+  // the verdicts (and empties what is off). Everyone else sees every block.
+  const sections = staff
+    ? (stats as Partial<IStaffDashboardStats>).sections
+    : undefined;
+  const show = {
+    billings: sections?.billings ?? true,
+    collections: sections?.collections ?? true,
+    renewals: sections?.renewals ?? true,
+    sales: sections?.sales ?? true,
+  };
+  // Stock needs no flag here: the server sends no `inventory` to a reader who
+  // may not see it, and none at all while the business keeps no stock.
+  const showsAnything =
+    show.billings ||
+    show.collections ||
+    show.renewals ||
+    Boolean(stats.insights?.inventory);
   // Optional reads: a cached response from before this layout may lack them.
   const billing = stats.billing;
   const currencyTotals = stats.currencyTotals ?? [];
@@ -94,6 +121,12 @@ export function BusinessDashboardView({
   const currency = stats.currency;
   const totals = currencyTotals.find((row) => row.currency === currency);
   const money = (value: number) => formatMoney(value, currency, intlLocale);
+  /** On the page: shortened when large, the exact figure on hover. */
+  const amount = (value: number) => <Money value={value} currency={currency} />;
+  /** For the tiles, which shorten everything from a thousand up. */
+  const amountCompact = (value: number) => (
+    <Money value={value} currency={currency} threshold={1000} />
+  );
   const moneyCompact = (value: number) =>
     formatMoneyCompact(value, currency, intlLocale);
 
@@ -112,14 +145,6 @@ export function BusinessDashboardView({
     overview.activeClients ?? 0,
     overview.totalClients,
   );
-  const alert =
-    totalBillings > 0 && (billing?.paidBillings ?? 0) === 0
-      ? t("dashboard.business.performance.alertNoPayments")
-      : pendingRate > 50
-        ? t("dashboard.business.performance.alertPending", {
-            rate: pendingRate.toFixed(0),
-          })
-        : null;
 
   return (
     <div className={cn("space-y-6", VIZ_VARS)}>
@@ -149,9 +174,23 @@ export function BusinessDashboardView({
         </Button>
       </div>
 
+      {staff && !showsAnything ? (
+        <EmptyState
+          icon={LineChart}
+          title={t("dashboard.staff.empty.title")}
+          description={t("dashboard.staff.empty.description")}
+        />
+      ) : null}
+
       {/* Billing in the selected range */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-<StatCard
+      <div
+        className={cn(
+          "grid gap-3 sm:grid-cols-2 xl:grid-cols-4",
+          !show.billings && !show.collections && "hidden",
+        )}
+      >
+        {show.collections ? (
+        <StatCard
           variant="plain"
           size="lead"
           className="sm:col-span-2"
@@ -162,7 +201,7 @@ export function BusinessDashboardView({
               ? t("dashboard.staff.kpis.collectedAmount")
               : t("dashboard.business.billing.collected")
           }
-          value={money(
+          value={amount(
             staff
               ? ((stats as { collectedAmount?: number }).collectedAmount ?? 0)
               : (totals?.paidAmount ?? 0),
@@ -191,13 +230,16 @@ export function BusinessDashboardView({
             </div>
           )}
         </StatCard>
+        ) : null}
 
+        {show.billings ? (
+        <>
         <StatCard
           variant="plain"
           icon={Clock}
           tone="amber"
           label={t("dashboard.business.billing.pending")}
-          value={moneyCompact(totals?.pendingAmount ?? 0)}
+          value={amountCompact(totals?.pendingAmount ?? 0)}
           hint={t("dashboard.business.billing.pendingHint", {
             count: totals?.pendingCount ?? 0,
           })}
@@ -207,11 +249,13 @@ export function BusinessDashboardView({
           icon={AlertTriangle}
           tone="red"
           label={t("dashboard.business.billing.overdue")}
-          value={moneyCompact(totals?.overdueAmount ?? 0)}
+          value={amountCompact(totals?.overdueAmount ?? 0)}
           hint={t("dashboard.business.billing.overdueHint", {
             count: totals?.overdueCount ?? 0,
           })}
         />
+        </>
+        ) : null}
       </div>
 
       {/* Revenue trend and performance are the business's own numbers — not shown to staff. */}
@@ -291,21 +335,21 @@ export function BusinessDashboardView({
             <div className="flex items-center justify-between gap-2 border-t pt-3 text-sm">
               <span>{t("dashboard.business.kpis.paidRevenueThisMonth")}</span>
               <span className="font-semibold tabular-nums">
-                {money(overview.paidRevenueThisMonth)}
+                {amount(overview.paidRevenueThisMonth)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-sm">
               <span>{t("dashboard.business.performance.avgBilling")}</span>
               <span className="font-semibold tabular-nums">
-                {money(totals?.averageAmount ?? 0)}
+                {amount(totals?.averageAmount ?? 0)}
               </span>
             </div>
-            {alert ? (
-              <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                {alert}
-              </p>
-            ) : null}
+            <PerformanceInsights
+              insights={stats.insights}
+              currency={currency}
+              billedAmount={totals?.totalAmount ?? 0}
+              staffPay={stats.staffPay}
+            />
           </div>
         </CardPanel>
       </div>
@@ -378,8 +422,12 @@ export function BusinessDashboardView({
         </div>
       </section>
 
+      {/* Stock now, and what is waiting on someone — only with inventory on. */}
+      <StockGlance inventory={stats.insights?.inventory} />
+      <PayablesGlance payables={stats.insights?.payables} />
+
       {/* Staff have no "at a glance" section above, so this row gets its own heading. */}
-      {staff ? (
+      {staff && (show.billings || show.renewals) ? (
         <div>
           <h2 className="text-sm font-semibold">
             {t("dashboard.staff.sections.activity")}
@@ -390,6 +438,8 @@ export function BusinessDashboardView({
         </div>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-3">
+        {show.billings ? (
+        <>
         <CardPanel
           title={t("dashboard.business.sections.statusMix")}
           description={t("dashboard.business.sections.statusMixHint")}
@@ -424,11 +474,7 @@ export function BusinessDashboardView({
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <span className="text-sm font-medium tabular-nums">
-                        {formatMoney(
-                          row.amount,
-                          row.currency ?? currency,
-                          intlLocale,
-                        )}
+                        {<Money value={row.amount} currency={row.currency ?? currency} />}
                       </span>
                       <Badge
                         variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}
@@ -444,7 +490,10 @@ export function BusinessDashboardView({
             </ul>
           )}
         </CardPanel>
+        </>
+        ) : null}
 
+        {show.renewals ? (
         <CardPanel title={t("dashboard.business.sections.upcomingRenewals")}>
           {upcomingRenewals.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -476,7 +525,15 @@ export function BusinessDashboardView({
             </ul>
           )}
         </CardPanel>
+        ) : null}
       </div>
+
+      {/* Who and what sold in the range, and how stock moved. */}
+      <InsightPanels
+        insights={stats.insights}
+        currency={currency}
+        showSales={show.sales}
+      />
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
-import { EDateFormat, ETheme, ETimeFormat } from "../settings/enum.js";
+import { ESubscriptionBillingCurrency } from "../subscription/enum";
+import { EDateFormat, ETheme, ETimeFormat } from "../settings/enum";
 import {
   ECustomizationSection,
   EInvoiceDateSegment,
   EInvoiceSequenceFormat,
-} from "./enum.js";
+} from "./enum";
 
 /**
  * Old Payback settings sections — preserved field-for-field from

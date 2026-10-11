@@ -37,6 +37,21 @@ function monthsBack(months: number): Date {
   return date;
 }
 
+/** The first of this month. */
+function monthStart(): Date {
+  const date = dayStart();
+  date.setDate(1);
+  return date;
+}
+
+/** The financial year in Pakistan runs July to June: the 1st of the last July. */
+function financialYearStart(): Date {
+  const date = monthStart();
+  if (date.getMonth() < 6) date.setFullYear(date.getFullYear() - 1);
+  date.setMonth(6);
+  return date;
+}
+
 /**
  * The quick ranges shown beside the calendar. Everything but Yesterday ends
  * today, so picking one and picking the same span by hand agree.
@@ -77,6 +92,14 @@ const RANGE_PRESETS: {
   {
     labelKey: "common.dateRange.lastYear",
     range: () => ({ from: monthsBack(12), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.thisMonth",
+    range: () => ({ from: monthStart(), to: dayEnd() }),
+  },
+  {
+    labelKey: "common.dateRange.thisFinancialYear",
+    range: () => ({ from: financialYearStart(), to: dayEnd() }),
   },
 ];
 

@@ -3,7 +3,7 @@ import type {
   businessSubscriptionHistorySchema,
   businessSubscriptionSchema,
   portalAccessStatusSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IBusinessSubscription
   extends z.infer<typeof businessSubscriptionSchema> {}

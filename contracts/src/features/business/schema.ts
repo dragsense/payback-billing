@@ -3,17 +3,17 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { companyFieldsSchema, companySchema } from "../company/schema.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { companyFieldsSchema, companySchema } from "../company/schema";
 import {
   ownerRefSchema,
   updateUserSchema,
   userSchema,
 } from '../user/schema.js';
-import { updateBusinessFeaturesSchema } from "../business-feature/schema.js";
-import { domainSchema } from "../../lib/domain.js";
-import { EBusinessStatus } from "./enum.js";
+import { updateBusinessFeaturesSchema } from "../business-feature/schema";
+import { domainSchema } from "../../lib/domain";
+import { EBusinessStatus } from "./enum";
 
 export const businessSchema = z.object({
   id: z.string().uuid(),

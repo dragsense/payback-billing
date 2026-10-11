@@ -1,24 +1,25 @@
+import { serialIdsSchema } from "../product-serial/schema";
 import { z } from "zod";
 import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { ESubscriptionBillingCurrency } from "../subscription/enum.js";
-import { companySchema } from "../company/schema.js";
-import { fileUploadSchema } from "../file-upload/schema.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { ESubscriptionBillingCurrency } from "../subscription/enum";
+import { companySchema } from "../company/schema";
+import { fileUploadSchema } from "../file-upload/schema";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
-} from "../integration/enum.js";
+} from "../integration/enum";
 import {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
   EPaymentMethod,
   ETaxAuthority,
-} from "./enum.js";
+} from "./enum";
 
 const emptyToNull = (v: unknown) =>
   v === "" || v === undefined || v === null ? null : v;
@@ -36,6 +37,20 @@ export const billingLineItemSchema = z.object({
   /** Legacy — superseded by `isTaxable` — a billing files with one authority. */
   taxAuthority: z.nativeEnum(ETaxAuthority).optional(),
   productId: z.string().uuid().nullable(),
+  /** The serial-numbered units sold on the line. */
+  serials: z
+    .array(z.object({ id: z.string().uuid(), serialNo: z.string() }))
+    .optional(),
+  /**
+   * Set when the line moved stock: the warehouse it left (or, on a credit
+   * note, came back to), what one unit cost at that moment and the cost of the
+   * whole line — the cost of goods sold. `null` on a line that moved nothing.
+   */
+  warehouseId: z.string().uuid().nullable().optional(),
+  unitCost: z.number().nullable().optional(),
+  costAmount: z.number().nullable().optional(),
+  /** When the line's stock was put back — the invoice was cancelled or refunded. */
+  stockReturnedAt: timestampSchema.nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -46,8 +61,19 @@ export const createBillingLineItemSchema = z.object({
   unitPrice: z.coerce.number().min(0),
   notes: z.string().max(2000).nullable().optional(),
   isTaxable: z.coerce.boolean().optional().default(false),
-  /** When set, billing creation deducts this quantity from product stock. */
+  /**
+   * The product sold. Once the business has inventory on, a line naming a
+   * stock item takes its quantity (in the product's base unit) out of stock —
+   * or, on a credit note, puts it back.
+   */
   productId: z.string().uuid().nullable().optional(),
+  /** Where the stock leaves from. Blank is the product's default warehouse. */
+  warehouseId: z.string().uuid().nullable().optional(),
+  /**
+   * For a serial-tracked product: the units being sold, one per unit of
+   * quantity. On a credit note, the units coming back.
+   */
+  serialIds: serialIdsSchema,
 });
 
 /**

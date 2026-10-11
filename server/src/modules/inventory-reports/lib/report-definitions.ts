@@ -1,0 +1,785 @@
+import {
+  BASE_CURRENCY,
+  EBillingStatus,
+  EBillingType,
+  EGoodsReceiptStatus,
+  EInventoryMovementType,
+  EInventoryReport,
+  EPurchaseOrderStatus,
+  EPurchaseReturnStatus,
+  EPurchaseStatus,
+  EReportGroup,
+} from "@payback-billing/contracts";
+import { column, type TReportDefinition } from "./report-table";
+
+/** How far ahead "near expiry" looks, and how long unsold makes stock dead. */
+export const DEFAULT_EXPIRY_DAYS = 90;
+export const DEFAULT_DEAD_STOCK_DAYS = 90;
+
+/** A table's rows of this business that are not deleted. */
+const live = (alias: string) =>
+  `${alias}."tenantId" IS NOT DISTINCT FROM $1 AND ${alias}."deletedAt" IS NULL`;
+
+/** `$n` is optional: when it is null the condition lets everything through. */
+const optional = (expression: string, index: number, cast = "uuid") =>
+  `($${index}::${cast} IS NULL OR ${expression} = $${index})`;
+
+const between = (expression: string, from: number, to: number) =>
+  `($${from}::timestamptz IS NULL OR ${expression} >= $${from})
+   AND ($${to}::timestamptz IS NULL OR ${expression} <= $${to})`;
+
+/**
+ * Product lines of the sales invoices that still stand and carry a cost.
+ * Costs are kept in the base currency, so profit is only worked out against
+ * invoices in it — a margin across two currencies would be a made-up number.
+ */
+const COSTED_SALE_LINES = `
+  FROM "billing_line_items" li
+  JOIN "billings" b ON b."id" = li."billingId"
+  JOIN "products" p ON p."id" = li."productId"
+  WHERE ${live("b")}
+    AND li."deletedAt" IS NULL
+    AND b."billingCurrency" = '${BASE_CURRENCY}'
+    AND b."type" = '${EBillingType.SALE_INVOICE}'
+    AND b."status" NOT IN ('${EBillingStatus.CANCELLED}', '${EBillingStatus.REFUNDED}')
+    AND li."costAmount" IS NOT NULL
+    AND li."stockReturnedAt" IS NULL
+    AND ${between(`b."issueDate"`, 2, 3)}`;
+
+const margin = `CASE WHEN SUM(li."quantity" * li."unitPrice") > 0
+  THEN ROUND(
+    (SUM(li."quantity" * li."unitPrice") - SUM(li."costAmount"))
+      / SUM(li."quantity" * li."unitPrice") * 100, 2)
+  ELSE 0 END`;
+
+
+/** The sales invoices that still stand. */
+const SALE = `b."type" = '${EBillingType.SALE_INVOICE}'
+  AND b."status" NOT IN ('${EBillingStatus.CANCELLED}', '${EBillingStatus.REFUNDED}')`;
+
+/** Product lines of those invoices, in the range. */
+const SALE_PRODUCT_LINES = `
+  FROM "billing_line_items" li
+  JOIN "billings" b ON b."id" = li."billingId"
+  JOIN "products" p ON p."id" = li."productId"
+  WHERE ${live("b")} AND li."deletedAt" IS NULL AND ${SALE}
+    AND ${between(`b."issueDate"`, 2, 3)}`;
+
+/**
+ * Sales, read from the billings. An invoice is in whatever currency it was
+ * raised in, so every figure here carries its currency and nothing is added
+ * across two of them.
+ */
+const SALES_REPORTS: TReportDefinition[] = [
+  {
+    report: EInventoryReport.SALES_REGISTER,
+    group: EReportGroup.SALES,
+    title: "Sales register",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.date("date", "Date"),
+      column.text("invoiceRef", "Invoice"),
+      column.text("title", "Title"),
+      column.text("customer", "Customer"),
+      column.text("status", "Status"),
+      column.text("currency", "Currency"),
+      column.moneyIn("amount", "Amount"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT b."id" AS "billingId", b."issueDate"::date AS "date",
+                   b."invoiceRef", b."title", c."companyName" AS "customer",
+                   b."status"::text AS "status", b."billingCurrency"::text AS "currency",
+                   b."amount", COALESCE(b."paidAmount", 0) AS "paid",
+                   b."amount" - COALESCE(b."paidAmount", 0) AS "outstanding"
+            FROM "billings" b
+            LEFT JOIN "companies" c ON c."id" = b."companyId"
+            WHERE ${live("b")} AND ${SALE}
+              AND ${between(`b."issueDate"`, 2, 3)}
+            ORDER BY b."issueDate" ASC, b."invoiceRef" ASC`,
+      values: [tenantId, from, to],
+    }),
+  },
+  {
+    report: EInventoryReport.SALES_BY_CUSTOMER,
+    group: EReportGroup.SALES,
+    title: "Sales by customer",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.text("customer", "Customer"),
+      column.text("currency", "Currency"),
+      column.number("invoices", "Invoices"),
+      column.moneyIn("amount", "Sales"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT c."id" AS "companyId", c."companyName" AS "customer",
+                   b."billingCurrency"::text AS "currency", COUNT(*) AS "invoices",
+                   SUM(b."amount") AS "amount",
+                   SUM(COALESCE(b."paidAmount", 0)) AS "paid",
+                   SUM(b."amount" - COALESCE(b."paidAmount", 0)) AS "outstanding"
+            FROM "billings" b
+            LEFT JOIN "companies" c ON c."id" = b."companyId"
+            WHERE ${live("b")} AND ${SALE}
+              AND ${between(`b."issueDate"`, 2, 3)}
+            GROUP BY c."id", b."billingCurrency"
+            ORDER BY SUM(b."amount") DESC`,
+      values: [tenantId, from, to],
+    }),
+  },
+  {
+    report: EInventoryReport.SALES_BY_PRODUCT,
+    group: EReportGroup.SALES,
+    title: "Sales by product",
+    usesFilters: ["dateRange", "productId"],
+    needsCost: false,
+    columns: [
+      column.text("product", "Product"),
+      column.text("sku", "SKU"),
+      column.text("category", "Category"),
+      column.quantity("quantity", "Quantity sold"),
+      column.text("unit", "Unit"),
+      column.text("currency", "Currency"),
+      column.moneyIn("revenue", "Sales"),
+    ],
+    query: ({ tenantId, from, to, productId }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+                   SUM(li."quantity") AS "quantity", p."unit",
+                   b."billingCurrency"::text AS "currency",
+                   ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
+            ${SALE_PRODUCT_LINES}
+              AND ${optional(`p."id"`, 4)}
+            GROUP BY p."id", b."billingCurrency"
+            ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
+      values: [tenantId, from, to, productId],
+    }),
+  },
+  {
+    report: EInventoryReport.SALES_BY_CATEGORY,
+    group: EReportGroup.SALES,
+    title: "Sales by category",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.text("category", "Category"),
+      column.number("products", "Products"),
+      column.quantity("quantity", "Quantity sold"),
+      column.text("currency", "Currency"),
+      column.moneyIn("revenue", "Sales"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT COALESCE(p."category", 'Uncategorised') AS "category",
+                   COUNT(DISTINCT p."id") AS "products",
+                   SUM(li."quantity") AS "quantity",
+                   b."billingCurrency"::text AS "currency",
+                   ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
+            ${SALE_PRODUCT_LINES}
+            GROUP BY p."category", b."billingCurrency"
+            ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
+      values: [tenantId, from, to],
+    }),
+  },
+  {
+    report: EInventoryReport.RECEIVABLES,
+    group: EReportGroup.SALES,
+    title: "Receivables — unpaid invoices",
+    usesFilters: [],
+    needsCost: false,
+    columns: [
+      column.text("invoiceRef", "Invoice"),
+      column.text("customer", "Customer"),
+      column.date("date", "Issued"),
+      column.date("dueDate", "Due"),
+      column.number("daysOverdue", "Days overdue"),
+      column.text("currency", "Currency"),
+      column.moneyIn("amount", "Amount"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    query: ({ tenantId }) => ({
+      sql: `SELECT b."id" AS "billingId", b."invoiceRef", c."companyName" AS "customer",
+                   b."issueDate"::date AS "date", b."dueDate"::date AS "dueDate",
+                   GREATEST(CURRENT_DATE - b."dueDate"::date, 0) AS "daysOverdue",
+                   b."billingCurrency"::text AS "currency", b."amount",
+                   COALESCE(b."paidAmount", 0) AS "paid",
+                   b."amount" - COALESCE(b."paidAmount", 0) AS "outstanding"
+            FROM "billings" b
+            LEFT JOIN "companies" c ON c."id" = b."companyId"
+            WHERE ${live("b")}
+              AND b."type" = '${EBillingType.SALE_INVOICE}'
+              AND b."status" IN ('${EBillingStatus.PENDING}', '${EBillingStatus.PARTIALLY_PAID}', '${EBillingStatus.OVERDUE}')
+              AND b."amount" > COALESCE(b."paidAmount", 0)
+            ORDER BY b."dueDate" ASC`,
+      values: [tenantId],
+    }),
+  },
+  {
+    report: EInventoryReport.SALES_RETURNS,
+    group: EReportGroup.SALES,
+    title: "Sales returns — credit notes",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.date("date", "Date"),
+      column.text("invoiceRef", "Credit note"),
+      column.text("title", "Title"),
+      column.text("customer", "Customer"),
+      column.text("status", "Status"),
+      column.text("currency", "Currency"),
+      column.moneyIn("amount", "Amount"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT b."id" AS "billingId", b."issueDate"::date AS "date",
+                   b."invoiceRef", b."title", c."companyName" AS "customer",
+                   b."status"::text AS "status", b."billingCurrency"::text AS "currency",
+                   b."amount"
+            FROM "billings" b
+            LEFT JOIN "companies" c ON c."id" = b."companyId"
+            WHERE ${live("b")}
+              AND b."type" = '${EBillingType.CREDIT_NOTE}'
+              AND b."status" <> '${EBillingStatus.CANCELLED}'
+              AND ${between(`b."issueDate"`, 2, 3)}
+            ORDER BY b."issueDate" ASC`,
+      values: [tenantId, from, to],
+    }),
+  },
+];
+
+const STAFF_NAME = `COALESCE(NULLIF(u."fullName", ''), TRIM(u."firstName" || ' ' || u."lastName"))`;
+
+/**
+ * Staff and their pay. A staff member is paid in their own currency, so every
+ * amount carries it and nothing is added across two.
+ */
+const STAFF_REPORTS: TReportDefinition[] = [
+  {
+    report: EInventoryReport.STAFF_DIRECTORY,
+    group: EReportGroup.STAFF,
+    title: "Staff directory",
+    usesFilters: [],
+    needsCost: false,
+    columns: [
+      column.text("staff", "Staff member"),
+      column.text("email", "Email"),
+      column.text("specialization", "Specialization"),
+      column.number("experience", "Experience (years)"),
+      column.text("payType", "Pay type"),
+      column.text("currency", "Currency"),
+      { ...column.moneyIn("salary", "Salary / rate"), total: false },
+      column.text("portalAccess", "Portal access"),
+    ],
+    query: ({ tenantId }) => ({
+      sql: `SELECT s."id" AS "staffId", ${STAFF_NAME} AS "staff", u."email",
+                   s."specialization", s."experience", s."payType"::text AS "payType",
+                   s."currency", s."salary",
+                   CASE WHEN s."portalAccess" THEN 'Yes' ELSE 'No' END AS "portalAccess"
+            FROM "staff" s
+            LEFT JOIN "users" u ON u."id" = s."userId"
+            WHERE ${live("s")}
+            ORDER BY ${STAFF_NAME} ASC`,
+      values: [tenantId],
+    }),
+  },
+  {
+    report: EInventoryReport.STAFF_PAYROLL,
+    group: EReportGroup.STAFF,
+    title: "Payroll summary",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.text("staff", "Staff member"),
+      column.text("payType", "Pay type"),
+      column.text("currency", "Currency"),
+      { ...column.moneyIn("salary", "Salary / rate"), total: false },
+      column.number("payments", "Payments"),
+      column.number("hours", "Hours"),
+      column.moneyIn("paid", "Paid"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT s."id" AS "staffId", ${STAFF_NAME} AS "staff",
+                   s."payType"::text AS "payType", s."currency", s."salary",
+                   COUNT(sp."id") AS "payments",
+                   COALESCE(SUM(sp."hours"), 0) AS "hours",
+                   COALESCE(SUM(sp."amount"), 0) AS "paid"
+            FROM "staff" s
+            LEFT JOIN "users" u ON u."id" = s."userId"
+            LEFT JOIN "staff_payments" sp
+              ON sp."staffId" = s."id" AND sp."deletedAt" IS NULL
+             AND ($2::timestamptz IS NULL OR sp."paymentDate" >= $2::date)
+             AND ($3::timestamptz IS NULL OR sp."paymentDate" <= $3::date)
+            WHERE ${live("s")}
+            GROUP BY s."id", u."id"
+            ORDER BY COALESCE(SUM(sp."amount"), 0) DESC, ${STAFF_NAME} ASC`,
+      values: [tenantId, from, to],
+    }),
+  },
+  {
+    report: EInventoryReport.STAFF_PAYMENTS,
+    group: EReportGroup.STAFF,
+    title: "Staff payments",
+    usesFilters: ["dateRange"],
+    needsCost: false,
+    columns: [
+      column.date("date", "Date"),
+      column.text("staff", "Staff member"),
+      column.text("payType", "Pay type"),
+      column.number("hours", "Hours"),
+      column.text("currency", "Currency"),
+      column.moneyIn("total", "Due"),
+      column.moneyIn("paid", "Paid"),
+      column.text("notes", "Notes"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT sp."id" AS "paymentId", sp."paymentDate" AS "date",
+                   ${STAFF_NAME} AS "staff",
+                   COALESCE(sp."payType", s."payType"::text) AS "payType",
+                   sp."hours", s."currency", sp."totalAmount" AS "total",
+                   sp."amount" AS "paid", sp."notes"
+            FROM "staff_payments" sp
+            JOIN "staff" s ON s."id" = sp."staffId"
+            LEFT JOIN "users" u ON u."id" = s."userId"
+            WHERE ${live("sp")}
+              AND ($2::timestamptz IS NULL OR sp."paymentDate" >= $2::date)
+              AND ($3::timestamptz IS NULL OR sp."paymentDate" <= $3::date)
+            ORDER BY sp."paymentDate" ASC`,
+      values: [tenantId, from, to],
+    }),
+  },
+];
+
+const INVENTORY_REPORTS: TReportDefinition[] = [
+  {
+    report: EInventoryReport.STOCK_VALUATION,
+    group: EReportGroup.INVENTORY,
+    title: "Stock valuation",
+    usesFilters: ["warehouseId", "productId"],
+    needsCost: true,
+    columns: [
+      column.text("product", "Product"),
+      column.text("sku", "SKU"),
+      column.text("category", "Category"),
+      column.text("warehouse", "Warehouse"),
+      column.quantity("quantity", "Quantity"),
+      column.text("unit", "Unit"),
+      column.cost("unitCost", "Average cost", false),
+      column.cost("value", "Value"),
+    ],
+    query: ({ tenantId, warehouseId, productId }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+                   w."name" AS "warehouse", SUM(sb."quantity") AS "quantity",
+                   p."unit", p."averageCost" AS "unitCost",
+                   ROUND(SUM(sb."quantity") * p."averageCost", 2) AS "value"
+            FROM "stock_balances" sb
+            JOIN "products" p ON p."id" = sb."productId"
+            JOIN "warehouses" w ON w."id" = sb."warehouseId"
+            WHERE ${live("sb")} AND p."deletedAt" IS NULL
+              AND ${optional(`sb."warehouseId"`, 2)}
+              AND ${optional(`p."id"`, 3)}
+            GROUP BY p."id", w."id"
+            HAVING SUM(sb."quantity") <> 0
+            ORDER BY p."name" ASC, w."name" ASC`,
+      values: [tenantId, warehouseId, productId],
+    }),
+  },
+  {
+    report: EInventoryReport.REORDER,
+    group: EReportGroup.INVENTORY,
+    title: "Low stock and reorder suggestions",
+    usesFilters: ["supplierId"],
+    needsCost: false,
+    columns: [
+      column.text("supplier", "Supplier"),
+      column.text("product", "Product"),
+      column.text("sku", "SKU"),
+      column.quantity("onHand", "On hand"),
+      column.quantity("reorderLevel", "Reorder level"),
+      column.quantity("suggestedQty", "Suggested order"),
+      column.text("unit", "Unit"),
+      column.cost("lastRate", "Last rate", false),
+      column.cost("estimatedCost", "Estimated cost"),
+    ],
+    // The supplier a product comes from: the one marked default for it, else
+    // whoever it was last bought from. A product nobody is linked to still
+    // shows, under no supplier.
+    query: ({ tenantId, supplierId }) => ({
+      sql: `SELECT p."id" AS "productId", s."id" AS "supplierId",
+                   s."name" AS "supplier", p."name" AS "product", p."sku",
+                   p."quantityOnHand" AS "onHand", p."reorderLevel",
+                   q."suggestedQty", p."unit",
+                   COALESCE(d."lastPurchaseRate", p."lastPurchaseRate", p."costPrice") AS "lastRate",
+                   ROUND(q."suggestedQty"
+                     * COALESCE(d."lastPurchaseRate", p."lastPurchaseRate", p."costPrice", 0), 2)
+                     AS "estimatedCost"
+            FROM "products" p
+            LEFT JOIN LATERAL (
+              SELECT sp."supplierId", sp."lastPurchaseRate"
+              FROM "supplier_products" sp
+              JOIN "suppliers" ss ON ss."id" = sp."supplierId" AND ss."deletedAt" IS NULL
+              WHERE sp."productId" = p."id" AND sp."deletedAt" IS NULL
+              ORDER BY sp."isDefault" DESC, sp."lastPurchaseDate" DESC NULLS LAST
+              LIMIT 1
+            ) d ON TRUE
+            LEFT JOIN "suppliers" s ON s."id" = d."supplierId"
+            CROSS JOIN LATERAL (
+              SELECT GREATEST(
+                COALESCE(
+                  p."reorderQty",
+                  COALESCE(p."maxStock", p."reorderLevel" * 2) - p."quantityOnHand"
+                ), 0) AS "suggestedQty"
+            ) q
+            WHERE ${live("p")} AND p."isActive" AND p."trackInventory"
+              AND p."reorderLevel" IS NOT NULL
+              AND p."quantityOnHand" <= p."reorderLevel"
+              AND ${optional(`s."id"`, 2)}
+            ORDER BY s."name" ASC NULLS LAST, p."name" ASC`,
+      values: [tenantId, supplierId],
+    }),
+  },
+  {
+    report: EInventoryReport.EXPIRY,
+    group: EReportGroup.INVENTORY,
+    title: "Near-expiry and expired stock",
+    usesFilters: ["warehouseId", "productId", "days"],
+    needsCost: false,
+    columns: [
+      column.text("product", "Product"),
+      column.text("batchNo", "Batch"),
+      column.text("warehouse", "Warehouse"),
+      column.date("expiryDate", "Expires"),
+      column.number("daysLeft", "Days left"),
+      column.quantity("quantity", "Quantity"),
+      column.text("unit", "Unit"),
+      column.cost("value", "Value"),
+    ],
+    query: ({ tenantId, warehouseId, productId, days }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", b."batchNo",
+                   w."name" AS "warehouse", b."expiryDate",
+                   (b."expiryDate" - CURRENT_DATE) AS "daysLeft",
+                   SUM(sb."quantity") AS "quantity", p."unit",
+                   ROUND(SUM(sb."quantity") * p."averageCost", 2) AS "value"
+            FROM "stock_balances" sb
+            JOIN "batches" b ON b."id" = sb."batchId"
+            JOIN "products" p ON p."id" = sb."productId"
+            JOIN "warehouses" w ON w."id" = sb."warehouseId"
+            WHERE ${live("sb")} AND sb."quantity" > 0
+              AND b."expiryDate" IS NOT NULL
+              AND b."expiryDate" <= CURRENT_DATE + $4::int
+              AND ${optional(`sb."warehouseId"`, 2)}
+              AND ${optional(`p."id"`, 3)}
+            GROUP BY p."id", b."id", w."id"
+            ORDER BY b."expiryDate" ASC, p."name" ASC`,
+      values: [tenantId, warehouseId, productId, days ?? DEFAULT_EXPIRY_DAYS],
+    }),
+  },
+  {
+    report: EInventoryReport.DEAD_STOCK,
+    group: EReportGroup.INVENTORY,
+    title: "Slow-moving and dead stock",
+    usesFilters: ["days"],
+    needsCost: false,
+    columns: [
+      column.text("product", "Product"),
+      column.text("sku", "SKU"),
+      column.text("category", "Category"),
+      column.quantity("onHand", "On hand"),
+      column.text("unit", "Unit"),
+      column.date("lastSoldOn", "Last sold"),
+      column.date("lastReceivedOn", "Last received"),
+      column.cost("value", "Value"),
+    ],
+    // On the shelf, and not one sale in the window. Stock that only arrived
+    // inside the window has not had its chance yet, so it is left out.
+    query: ({ tenantId, days }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+                   p."quantityOnHand" AS "onHand", p."unit",
+                   m."lastSoldOn", m."lastReceivedOn",
+                   ROUND(p."quantityOnHand" * p."averageCost", 2) AS "value"
+            FROM "products" p
+            LEFT JOIN LATERAL (
+              SELECT MAX(im."occurredAt") FILTER (
+                       WHERE im."type" = '${EInventoryMovementType.SALE_OUT}'
+                     )::date AS "lastSoldOn",
+                     MAX(im."occurredAt") FILTER (WHERE im."qtyIn" > 0)::date AS "lastReceivedOn",
+                     MIN(im."occurredAt") FILTER (WHERE im."qtyIn" > 0)::date AS "firstReceivedOn"
+              FROM "inventory_movements" im
+              WHERE im."productId" = p."id"
+            ) m ON TRUE
+            WHERE ${live("p")} AND p."trackInventory" AND p."quantityOnHand" > 0
+              AND m."firstReceivedOn" < CURRENT_DATE - $2::int
+              AND (m."lastSoldOn" IS NULL OR m."lastSoldOn" < CURRENT_DATE - $2::int)
+            ORDER BY m."lastSoldOn" ASC NULLS FIRST, p."name" ASC`,
+      values: [tenantId, days ?? DEFAULT_DEAD_STOCK_DAYS],
+    }),
+  },
+  {
+    report: EInventoryReport.PURCHASE_REGISTER,
+    group: EReportGroup.INVENTORY,
+    title: "Purchase register",
+    usesFilters: ["dateRange", "supplierId"],
+    needsCost: false,
+    columns: [
+      column.date("date", "Date"),
+      column.text("documentNo", "Number"),
+      column.text("supplier", "Supplier"),
+      column.text("supplierInvoiceNo", "Supplier invoice"),
+      column.text("currency", "Currency"),
+      column.moneyIn("subtotal", "Value excl. tax"),
+      column.moneyIn("salesTax", "Sales tax"),
+      column.moneyIn("furtherTax", "Further tax"),
+      column.moneyIn("total", "Total"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    query: ({ tenantId, from, to, supplierId }) => ({
+      sql: `SELECT pu."id" AS "purchaseId", pu."purchaseDate"::date AS "date",
+                   pu."documentNo", s."name" AS "supplier", pu."supplierInvoiceNo",
+                   pu."currency", pu."subtotal", pu."salesTaxAmount" AS "salesTax",
+                   pu."furtherTaxAmount" AS "furtherTax", pu."totalAmount" AS "total",
+                   pu."paidAmount" AS "paid",
+                   pu."totalAmount" - pu."paidAmount" AS "outstanding"
+            FROM "purchases" pu
+            LEFT JOIN "suppliers" s ON s."id" = pu."supplierId"
+            WHERE ${live("pu")} AND pu."status" = '${EPurchaseStatus.POSTED}'
+              AND ${between(`pu."purchaseDate"`, 2, 3)}
+              AND ${optional(`pu."supplierId"`, 4)}
+            ORDER BY pu."purchaseDate" ASC, pu."documentNo" ASC`,
+      values: [tenantId, from, to, supplierId],
+    }),
+  },
+  {
+    report: EInventoryReport.PENDING_ORDERS,
+    group: EReportGroup.INVENTORY,
+    title: "Pending purchase orders",
+    usesFilters: ["supplierId", "productId"],
+    needsCost: false,
+    columns: [
+      column.text("orderNo", "Order"),
+      column.date("orderDate", "Ordered"),
+      column.date("expectedDate", "Expected"),
+      column.text("supplier", "Supplier"),
+      column.text("product", "Product"),
+      column.quantity("ordered", "Ordered qty"),
+      column.quantity("received", "Received"),
+      column.quantity("pending", "Pending"),
+      column.text("unit", "Unit"),
+      column.text("currency", "Currency"),
+      column.moneyIn("pendingValue", "Pending value"),
+    ],
+    query: ({ tenantId, supplierId, productId }) => ({
+      sql: `SELECT po."id" AS "purchaseOrderId", po."documentNo" AS "orderNo",
+                   po."orderDate"::date AS "orderDate", po."expectedDate",
+                   s."name" AS "supplier", p."name" AS "product",
+                   i."quantity" AS "ordered", i."receivedQty" AS "received",
+                   i."quantity" - i."receivedQty" AS "pending",
+                   COALESCE(i."unit", p."unit") AS "unit", po."currency",
+                   ROUND((i."quantity" - i."receivedQty") * i."unitCost"
+                     * (100 - i."discountPercent") / 100, 2) AS "pendingValue"
+            FROM "purchase_order_items" i
+            JOIN "purchase_orders" po ON po."id" = i."purchaseOrderId"
+            JOIN "products" p ON p."id" = i."productId"
+            LEFT JOIN "suppliers" s ON s."id" = po."supplierId"
+            WHERE ${live("po")} AND i."deletedAt" IS NULL
+              AND po."status" IN ('${EPurchaseOrderStatus.APPROVED}', '${EPurchaseOrderStatus.PARTIALLY_RECEIVED}')
+              AND i."quantity" > i."receivedQty"
+              AND ${optional(`po."supplierId"`, 2)}
+              AND ${optional(`i."productId"`, 3)}
+            ORDER BY po."expectedDate" ASC NULLS LAST, po."orderDate" ASC`,
+      values: [tenantId, supplierId, productId],
+    }),
+  },
+  {
+    report: EInventoryReport.RECEIPTS_NOT_INVOICED,
+    group: EReportGroup.INVENTORY,
+    title: "Goods received, not yet invoiced",
+    usesFilters: ["supplierId", "productId"],
+    needsCost: false,
+    columns: [
+      column.text("receiptNo", "Receipt"),
+      column.date("date", "Received"),
+      column.text("supplier", "Supplier"),
+      column.text("challanNo", "Challan"),
+      column.text("product", "Product"),
+      column.quantity("accepted", "Accepted"),
+      column.quantity("invoiced", "Invoiced"),
+      column.quantity("pending", "To invoice"),
+      column.text("unit", "Unit"),
+      column.cost("value", "Value"),
+    ],
+    query: ({ tenantId, supplierId, productId }) => ({
+      sql: `SELECT gr."id" AS "goodsReceiptId", gr."documentNo" AS "receiptNo",
+                   gr."documentDate"::date AS "date", s."name" AS "supplier",
+                   gr."supplierChallanNo" AS "challanNo", p."name" AS "product",
+                   i."acceptedQty" AS "accepted", i."invoicedQty" AS "invoiced",
+                   i."acceptedQty" - i."invoicedQty" AS "pending",
+                   COALESCE(i."unit", p."unit") AS "unit",
+                   ROUND((i."acceptedQty" - i."invoicedQty") * i."unitCost", 2) AS "value"
+            FROM "goods_receipt_items" i
+            JOIN "goods_receipts" gr ON gr."id" = i."goodsReceiptId"
+            JOIN "products" p ON p."id" = i."productId"
+            LEFT JOIN "suppliers" s ON s."id" = gr."supplierId"
+            WHERE ${live("gr")} AND i."deletedAt" IS NULL
+              AND gr."status" = '${EGoodsReceiptStatus.POSTED}'
+              AND i."acceptedQty" > i."invoicedQty"
+              AND ${optional(`gr."supplierId"`, 2)}
+              AND ${optional(`i."productId"`, 3)}
+            ORDER BY gr."documentDate" ASC, gr."documentNo" ASC`,
+      values: [tenantId, supplierId, productId],
+    }),
+  },
+  {
+    report: EInventoryReport.SUPPLIER_PURCHASES,
+    group: EReportGroup.INVENTORY,
+    title: "Supplier-wise purchases",
+    usesFilters: ["dateRange", "supplierId"],
+    needsCost: false,
+    columns: [
+      column.text("supplier", "Supplier"),
+      column.text("currency", "Currency"),
+      column.number("invoices", "Invoices"),
+      column.moneyIn("purchased", "Purchased"),
+      column.moneyIn("returned", "Returned"),
+      column.moneyIn("net", "Net purchases"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    // One row per supplier and currency — never a sum across currencies.
+    query: ({ tenantId, from, to, supplierId }) => ({
+      sql: `WITH bought AS (
+              SELECT pu."supplierId", pu."currency", COUNT(*) AS "invoices",
+                     SUM(pu."totalAmount") AS "purchased",
+                     SUM(pu."paidAmount") AS "paid"
+              FROM "purchases" pu
+              WHERE ${live("pu")} AND pu."status" = '${EPurchaseStatus.POSTED}'
+                AND ${between(`pu."purchaseDate"`, 2, 3)}
+              GROUP BY pu."supplierId", pu."currency"
+            ),
+            sent_back AS (
+              SELECT pr."supplierId", pr."currency", SUM(pr."totalAmount") AS "returned"
+              FROM "purchase_returns" pr
+              WHERE ${live("pr")} AND pr."status" = '${EPurchaseReturnStatus.POSTED}'
+                AND ${between(`pr."returnDate"`, 2, 3)}
+              GROUP BY pr."supplierId", pr."currency"
+            )
+            SELECT s."id" AS "supplierId", s."name" AS "supplier", b."currency",
+                   b."invoices", b."purchased",
+                   COALESCE(r."returned", 0) AS "returned",
+                   b."purchased" - COALESCE(r."returned", 0) AS "net",
+                   b."paid", b."purchased" - b."paid" AS "outstanding"
+            FROM bought b
+            JOIN "suppliers" s ON s."id" = b."supplierId"
+            LEFT JOIN sent_back r
+              ON r."supplierId" = b."supplierId" AND r."currency" = b."currency"
+            WHERE ${optional(`s."id"`, 4)}
+            ORDER BY b."purchased" DESC`,
+      values: [tenantId, from, to, supplierId],
+    }),
+  },
+  {
+    report: EInventoryReport.RATE_HISTORY,
+    group: EReportGroup.INVENTORY,
+    title: "Product rate history",
+    usesFilters: ["dateRange", "productId", "supplierId"],
+    needsCost: false,
+    columns: [
+      column.date("date", "Date"),
+      column.text("documentNo", "Invoice"),
+      column.text("supplier", "Supplier"),
+      column.text("product", "Product"),
+      column.quantity("quantity", "Quantity"),
+      column.text("unit", "Unit"),
+      column.text("currency", "Currency"),
+      { ...column.moneyIn("unitCost", "Rate"), total: false },
+      column.number("discountPercent", "Discount %"),
+      { ...column.moneyIn("netRate", "Net rate"), total: false },
+    ],
+    query: ({ tenantId, from, to, productId, supplierId }) => ({
+      sql: `SELECT pu."id" AS "purchaseId", pu."purchaseDate"::date AS "date",
+                   pu."documentNo", s."name" AS "supplier", p."name" AS "product",
+                   i."quantity", COALESCE(i."unit", p."unit") AS "unit",
+                   pu."currency", i."unitCost", i."discountPercent",
+                   ROUND(i."lineSubtotal" / NULLIF(i."quantity", 0), 4) AS "netRate"
+            FROM "purchase_items" i
+            JOIN "purchases" pu ON pu."id" = i."purchaseId"
+            JOIN "products" p ON p."id" = i."productId"
+            LEFT JOIN "suppliers" s ON s."id" = pu."supplierId"
+            WHERE ${live("pu")} AND i."deletedAt" IS NULL
+              AND pu."status" = '${EPurchaseStatus.POSTED}'
+              AND ${between(`pu."purchaseDate"`, 2, 3)}
+              AND ${optional(`i."productId"`, 4)}
+              AND ${optional(`pu."supplierId"`, 5)}
+            ORDER BY p."name" ASC, pu."purchaseDate" DESC`,
+      values: [tenantId, from, to, productId, supplierId],
+    }),
+  },
+  {
+    report: EInventoryReport.GROSS_PROFIT_BY_PRODUCT,
+    group: EReportGroup.INVENTORY,
+    title: "Gross profit by product",
+    usesFilters: ["dateRange", "productId"],
+    needsCost: true,
+    columns: [
+      column.text("product", "Product"),
+      column.text("category", "Category"),
+      column.quantity("quantity", "Quantity sold"),
+      column.money("revenue", "Revenue"),
+      column.cost("cost", "Cost of goods sold"),
+      column.cost("profit", "Gross profit"),
+      column.number("marginPercent", "Margin %"),
+    ],
+    query: ({ tenantId, from, to, productId }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."category",
+                   SUM(li."quantity") AS "quantity",
+                   ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue",
+                   ROUND(SUM(li."costAmount"), 2) AS "cost",
+                   ROUND(SUM(li."quantity" * li."unitPrice") - SUM(li."costAmount"), 2) AS "profit",
+                   ${margin} AS "marginPercent"
+            ${COSTED_SALE_LINES}
+              AND ${optional(`p."id"`, 4)}
+            GROUP BY p."id"
+            ORDER BY SUM(li."quantity" * li."unitPrice") - SUM(li."costAmount") DESC`,
+      values: [tenantId, from, to, productId],
+    }),
+  },
+  {
+    report: EInventoryReport.GROSS_PROFIT_BY_INVOICE,
+    group: EReportGroup.INVENTORY,
+    title: "Gross profit by invoice",
+    usesFilters: ["dateRange"],
+    needsCost: true,
+    columns: [
+      column.date("date", "Date"),
+      column.text("invoiceRef", "Invoice"),
+      column.text("title", "Title"),
+      column.money("revenue", "Revenue"),
+      column.cost("cost", "Cost of goods sold"),
+      column.cost("profit", "Gross profit"),
+      column.number("marginPercent", "Margin %"),
+    ],
+    query: ({ tenantId, from, to }) => ({
+      sql: `SELECT b."id" AS "billingId", b."issueDate"::date AS "date",
+                   b."invoiceRef", b."title",
+                   ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue",
+                   ROUND(SUM(li."costAmount"), 2) AS "cost",
+                   ROUND(SUM(li."quantity" * li."unitPrice") - SUM(li."costAmount"), 2) AS "profit",
+                   ${margin} AS "marginPercent"
+            ${COSTED_SALE_LINES}
+            GROUP BY b."id"
+            ORDER BY b."issueDate" ASC`,
+      values: [tenantId, from, to],
+    }),
+  },
+];
+
+export const REPORTS: TReportDefinition[] = [
+  ...SALES_REPORTS,
+  ...STAFF_REPORTS,
+  ...INVENTORY_REPORTS,
+];
+
+export const REPORT_BY_KEY = new Map(
+  REPORTS.map((definition) => [definition.report, definition]),
+);

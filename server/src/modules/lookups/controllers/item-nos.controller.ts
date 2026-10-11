@@ -18,6 +18,7 @@ import {
   lookupListQuerySchema,
   type IMessageResponse,
   type IItemNo,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -40,6 +41,15 @@ export class ItemNosController {
     query: TLookupListQuery,
   ): Promise<IPaginatedResponse<IItemNo>> {
     return this.itemNos.list(query);
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.itemNos.stats(query);
   }
 
   @Post()

@@ -12,12 +12,14 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   EUserLevels,
   businessListQuerySchema,
   querySchema,
   createBusinessSchema,
   updateBusinessSchema,
+  type IListStats,
   type IMessageResponse,
   type IPaginatedResponse,
   type TBusinessListQuery,
@@ -75,6 +77,19 @@ export class BusinessController {
     return this.businesses.list(query);
   }
 
+  /** Declared before `:id`, like `custom-domain-dns` above. */
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(businessListQuerySchema))
+    query: TBusinessListQuery,
+  ): Promise<IListStats> {
+    return this.businesses.stats(query);
+  }
+
   @Get(":id")
   @RequirePermissions({
     resource: EResource.BUSINESS,
@@ -117,6 +132,10 @@ export class BusinessController {
    */
   @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequireUserLevels(EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionExtraAction.IMPERSONATE,
+  })
   @Post("impersonate-my-business")
   impersonateMyBusiness(
     @CurrentUser() user: UserEntity,
@@ -129,6 +148,10 @@ export class BusinessController {
    * owner may open any business; a business owner only one of their own.
    */
   @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionExtraAction.IMPERSONATE,
+  })
   @Post(":id/impersonate")
   impersonate(
     @Param("id", ParseUUIDPipe) id: string,
@@ -174,7 +197,7 @@ export class BusinessController {
   @Patch(":id/deactivate")
   @RequirePermissions({
     resource: EResource.BUSINESS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.DEACTIVATE,
   })
   deactivate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.businesses.setActive(id, false);
@@ -183,7 +206,7 @@ export class BusinessController {
   @Patch(":id/activate")
   @RequirePermissions({
     resource: EResource.BUSINESS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.ACTIVATE,
   })
   activate(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.businesses.setActive(id, true);

@@ -6,6 +6,7 @@ import {
   EResource,
   ESubscriptionAssignmentStatus,
   type IOwnerDashboardStats,
+  EPermissionAction,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import { BusinessEntity } from "../../../common/base/business";
@@ -30,7 +31,10 @@ export class OwnerDashboardService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.DASHBOARDS);
+    // A dashboard is only ever read — there is nothing to create or edit.
+    await this.permissions.ensureResource(EResource.DASHBOARDS, {
+      actions: [EPermissionAction.READ],
+    });
   }
 
   /**

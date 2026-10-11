@@ -1,13 +1,13 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { IFcmDevice } from "./interface.js";
+import type { IMessageResponse } from "../../common/interface";
+import type { IFcmDevice } from "./interface";
 import type {
   createNotificationSchema,
   createPushSubscriptionSchema,
   notificationListQuerySchema,
   notificationPreferencesSchema,
   registerFcmDeviceSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateNotificationData = z.infer<typeof createNotificationSchema>;
 export type TCreatePushSubscriptionData = z.infer<

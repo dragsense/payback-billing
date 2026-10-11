@@ -3,9 +3,9 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { EFileType } from "./enum.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { EFileType } from "./enum";
 
 export const createFileUploadSchema = z.object({
   name: z.string().min(1).max(255).optional(),

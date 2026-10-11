@@ -1,5 +1,6 @@
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   type TBillingStatusChangeData,
   type TCreateBillingBackupData,
@@ -9,13 +10,18 @@ import {
   type TSendBillingIntegrationData,
   type TUpdateBillingData,
   type TUpdateBillingNotesData,
+  type TCreateBillingResponse,
 } from "@payback-billing/contracts";
+import { CircleCheck, Clock, Receipt, TriangleAlert } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { notify } from "~/components/layout-ui/toast";
+import { productKeys } from "~/features/products/query-keys";
+import { pickDefined } from "~/lib/api";
 import { billingBackupsService, billingsService } from "../api";
 import { BillingFormModal } from "../form/billing-form-modal";
 import {
@@ -44,18 +50,39 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(billingKeys.all);
 };
 
-/** The listed keys of `params` that are set — blanks and nulls left out. */
-function pickDefined(
-  params: Record<string, unknown>,
-  keys: string[],
-): Record<string, never> {
-  const out: Record<string, unknown> = {};
-  for (const key of keys) {
-    const value = params[key];
-    if (value !== undefined && value !== null && value !== "") out[key] = value;
-  }
-  return out as Record<string, never>;
-}
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 30),
+  /**
+   * Set by detail pages that scope the list to one recipient. Billings
+   * point at a company now, so the filter is on the company's owner —
+   * which keeps one portal user's billings together even when they hold
+   * several companies.
+   */
+  companyUserId:
+    typeof params.recipientUserId === "string" && params.recipientUserId
+      ? params.recipientUserId
+      : undefined,
+  /** Set by the company detail page — only that company's billings. */
+  companyId:
+    typeof params.companyId === "string" && params.companyId
+      ? params.companyId
+      : undefined,
+  // The rest of the filter bar, passed through as the bar set them.
+  ...pickDefined(params, [
+    "type",
+    "billingCurrency",
+    "amountMin",
+    "amountMax",
+    "issueDate",
+    "dueDate",
+  ]),
+  search: typeof params.search === "string" ? params.search : undefined,
+  status:
+    typeof params.status === "string" ? (params.status as never) : undefined,
+  deleted: params.deleted === true || undefined,
+});
 
 export const billingsOpsCore = {
   /**
@@ -145,41 +172,17 @@ export const billingsOpsCore = {
     queryKey: billingKeys.list,
     invalidateKey: billingKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      billingsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 30),
-        /**
-         * Set by detail pages that scope the list to one recipient. Billings
-         * point at a company now, so the filter is on the company's owner —
-         * which keeps one portal user's billings together even when they hold
-         * several companies.
-         */
-        companyUserId:
-          typeof params.recipientUserId === "string" && params.recipientUserId
-            ? params.recipientUserId
-            : undefined,
-        /** Set by the company detail page — only that company's billings. */
-        companyId:
-          typeof params.companyId === "string" && params.companyId
-            ? params.companyId
-            : undefined,
-        // The rest of the filter bar, passed through as the bar set them.
-        ...pickDefined(params, [
-          "type",
-          "billingCurrency",
-          "amountMin",
-          "amountMax",
-          "issueDate",
-          "dueDate",
-        ]),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        status:
-          typeof params.status === "string"
-            ? (params.status as never)
-            : undefined,
-        deleted: params.deleted === true || undefined,
-      }),
+      billingsService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        billingsService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.billings", icon: Receipt },
+        { key: "paid", label: "listStats.paid", icon: CircleCheck },
+        { key: "pending", label: "listStats.pending", icon: Clock },
+        { key: "overdue", label: "listStats.overdue", icon: TriangleAlert },
+      ],
+    },
     component: BillingsList,
     auto: false,
   },
@@ -193,7 +196,14 @@ export const billingsOpsCore = {
       billingsService.create(body as TCreateBillingData),
     component: BillingFormModal,
     auto: true,
-    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+    onSuccess: (result: unknown, _v: unknown, ops: OpsBag) => {
+      // The invoice was created, but something about it needs saying — a
+      // line that sold more than was in stock, under the "warn" policy.
+      for (const warning of (result as TCreateBillingResponse | null)
+        ?.warnings ?? []) {
+        notify.warning(warning);
+      }
+      invalidateQueriesKey(productKeys.all);
       refetchOp(ops, "listBillings");
       refetchOp(ops, "getOutstandingBillings");
       invalidateQueriesKey(billingKeys.lists());
@@ -379,7 +389,7 @@ export const billingsOpsCore = {
     toast: { success: false },
     permission: {
       resource: EResource.BILLINGS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.PAY,
     },
     mutate: (vars: unknown) => {
       const { id, ...body } = vars as { id: string } & TPayBillingData;
@@ -393,7 +403,7 @@ export const billingsOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BILLINGS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.CANCEL,
     },
     mutate: (vars: unknown) => {
       const { id, ...body } = vars as { id: string } & TBillingStatusChangeData;
@@ -407,7 +417,7 @@ export const billingsOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BILLINGS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.REFUND,
     },
     mutate: (vars: unknown) => {
       const { id, ...body } = vars as { id: string } & TBillingStatusChangeData;
@@ -492,9 +502,12 @@ export const billingsOpsCore = {
   /** `POST /billings/:id/send-integration` — send to the chosen tax authority. */
   sendBillingIntegration: {
     kind: "mutation" as const,
+    // The send modal reports the outcome itself — a celebration when the
+    // authority accepts the invoice, its message otherwise.
+    toast: { success: false },
     permission: {
       resource: EResource.BILLINGS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.SEND_TAX_AUTHORITY,
     },
     mutate: (vars: unknown) => {
       const { id, ...body } = vars as { id: string } & TSendBillingIntegrationData;
@@ -512,7 +525,7 @@ export const billingsOpsCore = {
     toast: { success: "billings.email.sent", error: "billings.email.failed" },
     permission: {
       resource: EResource.BILLINGS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.SEND_EMAIL,
     },
     mutate: (vars: unknown) => {
       const { id } = vars as { id: string };

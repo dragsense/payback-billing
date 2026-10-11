@@ -5,9 +5,9 @@ import {
 } from "@nestjs/common";
 import {
   EAuthMethod,
-  type EPermissionAction,
   type EResource,
   type ESubscriptionFeatures,
+  type TPermissionAction,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../base";
 
@@ -16,7 +16,8 @@ export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 export type RequiredPermission = {
   resource: EResource;
-  action: EPermissionAction;
+  /** A base action, or one the resource declared (`EPermissionExtraAction`). */
+  action: TPermissionAction;
 };
 
 export const REQUIRED_PERMISSIONS_KEY = "requiredPermissions";

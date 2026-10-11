@@ -8,7 +8,7 @@ import {
 } from "@payback-billing/contracts";
 import { Folder, FolderLock } from "lucide-react";
 import { ListFilters } from "~/components/form-ui";
-import { ListPagination } from "~/components/layout-ui";
+import { ListPagination, ListStats } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
 import { useOp, type QueryOpComponentProps } from "~/ops";
@@ -123,6 +123,7 @@ export function FilesGallery({
           createdAt: { label: t("files.fields.uploadedAt") },
         }}
       />
+      <ListStats store={store} name="listFiles" />
 
       {systemFolder ? (
         <p className="text-sm text-muted-foreground">

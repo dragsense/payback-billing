@@ -9,17 +9,28 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   ESubscriptionFeatures,
+  createStaffPaymentSchema,
   createStaffSchema,
   staffListQuerySchema,
+  staffSlipQuerySchema,
   querySchema,
+  updateStaffPaymentSchema,
   updateStaffSchema,
+  type IStaffSlip,
+  type TCreateStaffPaymentData,
+  type TStaffSlipQuery,
+  type TUpdateStaffPaymentData,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateStaffData,
   type TCreateStaffResponse,
@@ -35,6 +46,7 @@ import {
 } from "../../common/auth";
 import type { UserEntity } from "../../common/base";
 import { ZodValidationPipe } from "../../common/validation";
+import { StaffSlipService } from "./staff-slip.service";
 import { StaffService } from "./staff.service";
 
 @ApiTags("Staff")
@@ -42,7 +54,10 @@ import { StaffService } from "./staff.service";
 @RequireFeatures(ESubscriptionFeatures.STAFF)
 @Controller("staff")
 export class StaffController {
-  constructor(private readonly staff: StaffService) {}
+  constructor(
+    private readonly staff: StaffService,
+    private readonly slips: StaffSlipService,
+  ) {}
 
   @Get()
   @RequirePermissions({
@@ -56,6 +71,18 @@ export class StaffController {
     return this.staff.list(query);
   }
 
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(staffListQuerySchema))
+    query: TStaffListQuery,
+  ): Promise<IListStats> {
+    return this.staff.stats(query);
+  }
+
   @Get(":id")
   @RequirePermissions({
     resource: EResource.STAFF,
@@ -64,6 +91,62 @@ export class StaffController {
    get(@Param("id", ParseUUIDPipe) id: string,
     @Query(new ZodValidationPipe(querySchema)) query: TQuery): Promise<IStaff> {
     return this.staff.get(id, query);  
+  }
+
+  /** One month of pay — total, paid, remaining. */
+  @Get(":id/slip")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionExtraAction.VIEW_PAY,
+  })
+  slip(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(staffSlipQuerySchema))
+    query: TStaffSlipQuery,
+  ): Promise<IStaffSlip> {
+    return this.staff.slip(id, query);
+  }
+
+  /** The slip as a printable page, opened in a browser tab. */
+  @Get(":id/slip/print")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionExtraAction.VIEW_PAY,
+  })
+  async printSlip(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(staffSlipQuerySchema))
+    query: TStaffSlipQuery,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.type("html").send(await this.slips.render(id, query));
+  }
+
+  @Post(":id/payments")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionExtraAction.PAY,
+  })
+  addPayment(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(createStaffPaymentSchema))
+    body: TCreateStaffPaymentData,
+  ): Promise<IMessageResponse> {
+    return this.staff.addPayment(id, body);
+  }
+
+  @Patch(":id/payments/:paymentId")
+  @RequirePermissions({
+    resource: EResource.STAFF,
+    action: EPermissionExtraAction.PAY,
+  })
+  updatePayment(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("paymentId", ParseUUIDPipe) paymentId: string,
+    @Body(new ZodValidationPipe(updateStaffPaymentSchema))
+    body: TUpdateStaffPaymentData,
+  ): Promise<IMessageResponse> {
+    return this.staff.updatePayment(id, paymentId, body);
   }
 
   @Post()

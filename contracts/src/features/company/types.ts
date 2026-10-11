@@ -1,13 +1,13 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { TUserCredentials } from "../user/types.js";
+import type { IMessageResponse } from "../../common/interface";
+import type { TUserCredentials } from "../user/types";
 import {
   companyFieldsSchema,
   companyFormSchema,
   companyListQuerySchema,
   createCompanySchema,
   updateCompanySchema,
-} from "./schema.js";
+} from "./schema";
 
 /** The nested field bag on business / client / integration create. */
 export type TCompanyFieldsData = z.input<typeof companyFieldsSchema>;

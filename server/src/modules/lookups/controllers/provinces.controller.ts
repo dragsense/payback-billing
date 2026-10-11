@@ -17,6 +17,7 @@ import {
   updateProvinceSchema,
   lookupListQuerySchema,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type IProvince,
   type TCreateLookupValueResponse,
@@ -41,6 +42,15 @@ export class ProvincesController {
     query: TLookupListQuery,
   ): Promise<IPaginatedResponse<IProvince>> {
     return this.provinces.list(query);
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.provinces.stats(query);
   }
 
   @Post()

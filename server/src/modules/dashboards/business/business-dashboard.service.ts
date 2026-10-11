@@ -6,6 +6,7 @@ import {
   type IBusinessDashboardStats,
   type TBusinessDashboardQuery,
   ESubscriptionAssignmentStatus,
+  EPermissionAction,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
@@ -20,8 +21,9 @@ import { CLIENT_QUERY } from "../../clients/clients.service";
 import { ClientEntity } from "../../clients/entities";
 import { PRODUCT_QUERY } from "../../products/products.service";
 import { ProductEntity } from "../../products/entities";
-import { STAFF_QUERY } from "../../staff/staff.service";
+import { STAFF_QUERY, StaffService } from "../../staff/staff.service";
 import { StaffEntity } from "../../staff/entities";
+import { BusinessInsightsService } from "./business-insights.service";
 
 /** Ranges up to this many days chart per day; longer ones per month. */
 export const DAILY_BUCKET_MAX_DAYS = 62;
@@ -63,10 +65,15 @@ export class BusinessDashboardService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
+    private readonly insights: BusinessInsightsService,
+    private readonly staff: StaffService,
   ) {}
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.DASHBOARDS);
+    // A dashboard is only ever read — there is nothing to create or edit.
+    await this.permissions.ensureResource(EResource.DASHBOARDS, {
+      actions: [EPermissionAction.READ],
+    });
   }
 
   /** The currency the business has raised the most billings in. */
@@ -87,6 +94,13 @@ export class BusinessDashboardService implements OnModuleInit {
 
   async getStats(
     query: TBusinessDashboardQuery = {},
+    options: {
+      /**
+       * Work out stock value and profit. On for the business's own
+       * dashboard; the staff dashboard passes the reader's own permission.
+       */
+      canViewCost?: boolean;
+    } = {},
   ): Promise<IBusinessDashboardStats> {
     const tenantId = RequestContext.get("tenantId");
     if (!tenantId) {
@@ -357,9 +371,20 @@ export class BusinessDashboardService implements OnModuleInit {
       timelineRows.map((row) => [`${row.currency}|${row.period}`, row]),
     );
 
+    const insights = await this.insights.get({
+      tenantId: String(tenantId),
+      currency,
+      start,
+      end,
+      canViewCost: options.canViewCost ?? true,
+    });
+    const staffPay = await this.staff.payStats({ from, to, currency });
+
     return {
       dateRange: { from, to, isDefault },
       currency,
+      insights,
+      staffPay,
       billing: {
         totalBillings,
         paidBillings,

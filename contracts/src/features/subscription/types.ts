@@ -1,11 +1,11 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   createSubscriptionSchema,
   subscriptionListQuerySchema,
   updateSubscriptionSchema,
-} from "./schema.js";
-import type { ISubscription } from "./interface.js";
+} from "./schema";
+import type { ISubscription } from "./interface";
 
 export type TCreateSubscriptionData = z.infer<typeof createSubscriptionSchema>;
 export type TUpdateSubscriptionData = z.infer<typeof updateSubscriptionSchema>;

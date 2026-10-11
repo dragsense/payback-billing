@@ -3,7 +3,7 @@ import {
   fileFolderSummarySchema,
   fileUploadSchema,
   paginatedFileUploadsSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IFileUpload extends z.infer<typeof fileUploadSchema> {}
 export interface IFileFolderSummary

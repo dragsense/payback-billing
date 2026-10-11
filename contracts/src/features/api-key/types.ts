@@ -6,7 +6,7 @@ import {
   createApiKeyResponseSchema,
   createApiKeySchema,
   revokeApiKeyResponseSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateApiKeyData = z.infer<typeof createApiKeySchema>;
 export type TApiKey = z.infer<typeof apiKeySchema>;

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { clientSubscriptionPlanSchema } from "../client-subscription-plan/schema.js";
-import { userSchema } from "../user/schema.js";
-import { EClientSubscriptionStatus } from "./enum.js";
-import { ESubscriptionAssignmentStatus } from "../subscription/enum.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { clientSubscriptionPlanSchema } from "../client-subscription-plan/schema";
+import { userSchema } from "../user/schema";
+import { EClientSubscriptionStatus } from "./enum";
+import { ESubscriptionAssignmentStatus } from "../subscription/enum";
 
 /**
  * Client's assignment to a plan — Payback `client_clientSubscriptions`.

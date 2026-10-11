@@ -1,7 +1,7 @@
 export {
   EIntegrationType,
   EIntegrationSubmissionStatus,
-} from "./enum.js";
+} from "./enum";
 export {
   businessIntegrationSchema,
   createBusinessIntegrationSchema,
@@ -10,11 +10,11 @@ export {
   businessIntegrationListQuerySchema,
   billingIntegrationStatusSchema,
   billingIntegrationStatusListQuerySchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IBusinessIntegration,
   IBillingIntegrationStatus,
-} from "./interface.js";
+} from "./interface";
 export type {
   TCreateBusinessIntegrationData,
   TCreateBusinessIntegrationInput,
@@ -24,4 +24,4 @@ export type {
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
   TBillingIntegrationStatusListQuery,
-} from "./types.js";
+} from "./types";

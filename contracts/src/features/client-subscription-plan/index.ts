@@ -2,17 +2,17 @@ export {
   EClientSubscriptionBillingFrequency,
   EClientSubscriptionExpiry,
   EPaymentPreference,
-} from "./enum.js";
+} from "./enum";
 export {
   clientSubscriptionPlanSchema,
   createClientSubscriptionPlanSchema,
   updateClientSubscriptionPlanSchema,
   clientSubscriptionPlanListQuerySchema,
-} from "./schema.js";
-export type { IClientSubscriptionPlan } from "./interface.js";
+} from "./schema";
+export type { IClientSubscriptionPlan } from "./interface";
 export type {
   TCreateClientSubscriptionPlanData,
   TUpdateClientSubscriptionPlanData,
   TClientSubscriptionPlanListQuery,
   TCreateClientSubscriptionPlanResponse,
-} from "./types.js";
+} from "./types";

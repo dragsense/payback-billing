@@ -13,7 +13,15 @@ export const staffDetailOps = createOps({
   id: "staff-detail",
   scope: "page",
   ops: [
-    pickOps(staffOpsCore, ["getStaff", "updateStaff", "updateStaffPortal"]),
+    pickOps(staffOpsCore, [
+      "getStaff",
+      "updateStaff",
+      "updateStaffPortal",
+      // Pay: record and correct payments, and the monthly slip.
+      "addStaffPayment",
+      "updateStaffPayment",
+      "getStaffSlip",
+    ]),
     // Roles / permissions dropdowns in the staff form, as on the list page.
     pickOps(roleOpsCore, ["listRoleOptions"]),
     pickOps(permissionOpsCore, ["listPermissionOptions"]),

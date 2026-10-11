@@ -9,9 +9,9 @@ import {
 import {
   ECompanyType,
   EBillingStatus,
-  EInventoryMovementType,
   billingListQuerySchema,
   filtersFromListSchema,
+  EPermissionExtraAction,
   EResource,
   EUserLevels,
   buildInvoiceNumber,
@@ -42,11 +42,14 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import { DomainEventRegistry, EventService } from "../../common/events";
-import type { EntityQueryConfig } from "../../common/query";
+import {
+  countWhere,
+  type AccessScope,
+  type EntityQueryConfig,
+} from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
 import { BillingIntegrationStatusEntity } from "../business-integrations/entities";
 import { CompaniesService } from "../companies";
-import { ProductsService } from "../products";
 import { UserEntity } from "../../common/base/users/entities/user.entity";
 import { SettingEntity } from "../../common/base/settings/entities";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
@@ -54,6 +57,7 @@ import { BillingEntity, BillingLineItemEntity } from "./entities";
 // `billing-import.service`, which imports this file back (circular → undefined).
 import { BillingEmailService } from "./services/billing-email.service";
 import { BillingHistoryService } from "./services/billing-history.service";
+import { BillingStockService } from "./services/billing-stock.service";
 
 export const BILLING_QUERY: EntityQueryConfig = {
   alias: "billing",
@@ -113,7 +117,7 @@ export class BillingsService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
-    private readonly products: ProductsService,
+    private readonly stock: BillingStockService,
     private readonly history: BillingHistoryService,
     private readonly companies: CompaniesService,
     private readonly events: EventService,
@@ -128,7 +132,15 @@ export class BillingsService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.BILLINGS);
+    await this.permissions.ensureResource(EResource.BILLINGS, {
+      extraActions: [
+        EPermissionExtraAction.PAY,
+        EPermissionExtraAction.CANCEL,
+        EPermissionExtraAction.REFUND,
+        EPermissionExtraAction.SEND_EMAIL,
+        EPermissionExtraAction.SEND_TAX_AUTHORITY,
+      ],
+    });
     ActivityLogRegistry.register({
       module: "billings",
       endpoints: ["/api/billings"],
@@ -162,27 +174,48 @@ export class BillingsService implements OnModuleInit {
    * would hand them every platform billing. They get only the ones raised to a
    * company they own — their own subscription invoices.
    */
-  list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
+  private listAccess(): AccessScope | [] {
     const level = RequestContext.get("userLevel");
     const userId = RequestContext.get("userId") ?? null;
-    return this.entity.list(query, {
-      access:
-        level === EUserLevels.PLATFORM_OWNER
-          ? {
-              type: "custom",
-              apply: (qb, alias) => qb.andWhere(`${alias}.tenantId IS NULL`),
-            }
-          : level === EUserLevels.SUPER_ADMIN
-            ? {
-                type: "custom",
-                apply: (qb, alias) =>
-                  qb.andWhere(
-                    `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
-                    { ownerUserId: userId },
-                  ),
-              }
-            : [],
-    });
+    return level === EUserLevels.PLATFORM_OWNER
+      ? {
+          type: "custom",
+          apply: (qb, alias) => qb.andWhere(`${alias}.tenantId IS NULL`),
+        }
+      : level === EUserLevels.SUPER_ADMIN
+        ? {
+            type: "custom",
+            apply: (qb, alias) =>
+              qb.andWhere(
+                `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
+                { ownerUserId: userId },
+              ),
+          }
+        : [];
+  }
+
+  list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
+    return this.entity.list(query, { access: this.listAccess() });
+  }
+
+  /**
+   * The list page's figures, over the billings its filters match. Overdue is
+   * the dashboard's rule: marked overdue, or still pending past its due date.
+   */
+  stats(query: TBillingListQuery) {
+    const status = (value: EBillingStatus) =>
+      `"billing"."status" = '${value}'`;
+    return this.entity.stats(
+      query,
+      {
+        paid: countWhere(status(EBillingStatus.PAID)),
+        pending: countWhere(status(EBillingStatus.PENDING)),
+        overdue: countWhere(
+          `${status(EBillingStatus.OVERDUE)} OR (${status(EBillingStatus.PENDING)} AND "billing"."dueDate" < NOW())`,
+        ),
+      },
+      { access: this.listAccess() },
+    );
   }
 
   /**
@@ -229,6 +262,9 @@ export class BillingsService implements OnModuleInit {
   ): Promise<TCreateBillingResponse> {
     await this.assertTaxableLinesFilable(input.lineItems ?? []);
     await this.assertBuyerCompany(input.companyId);
+    // Before anything is written: a sale the stock policy refuses is refused
+    // here, while there is still nothing to undo.
+    const stock = await this.stock.prepare(input.type, input.lineItems ?? []);
 
     const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef, options);
 
@@ -268,28 +304,25 @@ export class BillingsService implements OnModuleInit {
       invoiceSettings: input.invoiceSettings ?? null,
     });
 
+    const savedLines: BillingLineItemEntity[] = [];
     for (const item of input.lineItems ?? []) {
-      await this.lineItemEntity.create({
-        billingId: row.id,
-        description: item.description,
-        quantity: item.quantity ?? 1,
-        unitPrice: item.unitPrice,
-        notes: item.notes ?? null,
-        isTaxable: item.isTaxable ?? false,
-        productId: item.productId ?? null,
-      });
-
-      // Sale deducts stock immediately — a billing row is the sale record;
-      // there is no separate "confirm" step like a purchase's `receive`.
-      if (item.productId) {
-        await this.products.applyStockChange(
-          item.productId,
-          -(item.quantity ?? 1),
-          EInventoryMovementType.SALE_OUT,
-          { referenceType: "billing", referenceId: row.id },
-        );
-      }
+      savedLines.push(
+        await this.lineItemEntity.create({
+          billingId: row.id,
+          description: item.description,
+          quantity: item.quantity ?? 1,
+          unitPrice: item.unitPrice,
+          notes: item.notes ?? null,
+          isTaxable: item.isTaxable ?? false,
+          productId: item.productId ?? null,
+        }),
+      );
     }
+
+    // A billing is the sale record — there is no separate "confirm" step — so
+    // its product lines move stock now, and each line keeps what it cost.
+    // Nothing happens here until the business has turned inventory on.
+    await this.stock.post(row, savedLines, stock);
 
     await this.history.append({
       billingId: row.id,
@@ -316,7 +349,11 @@ export class BillingsService implements OnModuleInit {
       },
     });
 
-    return { message: "Billing created successfully", id: row.id };
+    return {
+      message: "Billing created successfully",
+      id: row.id,
+      ...(stock.warnings.length ? { warnings: stock.warnings } : {}),
+    };
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
@@ -420,6 +457,8 @@ export class BillingsService implements OnModuleInit {
     // Loaded before the delete — afterwards the row can no longer be read.
     const withRecipient = await this.get(id).catch(() => null);
     await this.entity.softDelete(id, undefined, { access: [] });
+    // A deleted invoice sold nothing: whatever it took out of stock goes back.
+    await this.stock.returnStock(id, "Billing deleted");
     if (withRecipient) {
       this.events.emitEntity({
         source: "billing",
@@ -564,6 +603,17 @@ export class BillingsService implements OnModuleInit {
       { access: [] },
     );
 
+    // A cancelled or refunded sale is a sales return: its goods come back.
+    if (
+      status === EBillingStatus.CANCELLED ||
+      status === EBillingStatus.REFUNDED
+    ) {
+      await this.stock.returnStock(
+        id,
+        input?.message ?? `Billing ${status.toLowerCase()}`,
+      );
+    }
+
     await this.history.append({
       billingId: row.id,
       status,
@@ -608,6 +658,14 @@ export class BillingsService implements OnModuleInit {
   /** Undo a soft delete — `PATCH /billings/:id/restore`. */
   async restore(id: string): Promise<IMessageResponse> {
     const row = await this.entity.restore(id, { access: [] });
+    // Deleting put its stock back; a restored sale takes it out again —
+    // unless it was already cancelled or refunded, which returned it for good.
+    if (
+      row.status !== EBillingStatus.CANCELLED &&
+      row.status !== EBillingStatus.REFUNDED
+    ) {
+      await this.stock.reissue(row.id);
+    }
     await this.history.append({
       billingId: row.id,
       status: row.status,

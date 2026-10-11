@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { EIntegrationSubmissionStatus } from "../integration/enum.js";
+import type { IMessageResponse } from "../../common/interface";
+import type { EIntegrationSubmissionStatus } from "../integration/enum";
 import type {
   billingAdditionalInformationSchema,
   billingInvoiceSettingsSchema,
@@ -19,7 +19,7 @@ import type {
   sendBillingIntegrationSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateBillingData = z.input<typeof createBillingSchema>;
 export type TBillingAdditionalInformation = z.infer<
@@ -67,6 +67,11 @@ export type TCreateBillingBackupData = z.infer<
 
 export type TCreateBillingResponse = IMessageResponse & {
   id: string;
+  /**
+   * Things the invoice went through despite — today, lines that sold more
+   * than was in stock under the "warn" policy. Absent when there are none.
+   */
+  warnings?: string[];
 };
 
 export type TSendBillingIntegrationResponse = IMessageResponse & {

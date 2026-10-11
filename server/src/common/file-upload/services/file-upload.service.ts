@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
+  EFileType,
   EResource,
   fileListQuerySchema,
   filtersFromListSchema,
@@ -25,7 +26,11 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../database";
-import type { EntityKey, EntityQueryConfig } from "../../query";
+import {
+  countWhere,
+  type EntityKey,
+  type EntityQueryConfig,
+} from "../../query";
 import { FileUploadEntity } from "../entities";
 import {
   buildUploadKey,
@@ -177,6 +182,15 @@ export class FileUploadService implements OnModuleInit {
     query: TFileListQuery,
   ): Promise<IPaginatedResponse<FileUploadEntity>> {
     return this.entity.list(query);
+  }
+
+  /** The list page's figures, over the files its filters match; `size` in bytes. */
+  stats(query: TFileListQuery) {
+    return this.entity.stats(query, {
+      images: countWhere(`"file"."type" = '${EFileType.IMAGE}'`),
+      documents: countWhere(`"file"."type" = '${EFileType.DOCUMENT}'`),
+      size: `COALESCE(SUM("file"."size"), 0)`,
+    });
   }
 
   get(key: EntityKey): Promise<FileUploadEntity> {

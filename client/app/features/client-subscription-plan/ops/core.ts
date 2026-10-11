@@ -4,12 +4,14 @@ import {
   type TCreateClientSubscriptionPlanData,
   type TUpdateClientSubscriptionPlanData,
 } from "@payback-billing/contracts";
+import { CircleCheck, CircleOff, Layers } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { pickDefined } from "~/lib/api";
 import { clientSubscriptionPlansService } from "../api";
 import { clientSubscriptionPlanKeys } from "../query-keys";
 import { ClientSubscriptionPlanFormModal } from "../form/client-subscription-plan-form-modal";
@@ -22,6 +24,21 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(clientSubscriptionPlanKeys.lists());
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  enabled: params.enabled === true || undefined,
+  deleted: params.deleted === true || undefined,
+  ...pickDefined(params, [
+    "billingFrequency",
+    "billingCurrency",
+    "priceMin",
+    "priceMax",
+  ]),
+});
+
 export const clientSubscriptionPlanOpsCore = {
   listClientSubscriptionPlans: {
     kind: "query" as const,
@@ -33,13 +50,16 @@ export const clientSubscriptionPlanOpsCore = {
     queryKey: clientSubscriptionPlanKeys.list,
     invalidateKey: clientSubscriptionPlanKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      clientSubscriptionPlansService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-      }),
+      clientSubscriptionPlansService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        clientSubscriptionPlansService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.plans", icon: Layers },
+        { key: "enabled", label: "listStats.enabled", icon: CircleCheck },
+        { key: "disabled", label: "listStats.disabled", icon: CircleOff },
+      ],
+    },
     component: ClientSubscriptionPlanList,
     auto: false,
   },

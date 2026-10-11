@@ -51,10 +51,9 @@ export class ActivityLogsService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.ACTIVITY_LOGS, [
-      EPermissionAction.READ,
-      EPermissionAction.MANAGE,
-    ]);
+    await this.permissions.ensureResource(EResource.ACTIVITY_LOGS, {
+      actions: [EPermissionAction.READ, EPermissionAction.MANAGE],
+    });
   }
 
   isGloballyEnabled(): boolean {

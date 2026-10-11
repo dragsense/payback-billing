@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
-import { ESubscriptionFeatures } from "../subscription/enum.js";
-import { EUserGender } from "../user/enum.js";
+import { ESubscriptionFeatures } from "../subscription/enum";
+import { EUserGender } from "../user/enum";
 import { EOtpPurpose } from "./enum";
 
 export const loginSchema = z.object({

@@ -1,5 +1,5 @@
 export {
   staffDashboardRenewalSchema,
   staffDashboardStatsSchema,
-} from "./schema.js";
-export type { IStaffDashboardStats } from "./interface.js";
+} from "./schema";
+export type { IStaffDashboardStats } from "./interface";

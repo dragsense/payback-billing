@@ -1,7 +1,7 @@
 import type { EBillingStatus, IBilling } from "@payback-billing/contracts";
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { DataTable, type TableColumnDef } from "~/components/layout-ui";
+import { DataTable, type TableColumnDef, Money } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { APP_ROUTES } from "~/config/routes.config";
 import {
@@ -47,11 +47,7 @@ export function BillingsSection({ billings }: { billings: IBilling[] }) {
         header: t("common.fields.amount"),
         meta: { align: "right", className: "tabular-nums" },
         cell: ({ row }) =>
-          formatMoney(
-            Number(row.original.paidAmount ?? row.original.amount) || 0,
-            row.original.billingCurrency,
-            intlLocale,
-          ),
+          <Money value={Number(row.original.paidAmount ?? row.original.amount) || 0} currency={row.original.billingCurrency} />,
       },
       {
         id: "status",

@@ -1,5 +1,6 @@
 import {
   Building2,
+  LogIn,
   Palette,
   Pencil,
   Power,
@@ -24,6 +25,7 @@ export function BusinessDetailSidebar({
   editBusiness,
   deactivate,
   activate,
+  impersonate,
   onCustomize,
   children,
 }: {
@@ -36,6 +38,8 @@ export function BusinessDetailSidebar({
   editBusiness: MutationOp;
   deactivate: MutationOp;
   activate: MutationOp;
+  /** "Open business" as its admin — the list row's action, here too. */
+  impersonate?: MutationOp;
 }) {
   const { t } = useI18n();
   // Activity lives on the owner's login — `users.isActive`.
@@ -103,6 +107,20 @@ export function BusinessDetailSidebar({
       </div>
 
       <div className="space-y-2 border-t border-border/60 pt-4">
+        {impersonate?.allowed ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled={impersonate.isPending}
+            onClick={() =>
+              void impersonate.run({ businessId: business.id }).catch(() => {})
+            }
+          >
+            <LogIn className="size-4" />
+            {t("businesses.impersonate.action")}
+          </Button>
+        ) : null}
         {onCustomize ? (
           <Button
             type="button"

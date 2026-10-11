@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import {
+  EBusinessStatus,
   EUserLevels,
   businessListQuerySchema,
   filtersFromListSchema,
@@ -13,6 +14,7 @@ import {
   type ICreateEntityCallbacks,
 } from "../../database";
 import { RequestContext } from "../../context";
+import { countWhere } from "../../query";
 import type {
   AccessScope,
   EntityQueryConfig,
@@ -71,6 +73,20 @@ export class BaseBusinessService {
 
   list(query: ListQueryInput) {
     return this.entity.list(query, { access: this.access() });
+  }
+
+  /** The list page's figures, over the businesses its filters match. */
+  stats(query: ListQueryInput) {
+    const status = (value: EBusinessStatus) =>
+      countWhere(`"business"."status" = '${value}'`);
+    return this.entity.stats(
+      query,
+      {
+        active: status(EBusinessStatus.ACTIVE),
+        suspended: status(EBusinessStatus.SUSPENDED),
+      },
+      { access: this.access() },
+    );
   }
 
   /**

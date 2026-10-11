@@ -1,7 +1,7 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { TUserCredentials } from "../user/types.js";
-import type { companySchema } from "./schema.js";
+import type { IMessageResponse } from "../../common/interface";
+import type { TUserCredentials } from "../user/types";
+import type { companySchema } from "./schema";
 
 export interface ICompany extends z.infer<typeof companySchema> {}
 

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type {
   billingIntegrationStatusSchema,
   businessIntegrationSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IBusinessIntegration
   extends z.infer<typeof businessIntegrationSchema> {}

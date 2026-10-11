@@ -5,6 +5,7 @@ import {
   type IClientDashboardStats,
   type IClientDashboardSubscription,
   ESubscriptionAssignmentStatus,
+  EPermissionAction,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
@@ -27,7 +28,10 @@ export class ClientDashboardService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.DASHBOARDS);
+    // A dashboard is only ever read — there is nothing to create or edit.
+    await this.permissions.ensureResource(EResource.DASHBOARDS, {
+      actions: [EPermissionAction.READ],
+    });
   }
 
   async getStats(): Promise<IClientDashboardStats> {

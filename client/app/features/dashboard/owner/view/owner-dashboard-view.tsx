@@ -9,7 +9,7 @@ import {
   EBusinessStatus,
   type IOwnerDashboardStats,
 } from "@payback-billing/contracts";
-import { EmptyState, StatCard, StatSkeleton } from "~/components/layout-ui";
+import { EmptyState, StatCard, StatSkeleton, Money } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { formatMoney } from "~/features/billings/format";
@@ -79,7 +79,7 @@ export function OwnerDashboardView({
               ? t("dashboard.owner.billing.nothingOwed")
               : billing.outstanding.map((row) => (
                   <p key={row.currency}>
-                    {formatMoney(row.amount, row.currency, intlLocale)}
+                    {<Money value={row.amount} currency={row.currency} />}
                   </p>
                 ))
           }

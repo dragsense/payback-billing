@@ -4,7 +4,7 @@ export {
   EBillingType,
   ETaxAuthority,
   EPaymentMethod,
-} from "./enum.js";
+} from "./enum";
 export {
   billingSchema,
   billingLineItemSchema,
@@ -36,7 +36,7 @@ export {
   updateBillingNotesSchema,
   sendBillingIntegrationSchema,
   billingIntegrationOptionSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IBilling,
   IBillingLineItem,
@@ -48,7 +48,7 @@ export type {
   IBillingOutstandingSummary,
   IInvoiceNumberPreview,
   IBillingIntegrationOption,
-} from "./interface.js";
+} from "./interface";
 export type {
   TBillingAdditionalInformation,
   TBillingInvoiceSettings,
@@ -69,4 +69,4 @@ export type {
   TBillingListQuery,
   TBillingHistoryListQuery,
   TCreateBillingResponse,
-} from "./types.js";
+} from "./types";

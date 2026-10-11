@@ -1,10 +1,14 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import {
-  EInventoryMovementType,
   EResource,
+  filtersFromListSchema,
+  inventoryMovementListQuerySchema,
+  stockBalanceListQuerySchema,
   type IInventoryMovement,
   type IPaginatedResponse,
+  type IStockBalance,
   type TInventoryMovementListQuery,
+  type TStockBalanceListQuery,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
@@ -12,23 +16,37 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../common/database";
-import type { EntityQueryConfig } from "../../common/query";
-import { InventoryMovementEntity } from "./entities";
+import type { AccessScope, EntityQueryConfig } from "../../common/query";
+import { InventoryMovementEntity, StockBalanceEntity } from "./entities";
+
+/** What a ledger or balance row is shown with. */
+const PLACE_RELATIONS = ["product", "warehouse", "location", "batch"];
 
 export const INVENTORY_MOVEMENT_QUERY: EntityQueryConfig = {
   alias: "inventoryMovement",
-  searchable: ["notes"],
+  searchable: ["documentNo", "notes"],
   sortable: ["createdAt", "occurredAt"],
   defaultSort: { field: "occurredAt", order: "DESC" },
-  filters: {
-    productId: { type: "eq", column: "productId" },
-    type: { type: "eq", column: "type" },
-  },
+  filters: filtersFromListSchema(inventoryMovementListQuerySchema),
 };
 
+export const STOCK_BALANCE_QUERY: EntityQueryConfig = {
+  alias: "stockBalance",
+  searchable: ["product.name", "product.sku"],
+  sortable: ["updatedAt", "quantity"],
+  defaultSort: { field: "updatedAt", order: "DESC" },
+  filters: filtersFromListSchema(stockBalanceListQuerySchema),
+};
+
+/**
+ * Reading the stock ledger and the balances it adds up to. Nothing here
+ * writes: stock only changes through `StockLedgerService`, called by the
+ * document that moves it.
+ */
 @Injectable()
 export class InventoryMovementsService implements OnModuleInit {
   private readonly entity: IBoundEntityService<InventoryMovementEntity>;
+  private readonly balanceEntity: IBoundEntityService<StockBalanceEntity>;
 
   constructor(
     private readonly entityService: EntityService,
@@ -37,6 +55,10 @@ export class InventoryMovementsService implements OnModuleInit {
     this.entity = this.entityService.bind(
       InventoryMovementEntity,
       INVENTORY_MOVEMENT_QUERY,
+    );
+    this.balanceEntity = this.entityService.bind(
+      StockBalanceEntity,
+      STOCK_BALANCE_QUERY,
     );
   }
 
@@ -49,29 +71,34 @@ export class InventoryMovementsService implements OnModuleInit {
     });
   }
 
+  /** The stock ledger, newest first. */
   list(
     query: TInventoryMovementListQuery,
   ): Promise<IPaginatedResponse<IInventoryMovement>> {
-    return this.entity.list(query, { access: [] });
+    return this.entity.list(
+      { ...query, _relations: query._relations ?? PLACE_RELATIONS },
+      { access: [] },
+    ) as Promise<IPaginatedResponse<IInventoryMovement>>;
   }
 
-  /** Recorded by ProductsService/PurchasesService/BillingsService — never directly editable. */
-  record(input: {
-    productId: string;
-    type: EInventoryMovementType;
-    quantity: number;
-    referenceType?: string | null;
-    referenceId?: string | null;
-    notes?: string | null;
-  }): Promise<InventoryMovementEntity> {
-    return this.entity.create({
-      productId: input.productId,
-      type: input.type,
-      quantity: Math.abs(input.quantity),
-      referenceType: input.referenceType ?? null,
-      referenceId: input.referenceId ?? null,
-      notes: input.notes ?? null,
-      occurredAt: new Date(),
-    });
+  /** Stock in hand — one row per product, warehouse, rack and batch. */
+  listBalances(
+    query: TStockBalanceListQuery,
+  ): Promise<IPaginatedResponse<IStockBalance>> {
+    const { inStockOnly, ...rest } = query;
+    // Compares against a literal, so it goes in as a scope rather than a
+    // declared filter.
+    const access: AccessScope[] = inStockOnly
+      ? [
+          {
+            type: "custom",
+            apply: (qb, alias) => qb.andWhere(`${alias}.quantity <> 0`),
+          },
+        ]
+      : [];
+    return this.balanceEntity.list(
+      { ...rest, _relations: rest._relations ?? PLACE_RELATIONS },
+      { access },
+    ) as Promise<IPaginatedResponse<IStockBalance>>;
   }
 }

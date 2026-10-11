@@ -51,4 +51,24 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   /** Optional link to inventory — set to deduct stock on billing creation. */
   @Column({ type: "uuid", nullable: true })
   productId!: string | null;
+
+  /**
+   * Set when the line moved stock: the warehouse it left (or, on a credit
+   * note, came back to). `null` on a line that moved nothing — every line from
+   * before the business turned inventory on.
+   */
+  @Column({ type: "uuid", nullable: true })
+  warehouseId!: string | null;
+
+  /** What one unit cost when the stock moved. */
+  @Column({ type: "decimal", precision: 20, scale: 6, nullable: true, transformer: numericTransformer })
+  unitCost!: number | null;
+
+  /** Cost of goods sold for the line — `quantity × unitCost`. */
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
+  costAmount!: number | null;
+
+  /** When the line's stock was put back (invoice cancelled, refunded or deleted). */
+  @Column({ type: "timestamptz", nullable: true })
+  stockReturnedAt!: Date | null;
 }

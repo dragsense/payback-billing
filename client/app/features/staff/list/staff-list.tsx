@@ -12,6 +12,9 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
+
+  Money,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
@@ -19,6 +22,7 @@ import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
 import { useLevelRoute } from "~/lib/level-route";
 import { useOp, type QueryOpComponentProps } from "~/ops";
+import { formatAmount, STAFF_PAY_TYPE_KEYS } from "../format";
 
 type StaffRow = IStaff & {
   user?: {
@@ -37,7 +41,7 @@ export function StaffList({
   params,
   setParams,
 }: QueryOpComponentProps) {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const toRoute = useLevelRoute();
   const editOp = useOp(store, "updateStaff");
   const remove = useOp(store, "deleteStaff");
@@ -89,6 +93,24 @@ export function StaffList({
             : t("common.status.dash"),
       },
       {
+        id: "pay",
+        header: t("staff.pay.section"),
+        // Absent for a viewer without `staff:view_pay`.
+        cell: ({ row }) =>
+          row.original.payType ? (
+            <>
+              <span className="tabular-nums">
+                {<Money value={row.original.salary ?? 0} symbol={row.original.currencySymbol} />}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {t(STAFF_PAY_TYPE_KEYS[row.original.payType])}
+              </span>
+            </>
+          ) : (
+            t("common.status.dash")
+          ),
+      },
+      {
         id: "actions",
         header: t("common.fields.actions"),
         meta: { align: "right" },
@@ -123,7 +145,7 @@ export function StaffList({
           ),
       },
     ],
-    [t, toRoute, editOp, remove, restore, showDeleted],
+    [t, intlLocale, toRoute, editOp, remove, restore, showDeleted],
   );
 
   if (editOp.kind !== "mutation") {
@@ -136,7 +158,7 @@ export function StaffList({
         schema={staffListQuerySchema}
         params={params}
         setParams={setParams}
-        names={["search", "isActive", "createdAt"]}
+        names={["search", "payType", "isActive", "createdAt"]}
         fieldConfig={{
           search: {
             label: t("common.actions.search"),
@@ -146,6 +168,7 @@ export function StaffList({
           createdAt: { label: t("common.fields.createdAt") },
         }}
       />
+      <ListStats store={store} name="listStaff" />
       <DataTable
         columns={columns}
         items={rows}

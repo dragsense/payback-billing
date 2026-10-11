@@ -3,11 +3,11 @@ import {
   queryDateRangeSchema,
   querySchema,
   timestampSchema,
-} from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { ownerRefSchema, userSchema } from "../user/schema.js";
-import { EIntegrationType } from "../integration/enum.js";
-import { ECompanyType } from "./enum.js";
+} from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { ownerRefSchema, userSchema } from "../user/schema";
+import { EIntegrationType } from "../integration/enum";
+import { ECompanyType } from "./enum";
 
 /**
  * Optional. A cleared field arrives as "" from the form, so that maps to null

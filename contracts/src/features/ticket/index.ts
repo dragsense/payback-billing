@@ -1,4 +1,4 @@
-export { ETicketCategory, ETicketPriority, ETicketStatus } from "./enum.js";
+export { ETicketCategory, ETicketPriority, ETicketStatus } from "./enum";
 export {
   ticketSchema,
   createTicketSchema,
@@ -7,8 +7,8 @@ export {
   ticketReplySchema,
   createTicketReplySchema,
   ticketReplyListQuerySchema,
-} from "./schema.js";
-export type { ITicket, ITicketReply } from "./interface.js";
+} from "./schema";
+export type { ITicket, ITicketReply } from "./interface";
 export type {
   TCreateTicketData,
   TUpdateTicketData,
@@ -16,4 +16,4 @@ export type {
   TCreateTicketReplyData,
   TTicketReplyListQuery,
   TCreateTicketResponse,
-} from "./types.js";
+} from "./types";

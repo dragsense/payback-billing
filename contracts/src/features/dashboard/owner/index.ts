@@ -1,8 +1,8 @@
 export {
   ownerDashboardBusinessSchema,
   ownerDashboardStatsSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IOwnerDashboardBusiness,
   IOwnerDashboardStats,
-} from "./interface.js";
+} from "./interface";

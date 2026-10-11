@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ESubscriptionBillingCurrency } from "../../subscription/enum.js";
+import { ESubscriptionBillingCurrency } from "../../subscription/enum";
 
 export const platformOwnerDashboardQuerySchema = z.object({
   from: z

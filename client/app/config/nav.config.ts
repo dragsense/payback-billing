@@ -1,19 +1,38 @@
 import {
   Activity,
+  ArrowLeftRight,
+  Barcode,
+  ChartColumn,
+  Ship,
   Bell,
+  BookOpenText,
+  Boxes,
   Building2,
   CalendarClock,
+  ClipboardCheck,
+  ClipboardList,
+  Diff,
   CreditCard,
   Files,
+  FileSpreadsheet,
+  HandCoins,
   Landmark,
   LayoutDashboard,
   Library,
   LifeBuoy,
   Layers,
   Package,
+  PackageCheck,
+  PackageOpen,
   Receipt,
+  ReceiptText,
+  Scale,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
+  Truck,
+  Undo2,
+  Warehouse,
   UserCog,
   UserRound,
   Users,
@@ -56,8 +75,14 @@ export type NavItemGroup = {
  * Sidebar groups, in the order they are read:
  *
  *  - overview — the dashboard
- *  - business — the businesses and the plans sold
+ *  - business — the businesses, the plans sold, and who is traded with:
+ *                customers, the catalogue and suppliers
  *  - sales    — who is billed and what for: invoices, customers, catalogue
+ *  - purchasing — what is bought and owed: orders, receipts, invoices,
+ *                 returns, payments, payables and the input tax register
+ *  - inventory — where stock is and how it moves: what is in hand, the
+ *                ledger, warehouses, transfers, corrections, counts and the
+ *                module's switches
  *  - people   — every login: users, staff and their roles
  *  - system   — reference data, background work, logs, files and support
  *  - account  — the signed-in user's own pages
@@ -106,6 +131,13 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.PRODUCTS,
           requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCTS,
         },
+        {
+          titleKey: "nav.items.suppliers",
+          url: APP_ROUTES.SUPPLIERS,
+          icon: Truck,
+          levels: ROUTE_ACCESS.SUPPLIERS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.SUPPLIERS,
+        },
       ],
     },
     {
@@ -122,6 +154,148 @@ function buildNavItems(): NavItemGroup[] {
           url: APP_ROUTES.COMPANIES,
           icon: Landmark,
           levels: ROUTE_ACCESS.COMPANIES,
+        },
+        {
+          titleKey: "nav.items.salesReports",
+          url: APP_ROUTES.SALES_REPORTS,
+          icon: ChartColumn,
+          levels: ROUTE_ACCESS.SALES_REPORTS,
+        },
+      ],
+    },
+    {
+      groupTitleKey: "nav.groups.purchasing",
+      items: [
+        {
+          titleKey: "nav.items.purchaseOrders",
+          url: APP_ROUTES.PURCHASE_ORDERS,
+          icon: ClipboardList,
+          levels: ROUTE_ACCESS.PURCHASE_ORDERS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PURCHASE_ORDERS,
+        },
+        {
+          titleKey: "nav.items.goodsReceipts",
+          url: APP_ROUTES.GOODS_RECEIPTS,
+          icon: PackageOpen,
+          levels: ROUTE_ACCESS.GOODS_RECEIPTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.GOODS_RECEIPTS,
+        },
+        {
+          titleKey: "nav.items.purchases",
+          url: APP_ROUTES.PURCHASES,
+          icon: ReceiptText,
+          levels: ROUTE_ACCESS.PURCHASES,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PURCHASES,
+        },
+        {
+          titleKey: "nav.items.purchaseReturns",
+          url: APP_ROUTES.PURCHASE_RETURNS,
+          icon: Undo2,
+          levels: ROUTE_ACCESS.PURCHASE_RETURNS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PURCHASE_RETURNS,
+        },
+        {
+          titleKey: "nav.items.supplierPayments",
+          url: APP_ROUTES.SUPPLIER_PAYMENTS,
+          icon: HandCoins,
+          levels: ROUTE_ACCESS.SUPPLIER_PAYMENTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.SUPPLIER_PAYMENTS,
+        },
+        {
+          titleKey: "nav.items.payables",
+          url: APP_ROUTES.PAYABLES,
+          icon: Scale,
+          levels: ROUTE_ACCESS.PAYABLES,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PAYABLES,
+        },
+        {
+          titleKey: "nav.items.inputTaxRegister",
+          url: APP_ROUTES.INPUT_TAX_REGISTER,
+          icon: FileSpreadsheet,
+          levels: ROUTE_ACCESS.INPUT_TAX_REGISTER,
+          requiredFeature: ROUTE_FEATURE_ACCESS.INPUT_TAX_REGISTER,
+        },
+        {
+          titleKey: "nav.items.landedCosts",
+          url: APP_ROUTES.LANDED_COSTS,
+          icon: Ship,
+          levels: ROUTE_ACCESS.LANDED_COSTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.LANDED_COSTS,
+        },
+      ],
+    },
+    {
+      groupTitleKey: "nav.groups.inventory",
+      items: [
+        {
+          titleKey: "nav.items.stockInHand",
+          url: APP_ROUTES.STOCK_IN_HAND,
+          icon: PackageCheck,
+          levels: ROUTE_ACCESS.STOCK_IN_HAND,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_IN_HAND,
+        },
+        {
+          titleKey: "nav.items.stockLedger",
+          url: APP_ROUTES.STOCK_LEDGER,
+          icon: BookOpenText,
+          levels: ROUTE_ACCESS.STOCK_LEDGER,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_LEDGER,
+        },
+        {
+          titleKey: "nav.items.warehouses",
+          url: APP_ROUTES.WAREHOUSES,
+          icon: Warehouse,
+          levels: ROUTE_ACCESS.WAREHOUSES,
+          requiredFeature: ROUTE_FEATURE_ACCESS.WAREHOUSES,
+        },
+        {
+          titleKey: "nav.items.openingStocks",
+          url: APP_ROUTES.OPENING_STOCKS,
+          icon: Boxes,
+          levels: ROUTE_ACCESS.OPENING_STOCKS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.OPENING_STOCKS,
+        },
+        {
+          titleKey: "nav.items.stockTransfers",
+          url: APP_ROUTES.STOCK_TRANSFERS,
+          icon: ArrowLeftRight,
+          levels: ROUTE_ACCESS.STOCK_TRANSFERS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_TRANSFERS,
+        },
+        {
+          titleKey: "nav.items.stockAdjustments",
+          url: APP_ROUTES.STOCK_ADJUSTMENTS,
+          icon: Diff,
+          levels: ROUTE_ACCESS.STOCK_ADJUSTMENTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_ADJUSTMENTS,
+        },
+        {
+          titleKey: "nav.items.stockCounts",
+          url: APP_ROUTES.STOCK_COUNTS,
+          icon: ClipboardCheck,
+          levels: ROUTE_ACCESS.STOCK_COUNTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_COUNTS,
+        },
+        {
+          titleKey: "nav.items.productSerials",
+          url: APP_ROUTES.PRODUCT_SERIALS,
+          icon: Barcode,
+          levels: ROUTE_ACCESS.PRODUCT_SERIALS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCT_SERIALS,
+        },
+        {
+          titleKey: "nav.items.reports",
+          url: APP_ROUTES.REPORTS,
+          icon: ChartColumn,
+          levels: ROUTE_ACCESS.REPORTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.REPORTS,
+        },
+        {
+          titleKey: "nav.items.inventorySettings",
+          url: APP_ROUTES.INVENTORY_SETTINGS,
+          icon: SlidersHorizontal,
+          levels: ROUTE_ACCESS.INVENTORY_SETTINGS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.INVENTORY_SETTINGS,
         },
       ],
     },
@@ -147,6 +321,13 @@ function buildNavItems(): NavItemGroup[] {
           icon: ShieldCheck,
           levels: ROUTE_ACCESS.ROLES,
           requiredFeature: ROUTE_FEATURE_ACCESS.ROLES,
+        },
+        {
+          titleKey: "nav.items.staffReports",
+          url: APP_ROUTES.STAFF_REPORTS,
+          icon: ChartColumn,
+          levels: ROUTE_ACCESS.STAFF_REPORTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.STAFF_REPORTS,
         },
       ],
     },

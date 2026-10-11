@@ -2,9 +2,9 @@ export {
   clientDashboardSubscriptionSchema,
   clientDashboardInvoiceSchema,
   clientDashboardStatsSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IClientDashboardStats,
   IClientDashboardSubscription,
   IClientDashboardInvoice,
-} from "./interface.js";
+} from "./interface";

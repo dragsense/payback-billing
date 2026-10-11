@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { platformOwnerDashboardQuerySchema } from "./schema.js";
+import type { platformOwnerDashboardQuerySchema } from "./schema";
 
 export type TPlatformOwnerDashboardQuery = z.infer<
   typeof platformOwnerDashboardQuerySchema

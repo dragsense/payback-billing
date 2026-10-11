@@ -2,6 +2,6 @@ export {
   platformOwnerDashboardQuerySchema,
   platformOwnerDashboardOverviewSchema,
   platformOwnerDashboardStatsSchema,
-} from "./schema.js";
-export type { IPlatformOwnerDashboardStats } from "./interface.js";
-export type { TPlatformOwnerDashboardQuery } from "./types.js";
+} from "./schema";
+export type { IPlatformOwnerDashboardStats } from "./interface";
+export type { TPlatformOwnerDashboardQuery } from "./types";

@@ -38,6 +38,11 @@ export const apiKeyOpsCore = {
       apiKeysService.listKeys({
         page: Number(params.page ?? 1),
         limit: Number(params.limit ?? 20),
+        // Set by the user page: the keys of the person it shows.
+        userId:
+          typeof params.userId === "string" && params.userId
+            ? params.userId
+            : undefined,
       }),
     auto: true,
   },

@@ -4,7 +4,7 @@ import type {
   scheduleListQuerySchema,
   scheduleTargetSchema,
   updateScheduleSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateScheduleData = z.infer<typeof createScheduleSchema>;
 export type TUpdateScheduleData = z.infer<typeof updateScheduleSchema>;

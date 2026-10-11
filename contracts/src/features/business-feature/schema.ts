@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { field } from "../../lib/field-meta.js";
-import { ESubscriptionFeatures } from "../subscription/enum.js";
+import { field } from "../../lib/field-meta";
+import { ESubscriptionFeatures } from "../subscription/enum";
 
 const featureListSchema = z.array(z.nativeEnum(ESubscriptionFeatures));
 

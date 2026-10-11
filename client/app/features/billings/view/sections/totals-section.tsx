@@ -1,3 +1,4 @@
+import { Money } from "~/components/layout-ui";
 import type { IBillingTotals } from "@payback-billing/contracts";
 import type { ReactNode } from "react";
 import { useI18n } from "~/hooks";
@@ -30,7 +31,10 @@ export function TotalsSection({
   locale: string;
 }) {
   const { t } = useI18n();
-  const money = (n: number) => formatMoney(n, currency, locale);
+  /** `prefix` is "-" for a deduction, which is stored as a positive figure. */
+  const money = (n: number, prefix = "") => (
+    <Money value={n} currency={currency} prefix={prefix} />
+  );
   const rate = (n: number) => ` (${Number(n.toFixed(2))}%)`;
 
   const payable = hasLineItems && totals ? totals.grandTotal : amount;
@@ -52,7 +56,7 @@ export function TotalsSection({
           <div className="mt-3 space-y-1.5 border-t border-dashed border-border pt-3">
             <Row
               label={t("billings.fields.paidAmount")}
-              value={`-${money(paidAmount)}`}
+              value={money(paidAmount, "-")}
             />
             <Row
               label={t("billings.fields.dueAmount")}
@@ -72,7 +76,7 @@ function TotalsRows({
   rate,
 }: {
   totals: IBillingTotals;
-  money: (n: number) => string;
+  money: (n: number, prefix?: string) => ReactNode;
   rate: (n: number) => string;
 }) {
   const { t } = useI18n();
@@ -144,7 +148,7 @@ function TotalsRows({
         <>
           <Row
             label={`${t("billings.totals.withheld")}${rate(totals.withholdingRate)}`}
-            value={`-${money(totals.withholdingAmount)}`}
+            value={money(totals.withholdingAmount, "-")}
           />
           <Row
             label={
@@ -186,7 +190,7 @@ function TotalsRows({
           {totals.discountAmount > 0 ? (
             <Row
               label={`${t("billings.totals.discount")}${rate(totals.discountRate)}`}
-              value={`-${money(totals.discountAmount)}`}
+              value={money(totals.discountAmount, "-")}
             />
           ) : null}
           <Divider />

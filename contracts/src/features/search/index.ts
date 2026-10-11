@@ -1,11 +1,11 @@
-export { ESearchModule } from "./enum.js";
+export { ESearchModule } from "./enum";
 export {
   globalSearchQuerySchema,
   globalSearchResultItemSchema,
   globalSearchResponseSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IGlobalSearchResultItem,
   IGlobalSearchResponse,
-} from "./interface.js";
-export type { TGlobalSearchQuery } from "./types.js";
+} from "./interface";
+export type { TGlobalSearchQuery } from "./types";

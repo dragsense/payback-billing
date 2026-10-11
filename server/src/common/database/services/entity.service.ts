@@ -1,5 +1,8 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { buildPaginatedResponse } from "@payback-billing/contracts";
+import {
+  buildPaginatedResponse,
+  type IListStats,
+} from "@payback-billing/contracts";
 import type {
   DeepPartial,
   EntityManager,
@@ -53,6 +56,8 @@ export class EntityService implements IEntityService {
       getManager: (tenantId) => this.getManager(entity, tenantId),
       list: (query, options) => this.list(entity, config, query, options),
       query: (query, options) => this.query(entity, config, query, options),
+      stats: (query, figures, options) =>
+        this.stats(entity, config, query, figures, options),
       /** `get` — returns `null` when missing. */
       get: (key, options, manager) =>
         this.get(entity, config, key, options, manager),
@@ -130,6 +135,51 @@ export class EntityService implements IEntityService {
       },
       queryOptions,
     );
+  }
+
+  /**
+   * Page-level figures for a list, in one query: `total` plus each of
+   * `figures` (name → SQL aggregate). Built on `query`, so the tenant,
+   * access, soft-delete scope and the caller's filters match `list` exactly;
+   * paging, sorting and the client's `_relations` / `_select` are dropped.
+   * A figure that reads a joined column needs that join in
+   * `options._relations`.
+   */
+  async stats<T extends ObjectLiteral, K extends string>(
+    entity: EntityTarget<T>,
+    config: EntityQueryConfig,
+    query: ListQueryInput,
+    figures: Record<K, string>,
+    options?: IEntityMutationOptions,
+  ): Promise<IListStats<K>> {
+    const {
+      _relations: _r,
+      _select: _s,
+      sortBy: _sb,
+      sortOrder: _so,
+      sortFields: _sf,
+      ...filters
+    } = query;
+    const qb = await this.query(
+      entity,
+      config,
+      { ...filters, page: 1, limit: 1 },
+      { ...options, _select: undefined },
+    );
+
+    qb.select("COUNT(*)", "total");
+    for (const [name, expression] of Object.entries<string>(figures)) {
+      qb.addSelect(expression, name);
+    }
+    // An aggregate without GROUP BY cannot be ordered by a row column.
+    qb.orderBy();
+
+    const raw = (await qb.getRawOne<Record<string, string | null>>()) ?? {};
+    const stats: Record<string, number> = { total: Number(raw.total) || 0 };
+    for (const name of Object.keys(figures)) {
+      stats[name] = Number(raw[name]) || 0;
+    }
+    return stats as IListStats<K>;
   }
 
   async get<T extends ObjectLiteral>(

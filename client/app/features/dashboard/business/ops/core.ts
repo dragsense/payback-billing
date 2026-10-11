@@ -1,4 +1,6 @@
 import {
+  EPermissionAction,
+  EResource,
   ESubscriptionBillingCurrency,
   type TBusinessDashboardQuery,
 } from "@payback-billing/contracts";
@@ -10,6 +12,10 @@ import { BusinessDashboardView } from "../view/business-dashboard-view";
 export const businessDashboardOpsCore = {
   businessDashboard: {
     kind: "query" as const,
+    permission: {
+      resource: EResource.DASHBOARDS,
+      action: EPermissionAction.READ,
+    },
     initialParams: {},
     queryKey: businessDashboardKeys.stats,
     invalidateKey: businessDashboardKeys.all,

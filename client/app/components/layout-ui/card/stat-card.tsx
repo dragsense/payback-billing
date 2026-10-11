@@ -9,6 +9,8 @@ const CHIPS = {
   red: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
   violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
   teal: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+  /** No colour of its own — for rows where the figures should stay quiet. */
+  neutral: "bg-primary/10 text-primary",
 } as const;
 
 /** Soft washes for the gradient cards. */
@@ -19,6 +21,7 @@ const GRADIENTS = {
   red: "from-rose-500/15",
   violet: "from-violet-500/15",
   teal: "from-teal-500/15",
+  neutral: "from-muted",
 } as const;
 
 export type StatCardTone = keyof typeof CHIPS;

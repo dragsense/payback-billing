@@ -13,6 +13,18 @@ import { BusinessIntegrationPosId1788000000000 } from "./1788000000000-business-
 import { SubscriptionSettings1788100000000 } from "./1788100000000-subscription-settings";
 import { AdminEmailTenantSuffix1788200000000 } from "./1788200000000-admin-email-tenant-suffix";
 import { PortalAccess1788300000000 } from "./1788300000000-portal-access";
+import { StaffPay1788400000000 } from "./1788400000000-staff-pay";
+import { InventoryFoundation1788500000000 } from "./1788500000000-inventory-foundation";
+import { SalesStock1788600000000 } from "./1788600000000-sales-stock";
+import { WideAmounts1788700000000 } from "./1788700000000-wide-amounts";
+import { ProductCategory1788800000000 } from "./1788800000000-product-category";
+import { GoodsReceiptsAndPurchaseInvoices1788900000000 } from "./1788900000000-goods-receipts-and-purchase-invoices";
+import { SupplierPayments1789000000000 } from "./1789000000000-supplier-payments";
+import { StaffPaymentHours1789100000000 } from "./1789100000000-staff-payment-hours";
+import { StaffCurrencyAndPaymentType1789200000000 } from "./1789200000000-staff-currency-and-payment-type";
+import { OrdersReturnsTransfersCounts1789300000000 } from "./1789300000000-orders-returns-transfers-counts";
+import { PurchasingCurrency1789400000000 } from "./1789400000000-purchasing-currency";
+import { SerialsAndLandedCost1789500000000 } from "./1789500000000-serials-and-landed-cost";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -42,6 +54,7 @@ import { PortalAccess1788300000000 } from "./1788300000000-portal-access";
  * 12. `admin-email-tenant-suffix` — business admins lose the `_<tenantId>`
  *                          Payback appended to their email
  * 13. `portal-access`    — per-person portal rights for staff and clients
+ * 14. `staff-pay`        — how staff are paid, and the payments made to them
  *
  * The order matters: 1 and 2 hand data to each other, and 3 reads the client and
  * business links that 1 creates. Each carries its own data migration, and each is
@@ -67,4 +80,16 @@ export const migrations: (new () => MigrationInterface)[] = [
   SubscriptionSettings1788100000000,
   AdminEmailTenantSuffix1788200000000,
   PortalAccess1788300000000,
+  StaffPay1788400000000,
+  InventoryFoundation1788500000000,
+  SalesStock1788600000000,
+  WideAmounts1788700000000,
+  ProductCategory1788800000000,
+  GoodsReceiptsAndPurchaseInvoices1788900000000,
+  SupplierPayments1789000000000,
+  StaffPaymentHours1789100000000,
+  StaffCurrencyAndPaymentType1789200000000,
+  OrdersReturnsTransfersCounts1789300000000,
+  PurchasingCurrency1789400000000,
+  SerialsAndLandedCost1789500000000,
 ];

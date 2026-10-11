@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { ClientSubscriptionsCard } from "~/features/client-subscription";
-import { CardPanel, EmptyState, StatSkeleton } from "~/components/layout-ui";
+import { CardPanel, EmptyState, StatSkeleton, Money } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import {
   BILLING_STATUS_KEYS,
@@ -53,7 +53,7 @@ export function ClientDashboardView({
   // Only offered to clients who hold the read permission for their plans.
   const plansOp = useMaybeOp(store, "listClientSubscriptionsForClient");
   const { formatDate } = useDateFormat();
-  const { formatCurrency: formatMoney } = useCurrencyFormat();
+  const { symbol } = useCurrencyFormat();
   const stats = data as IClientDashboardStats | undefined;
   const errorMessage =
     isError && error instanceof Error
@@ -280,7 +280,7 @@ export function ClientDashboardView({
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-sm font-medium tabular-nums">
-                      {formatMoney(invoice.amount)}
+                      {<Money value={invoice.amount} symbol={symbol} />}
                     </span>
                     <Badge
                       variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}

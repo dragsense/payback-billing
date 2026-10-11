@@ -3,7 +3,7 @@ import type {
   lookupValueSchema,
   provinceSchema,
   saleTypeSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface ILookupValue extends z.infer<typeof lookupValueSchema> {}
 

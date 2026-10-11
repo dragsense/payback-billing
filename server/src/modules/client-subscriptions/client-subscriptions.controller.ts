@@ -11,6 +11,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   ESubscriptionFeatures,
   activateClientSubscriptionSchema,
@@ -65,7 +66,7 @@ export class ClientSubscriptionsController {
   @Patch(":id/cancel")
   @RequirePermissions({
     resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.CANCEL,
   })
   cancel(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.clientSubscriptions.cancel(id);
@@ -74,7 +75,7 @@ export class ClientSubscriptionsController {
   @Patch(":id/suspend")
   @RequirePermissions({
     resource: EResource.CLIENT_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.SUSPEND,
   })
   suspend(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.clientSubscriptions.suspend(id);

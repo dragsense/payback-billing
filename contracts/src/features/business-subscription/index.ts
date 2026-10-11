@@ -5,14 +5,14 @@ export {
   EPortalAccessReason,
   businessSubscriptionHistoryListQuerySchema,
   businessSubscriptionHistorySchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IBusinessSubscription,
   IBusinessSubscriptionHistory,
   IPortalAccessStatus,
-} from "./interface.js";
+} from "./interface";
 export type {
   TActivateBusinessSubscriptionData,
   TBusinessSubscriptionHistoryListQuery,
   TActivateBusinessSubscriptionResponse,
-} from "./types.js";
+} from "./types";

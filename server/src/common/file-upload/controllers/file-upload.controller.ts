@@ -22,6 +22,7 @@ import {
   fileListQuerySchema,
   updateFileUploadSchema,
   type IFileFolderSummary,
+  type IListStats,
   type IMessageResponse,
   type IPaginatedResponse,
   type TCreateFileUpload,
@@ -52,6 +53,17 @@ export class FileUploadController {
     @Query(new ZodValidationPipe(fileListQuerySchema)) query: TFileListQuery,
   ): Promise<IPaginatedResponse<FileUploadEntity>> {
     return this.files.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.FILES,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(fileListQuerySchema)) query: TFileListQuery,
+  ): Promise<IListStats> {
+    return this.files.stats(query);
   }
 
   @Get("folders")

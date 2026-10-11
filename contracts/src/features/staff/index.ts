@@ -1,14 +1,28 @@
+export { EStaffPayType } from "./enum";
 export {
   staffSchema,
   createStaffSchema,
   updateStaffSchema,
   staffListQuerySchema,
-} from "./schema.js";
-export type { IStaff, ICreateStaffResponse } from "./interface.js";
+  staffPaymentSchema,
+  createStaffPaymentSchema,
+  updateStaffPaymentSchema,
+  staffSlipQuerySchema,
+  staffSlipSchema,
+} from "./schema";
+export type {
+  IStaff,
+  ICreateStaffResponse,
+  IStaffPayment,
+  IStaffSlip,
+} from "./interface";
 export type {
   TCreateStaffData,
   TUpdateStaffData,
   TStaffListQuery,
+  TCreateStaffPaymentData,
+  TUpdateStaffPaymentData,
+  TStaffSlipQuery,
   TStaffCredentials,
   TCreateStaffResponse,
-} from "./types.js";
+} from "./types";

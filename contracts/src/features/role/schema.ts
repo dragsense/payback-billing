@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { EPermissionAction } from "../permission/enum.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { EPermissionAction } from "../permission/enum";
 
 const emptyToNull = (v: unknown) =>
   v === "" || v === undefined || v === null ? null : v;

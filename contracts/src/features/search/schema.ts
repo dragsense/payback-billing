@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ESearchModule } from "./enum.js";
+import { ESearchModule } from "./enum";
 
 export const globalSearchQuerySchema = z.object({
   q: z.string().trim().min(1).max(200),

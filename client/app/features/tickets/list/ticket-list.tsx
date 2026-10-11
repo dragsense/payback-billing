@@ -11,6 +11,7 @@ import {
   DataTable,
   DeleteRowButton,
   ListPagination,
+  ListStats,
   RestoreRowButton,
   type TableColumnDef,
 } from "~/components/layout-ui";
@@ -157,6 +158,7 @@ export function TicketList({
           createdAt: { label: t("common.fields.createdAt") },
         }}
       />
+      <ListStats store={store} name="listTickets" />
       <DataTable
         columns={columns}
         items={rows}

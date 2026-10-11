@@ -1,4 +1,4 @@
-export { ESaleTypeRule } from "./enum.js";
+export { ESaleTypeRule } from "./enum";
 export {
   lookupValueSchema,
   createLookupValueSchema,
@@ -14,7 +14,7 @@ export {
   updateRateSchema,
   updateSaleTypeSchema,
   updateProvinceSchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   ILookupValue,
   IHsCode,
@@ -25,7 +25,7 @@ export type {
   ISaleType,
   ICountry,
   IProvince,
-} from "./interface.js";
+} from "./interface";
 export type {
   TCreateLookupValueData,
   TCreateRateData,
@@ -38,4 +38,4 @@ export type {
   TUpdateProvinceData,
   TLookupListQuery,
   TCreateLookupValueResponse,
-} from "./types.js";
+} from "./types";

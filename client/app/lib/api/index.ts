@@ -12,7 +12,11 @@ export {
   PORTAL_INACTIVE_EVENT,
   type THttpMethod,
 } from "./http";
-export { generateQueryParams, toQueryString } from "./query-params";
+export {
+  generateQueryParams,
+  pickDefined,
+  toQueryString,
+} from "./query-params";
 export {
   BaseService,
   type TListQueryParams,

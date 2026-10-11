@@ -8,6 +8,8 @@ import {
   EPermissionAction,
   EResource,
   EUserLevels,
+  type EPermissionExtraAction,
+  type TPermissionAction,
 } from "@payback-billing/contracts";
 import { In, IsNull, QueryFailedError, type EntityManager } from "typeorm";
 import { RequestContext } from "../context";
@@ -61,7 +63,7 @@ function titleCase(value: string): string {
 
 function permissionDisplayName(
   resourceName: string,
-  action: EPermissionAction,
+  action: TPermissionAction,
 ): string {
   return `${titleCase(action)} ${titleCase(resourceName)}`;
 }
@@ -95,25 +97,50 @@ export class PermissionsService implements OnModuleInit {
 
   /**
    * Idempotent catalog upsert used by feature modules on init.
-   * Example: `ensureResource(EResource.SCHEDULES)` from ScheduleService.
+   *
+   * A module seeds its own resource here, with every permission its routes
+   * ask for: the base actions, plus `extraActions` for the buttons that
+   * need a grant of their own.
+   *
+   * @example
+   * ensureResource(EResource.SCHEDULES)
+   * ensureResource(EResource.BILLINGS, {
+   *   extraActions: [EPermissionExtraAction.PAY, EPermissionExtraAction.REFUND],
+   * })
    */
   async ensureResource(
     resource: EResource,
-    actions: readonly EPermissionAction[] = ALL_ACTIONS,
+    options: {
+      /** Base actions to seed. Default: all five. */
+      actions?: readonly EPermissionAction[];
+      /** Actions beyond the base five that the routes of this resource require. */
+      extraActions?: readonly EPermissionExtraAction[];
+    } = {},
   ): Promise<void> {
     const row = await this.ensureResourceRow(resource, titleCase(resource));
-    for (const action of actions) {
+    const seed = async (
+      action: TPermissionAction,
+      column: EPermissionAction,
+    ) => {
       const name = `${resource}:${action}`;
-      const existing = await this.permissions.get({ name });
-      if (!existing) {
-        await this.createPermissionIfMissing(name, {
-          name,
-          displayName: permissionDisplayName(resource, action),
-          action,
-          resourceId: row.id,
-          isSystem: true,
-        });
-      }
+      if (await this.permissions.get({ name })) return;
+      await this.createPermissionIfMissing(name, {
+        name,
+        displayName: permissionDisplayName(resource, action),
+        action: column,
+        resourceId: row.id,
+        isSystem: true,
+      });
+    };
+
+    for (const action of options.actions ?? ALL_ACTIONS) {
+      await seed(action, action);
+    }
+    // The `action` column is a database enum of the base five, so an extra
+    // action is filed under `update` — every one of them changes state. The
+    // name carries the real action, and the name is what checks read.
+    for (const action of options.extraActions ?? []) {
+      await seed(action, EPermissionAction.UPDATE);
     }
   }
 
@@ -326,8 +353,15 @@ export class PermissionsService implements OnModuleInit {
       );
     }
     const rows = await qb.getMany();
+    // By the action in the name, not the `action` column: an extra action
+    // (`billings:pay`) is stored under `update`, and holding `update` must
+    // not make `pay` grantable.
     return rows.filter((row) =>
-      permissionNamesAllow(held, row.resource.name, row.action),
+      permissionNamesAllow(
+        held,
+        row.resource.name,
+        row.name.slice(row.resource.name.length + 1) as TPermissionAction,
+      ),
     );
   }
 

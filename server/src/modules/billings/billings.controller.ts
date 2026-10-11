@@ -17,6 +17,7 @@ import type { Response } from "express";
 import {
   EIntegrationType,
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
@@ -37,6 +38,7 @@ import {
   type IBillingOutstandingSummary,
   type IInvoiceNumberPreview,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type TBillingCollectedQuery,
   type TBillingHistoryListQuery,
@@ -84,6 +86,18 @@ export class BillingsController {
   ): Promise<IPaginatedResponse<IBilling>> {
     // Rows carry computed totals so the table can show total and due amounts.
     return this.billings.listWithTotals(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(billingListQuerySchema))
+    query: TBillingListQuery,
+  ): Promise<IListStats> {
+    return this.billings.stats(query);
   }
 
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
@@ -234,7 +248,7 @@ export class BillingsController {
   @Patch(":id/pay")
   @RequirePermissions({
     resource: EResource.BILLINGS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.PAY,
   })
   pay(
     @Param("id", ParseUUIDPipe) id: string,
@@ -247,7 +261,7 @@ export class BillingsController {
   @Patch(":id/cancel")
   @RequirePermissions({
     resource: EResource.BILLINGS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.CANCEL,
   })
   cancel(
     @Param("id", ParseUUIDPipe) id: string,
@@ -260,7 +274,7 @@ export class BillingsController {
   @Patch(":id/refund")
   @RequirePermissions({
     resource: EResource.BILLINGS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.REFUND,
   })
   refund(
     @Param("id", ParseUUIDPipe) id: string,
@@ -308,7 +322,7 @@ export class BillingsController {
   @Post(":id/send-email")
   @RequirePermissions({
     resource: EResource.BILLINGS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.SEND_EMAIL,
   })
   async sendEmail(
     @Param("id", ParseUUIDPipe) id: string,
@@ -335,7 +349,7 @@ export class BillingsController {
   @HttpCode(200)
   @RequirePermissions({
     resource: EResource.BILLINGS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.SEND_TAX_AUTHORITY,
   })
   sendIntegration(
     @Param("id", ParseUUIDPipe) id: string,

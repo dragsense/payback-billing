@@ -1,18 +1,18 @@
-export { EClientSubscriptionStatus } from "./enum.js";
+export { EClientSubscriptionStatus } from "./enum";
 export {
   clientSubscriptionSchema,
   activateClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
   clientSubscriptionHistoryListQuerySchema,
   clientSubscriptionHistorySchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   IClientSubscription,
   IClientSubscriptionHistory,
-} from "./interface.js";
+} from "./interface";
 export type {
   TActivateClientSubscriptionData,
   TClientSubscriptionHistoryListQuery,
   TActivateClientSubscriptionResponse,
   TClientSubscriptionListQuery,
-} from "./types.js";
+} from "./types";

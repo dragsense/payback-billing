@@ -14,7 +14,11 @@ import { FileUploadModule } from "../../common/file-upload";
 import { ClientsModule } from "../clients";
 import { BusinessIntegrationsModule } from "../business-integrations";
 import { CompaniesModule } from "../companies";
+import { InventoryMovementsModule } from "../inventory-movements";
+import { ProductSerialsModule } from "../product-serials";
+import { InventorySettingsModule } from "../inventory-settings";
 import { ProductsModule } from "../products";
+import { WarehousesModule } from "../warehouses";
 import {
   BillingBackupEntity,
   BillingEntity,
@@ -37,6 +41,7 @@ import {
   BillingImportProcessor,
   BillingImportService,
   BillingIntegrationSubmissionService,
+  BillingStockService,
 } from "./services";
 import { BillingNotificationService } from "./services/billing-notification.service";
 
@@ -54,6 +59,10 @@ import { BillingNotificationService } from "./services/billing-notification.serv
       : []),
     RolesModule,
     ProductsModule,
+    InventoryMovementsModule,
+    ProductSerialsModule,
+    InventorySettingsModule,
+    WarehousesModule,
     BaseBusinessModule,
     CompaniesModule,
     BusinessIntegrationsModule,
@@ -73,6 +82,7 @@ import { BillingNotificationService } from "./services/billing-notification.serv
     BillingsService,
     InvoiceService,
     BillingHistoryService,
+    BillingStockService,
     BillingEmailService,
     BillingEventListenerService,
     BillingNotificationService,

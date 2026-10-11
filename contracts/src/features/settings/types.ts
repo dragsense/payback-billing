@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   billingSettingsSchema,
   currencySettingsSchema,
@@ -10,7 +10,7 @@ import {
   themeSettingsSchema,
   timeSettingsSchema,
   userPreferencesSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TSettingWriteData = z.infer<typeof settingWriteSchema>;
 export type TSaveEntitySettingsData = z.infer<typeof saveEntitySettingsSchema>;

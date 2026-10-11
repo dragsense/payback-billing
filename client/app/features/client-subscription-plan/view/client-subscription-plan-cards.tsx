@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { Money } from "~/components/layout-ui";
 import { CheckIcon } from "lucide-react";
 import type { IClientSubscriptionPlan } from "@payback-billing/contracts";
 import { useI18n } from "~/hooks";
@@ -28,7 +30,9 @@ export function ClientSubscriptionPlanCards({
   }
 
   const money = (amount: number | null | undefined, currency: string) =>
-    amount != null ? `${Number(amount).toFixed(2)} ${currency}` : null;
+    amount != null ? (
+      <Money value={Number(amount)} currency={currency} />
+    ) : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -66,7 +70,7 @@ export function ClientSubscriptionPlanCards({
             </div>
 
             <p className="text-2xl font-semibold tabular-nums">
-              {plan.price != null ? Number(plan.price).toFixed(2) : "—"}{" "}
+              {plan.price != null ? <Money value={Number(plan.price)} /> : "—"}{" "}
               <span className="text-sm font-normal text-muted-foreground">
                 {plan.billingCurrency}
               </span>
@@ -110,7 +114,7 @@ function Detail({
   value,
 }: {
   label: string;
-  value: string | number | null | undefined;
+  value: ReactNode;
 }) {
   const { t } = useI18n();
   return (

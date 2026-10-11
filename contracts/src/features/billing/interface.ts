@@ -10,7 +10,7 @@ import type {
   billingSchema,
   billingTotalsSchema,
   invoiceNumberPreviewSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IBilling extends z.infer<typeof billingSchema> {}
 export interface IBillingLineItem

@@ -18,6 +18,7 @@ import {
   lookupListQuerySchema,
   type IMessageResponse,
   type ISaleType,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateSaleTypeData,
   type TUpdateSaleTypeData,
@@ -42,6 +43,15 @@ export class SaleTypesController {
     return this.saleTypes.list(query) as Promise<
       IPaginatedResponse<ISaleType>
     >;
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.saleTypes.stats(query);
   }
 
   @Post()

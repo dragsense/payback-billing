@@ -1,4 +1,4 @@
-export { EUserGender, EUserLevels } from "./enum.js";
+export { EUserGender, EUserLevels } from "./enum";
 export {
   createUserSchema,
   updateUserSchema,
@@ -7,7 +7,7 @@ export {
   changePasswordSchema,
   setUserPasswordSchema,
   userListQuerySchema,
-} from "./schema.js";
+} from "./schema";
 export type {
   TCreateUserData,
   TUpdateUserData,
@@ -15,5 +15,5 @@ export type {
   TChangePasswordData,
   TSetUserPasswordData,
   TUserListQuery,
-} from "./types.js";
-export type { IUser } from "./interface.js";
+} from "./types";
+export type { IUser } from "./interface";

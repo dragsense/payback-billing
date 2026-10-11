@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { businessSchema } from "../business/schema.js";
-import { subscriptionSchema } from "../subscription/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { businessSchema } from "../business/schema";
+import { subscriptionSchema } from "../subscription/schema";
 import {
   ESubscriptionAssignmentStatus,
   ESubscriptionFrequency,
   ESubscriptionStatus,
-} from "../subscription/enum.js";
+} from "../subscription/enum";
 
 export const businessSubscriptionSchema = z.object({
   id: z.string().uuid(),

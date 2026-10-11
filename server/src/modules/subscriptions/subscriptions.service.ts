@@ -3,6 +3,7 @@ import { IsNull } from "typeorm";
 import {
   EResource,
   ESubscriptionAssignmentStatus,
+  ESubscriptionStatus,
   filtersFromListSchema,
   subscriptionListQuerySchema,
   type IMessageResponse,
@@ -20,7 +21,7 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import { DomainEventRegistry } from "../../common/events";
-import type { EntityQueryConfig } from "../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { SubscriptionEntity } from "./entities";
 import { BusinessIntegrationsService } from "../business-integrations";
 // Entity-only read (no module import) — business-subscriptions imports this module.
@@ -77,6 +78,21 @@ export class SubscriptionsService implements OnModuleInit {
     query: TSubscriptionListQuery,
   ): Promise<IPaginatedResponse<ISubscription>> {
     return this.entity.list(query, { access: [] });
+  }
+
+  /** The list page's figures, over the plans its filters match. */
+  stats(query: TSubscriptionListQuery) {
+    const status = (value: ESubscriptionStatus) =>
+      countWhere(`"subscription"."status" = '${value}'`);
+    return this.entity.stats(
+      query,
+      {
+        active: status(ESubscriptionStatus.ACTIVE),
+        inactive: status(ESubscriptionStatus.INACTIVE),
+        expired: status(ESubscriptionStatus.EXPIRED),
+      },
+      { access: [] },
+    );
   }
 
   get(id: string): Promise<ISubscription> {

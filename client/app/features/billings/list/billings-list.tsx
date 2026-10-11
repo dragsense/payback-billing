@@ -26,7 +26,13 @@ import {
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ListFilters } from "~/components/form-ui";
-import { ListPagination, RestoreRowButton } from "~/components/layout-ui";
+import {
+  ListPagination,
+  ListStats,
+  RestoreRowButton,
+
+  Money,
+} from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -126,6 +132,7 @@ export function BillingsList({
           dueDate: { label: t("common.fields.dueDate") },
         }}
       />
+      <ListStats store={store} name="listBillings" className="mb-0" />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
@@ -222,7 +229,7 @@ function BillingRow({
 
   const status = billing.status as EBillingStatus;
   const currency = billing.billingCurrency;
-  const money = (value: number) => formatMoney(value, currency, intlLocale);
+  const money = (value: number) => <Money value={value} currency={currency} />;
   const total = billing.totals?.grandTotal ?? Number(billing.amount);
   const subtotal = billing.totals?.subtotal ?? Number(billing.amount);
   const paid = Number(billing.paidAmount) || 0;
@@ -502,7 +509,7 @@ function Amount({
   className,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   strong?: boolean;
   className?: string;
 }) {

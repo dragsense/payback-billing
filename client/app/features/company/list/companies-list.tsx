@@ -13,6 +13,7 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
 } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -164,6 +165,7 @@ export function CompaniesList({
           createdAt: { label: t("common.fields.createdAt") },
         }}
       />
+      <ListStats store={store} name="listCompaniesPage" />
 
       <DataTable
         columns={columns}

@@ -6,6 +6,7 @@ import type {
   Repository,
   SelectQueryBuilder,
 } from "typeorm";
+import type { IListStats } from "@payback-billing/contracts";
 import type {
   BuildEntityQueryOptions,
   EntityKey,
@@ -86,6 +87,17 @@ export interface IBoundEntityService<T extends ObjectLiteral> {
     query?: ListQueryInput,
     options?: IEntityMutationOptions,
   ): Promise<SelectQueryBuilder<T>>;
+
+  /**
+   * Page-level figures for a list: `total` plus one number per entry of
+   * `figures` (name → SQL aggregate, see `countWhere`), over the rows
+   * `list` returns for the same query and options — every page of them.
+   */
+  stats<K extends string>(
+    query: ListQueryInput,
+    figures: Record<K, string>,
+    options?: IEntityMutationOptions,
+  ): Promise<IListStats<K>>;
 
   /**
    * `getSingle` — id or column map + `_select`/`_relations`.

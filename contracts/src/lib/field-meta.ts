@@ -4,8 +4,8 @@ import type {
   IFormFieldConfig,
   TListFilterSpec,
   TQueryFilterKind,
-} from "./field-meta.types.js";
-import { LIST_QUERY_INTERNAL_KEYS } from "./list-query.constants.js";
+} from "./field-meta.types";
+import { LIST_QUERY_INTERNAL_KEYS } from "./list-query.constants";
 
 const fieldMetaStore = new WeakMap<z.ZodTypeAny, IFieldMeta>();
 
@@ -335,4 +335,4 @@ export type {
   TFieldUiType,
   TListFilterSpec,
   TQueryFilterKind,
-} from "./field-meta.types.js";
+} from "./field-meta.types";

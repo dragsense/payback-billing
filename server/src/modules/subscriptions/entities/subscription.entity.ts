@@ -30,13 +30,13 @@ export class SubscriptionEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 7, nullable: true })
   color!: string | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
   price!: number;
 
   @Column({ type: "int", nullable: true })
   discountPercentage!: number | null;
 
-  @Column({ type: "decimal", precision: 10, scale: 2, nullable: true, transformer: numericTransformer })
+  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
   integrationFee!: number | null;
 
   @Column({ type: "int", nullable: true })

@@ -7,7 +7,7 @@ import {
   LineChart,
   Plug,
 } from "lucide-react";
-import { CardPanel, EmptyState, StatCard } from "~/components/layout-ui";
+import { CardPanel, EmptyState, StatCard, Money } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { formatMoney, formatMoneyCompact } from "~/features/billings/format";
 import { useDateFormat } from "~/features/settings";
@@ -52,6 +52,8 @@ export function PlatformOwnerDashboardView({
   // The server filters every amount to the currency picked in the header.
   const currency = stats?.currency;
   const money = (value: number) => formatMoney(value, currency, intlLocale);
+  /** On the page: shortened when large, the exact figure on hover. */
+  const amount = (value: number) => <Money value={value} currency={currency} />;
   const moneyCompact = (value: number) =>
     formatMoneyCompact(value, currency, intlLocale);
 
@@ -217,13 +219,13 @@ export function PlatformOwnerDashboardView({
               <div className="flex items-center justify-between gap-2">
                 <span>{t("dashboard.kpis.totalRevenue")}</span>
                 <span className="font-semibold tabular-nums">
-                  {money(overview?.billedAmount ?? 0)}
+                  {amount(overview?.billedAmount ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>{t("dashboard.kpis.paidRevenue")}</span>
                 <span className="font-semibold tabular-nums">
-                  {money(overview?.paidRevenue ?? 0)}
+                  {amount(overview?.paidRevenue ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -232,7 +234,7 @@ export function PlatformOwnerDashboardView({
                   {overview?.pendingBillings ?? 0})
                 </span>
                 <span className="font-semibold tabular-nums">
-                  {money(overview?.pendingAmount ?? 0)}
+                  {amount(overview?.pendingAmount ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -241,13 +243,13 @@ export function PlatformOwnerDashboardView({
                   {overview?.overdueBillings ?? 0})
                 </span>
                 <span className="font-semibold tabular-nums">
-                  {money(overview?.overdueAmount ?? 0)}
+                  {amount(overview?.overdueAmount ?? 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>{t("dashboard.business.performance.avgBilling")}</span>
                 <span className="font-semibold tabular-nums">
-                  {money(overview?.averageAmount ?? 0)}
+                  {amount(overview?.averageAmount ?? 0)}
                 </span>
               </div>
             </div>

@@ -23,6 +23,7 @@ import {
   ticketReplyListQuerySchema,
   updateTicketSchema,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type ITicket,
   type ITicketReply,
@@ -51,6 +52,14 @@ export class TicketsController {
     @Query(new ZodValidationPipe(ticketListQuerySchema)) query: TTicketListQuery,
   ): Promise<IPaginatedResponse<ITicket>> {
     return this.tickets.list(query);
+  }
+
+  /** Declared before `:id` so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(ticketListQuerySchema)) query: TTicketListQuery,
+  ): Promise<IListStats> {
+    return this.tickets.stats(query);
   }
 
   @Get(":id")

@@ -25,7 +25,7 @@ import {
   type IBoundEntityService,
   type IEntityMutationOptions,
 } from "../../common/database";
-import type { EntityQueryConfig } from "../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { NotificationDispatcher } from "../../common/base";
 import { FileUploadService } from "../../common/file-upload";
 import { TicketEntity, TicketReplyEntity } from "./entities";
@@ -89,6 +89,23 @@ export class TicketsService {
   list(query: TTicketListQuery): Promise<IPaginatedResponse<ITicket>> {
     return this.tickets.list(
       { ...query, _relations: query._relations ?? RELATIONS },
+      this.scope(),
+    );
+  }
+
+  /** The list page's figures, over the tickets its filters match. */
+  stats(query: TTicketListQuery) {
+    const status = (value: ETicketStatus) =>
+      countWhere(`"ticket"."status" = '${value}'`);
+    return this.tickets.stats(
+      query,
+      {
+        open: status(ETicketStatus.OPEN),
+        inProgress: status(ETicketStatus.IN_PROGRESS),
+        pending: status(ETicketStatus.PENDING),
+        resolved: status(ETicketStatus.RESOLVED),
+        closed: status(ETicketStatus.CLOSED),
+      },
       this.scope(),
     );
   }

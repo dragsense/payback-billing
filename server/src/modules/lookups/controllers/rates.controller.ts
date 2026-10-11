@@ -18,6 +18,7 @@ import {
   lookupListQuerySchema,
   type IMessageResponse,
   type IRate,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateLookupValueResponse,
   type TCreateRateData,
@@ -40,6 +41,15 @@ export class RatesController {
     query: TLookupListQuery,
   ): Promise<IPaginatedResponse<IRate>> {
     return this.rates.list(query);
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.rates.stats(query);
   }
 
   @Post()

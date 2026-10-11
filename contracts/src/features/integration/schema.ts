@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { companyFieldsSchema, companySchema } from "../company/schema.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { companyFieldsSchema, companySchema } from "../company/schema";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
-} from "./enum.js";
+} from "./enum";
 
 /**
  * The integration itself — provider, token state and whether it is on.

@@ -1,7 +1,17 @@
-export { EInventoryMovementType } from "./enum.js";
+export { EInventoryMovementType } from "./enum";
 export {
+  batchSchema,
   inventoryMovementSchema,
   inventoryMovementListQuerySchema,
-} from "./schema.js";
-export type { IInventoryMovement } from "./interface.js";
-export type { TInventoryMovementListQuery } from "./types.js";
+  stockBalanceSchema,
+  stockBalanceListQuerySchema,
+} from "./schema";
+export type {
+  IBatch,
+  IInventoryMovement,
+  IStockBalance,
+} from "./interface";
+export type {
+  TInventoryMovementListQuery,
+  TStockBalanceListQuery,
+} from "./types";

@@ -18,6 +18,7 @@ import {
   lookupListQuerySchema,
   type IMessageResponse,
   type ICountry,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -40,6 +41,15 @@ export class CountriesController {
     query: TLookupListQuery,
   ): Promise<IPaginatedResponse<ICountry>> {
     return this.countries.list(query);
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.countries.stats(query);
   }
 
   @Post()

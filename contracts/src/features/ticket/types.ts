@@ -1,12 +1,12 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import type {
   createTicketReplySchema,
   createTicketSchema,
   ticketListQuerySchema,
   ticketReplyListQuerySchema,
   updateTicketSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateTicketData = z.infer<typeof createTicketSchema>;
 export type TUpdateTicketData = z.infer<typeof updateTicketSchema>;

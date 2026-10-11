@@ -12,3 +12,4 @@ export {
   billingsPageOps,
   billingDetailOps,
 } from "./ops";
+export { ConversionRateHint } from "./form/conversion-rate-input";

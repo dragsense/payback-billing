@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type {
   scheduleExecutionSchema,
   scheduleSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface ISchedule extends z.infer<typeof scheduleSchema> {}
 

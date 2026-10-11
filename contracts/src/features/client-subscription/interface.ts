@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type {
   clientSubscriptionHistorySchema,
   clientSubscriptionSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IClientSubscription
   extends z.infer<typeof clientSubscriptionSchema> {}

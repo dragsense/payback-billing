@@ -1,4 +1,5 @@
 import { opT, type TranslationKey } from "~/locales";
+import { Library, Lock, PencilLine } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
@@ -101,6 +102,14 @@ async function fetchPickerPage(
   return lookupsService("provinces").list({ ...query, countryId });
 }
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 50),
+  search: typeof params.search === "string" ? params.search : undefined,
+  deleted: params.deleted === true || undefined,
+});
+
 export const lookupsOpsCore = {
   pickHsCode: pickerOp("hs-codes"),
   pickTaxRate: pickerOp("rates", { allowCreate: true }),
@@ -122,15 +131,17 @@ export const lookupsOpsCore = {
     initialParams: { kind: "hs-codes", page: 1, limit: 50 },
     queryKey: lookupKeys.list,
     invalidateKey: lookupKeys.lists(),
-    fetch: (params: Record<string, unknown>) => {
-      const kind = resolveKind(params);
-      return lookupsService(kind).list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 50),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-      });
+    fetch: (params: Record<string, unknown>) =>
+      lookupsService(resolveKind(params)).list(listQuery(params)),
+    /** Of the catalogue the page's tab is on. */
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        lookupsService(resolveKind(params)).getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.values", icon: Library },
+        { key: "system", label: "listStats.system", icon: Lock },
+        { key: "custom", label: "listStats.custom", icon: PencilLine },
+      ],
     },
     component: LookupsList,
     auto: false,

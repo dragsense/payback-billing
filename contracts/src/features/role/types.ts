@@ -1,13 +1,13 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   createRoleSchema,
   permissionListQuerySchema,
   roleListQuerySchema,
   updateRoleSchema,
   setBusinessPermissionAccessSchema,
-} from "./schema.js";
-import type { IRole } from "./interface.js";
+} from "./schema";
+import type { IRole } from "./interface";
 
 export type TCreateRoleData = z.infer<typeof createRoleSchema>;
 export type TUpdateRoleData = z.infer<typeof updateRoleSchema>;

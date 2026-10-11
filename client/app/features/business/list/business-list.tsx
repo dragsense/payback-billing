@@ -12,6 +12,7 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
 } from "~/components/layout-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -120,7 +121,7 @@ export function BusinessList({
                 {t("common.actions.open")}
               </Link>
             </Button>
-            {impersonate.kind === "mutation" ? (
+            {impersonate.kind === "mutation" && impersonate.allowed ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -172,6 +173,7 @@ export function BusinessList({
           createdAt: { label: t("common.fields.createdAt") },
         }}
       />
+      <ListStats store={store} name="listBusinesses" />
       <DataTable
         columns={columns}
         items={rows}

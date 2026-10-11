@@ -1,16 +1,19 @@
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   type IImpersonationLink,
   type TCreateBusinessData,
   type TUpdateBusinessData,
 } from "@payback-billing/contracts";
+import { Ban, Building2, CircleCheck } from "lucide-react";
 import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { pickDefined } from "~/lib/api";
 import { opT } from "~/locales";
 import { businessesService } from "../api";
 import { businessKeys } from "../query-keys";
@@ -42,6 +45,15 @@ function openImpersonationLink({ redirectUrl }: IImpersonationLink) {
   if (tab) tab.opener = null;
 }
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  deleted: params.deleted === true || undefined,
+  ...pickDefined(params, ["createdAt"]),
+});
+
 export const businessOpsCore = {
   listBusinesses: {
     kind: "query" as const,
@@ -53,13 +65,16 @@ export const businessOpsCore = {
     queryKey: businessKeys.list,
     invalidateKey: businessKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      businessesService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search:
-          typeof params.search === "string" ? params.search : undefined,
-        deleted: params.deleted === true || undefined,
-      }),
+      businessesService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        businessesService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.businesses", icon: Building2 },
+        { key: "active", label: "listStats.active", icon: CircleCheck },
+        { key: "suspended", label: "listStats.suspended", icon: Ban },
+      ],
+    },
     component: BusinessList,
     auto: false,
   },
@@ -131,7 +146,7 @@ export const businessOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BUSINESS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.DEACTIVATE,
     },
     mutate: (vars: unknown) =>
       businessesService.deactivate((vars as { id: string }).id),
@@ -148,7 +163,7 @@ export const businessOpsCore = {
     kind: "mutation" as const,
     permission: {
       resource: EResource.BUSINESS,
-      action: EPermissionAction.UPDATE,
+      action: EPermissionExtraAction.ACTIVATE,
     },
     mutate: (vars: unknown) =>
       businessesService.activate((vars as { id: string }).id),
@@ -175,6 +190,10 @@ export const businessOpsCore = {
   /** Platform owner "open business" — no form, confirm + direct action. */
   impersonateBusiness: {
     kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionExtraAction.IMPERSONATE,
+    },
     toast: false as const,
     mutate: (vars: unknown) =>
       businessesService.impersonate(
@@ -197,6 +216,10 @@ export const businessOpsCore = {
   /** Business owner "open business" — no form, confirm + direct action. */
   impersonateMyBusiness: {
     kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionExtraAction.IMPERSONATE,
+    },
     toast: false as const,
     mutate: () => businessesService.impersonateMyBusiness(),
     confirm: {

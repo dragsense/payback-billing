@@ -13,12 +13,14 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   ESubscriptionFeatures,
   adjustProductStockSchema,
   createProductSchema,
   productListQuerySchema,
   updateProductSchema,
+  type IListStats,
   type IPaginatedResponse,
   type TQuery,
   type IProduct,
@@ -50,6 +52,18 @@ export class ProductsController {
     query: TProductListQuery,
   ): Promise<IPaginatedResponse<IProduct>> {
     return this.products.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.PRODUCTS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(productListQuerySchema))
+    query: TProductListQuery,
+  ): Promise<IListStats> {
+    return this.products.stats(query);
   }
 
   @Get(":id")
@@ -89,7 +103,7 @@ export class ProductsController {
   @Patch(":id/adjust-stock")
   @RequirePermissions({
     resource: EResource.PRODUCTS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.ADJUST_STOCK,
   })
   adjustStock(
     @Param("id", ParseUUIDPipe) id: string,

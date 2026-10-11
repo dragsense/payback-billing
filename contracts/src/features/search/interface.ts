@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type {
   globalSearchResponseSchema,
   globalSearchResultItemSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IGlobalSearchResultItem
   extends z.infer<typeof globalSearchResultItemSchema> {}

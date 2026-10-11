@@ -18,6 +18,7 @@ import {
   subscriptionListQuerySchema,
   updateSubscriptionSchema,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type ISubscription,
   type TCreateSubscriptionData,
@@ -45,6 +46,18 @@ export class SubscriptionsController {
     query: TSubscriptionListQuery,
   ): Promise<IPaginatedResponse<ISubscription>> {
     return this.subscriptions.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.SUBSCRIPTIONS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(subscriptionListQuerySchema))
+    query: TSubscriptionListQuery,
+  ): Promise<IListStats> {
+    return this.subscriptions.stats(query);
   }
 
   @Get(":id")

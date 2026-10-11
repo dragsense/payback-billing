@@ -18,8 +18,11 @@ export function CreateApiKeyModal({
   close,
   submit,
   isPending,
+  payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  // Opened from a user's page with `{ userId }` — whose key this will be.
+  const userId = (payload as { userId?: string } | null)?.userId;
   const [secret, setSecret] = useState<{ key: string; name: string } | null>(
     null,
   );
@@ -70,10 +73,11 @@ export function CreateApiKeyModal({
                 placeholder: t("apiKeys.fields.neverExpires"),
               },
               scopes: { hidden: true },
+              userId: { hidden: true },
             }}
             className="grid gap-4"
             onSubmit={async (values) => {
-              const body = values as TCreateApiKeyData;
+              const body = { ...values, userId } as TCreateApiKeyData;
               const result = (await submit(body)) as ICreateApiKeyResponse;
               close();
               setSecret({ key: result.key, name: result.apiKey.name });

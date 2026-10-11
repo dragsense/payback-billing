@@ -1,3 +1,4 @@
+import { Money } from "~/components/layout-ui";
 import { CheckIcon } from "lucide-react";
 import type { ISubscription } from "@payback-billing/contracts";
 import { Badge } from "~/components/ui/badge";
@@ -73,7 +74,7 @@ export function SubscriptionPlanCards({
             </div>
 
             <p className="text-2xl font-semibold tabular-nums">
-              {Number(plan.price).toFixed(2)}{" "}
+              <Money value={Number(plan.price)} />{" "}
               <span className="text-sm font-normal text-muted-foreground">
                 {plan.billingCurrency}
               </span>

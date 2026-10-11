@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { EIntegrationType } from "../integration/enum.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { EIntegrationType } from "../integration/enum";
 import {
   ESubscriptionBillingCurrency,
   ESubscriptionFeatures,
   ESubscriptionFrequency,
   ESubscriptionStatus,
-} from "./enum.js";
+} from "./enum";
 
 const featureSchema = z.nativeEnum(ESubscriptionFeatures);
 const frequencySchema = z.nativeEnum(ESubscriptionFrequency);

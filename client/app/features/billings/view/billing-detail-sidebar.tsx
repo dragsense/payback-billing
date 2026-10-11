@@ -1,3 +1,4 @@
+import { Money } from "~/components/layout-ui";
 import {
   Ban,
   Copy,
@@ -109,7 +110,7 @@ export function BillingDetailSidebar({
         <div>
           <p className="text-xs text-muted-foreground">{t("common.fields.amount")}</p>
           <p className="text-sm font-semibold">
-            {formatMoney(Number(billing.amount), billing.billingCurrency, intlLocale)}
+            {<Money value={Number(billing.amount)} currency={billing.billingCurrency} />}
           </p>
         </div>
         <div>
@@ -121,11 +122,7 @@ export function BillingDetailSidebar({
                 : "text-sm font-semibold"
             }
           >
-            {formatMoney(
-              Number(billing.paidAmount ?? 0),
-              billing.billingCurrency,
-              intlLocale,
-            )}
+            {<Money value={Number(billing.paidAmount ?? 0)} currency={billing.billingCurrency} />}
           </p>
         </div>
       </div>

@@ -1,22 +1,9 @@
 import { EBillingStatus, EBillingType } from "@payback-billing/contracts";
 import type { TranslationKey } from "~/locales";
 
-/** Shared money formatter — list + detail pages. */
-export function formatMoney(
-  amount: number,
-  currency: string | null | undefined,
-  locale: string,
-) {
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: currency || "USD",
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${amount.toFixed(2)} ${currency || "USD"}`;
-  }
-}
+// Money formatting lives in `~/lib/money` — re-exported for the callers
+// that already import it from here.
+export { formatMoney, formatMoneyCompact } from "~/lib/money";
 
 export const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.PENDING]: "billings.status.pending",
@@ -96,22 +83,4 @@ const FAILABLE_BILLING_STATUSES: readonly EBillingStatus[] = [
 
 export function isBillingFailable(status: EBillingStatus): boolean {
   return FAILABLE_BILLING_STATUSES.includes(status);
-}
-
-/** Compact money (12.9K / 4.2M) for dashboard tiles and chart axes. */
-export function formatMoneyCompact(
-  amount: number,
-  currency: string | null | undefined,
-  locale: string,
-) {
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: currency || "USD",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(amount);
-  } catch {
-    return formatMoney(amount, currency, locale);
-  }
 }

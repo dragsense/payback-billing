@@ -2,12 +2,16 @@ import type {
   IMessageResponse,
   IPaginatedResponse,
   IStaff,
+  IStaffSlip,
   TCreateStaffData,
+  TCreateStaffPaymentData,
   TCreateStaffResponse,
   TStaffListQuery,
+  TStaffSlipQuery,
   TUpdateStaffData,
+  TUpdateStaffPaymentData,
 } from "@payback-billing/contracts";
-import { BaseService } from "~/lib/api";
+import { API_BASE_URL, BaseService } from "~/lib/api";
 
 class StaffService extends BaseService<IStaff, TCreateStaffData, TUpdateStaffData> {
   constructor() {
@@ -46,6 +50,35 @@ class StaffService extends BaseService<IStaff, TCreateStaffData, TUpdateStaffDat
 
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
+
+  /** Record money handed to the staff member. */
+  addPayment(id: string, body: TCreateStaffPaymentData) {
+    return this.post<IMessageResponse>(
+      body as never,
+      undefined,
+      `/${id}/payments`,
+    );
+  }
+
+  /** Correct a recorded payment. */
+  updatePayment(id: string, paymentId: string, body: TUpdateStaffPaymentData) {
+    return this.patch<IMessageResponse, TUpdateStaffPaymentData>(
+      body,
+      undefined,
+      `/${id}/payments/${paymentId}`,
+    );
+  }
+
+  /** One month of pay — a single object, not a page. */
+  slip(id: string, query: TStaffSlipQuery) {
+    return this.getSingle<IStaffSlip>(query, `/${id}/slip`);
+  }
+
+  /** The printable slip page, opened in a new tab rather than fetched. */
+  slipPrintUrl(id: string, month: string, payType?: string) {
+    const type = payType ? `&payType=${payType}` : "";
+    return `${API_BASE_URL}/staff/${id}/slip/print?month=${month}${type}`;
   }
 }
 

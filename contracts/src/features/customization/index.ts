@@ -1,4 +1,4 @@
-export { EInvoiceDateSegment, EInvoiceSequenceFormat, ECustomizationSection } from "./enum.js";
+export { EInvoiceDateSegment, EInvoiceSequenceFormat, ECustomizationSection } from "./enum";
 export {
   currencyCustomizationSchema,
   timeCustomizationSchema,
@@ -11,6 +11,6 @@ export {
   presentationCustomizationSchema,
   businessThemeSchema,
   updateBusinessThemeSchema,
-} from "./schema.js";
-export type { IBusinessTheme } from "./interface.js";
-export type { TUpdateBusinessThemeData } from "./types.js";
+} from "./schema";
+export type { IBusinessTheme } from "./interface";
+export type { TUpdateBusinessThemeData } from "./types";

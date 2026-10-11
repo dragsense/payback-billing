@@ -4,7 +4,7 @@ import type {
   notificationSchema,
   paginatedNotificationsSchema,
   pushSubscriptionKeysSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface INotification extends z.infer<typeof notificationSchema> {}
 

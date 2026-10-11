@@ -32,7 +32,23 @@ import { BillingsModule } from "./modules/billings";
 import { StaffModule } from "./modules/staff";
 import { ProductsModule } from "./modules/products";
 import { PurchasesModule } from "./modules/purchases";
+import { GoodsReceiptsModule } from "./modules/goods-receipts";
 import { InventoryMovementsModule } from "./modules/inventory-movements";
+import { InventorySettingsModule } from "./modules/inventory-settings";
+import { NumberSeriesModule } from "./modules/number-series";
+import { InventoryReportsModule } from "./modules/inventory-reports";
+import { LandedCostsModule } from "./modules/landed-costs";
+import { OpeningStocksModule } from "./modules/opening-stocks";
+import { ProductSerialsModule } from "./modules/product-serials";
+import { PayablesModule } from "./modules/payables";
+import { PurchaseOrdersModule } from "./modules/purchase-orders";
+import { PurchaseReturnsModule } from "./modules/purchase-returns";
+import { StockAdjustmentsModule } from "./modules/stock-adjustments";
+import { StockCountsModule } from "./modules/stock-counts";
+import { StockTransfersModule } from "./modules/stock-transfers";
+import { SupplierPaymentsModule } from "./modules/supplier-payments";
+import { SuppliersModule } from "./modules/suppliers";
+import { WarehousesModule } from "./modules/warehouses";
 import { ClientsModule } from "./modules/clients";
 import { BusinessFeaturesModule } from "./modules/business-features";
 import { CompaniesModule } from "./modules/companies";
@@ -86,8 +102,24 @@ import { HealthController } from "./health.controller";
     BillingsModule,
     StaffModule,
     InventoryMovementsModule,
+    NumberSeriesModule,
+    WarehousesModule,
+    InventorySettingsModule,
     ProductsModule,
+    SuppliersModule,
+    OpeningStocksModule,
+    PurchaseOrdersModule,
+    GoodsReceiptsModule,
     PurchasesModule,
+    SupplierPaymentsModule,
+    PayablesModule,
+    PurchaseReturnsModule,
+    StockTransfersModule,
+    StockAdjustmentsModule,
+    StockCountsModule,
+    InventoryReportsModule,
+    LandedCostsModule,
+    ProductSerialsModule,
     ClientsModule,
     BusinessFeaturesModule,
     CompaniesModule,

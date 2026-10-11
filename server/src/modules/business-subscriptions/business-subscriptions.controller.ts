@@ -11,6 +11,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   activateBusinessSubscriptionSchema,
   type IBusinessSubscription,
@@ -62,7 +63,7 @@ export class BusinessSubscriptionsController {
   @Post("activate")
   @RequirePermissions({
     resource: EResource.BUSINESS_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionAction.CREATE,
   })
   activate(
     @Body(new ZodValidationPipe(activateBusinessSubscriptionSchema))
@@ -75,7 +76,7 @@ export class BusinessSubscriptionsController {
   @Patch(":id/cancel")
   @RequirePermissions({
     resource: EResource.BUSINESS_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.CANCEL,
   })
   cancel(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.businessSubscriptions.cancel(id);
@@ -84,7 +85,7 @@ export class BusinessSubscriptionsController {
   @Patch(":id/suspend")
   @RequirePermissions({
     resource: EResource.BUSINESS_SUBSCRIPTIONS,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.SUSPEND,
   })
   suspend(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.businessSubscriptions.suspend(id);

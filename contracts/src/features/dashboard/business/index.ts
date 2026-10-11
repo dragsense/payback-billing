@@ -7,7 +7,8 @@ export {
   businessDashboardStatusMixSchema,
   businessDashboardRecentBillingSchema,
   businessDashboardRenewalSchema,
+  businessDashboardStaffPaySchema,
   businessDashboardStatsSchema,
-} from "./schema.js";
-export type { IBusinessDashboardStats } from "./interface.js";
-export type { TBusinessDashboardQuery } from "./types.js";
+} from "./schema";
+export type { IBusinessDashboardStats } from "./interface";
+export type { TBusinessDashboardQuery } from "./types";

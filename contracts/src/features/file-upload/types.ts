@@ -6,7 +6,7 @@ import {
   fileUploadSchema,
   paginatedFileUploadsSchema,
   updateFileUploadSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateFileUpload = z.infer<typeof createFileUploadSchema>;
 export type TUpdateFileUpload = z.infer<typeof updateFileUploadSchema>;

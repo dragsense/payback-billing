@@ -1,4 +1,4 @@
-export { ECompanyType } from "./enum.js";
+export { ECompanyType } from "./enum";
 export {
   companySchema,
   companyFieldsSchema,
@@ -6,8 +6,8 @@ export {
   updateCompanySchema,
   companyListQuerySchema,
   companyFormSchema,
-} from "./schema.js";
-export type { ICompany, ICreateCompanyResponse } from "./interface.js";
+} from "./schema";
+export type { ICompany, ICreateCompanyResponse } from "./interface";
 export type {
   TCompanyFieldsData,
   TCompanyFields,
@@ -16,4 +16,4 @@ export type {
   TCompanyListQuery,
   TCompanyFormData,
   TCreateCompanyResponse,
-} from "./types.js";
+} from "./types";

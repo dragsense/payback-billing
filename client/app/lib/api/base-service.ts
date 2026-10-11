@@ -1,4 +1,5 @@
 import type {
+  IListStats,
   IMessageResponse,
   IPaginatedResponse,
 } from "@payback-billing/contracts";
@@ -25,6 +26,25 @@ export class BaseService<
   get<TResponse = TEntity>(params: TListQueryParams = {}, path?: string) {
     const url = buildApiUrl(this.apiPath, { path, query: params });
     return apiRequest<TPaginatedResponse<TResponse>>(url, "GET");
+  }
+
+  /**
+   * `GET <resource>/stats` — the list page's figures for a list query. Takes
+   * the query the list sends, so both see the same filters; paging, sorting
+   * and relation loading mean nothing to a count and are left out.
+   */
+  getListStats(params: TListQueryParams = {}) {
+    const {
+      page: _page,
+      limit: _limit,
+      sortBy: _sortBy,
+      sortOrder: _sortOrder,
+      sortFields: _sortFields,
+      _relations,
+      _select,
+      ...filters
+    } = params;
+    return this.getSingle<IListStats>(filters, "/stats");
   }
 
   getAll<TResponse = TEntity>(

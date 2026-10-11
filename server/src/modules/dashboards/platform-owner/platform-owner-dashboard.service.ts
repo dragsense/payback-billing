@@ -7,6 +7,7 @@ import {
   type IPlatformOwnerDashboardStats,
   type TPlatformOwnerDashboardQuery,
   ESubscriptionAssignmentStatus,
+  EPermissionAction,
 } from "@payback-billing/contracts";
 import { Between, Repository } from "typeorm";
 import { PermissionsService } from "../../../common/base";
@@ -57,7 +58,10 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.DASHBOARDS);
+    // A dashboard is only ever read — there is nothing to create or edit.
+    await this.permissions.ensureResource(EResource.DASHBOARDS, {
+      actions: [EPermissionAction.READ],
+    });
   }
 
   /** The currency with the most billings platform-wide. */

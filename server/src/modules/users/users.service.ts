@@ -62,6 +62,10 @@ export class UsersService implements OnModuleInit {
     return this.baseUsers.list(query);
   }
 
+  stats(query: ListQueryInput) {
+    return this.baseUsers.stats(query);
+  }
+
   /**
    * Soft delete a user and disable their login (and any paired account).
    * Never yourself or the platform owner, and never someone who still owns a

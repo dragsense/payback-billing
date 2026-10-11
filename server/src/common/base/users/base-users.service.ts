@@ -17,7 +17,12 @@ import {
   type ICreateEntityCallbacks,
   type IEntityMutationOptions,
 } from "../../database";
-import type { EntityKey, EntityQueryConfig, ListQueryInput } from "../../query";
+import {
+  countWhere,
+  type EntityKey,
+  type EntityQueryConfig,
+  type ListQueryInput,
+} from "../../query";
 import { UserEntity } from "./entities";
 
 /** Client-facing query config — `password` stays restricted. */
@@ -217,6 +222,19 @@ export class BaseUsersService {
   list(query: ListQueryInput) {
     return this.entity.list(
       query,
+      RequestContext.get("tenantId") ? { access: [] } : undefined,
+    );
+  }
+
+  /** The list page's figures, over the users its filters match — scoped like `list`. */
+  stats(query: ListQueryInput) {
+    return this.entity.stats(
+      query,
+      {
+        active: countWhere(`"user"."isActive" = true`),
+        inactive: countWhere(`"user"."isActive" = false`),
+        verified: countWhere(`"user"."isVerified" = true`),
+      },
       RequestContext.get("tenantId") ? { access: [] } : undefined,
     );
   }

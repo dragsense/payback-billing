@@ -1,3 +1,4 @@
+import { Money } from "~/components/layout-ui";
 import type { ReactNode } from "react";
 import type { ISubscription } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -72,7 +73,9 @@ function SubscriptionViewBody({ plan }: { plan: ISubscription }) {
   );
   const currency = t(CURRENCY_LABEL_KEYS[plan.billingCurrency]);
   const money = (value: number | null | undefined) =>
-    value == null ? null : `${Number(value).toFixed(2)} ${currency}`;
+    value == null ? null : (
+      <Money value={Number(value)} currency={currency} />
+    );
   const percent = (value: number | null | undefined) =>
     value == null ? null : `${Number(value)}%`;
   const bool = (value: boolean | null | undefined) =>
@@ -241,7 +244,7 @@ function Row({
   value,
 }: {
   label: string;
-  value: string | null | undefined;
+  value: ReactNode;
 }) {
   const { t } = useI18n();
   return (

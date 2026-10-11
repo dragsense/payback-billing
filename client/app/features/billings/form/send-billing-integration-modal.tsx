@@ -7,6 +7,7 @@ import {
   type IBillingIntegrationOption,
   type TSendBillingIntegrationResponse,
 } from "@payback-billing/contracts";
+import { celebrate } from "~/components/layout-ui/celebration";
 import { Modal } from "~/components/layout-ui/modal";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -89,6 +90,17 @@ function SendForm({
       type: selected,
     })) as TSendBillingIntegrationResponse;
     setResult(response);
+    // Accepted by the authority — the same send-off a billing paid in full gets.
+    if (response.status === EIntegrationSubmissionStatus.SUBMITTED) {
+      celebrate({
+        title: t("billings.integrations.celebrate.title", { type: selected }),
+        description: billing.title
+          ? t("billings.integrations.celebrate.description", {
+              title: billing.title,
+            })
+          : undefined,
+      });
+    }
   };
 
   return (

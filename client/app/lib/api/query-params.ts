@@ -22,6 +22,22 @@ export function generateQueryParams(
   }
 }
 
+/**
+ * The listed keys of `params` that are set — blanks and nulls left out. How a
+ * list op passes its filter bar's values on to the service.
+ */
+export function pickDefined(
+  params: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, never> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) {
+    const value = params[key];
+    if (value !== undefined && value !== null && value !== "") out[key] = value;
+  }
+  return out as Record<string, never>;
+}
+
 export function toQueryString(source?: Record<string, unknown>): string {
   if (!source) return "";
   const params = new URLSearchParams();

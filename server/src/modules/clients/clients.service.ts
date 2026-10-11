@@ -30,7 +30,7 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../common/database";
-import type { EntityQueryConfig } from "../../common/query";
+import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
 import { ClientEntity } from "./entities";
@@ -82,6 +82,22 @@ export class ClientsService implements OnModuleInit {
     return this.entity.list(
       { ...query, _relations: query._relations ?? ["user"] },
       { access: [] },
+    );
+  }
+
+  /**
+   * The list page's figures, over the clients its filters match. Active is
+   * the portal user's flag, so the user join is always on.
+   */
+  stats(query: TClientListQuery) {
+    return this.entity.stats(
+      query,
+      {
+        active: countWhere(`"user"."isActive" = true`),
+        inactive: countWhere(`"user"."isActive" = false`),
+        portalAccess: countWhere(`"client"."portalAccess" = true`),
+      },
+      { access: [], _relations: ["user"] },
     );
   }
 

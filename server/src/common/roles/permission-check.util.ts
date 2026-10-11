@@ -1,4 +1,7 @@
-import { EPermissionAction } from "@payback-billing/contracts";
+import {
+  EPermissionAction,
+  type TPermissionAction,
+} from "@payback-billing/contracts";
 
 /**
  * Does this resolved permission-name set (`PermissionsService.resolveForUser`)
@@ -9,7 +12,7 @@ import { EPermissionAction } from "@payback-billing/contracts";
 export function permissionNamesAllow(
   names: string[],
   resource: string,
-  action: EPermissionAction,
+  action: TPermissionAction,
 ): boolean {
   return [
     `${resource}:${action}`,

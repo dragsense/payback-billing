@@ -20,3 +20,9 @@ export interface IPaginationMeta {
 export interface IPaginatedResponse<T> extends IPaginationMeta {
   data: T[];
 }
+
+/**
+ * Page-level figures for a list (`GET /<resource>/stats`): `total` plus the
+ * resource's own named figures, over the rows the list's filters match.
+ */
+export type IListStats<K extends string = string> = Record<K | "total", number>;

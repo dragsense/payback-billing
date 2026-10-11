@@ -13,6 +13,7 @@ import {
   EResource,
   EUserLevels,
   scheduleListQuerySchema,
+  type IListStats,
   type IMessageResponse,
   type IPaginatedResponse,
   type TScheduleListQuery,
@@ -46,6 +47,18 @@ export class ScheduleController {
     query: TScheduleListQuery,
   ): Promise<IPaginatedResponse<ScheduleEntity>> {
     return this.schedules.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.SCHEDULES,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(scheduleListQuerySchema))
+    query: TScheduleListQuery,
+  ): Promise<IListStats> {
+    return this.schedules.stats(query);
   }
 
   @Get(":id")

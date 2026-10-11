@@ -1,10 +1,10 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   activateClientSubscriptionSchema,
   clientSubscriptionHistoryListQuerySchema,
   clientSubscriptionListQuerySchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TActivateClientSubscriptionData = z.infer<
   typeof activateClientSubscriptionSchema

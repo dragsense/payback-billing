@@ -1,4 +1,5 @@
 export type {
+  IListStats,
   IMessageResponse,
   IPaginatedResponse,
   IPaginationMeta,

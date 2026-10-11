@@ -10,6 +10,7 @@ import {
   DataTable,
   ListPagination,
   type TableColumnDef,
+  ListStats,
 } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
@@ -169,6 +170,7 @@ export function SchedulesList({
           lastRunAt: { label: t("schedules.fields.lastRun") },
         }}
       />
+      <ListStats store={store} name="listSchedules" />
       <DataTable
         columns={columns}
         items={rows}

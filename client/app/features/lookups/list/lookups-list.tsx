@@ -9,6 +9,7 @@ import {
   EditRowButton,
   EmptyState,
   ListPagination,
+  ListStats,
   RestoreRowButton,
   TrashToggle,
 } from "~/components/layout-ui";
@@ -107,6 +108,8 @@ export function LookupsList({
           </Button>
         ) : null}
       </div>
+
+      <ListStats store={store} name="listLookups" className="mb-0 mt-4" />
 
       {isPending ? (
         <p className="mt-4 text-sm text-muted-foreground">

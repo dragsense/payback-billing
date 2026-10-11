@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   createLookupFormSchema,
   createProvinceSchema,
@@ -11,7 +11,7 @@ import {
   updateProvinceSchema,
   updateRateSchema,
   updateSaleTypeSchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TCreateLookupValueData = z.input<typeof createLookupValueSchema>;
 export type TCreateRateData = z.input<typeof createRateSchema>;

@@ -6,7 +6,7 @@ import type {
   ownerRefSchema,
   updateUserSchema,
   userListQuerySchema,
-} from "./schema.js";
+} from "./schema";
 
 export type TUserListQuery = z.infer<typeof userListQuerySchema>;
 

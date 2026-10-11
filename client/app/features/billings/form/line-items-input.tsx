@@ -1,11 +1,17 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import {
+  EProductTrackingType,
+  type IProduct,
+} from "@payback-billing/contracts";
+import { Combobox, Money } from "~/components/layout-ui";
 import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
+import { SerialPicker } from "~/features/product-serials";
 import { useI18n } from "~/hooks";
 
 export type LineItemDraft = {
@@ -14,6 +20,10 @@ export type LineItemDraft = {
   unitPrice: string;
   notes: string;
   isTaxable: boolean;
+  /** The product sold on this line; blank for a free-text line. */
+  productId: string;
+  /** For a serial-tracked product: the units being sold, one per unit. */
+  serialIds?: string[];
 };
 
 export const emptyLineItem = (): LineItemDraft => ({
@@ -22,6 +32,7 @@ export const emptyLineItem = (): LineItemDraft => ({
   unitPrice: "0",
   notes: "",
   isTaxable: false,
+  productId: "",
 });
 
 const lineTotal = (item: LineItemDraft) =>
@@ -36,18 +47,25 @@ const lineTotal = (item: LineItemDraft) =>
 export function LineItemsInput({
   items,
   onChange,
+  products,
+  onProductSearch,
+  serialTracking = false,
 }: {
   items: LineItemDraft[];
   onChange: (items: LineItemDraft[]) => void;
+  /**
+   * Products a line may name. Passed only where the business keeps stock —
+   * without it the picker is not shown and every line is free text.
+   */
+  products?: IProduct[];
+  onProductSearch?: (text: string) => void;
+  /** The business tracks serial numbers — a serial item's units are picked. */
+  serialTracking?: boolean;
 }) {
   const { t, intlLocale } = useI18n();
   // Amounts here are pre-currency — the form still owns the currency select,
   // so these previews stay plain numbers.
-  const amount = (value: number) =>
-    value.toLocaleString(intlLocale, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  const amount = (value: number) => <Money value={value} />;
 
   /** `null` = closed, `-1` = adding, otherwise the index being edited. */
   const [editing, setEditing] = useState<number | null>(null);
@@ -61,8 +79,14 @@ export function LineItemsInput({
     setDraft(items[index]);
     setEditing(index);
   };
+  // A serial-tracked product is sold unit by unit: the line names which.
+  const serialProduct =
+    serialTracking &&
+    products?.find((product) => product.id === draft.productId)
+      ?.trackingType === EProductTrackingType.SERIAL;
+  const needsSerials = serialProduct && !draft.serialIds?.length;
   const save = () => {
-    if (!draft.description.trim()) return;
+    if (!draft.description.trim() || needsSerials) return;
     onChange(
       editing === -1
         ? [...items, draft]
@@ -175,6 +199,52 @@ export function LineItemsInput({
           }
         >
           <div className="space-y-4">
+            {products ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  {t("billings.create.lineItem.product")}
+                </Label>
+                <Combobox
+                  options={[
+                    {
+                      value: "",
+                      label: t("billings.create.lineItem.productPlaceholder"),
+                    },
+                    ...products.map((product) => ({
+                      value: product.id,
+                      label: product.name,
+                      description: product.trackInventory
+                        ? t("billings.create.lineItem.inStock", {
+                            quantity: product.quantityOnHand,
+                          })
+                        : (product.sku ?? undefined),
+                    })),
+                  ]}
+                  value={draft.productId}
+                  onChange={(productId) => {
+                    const product = products.find((p) => p.id === productId);
+                    // Choosing a product fills in what it is and what it sells for.
+                    setDraft({
+                      ...draft,
+                      productId,
+                      // Another product's units are not this one's.
+                      serialIds: [],
+                      ...(product
+                        ? {
+                            description: product.name,
+                            unitPrice: String(product.unitPrice),
+                          }
+                        : {}),
+                    });
+                  }}
+                  onSearchChange={onProductSearch}
+                  placeholder={t("billings.create.lineItem.productPlaceholder")}
+                />
+                <p className="text-xs leading-tight text-muted-foreground">
+                  {t("billings.create.lineItem.productHint")}
+                </p>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
                 {t("common.fields.description")}
@@ -227,6 +297,21 @@ export function LineItemsInput({
                 </div>
               </div>
             </div>
+
+            {serialProduct ? (
+              <SerialPicker
+                productId={draft.productId}
+                value={draft.serialIds ?? []}
+                // One unit per serial number, so picking them sets the quantity.
+                onChange={(serialIds) =>
+                  setDraft({
+                    ...draft,
+                    serialIds,
+                    quantity: String(serialIds.length || 1),
+                  })
+                }
+              />
+            ) : null}
 
             <div className="flex items-start gap-3 rounded-lg border border-border/70 p-3">
               <Switch

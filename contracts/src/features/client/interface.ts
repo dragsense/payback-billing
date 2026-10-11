@@ -1,7 +1,7 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
-import type { clientSchema } from "./schema.js";
-import type { TClientCredentials } from "./types.js";
+import type { IMessageResponse } from "../../common/interface";
+import type { clientSchema } from "./schema";
+import type { TClientCredentials } from "./types";
 
 export interface IClient extends z.infer<typeof clientSchema> {}
 

@@ -13,16 +13,26 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EPermissionExtraAction,
   EResource,
   ESubscriptionFeatures,
+  cancelPurchaseSchema,
   createPurchaseSchema,
+  outstandingPurchasesQuerySchema,
   purchaseListQuerySchema,
+  updatePurchaseSchema,
+  type IListStats,
   type IMessageResponse,
+  type IOutstandingPurchase,
   type IPaginatedResponse,
   type IPurchase,
+  type TCancelPurchaseData,
   type TCreatePurchaseData,
   type TCreatePurchaseResponse,
+  type TOutstandingPurchasesQuery,
+  type TPostPurchaseResponse,
   type TPurchaseListQuery,
+  type TUpdatePurchaseData,
 } from "@payback-billing/contracts";
 import { RequireFeatures, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
@@ -47,6 +57,31 @@ export class PurchasesController {
     return this.purchases.list(query);
   }
 
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.PURCHASES,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(purchaseListQuerySchema))
+    query: TPurchaseListQuery,
+  ): Promise<IListStats> {
+    return this.purchases.stats(query);
+  }
+
+  /** Unpaid invoices of one supplier — declared before `:id` so it wins. */
+  @Get("outstanding")
+  @RequirePermissions({
+    resource: EResource.PURCHASES,
+    action: EPermissionAction.READ,
+  })
+  outstanding(
+    @Query(new ZodValidationPipe(outstandingPurchasesQuerySchema))
+    query: TOutstandingPurchasesQuery,
+  ): Promise<IOutstandingPurchase[]> {
+    return this.purchases.outstanding(query.supplierId, query.currency);
+  }
+
   @Get(":id")
   @RequirePermissions({
     resource: EResource.PURCHASES,
@@ -68,22 +103,39 @@ export class PurchasesController {
     return this.purchases.create(body);
   }
 
-  @Patch(":id/receive")
+  @Patch(":id")
   @RequirePermissions({
     resource: EResource.PURCHASES,
     action: EPermissionAction.UPDATE,
   })
-  receive(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.purchases.receive(id);
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updatePurchaseSchema))
+    body: TUpdatePurchaseData,
+  ): Promise<TCreatePurchaseResponse> {
+    return this.purchases.update(id, body);
+  }
+
+  @Patch(":id/post")
+  @RequirePermissions({
+    resource: EResource.PURCHASES,
+    action: EPermissionExtraAction.POST,
+  })
+  post(@Param("id", ParseUUIDPipe) id: string): Promise<TPostPurchaseResponse> {
+    return this.purchases.post(id);
   }
 
   @Patch(":id/cancel")
   @RequirePermissions({
     resource: EResource.PURCHASES,
-    action: EPermissionAction.UPDATE,
+    action: EPermissionExtraAction.CANCEL,
   })
-  cancel(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.purchases.cancel(id);
+  cancel(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(cancelPurchaseSchema))
+    body: TCancelPurchaseData,
+  ): Promise<IMessageResponse> {
+    return this.purchases.cancel(id, body);
   }
 
   @Delete(":id")
@@ -94,14 +146,5 @@ export class PurchasesController {
   })
   remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.purchases.remove(id);
-  }
-
-  @Patch(":id/restore")
-  @RequirePermissions({
-    resource: EResource.PURCHASES,
-    action: EPermissionAction.UPDATE,
-  })
-  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.purchases.restore(id);
   }
 }

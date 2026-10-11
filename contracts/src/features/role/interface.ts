@@ -4,7 +4,7 @@ import type {
   permissionSchema,
   rolePermissionSchema,
   roleSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IPermission extends z.infer<typeof permissionSchema> {}
 export interface IBusinessPermission

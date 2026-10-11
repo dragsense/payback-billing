@@ -4,6 +4,15 @@ import type {
   TUpdateTicketData,
 } from "@payback-billing/contracts";
 import {
+  Archive,
+  CircleCheck,
+  Clock,
+  Inbox,
+  LifeBuoy,
+  LoaderCircle,
+} from "lucide-react";
+import { pickDefined } from "~/lib/api";
+import {
   invalidateQueriesKey,
   refetchOp,
   type OpConfig,
@@ -30,6 +39,17 @@ const refreshReplies = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(ticketKeys.all);
 };
 
+/** Op params → the list query — shared by the list and its stats. */
+const listQuery = (params: Record<string, unknown>) => ({
+  page: Number(params.page ?? 1),
+  limit: Number(params.limit ?? 20),
+  search: typeof params.search === "string" ? params.search : undefined,
+  status:
+    typeof params.status === "string" ? (params.status as never) : undefined,
+  deleted: params.deleted === true || undefined,
+  ...pickDefined(params, ["priority", "category", "createdAt"]),
+});
+
 export const ticketsOpsCore = {
   listTickets: {
     kind: "query" as const,
@@ -37,13 +57,19 @@ export const ticketsOpsCore = {
     queryKey: ticketKeys.list,
     invalidateKey: ticketKeys.lists(),
     fetch: (params: Record<string, unknown>) =>
-      ticketsService.list({
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 20),
-        search: typeof params.search === "string" ? params.search : undefined,
-        status: typeof params.status === "string" ? (params.status as never) : undefined,
-        deleted: params.deleted === true || undefined,
-      }),
+      ticketsService.list(listQuery(params)),
+    stats: {
+      fetch: (params: Record<string, unknown>) =>
+        ticketsService.getListStats(listQuery(params)),
+      cards: [
+        { key: "total", label: "listStats.tickets", icon: LifeBuoy },
+        { key: "open", label: "listStats.open", icon: Inbox },
+        { key: "inProgress", label: "listStats.inProgress", icon: LoaderCircle },
+        { key: "pending", label: "listStats.pending", icon: Clock },
+        { key: "resolved", label: "listStats.resolved", icon: CircleCheck },
+        { key: "closed", label: "listStats.closed", icon: Archive },
+      ],
+    },
     component: TicketList,
     auto: false,
   },

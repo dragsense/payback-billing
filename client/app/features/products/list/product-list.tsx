@@ -9,8 +9,11 @@ import {
   DataTable,
   DeleteRowButton,
   ListPagination,
+  ListStats,
   RestoreRowButton,
   type TableColumnDef,
+
+  Money,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
 import { Badge } from "~/components/ui/badge";
@@ -29,7 +32,7 @@ export function ProductList({
   setParams,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
-  const { formatCurrency } = useCurrencyFormat();
+  const { symbol } = useCurrencyFormat();
   const editOp = useOp(store, "updateProduct");
   const adjustOp = useOp(store, "adjustProductStock");
   const remove = useOp(store, "deleteProduct");
@@ -62,7 +65,7 @@ export function ProductList({
         id: "unitPrice",
         header: t("products.fields.unitPrice"),
         meta: { className: "text-muted-foreground" },
-        cell: ({ row }) => formatCurrency(row.original.unitPrice),
+        cell: ({ row }) => <Money value={row.original.unitPrice} symbol={symbol} />,
       },
       {
         id: "quantityOnHand",
@@ -138,7 +141,7 @@ export function ProductList({
           ),
       },
     ],
-    [t, formatCurrency, adjustOp, editOp, remove, restore, showDeleted],
+    [t, symbol, adjustOp, editOp, remove, restore, showDeleted],
   );
 
   if (editOp.kind !== "mutation" || adjustOp.kind !== "mutation") {
@@ -167,6 +170,7 @@ export function ProductList({
         
         }}
       />
+      <ListStats store={store} name="listProducts" />
       <DataTable
         columns={columns}
         items={rows}

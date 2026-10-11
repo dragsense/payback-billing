@@ -18,6 +18,7 @@ import {
   lookupListQuerySchema,
   type IMessageResponse,
   type IUom,
+  type IListStats,
   type IPaginatedResponse,
   type TCreateLookupValueData,
   type TCreateLookupValueResponse,
@@ -40,6 +41,15 @@ export class UomsController {
     query: TLookupListQuery,
   ): Promise<IPaginatedResponse<IUom>> {
     return this.uoms.list(query);
+  }
+
+  /** Declared before the `:id` routes so the literal path is not read as an id. */
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(lookupListQuerySchema))
+    query: TLookupListQuery,
+  ): Promise<IListStats> {
+    return this.uoms.stats(query);
   }
 
   @Post()

@@ -18,6 +18,7 @@ import {
   createClientSchema,
   updateClientSchema,
   type IMessageResponse,
+  type IListStats,
   type IPaginatedResponse,
   type TClientListQuery,
   type TCreateClientData,
@@ -47,6 +48,18 @@ export class ClientsController {
     query: TClientListQuery,
   ): Promise<IPaginatedResponse<IClient>> {
     return this.clients.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.CLIENTS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(clientListQuerySchema))
+    query: TClientListQuery,
+  ): Promise<IListStats> {
+    return this.clients.stats(query);
   }
 
   @Get(":id")

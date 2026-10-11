@@ -3,7 +3,7 @@ import type {
   clientDashboardStatsSchema,
   clientDashboardSubscriptionSchema,
   clientDashboardInvoiceSchema,
-} from "./schema.js";
+} from "./schema";
 
 export interface IClientDashboardStats extends z.infer<typeof clientDashboardStatsSchema> {}
 export interface IClientDashboardSubscription extends z.infer<typeof clientDashboardSubscriptionSchema> {}

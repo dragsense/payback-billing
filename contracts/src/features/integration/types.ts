@@ -1,12 +1,12 @@
 import type { z } from "zod";
-import type { IMessageResponse } from "../../common/interface.js";
+import type { IMessageResponse } from "../../common/interface";
 import {
   billingIntegrationStatusListQuerySchema,
   businessIntegrationListQuerySchema,
   createBusinessIntegrationFormSchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
-} from "./schema.js";
+} from "./schema";
 
 /** Parsed shapes — what a server handler holds once the pipe has run. */
 export type TCreateBusinessIntegrationInput = z.output<

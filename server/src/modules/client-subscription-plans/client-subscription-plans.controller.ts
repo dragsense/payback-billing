@@ -19,6 +19,7 @@ import {
   createClientSubscriptionPlanSchema,
   updateClientSubscriptionPlanSchema,
   type IClientSubscriptionPlan,
+  type IListStats,
   type IPaginatedResponse,
   type TClientSubscriptionPlanListQuery,
   type TCreateClientSubscriptionPlanData,
@@ -47,6 +48,18 @@ export class ClientSubscriptionPlansController {
     query: TClientSubscriptionPlanListQuery,
   ): Promise<IPaginatedResponse<IClientSubscriptionPlan>> {
     return this.plans.list(query);
+  }
+
+  @Get("stats")
+  @RequirePermissions({
+    resource: EResource.CLIENT_SUBSCRIPTION_PLANS,
+    action: EPermissionAction.READ,
+  })
+  stats(
+    @Query(new ZodValidationPipe(clientSubscriptionPlanListQuerySchema))
+    query: TClientSubscriptionPlanListQuery,
+  ): Promise<IListStats> {
+    return this.plans.stats(query);
   }
 
   @Get(":id")

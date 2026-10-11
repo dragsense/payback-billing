@@ -5,6 +5,7 @@ import { pickOps, type OpConfig } from "~/ops";
 import { companyOpsCore } from "~/features/company/ops/core";
 import { filesOpsCore } from "~/features/files/ops/core";
 import { taxLookupPickerOps } from "~/features/lookups/ops/bundles";
+import { productPickerOps } from "~/features/products/ops/bundles";
 import { billingsOpsCore } from "./core";
 
 type BillingFormOptions = {
@@ -27,6 +28,8 @@ export const billingFormOps = (
 ): Record<string, OpConfig> => ({
   // Billing form: the invoice-tax catalogue pickers.
   ...taxLookupPickerOps(),
+  // Billing form: the product a line item sells.
+  ...productPickerOps(),
   // Pay modal: payment proof images.
   ...pickOps(filesOpsCore, ["uploadFile"]),
   ...(opts.recipientPicker

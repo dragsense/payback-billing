@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { querySchema, timestampSchema } from "../../common/schema.js";
-import { field } from "../../lib/field-meta.js";
-import { ESaleTypeRule } from "./enum.js";
+import { querySchema, timestampSchema } from "../../common/schema";
+import { field } from "../../lib/field-meta";
+import { ESaleTypeRule } from "./enum";
 
 /** Shared row shape for lookup catalog tables. */
 export const lookupValueSchema = z.object({

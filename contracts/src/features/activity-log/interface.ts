@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { activityLogMetadataSchema, activityLogSchema } from "./schema.js";
+import type { activityLogMetadataSchema, activityLogSchema } from "./schema";
 
 export type IActivityLog = z.infer<typeof activityLogSchema>;
 

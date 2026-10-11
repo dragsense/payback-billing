@@ -9,6 +9,7 @@ import {
 import {
   EClientSubscriptionExpiry,
   EClientSubscriptionStatus,
+  EPermissionExtraAction,
   EResource,
   ESubscriptionAssignmentStatus,
   type IClientSubscription,
@@ -107,7 +108,12 @@ export class ClientSubscriptionsService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.permissions.ensureResource(EResource.CLIENT_SUBSCRIPTIONS);
+    await this.permissions.ensureResource(EResource.CLIENT_SUBSCRIPTIONS, {
+      extraActions: [
+        EPermissionExtraAction.CANCEL,
+        EPermissionExtraAction.SUSPEND,
+      ],
+    });
     ActivityLogRegistry.register({
       module: "client-subscriptions",
       endpoints: ["/api/client-subscriptions"],

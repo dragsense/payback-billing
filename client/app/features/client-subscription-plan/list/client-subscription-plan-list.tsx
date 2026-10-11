@@ -10,6 +10,8 @@ import {
   ListPagination,
   RestoreRowButton,
   type TableColumnDef,
+  ListStats,
+  Money,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
 import { Badge } from "~/components/ui/badge";
@@ -66,7 +68,10 @@ export function ClientSubscriptionPlanList({
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
           row.original.price != null
-            ? `${Number(row.original.price).toFixed(2)} ${row.original.billingCurrency}`
+            ? <Money
+                value={Number(row.original.price)}
+                currency={row.original.billingCurrency}
+              />
             : t("common.status.dash"),
       },
       {
@@ -133,6 +138,7 @@ export function ClientSubscriptionPlanList({
           priceMax: { label: t("clientSubscriptionPlans.filters.priceMax") },
         }}
       />
+      <ListStats store={store} name="listClientSubscriptionPlans" />
       <DataTable
         columns={columns}
         items={rows}
