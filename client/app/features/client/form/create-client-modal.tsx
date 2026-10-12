@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  EClientType,
   createClientSchema,
   type TCreateClientData,
   type TCreateClientResponse,
@@ -79,6 +80,7 @@ export function CreateClientModal({
             defaultValues={{
               // Start on the picker; "Create a new person" sits at the top of it.
               user: { mode: "existing", userId: "" },
+              clientType: EClientType.B2B,
               // A new client can sign in; cancelling their own plan is opt-in.
               portalAccess: true,
               canCancelSubscription: false,
@@ -113,6 +115,13 @@ export function CreateClientModal({
                 label: t("clients.fields.isRegistered"),
               },
               "company.companyLogoId": { hidden: true },
+              clientType: {
+                label: t("clients.fields.clientType"),
+                options: Object.values(EClientType).map((value) => ({
+                  value,
+                  label: t(`clients.types.${value}`),
+                })),
+              },
               portalAccess: { label: t("clients.fields.portalAccess") },
               // Only offered with portal access — without it there is no portal
               // to cancel from.
@@ -207,11 +216,12 @@ export function CreateClientModal({
                 <FormSection
                   title={t("clients.portal.heading")}
                   form={form}
-                  names={["portalAccess", "canCancelSubscription"]}
+                  names={["clientType", "portalAccess", "canCancelSubscription"]}
                   grid={false}
                   defaultOpen
                 >
                   <div className="grid gap-3">
+                    {fields.clientType}
                     {fields.portalAccess}
                     {fields.canCancelSubscription}
                   </div>

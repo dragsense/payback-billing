@@ -583,6 +583,7 @@ export {
   businessIntegrationListQuerySchema,
   billingIntegrationStatusSchema,
   billingIntegrationStatusListQuerySchema,
+  EClientType,
   clientSchema,
   createClientSchema,
   updateClientSchema,
@@ -810,22 +811,28 @@ export {
 export {
   EInventoryReport,
   EInventoryReportColumnType,
+  EReportExportStatus,
   EReportGroup,
   inventoryReportQuerySchema,
   inventoryReportFilterSchema,
   inventoryReportColumnSchema,
   inventoryReportSchema,
   inventoryReportInfoSchema,
+  reportPartyOptionsSchema,
+  reportExportSchema,
   createReorderPurchaseOrdersSchema,
 } from "./features/index";
 export type {
   IInventoryReport,
   IInventoryReportColumn,
   IInventoryReportInfo,
+  IReportPartyOptions,
+  IReportExport,
   TInventoryReportQuery,
   TInventoryReportFilter,
   TCreateReorderPurchaseOrdersData,
   TCreateReorderPurchaseOrdersResponse,
+  TRequestReportExportResponse,
 } from "./features/index";
 
 export {

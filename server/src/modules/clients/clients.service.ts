@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 import {
+  EClientType,
   EResource,
   ESubscriptionAssignmentStatus,
   EUserLevels,
@@ -177,7 +178,10 @@ export class ClientsService implements OnModuleInit {
     let password: string | null = null;
 
     const client = await this.entity.create(
-      portalRights(input.portalAccess, input.canCancelSubscription),
+      {
+        ...portalRights(input.portalAccess, input.canCancelSubscription),
+        clientType: input.clientType ?? EClientType.B2B,
+      },
       {
         beforeCreate: async (data, manager) => {
           // Existing user, or a new one — the same person may already be a
@@ -262,6 +266,15 @@ export class ClientsService implements OnModuleInit {
           { access: [] },
         );
       }
+    }
+
+    if (input.clientType !== undefined) {
+      await this.entity.update(
+        existing.id,
+        { clientType: input.clientType },
+        undefined,
+        { access: [] },
+      );
     }
 
     if (

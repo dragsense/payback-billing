@@ -16,6 +16,8 @@ export enum EReportGroup {
 export enum EInventoryReport {
   // Sales
   SALES_REGISTER = "sales-register",
+  /** Every client: what they were billed and what they still owe, per currency. */
+  CLIENTS_SUMMARY = "clients-summary",
   SALES_BY_CUSTOMER = "sales-by-customer",
   SALES_BY_PRODUCT = "sales-by-product",
   SALES_BY_CATEGORY = "sales-by-category",
@@ -29,6 +31,8 @@ export enum EInventoryReport {
   STAFF_PAYROLL = "staff-payroll",
   STAFF_PAYMENTS = "staff-payments",
   // Purchasing and stock
+  /** Every supplier: bought, returned, paid and still owed, per currency. */
+  SUPPLIERS_SUMMARY = "suppliers-summary",
   STOCK_VALUATION = "stock-valuation",
   /** Products at or under their reorder level, by the supplier they come from. */
   REORDER = "reorder",
@@ -43,6 +47,14 @@ export enum EInventoryReport {
   RATE_HISTORY = "rate-history",
   GROSS_PROFIT_BY_PRODUCT = "gross-profit-by-product",
   GROSS_PROFIT_BY_INVOICE = "gross-profit-by-invoice",
+}
+
+/** Where a report export that is prepared in the background stands. */
+export enum EReportExportStatus {
+  PENDING = "PENDING",
+  PROCESSING = "PROCESSING",
+  COMPLETED = "COMPLETED",
+  FAILED = "FAILED",
 }
 
 /** How a report column's values are shown — on screen and in an export. */

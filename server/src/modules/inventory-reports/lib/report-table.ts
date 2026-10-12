@@ -23,6 +23,9 @@ export type TReportParams = {
   warehouseId: string | null;
   supplierId: string | null;
   productId: string | null;
+  clientId: string | null;
+  staffId: string | null;
+  currency: string | null;
   days: number | null;
 };
 
@@ -120,8 +123,9 @@ function dateOnly(value: unknown): string | null {
  * text), cost columns dropped for a reader who may not see them, and a totals
  * row for the columns that ask for one.
  *
- * A money column in each row's own currency is only added up when every row
- * is in the same one — a sum across currencies would be a made-up number.
+ * Rows in different currencies get one totals row per currency, so "paid in
+ * all" reads as "this much in rupees, this much in dollars" — a single sum
+ * across currencies would be a made-up number.
  */
 export function buildReport(
   definition: Pick<TReportDefinition, "report" | "title" | "columns">,
@@ -152,15 +156,38 @@ export function buildReport(
     return row;
   });
 
-  const totals: Record<string, number> = {};
-  for (const col of columns) {
-    if (!col.total) continue;
-    if (col.currencyKey) {
-      const currencies = new Set(rows.map((row) => row[col.currencyKey!]));
-      if (currencies.size > 1) continue;
+  const totalled = columns.filter((col) => col.total);
+  // The column that says which currency a row is in, if the report has one.
+  const currencyKey = totalled.find((col) => col.currencyKey)?.currencyKey;
+  const sumOf = (group: Record<string, unknown>[]) => {
+    const sums: Record<string, unknown> = {};
+    for (const col of totalled) {
+      const sum = group.reduce(
+        (acc, row) => acc + (Number(row[col.key]) || 0),
+        0,
+      );
+      sums[col.key] = round(sum, col.type === T.QUANTITY ? 4 : 2);
     }
-    const sum = rows.reduce((acc, row) => acc + (Number(row[col.key]) || 0), 0);
-    totals[col.key] = round(sum, col.type === T.QUANTITY ? 4 : 2);
+    return sums;
+  };
+
+  let totals: Record<string, unknown>[] = [];
+  if (rows.length > 0 && totalled.length > 0) {
+    if (currencyKey) {
+      const byCurrency = new Map<string, Record<string, unknown>[]>();
+      for (const row of rows) {
+        const currency = String(row[currencyKey] ?? "");
+        byCurrency.set(currency, [...(byCurrency.get(currency) ?? []), row]);
+      }
+      totals = [...byCurrency.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([currency, group]) => ({
+          ...sumOf(group),
+          [currencyKey]: currency || null,
+        }));
+    } else {
+      totals = [sumOf(rows)];
+    }
   }
 
   return {
@@ -171,6 +198,9 @@ export function buildReport(
     // `cost` is the server's own note — not part of what is sent.
     columns: columns.map(({ cost: _cost, ...col }) => col),
     rows,
-    totals: rows.length > 0 && Object.keys(totals).length > 0 ? totals : null,
+    // The whole report — the service says otherwise when it cut it short.
+    rowCount: rows.length,
+    truncated: false,
+    totals: totals.length > 0 ? totals : null,
   };
 }

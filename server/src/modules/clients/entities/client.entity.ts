@@ -1,3 +1,4 @@
+import { EClientType } from "@payback-billing/contracts";
 import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
@@ -29,6 +30,10 @@ export class ClientEntity extends GeneralBaseEntity {
   @ManyToOne("CompanyEntity", { onDelete: "SET NULL", nullable: true })
   @JoinColumn({ name: "companyId" })
   company?: CompanyEntity | null;
+
+  /** What kind of customer this is — B2B, B2C and so on. */
+  @Column({ type: "varchar", length: 20, default: EClientType.B2B })
+  clientType!: EClientType;
 
   /**
    * Whether this client may use the business portal. Off keeps the client and

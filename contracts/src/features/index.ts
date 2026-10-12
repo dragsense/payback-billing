@@ -436,6 +436,7 @@ export type {
 } from "./integration/index";
 
 export {
+  EClientType,
   clientSchema,
   createClientSchema,
   updateClientSchema,
@@ -928,22 +929,28 @@ export type {
 export {
   EInventoryReport,
   EInventoryReportColumnType,
+  EReportExportStatus,
   EReportGroup,
   inventoryReportQuerySchema,
   inventoryReportFilterSchema,
   inventoryReportColumnSchema,
   inventoryReportSchema,
   inventoryReportInfoSchema,
+  reportPartyOptionsSchema,
+  reportExportSchema,
   createReorderPurchaseOrdersSchema,
 } from "./inventory-report/index";
 export type {
   IInventoryReport,
   IInventoryReportColumn,
   IInventoryReportInfo,
+  IReportPartyOptions,
+  IReportExport,
   TInventoryReportQuery,
   TInventoryReportFilter,
   TCreateReorderPurchaseOrdersData,
   TCreateReorderPurchaseOrdersResponse,
+  TRequestReportExportResponse,
 } from "./inventory-report/index";
 
 export {

@@ -75,16 +75,17 @@ export class InventoryReportExportService {
         ),
       );
     }
-    if (report.totals) {
-      const totals = worksheet.addRow(
+    // One totals row per currency, where the rows are in more than one.
+    for (const total of report.totals ?? []) {
+      const added = worksheet.addRow(
         Object.fromEntries(
           report.columns.map((column, index) => [
             column.key,
-            report.totals?.[column.key] ?? (index === 0 ? "Total" : null),
+            total[column.key] ?? (index === 0 ? "Total" : null),
           ]),
         ),
       );
-      totals.font = { bold: true };
+      added.font = { bold: true };
     }
 
     for (const column of report.columns) {
@@ -110,14 +111,20 @@ export class InventoryReportExportService {
           `<tr>${report.columns.map((column) => cell(column, row[column.key])).join("")}</tr>`,
       )
       .join("");
+    // One totals row per currency, where the rows are in more than one.
     const foot = report.totals
-      ? `<tfoot><tr>${report.columns
-          .map((column, index) =>
-            report.totals?.[column.key] !== undefined
-              ? cell(column, report.totals[column.key], "th")
-              : `<th>${index === 0 ? "Total" : ""}</th>`,
+      ? `<tfoot>${report.totals
+          .map(
+            (total) =>
+              `<tr>${report.columns
+                .map((column, index) =>
+                  total[column.key] !== undefined && total[column.key] !== null
+                    ? cell(column, total[column.key], "th")
+                    : `<th>${index === 0 ? "Total" : ""}</th>`,
+                )
+                .join("")}</tr>`,
           )
-          .join("")}</tr></tfoot>`
+          .join("")}</tfoot>`
       : "";
 
     return `<!doctype html>

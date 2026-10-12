@@ -8,6 +8,7 @@ import { field } from "../../lib/field-meta";
 import { clientSubscriptionSchema } from "../client-subscription/schema";
 import { companyFieldsSchema } from "../company/schema";
 import { ownerRefSchema, updateUserSchema, userSchema } from "../index";
+import { EClientType } from "./enum";
 
 export const clientSchema = z.object({
   id: z.string().uuid(),
@@ -15,6 +16,8 @@ export const clientSchema = z.object({
   /** Exactly one company per client, enforced by a unique key on the column. */
   companyId: z.string().uuid().nullable(),
   tenantId: z.string().uuid().nullable(),
+  /** What kind of customer this is — B2B, B2C and so on. */
+  clientType: z.nativeEnum(EClientType).optional(),
   /** Whether this client may use the business portal. */
   portalAccess: z.boolean().optional(),
   /** Whether the client may cancel their own subscription from the portal. */
@@ -43,6 +46,14 @@ const clientPortalFields = {
  */
 export const createClientSchema = z.object({
   user: ownerRefSchema,
+  clientType: field(z.nativeEnum(EClientType).optional().default(EClientType.B2B), {
+    type: "select",
+    label: "Client type",
+    options: Object.values(EClientType).map((value) => ({
+      label: value,
+      value,
+    })),
+  }),
   /** The client's company — exactly one, and the buyer on its invoices. */
   company: companyFieldsSchema.optional(),
   ...clientPortalFields,
@@ -51,6 +62,7 @@ export const createClientSchema = z.object({
 /** PATCH /clients/:id — the portal user, its company and/or its portal rights. */
 export const updateClientSchema = z.object({
   user: updateUserSchema.optional(),
+  clientType: z.nativeEnum(EClientType).optional(),
   company: companyFieldsSchema.optional(),
   ...clientPortalFields,
 });
@@ -66,6 +78,12 @@ export const clientListQuerySchema = querySchema.extend({
     label: "Search",
     placeholder: "Name, email or company",
     order: 1,
+  }),
+  clientType: field(z.nativeEnum(EClientType).optional(), {
+    type: "select",
+    label: "Client type",
+    filter: "eq",
+    order: 2,
   }),
   isActive: field(z.coerce.boolean().optional(), {
     type: "switch",

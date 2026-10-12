@@ -41,6 +41,9 @@ export const reportQuery = (
   warehouseId: text(params.warehouseId),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
+  clientId: text(params.clientId),
+  staffId: text(params.staffId),
+  currency: text(params.currency),
   days: text(params.days) ? Number(params.days) : undefined,
 });
 

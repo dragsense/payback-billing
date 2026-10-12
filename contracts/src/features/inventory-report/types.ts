@@ -18,3 +18,11 @@ export type TCreateReorderPurchaseOrdersResponse = IMessageResponse & {
   /** Suggested products left out because no supplier is linked to them. */
   skipped: number;
 };
+
+/**
+ * What asking for a report file comes back with: download it now, or — for a
+ * large one — it has been queued and a notification will carry the link.
+ */
+export type TRequestReportExportResponse =
+  | { mode: "download"; rowCount: number }
+  | { mode: "queued"; id: string; rowCount: number; message: string };

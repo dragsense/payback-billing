@@ -25,6 +25,7 @@ import { StaffCurrencyAndPaymentType1789200000000 } from "./1789200000000-staff-
 import { OrdersReturnsTransfersCounts1789300000000 } from "./1789300000000-orders-returns-transfers-counts";
 import { PurchasingCurrency1789400000000 } from "./1789400000000-purchasing-currency";
 import { SerialsAndLandedCost1789500000000 } from "./1789500000000-serials-and-landed-cost";
+import { ClientTypeAndReportExports1789600000000 } from "./1789600000000-client-type-and-report-exports";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -92,4 +93,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   OrdersReturnsTransfersCounts1789300000000,
   PurchasingCurrency1789400000000,
   SerialsAndLandedCost1789500000000,
+  ClientTypeAndReportExports1789600000000,
 ];

@@ -1066,6 +1066,14 @@ export const ur: EnDict = {
   },
 
   clients: {
+    types: {
+      B2B: "کاروبار (B2B)",
+      B2C: "صارف (B2C)",
+      GOVERNMENT: "سرکاری",
+      NON_PROFIT: "غیر منافع بخش",
+      RESELLER: "ری سیلر / ڈسٹری بیوٹر",
+      OTHER: "دیگر",
+    },
     title: "کلائنٹس",
     description: "وہ افراد جو اس کاروبار کے کلائنٹ پلانز کے سبسکرائبر ہیں",
     loading: "کلائنٹس لوڈ ہو رہے ہیں…",
@@ -1076,6 +1084,7 @@ export const ur: EnDict = {
     activeOnly: "صرف فعال",
     notFound: "کلائنٹ نہیں ملا",
     fields: {
+      clientType: "کلائنٹ کی قسم",
       firstName: "پہلا نام",
       lastName: "آخری نام",
       email: "ای میل",
@@ -2291,6 +2300,7 @@ export const ur: EnDict = {
   },
 
   inventoryReports: {
+    truncated: "{{total}} میں سے پہلی {{shown}} لائنیں دکھائی جا رہی ہیں، ٹوٹل کے بغیر۔ پوری رپورٹ کے لیے ایکسل میں ایکسپورٹ کریں۔",
     title: "اسٹاک رپورٹس",
     description: "خریداری اور اسٹاک کی رپورٹس — فلٹر کریں، دیکھیں، اور ایکسل یا پرنٹ میں لے جائیں",
     notEnabled: "یہ رپورٹس استعمال کرنے کے لیے انوینٹری سیٹنگز میں انوینٹری آن کریں۔",
@@ -2300,6 +2310,8 @@ export const ur: EnDict = {
     total: "کل",
     asOf: "{{date}} تک · اسٹاک کی مالیت {{currency}} میں",
     filters: {
+      client: "کلائنٹ",
+      staff: "اسٹاف ممبر",
       days: "دن",
       warehouse: "گودام",
       supplier: "سپلائر",
@@ -2307,6 +2319,8 @@ export const ur: EnDict = {
       all: "تمام",
     },
     export: {
+      preparing: "تیار ہو رہا ہے…",
+      failed: "ایکسپورٹ تیار نہیں ہو سکا",
       excel: "ایکسل",
       print: "پرنٹ / پی ڈی ایف",
     },
@@ -2325,6 +2339,8 @@ export const ur: EnDict = {
       description: "آپ کا اسٹاف اور انہیں کی گئی ادائیگیاں",
     },
     reports: {
+      "clients-summary": "تمام کلائنٹس",
+      "suppliers-summary": "تمام سپلائرز",
       "sales-register": "سیلز رجسٹر",
       "sales-by-customer": "کسٹمر کے لحاظ سے",
       "sales-by-product": "پروڈکٹ کے لحاظ سے",
@@ -2332,7 +2348,7 @@ export const ur: EnDict = {
       receivables: "قابلِ وصول",
       "sales-returns": "فروخت کی واپسی",
       "staff-directory": "اسٹاف ڈائریکٹری",
-      "staff-payroll": "پے رول خلاصہ",
+      "staff-payroll": "تمام اسٹاف — ادائیگیاں",
       "staff-payments": "ادائیگیاں",
       "stock-valuation": "اسٹاک کی مالیت",
       reorder: "کم اسٹاک / ری آرڈر",
@@ -2347,6 +2363,8 @@ export const ur: EnDict = {
       "gross-profit-by-invoice": "انوائس وار منافع",
     },
     columns: {
+      clientType: "قسم",
+      client: "کلائنٹ",
       product: "پروڈکٹ",
       sku: "ایس کے یو",
       category: "کیٹیگری",
@@ -3832,6 +3850,7 @@ export const ur: EnDict = {
   },
 
   notifications: {
+    download: "ڈاؤن لوڈ کریں",
     title: "اطلاعات",
     description: "آپ کے اکاؤنٹ کے لیے ایپ کے اندر الرٹس",
     loading: "اطلاعات لوڈ ہو رہی ہیں…",

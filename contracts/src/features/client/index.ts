@@ -1,3 +1,4 @@
+export { EClientType } from "./enum";
 export {
   clientSchema,
   createClientSchema,

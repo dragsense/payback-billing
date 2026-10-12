@@ -1,4 +1,5 @@
 import {
+  EClientType,
   clientListQuerySchema,
   type IClient,
   type IPaginatedResponse,
@@ -6,6 +7,7 @@ import {
 import { useMemo } from "react";
 import { Link } from "react-router";
 import {
+  Combobox,
   DataTable,
   ListPagination,
   RestoreRowButton,
@@ -40,6 +42,15 @@ export function ClientList({
   const toRoute = useLevelRoute();
   const remove = useOp(store, "deleteClient");
   const restore = useOp(store, "restoreClient");
+  const typeOp = useOp(store, "updateClientType");
+  const typeOptions = useMemo(
+    () =>
+      Object.values(EClientType).map((value) => ({
+        value,
+        label: t(`clients.types.${value}`),
+      })),
+    [t],
+  );
   const showDeleted = params.deleted === true;
 
   const page = data as IPaginatedResponse<ClientRow> | undefined;
@@ -69,6 +80,32 @@ export function ClientList({
         header: t("common.fields.email"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) => row.original.user?.email ?? t("common.status.dash"),
+      },
+      {
+        id: "clientType",
+        header: t("clients.fields.clientType"),
+        cell: ({ row }) => {
+          const current = row.original.clientType ?? EClientType.B2B;
+          // Changed in place by whoever may edit clients; read-only otherwise.
+          if (showDeleted || !typeOp.allowed || typeOp.kind !== "mutation") {
+            return t(`clients.types.${current}`);
+          }
+          return (
+            <div className="w-40">
+              <Combobox
+                options={typeOptions}
+                value={current}
+                onChange={(clientType) => {
+                  if (clientType && clientType !== current) {
+                    void typeOp
+                      .run({ id: row.original.id, clientType })
+                      .catch(() => {});
+                  }
+                }}
+              />
+            </div>
+          );
+        },
       },
       {
         id: "actions",
@@ -117,11 +154,15 @@ export function ClientList({
         schema={clientListQuerySchema}
         params={params}
         setParams={setParams}
-        names={["search", "isActive", "createdAt"]}
+        names={["search", "clientType", "isActive", "createdAt"]}
         fieldConfig={{
           search: {
             label: t("common.actions.search"),
             placeholder: t("clients.searchPlaceholder"),
+          },
+          clientType: {
+            label: t("clients.fields.clientType"),
+            options: typeOptions,
           },
           isActive: { label: t("clients.activeOnly") },
           createdAt: { label: t("common.fields.createdAt") },

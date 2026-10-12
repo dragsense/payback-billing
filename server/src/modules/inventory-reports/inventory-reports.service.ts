@@ -13,6 +13,7 @@ import {
   EResource,
   type IInventoryReport,
   type IInventoryReportInfo,
+  type IReportPartyOptions,
   type TCreateReorderPurchaseOrdersData,
   type TCreateReorderPurchaseOrdersResponse,
   type TInventoryReportQuery,
@@ -31,6 +32,12 @@ import {
 } from "./lib/report-table";
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * How many rows a report shows on screen. A longer one is cut here and says
+ * so; its file — which has everything — is what a long report is for.
+ */
+export const SCREEN_ROWS = 1000;
 
 /**
  * The purchasing and stock reports. Each is one read-only query over the
@@ -72,18 +79,99 @@ export class InventoryReportsService implements OnModuleInit {
     );
   }
 
+  /**
+   * Who a group's reports can be narrowed to: the clients behind the
+   * business's customers for sales, its staff for the staff reports.
+   */
+  async partyOptions(group: EReportGroup): Promise<IReportPartyOptions> {
+    const tenantId = RequestContext.get("tenantId") ?? null;
+    const manager = this.entityService.getManager(ProductEntity);
+    const name = `COALESCE(NULLIF(u."fullName", ''), TRIM(u."firstName" || ' ' || u."lastName"))`;
+
+    const clients: IReportPartyOptions["clients"] =
+      group === EReportGroup.SALES
+        ? await manager.query(
+            `SELECT DISTINCT u."id", ${name} AS "name"
+             FROM "companies" c
+             JOIN "users" u ON u."id" = c."userId"
+             WHERE c."tenantId" IS NOT DISTINCT FROM $1 AND c."deletedAt" IS NULL
+             ORDER BY 2 ASC`,
+            [tenantId],
+          )
+        : [];
+    const staff: IReportPartyOptions["staff"] =
+      group === EReportGroup.STAFF
+        ? await manager.query(
+            `SELECT s."id", ${name} AS "name"
+             FROM "staff" s
+             JOIN "users" u ON u."id" = s."userId"
+             WHERE s."tenantId" IS NOT DISTINCT FROM $1 AND s."deletedAt" IS NULL
+             ORDER BY 2 ASC`,
+            [tenantId],
+          )
+        : [];
+    return { clients, staff };
+  }
+
   async run(
     report: EInventoryReport,
     query: TInventoryReportQuery,
     /** The page asking — a report is only served from its own group's page. */
     group: EReportGroup,
+    /**
+     * `limit`: the most rows to return — the screen's cap by default, a
+     * direct download's cap, or `null` for every row (a background export).
+     */
+    options: { limit?: number | null } = {},
   ): Promise<IInventoryReport> {
+    const { definition, canViewCost } = await this.authorise(report, group);
+    const limit = options.limit === undefined ? SCREEN_ROWS : options.limit;
+
+    // One row past the limit is enough to know there is more.
+    const raw = await this.rows(definition, query, limit === null ? null : limit + 1);
+    const truncated = limit !== null && raw.length > limit;
+    const built = buildReport(definition, truncated ? raw.slice(0, limit) : raw, {
+      canViewCost,
+      baseCurrency: BASE_CURRENCY,
+      generatedOn: today(),
+    });
+    if (!truncated) return built;
+    return {
+      ...built,
+      truncated: true,
+      rowCount: await this.countRows(definition, query),
+      // Totals over part of a report would read as totals of all of it.
+      totals: null,
+    };
+  }
+
+  /** How many rows a report has for these filters, and what it is called. */
+  async count(
+    report: EInventoryReport,
+    query: TInventoryReportQuery,
+    group: EReportGroup,
+  ): Promise<{ rowCount: number; title: string }> {
+    const { definition } = await this.authorise(report, group);
+    return {
+      rowCount: await this.countRows(definition, query),
+      title: definition.title,
+    };
+  }
+
+  /**
+   * The report, if this page serves it and the signed-in user may read it —
+   * the checks every way of reading a report goes through.
+   */
+  private async authorise(
+    report: EInventoryReport,
+    group: EReportGroup,
+  ): Promise<{ definition: TReportDefinition; canViewCost: boolean }> {
     const definition = this.definition(report);
     if (definition.group !== group) {
       throw new NotFoundException("Report not found");
     }
-    // Sales reports read the billings, which every business has; the rest
-    // need the stock module switched on.
+    // Sales and staff reports read tables every business has; the rest need
+    // the stock module switched on.
     if (group === EReportGroup.INVENTORY) {
       await this.inventorySettings.requireEnabled();
     }
@@ -93,11 +181,7 @@ export class InventoryReportsService implements OnModuleInit {
         "This report shows what stock cost — it needs the permission to view cost",
       );
     }
-    return buildReport(definition, await this.rows(definition, query), {
-      canViewCost,
-      baseCurrency: BASE_CURRENCY,
-      generatedOn: today(),
-    });
+    return { definition, canViewCost };
   }
 
   /**
@@ -173,18 +257,44 @@ export class InventoryReportsService implements OnModuleInit {
   private rows(
     definition: TReportDefinition,
     query: TInventoryReportQuery,
+    /** The most rows to fetch; `null` or left out is all of them. */
+    limit: number | null = null,
   ): Promise<Record<string, unknown>[]> {
-    const params: TReportParams = {
+    const { sql, values } = definition.query(this.params(query));
+    return this.entityService
+      .getManager(ProductEntity)
+      .query(
+        limit === null
+          ? sql
+          : `SELECT * FROM (${sql}) report_rows LIMIT ${Math.trunc(limit)}`,
+        values,
+      );
+  }
+
+  private async countRows(
+    definition: TReportDefinition,
+    query: TInventoryReportQuery,
+  ): Promise<number> {
+    const { sql, values } = definition.query(this.params(query));
+    const [row]: { count: string }[] = await this.entityService
+      .getManager(ProductEntity)
+      .query(`SELECT COUNT(*) AS "count" FROM (${sql}) report_rows`, values);
+    return Number(row?.count ?? 0);
+  }
+
+  private params(query: TInventoryReportQuery): TReportParams {
+    return {
       tenantId: RequestContext.get("tenantId") ?? null,
       from: query.from ? new Date(`${query.from}T00:00:00.000Z`) : null,
       to: query.to ? new Date(`${query.to}T23:59:59.999Z`) : null,
       warehouseId: query.warehouseId ?? null,
       supplierId: query.supplierId ?? null,
       productId: query.productId ?? null,
+      clientId: query.clientId ?? null,
+      staffId: query.staffId ?? null,
+      currency: query.currency ?? null,
       days: query.days ?? null,
     };
-    const { sql, values } = definition.query(params);
-    return this.entityService.getManager(ProductEntity).query(sql, values);
   }
 
   /** Whether the signed-in user holds `products:view_cost`. */

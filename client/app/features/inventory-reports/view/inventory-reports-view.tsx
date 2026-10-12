@@ -1,13 +1,15 @@
 import { FileSpreadsheet, Printer, ShoppingCart } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   EInventoryReport,
   EInventoryReportColumnType,
+  ESubscriptionBillingCurrency,
   type IInventoryReport,
   type IInventoryReportColumn,
   type IInventoryReportInfo,
 } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
+import { notify } from "~/components/layout-ui/toast";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -15,7 +17,7 @@ import { useProductOptions } from "~/features/products";
 import { useDateFormat } from "~/features/settings";
 import { useSupplierOptions } from "~/features/suppliers";
 import { useWarehouseOptions } from "~/features/warehouses";
-import { useI18n } from "~/hooks";
+import { useApiQueryKeyed, useI18n } from "~/hooks";
 import type { TranslationKey } from "~/locales";
 import { cn } from "~/lib/utils";
 import { useMaybeOp, useOp, type QueryOpComponentProps } from "~/ops";
@@ -36,6 +38,9 @@ const reportQuery = (params: Record<string, unknown>) => ({
   warehouseId: text(params.warehouseId),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
+  clientId: text(params.clientId),
+  staffId: text(params.staffId),
+  currency: text(params.currency),
   days: text(params.days) ? Number(params.days) : undefined,
 });
 
@@ -80,6 +85,18 @@ function ReportsView({
   const reorderOp = useMaybeOp(store, "createReorderPurchaseOrders");
 
   const reports = (data as IInventoryReportInfo[] | undefined) ?? [];
+  // The clients or staff a report can be narrowed to — fetched only where a
+  // report on this page offers that filter.
+  const hasParties = reports.some(
+    (item) =>
+      item.usesFilters.includes("clientId") ||
+      item.usesFilters.includes("staffId"),
+  );
+  const parties = useApiQueryKeyed(
+    [service.scope, "options"],
+    () => service.partyOptions(),
+    { enabled: hasParties, staleTime: 5 * 60_000 },
+  ).data;
   const params = reportOp.kind === "query" ? reportOp.params : {};
   const setParams =
     reportOp.kind === "query" ? reportOp.setParams : () => undefined;
@@ -105,6 +122,31 @@ function ReportsView({
         ? reportOp.error.message
         : t("inventoryReports.loadFailed")
       : null;
+
+  const [exporting, setExporting] = useState(false);
+  /**
+   * The report as an Excel file. A small one downloads at once; a large one
+   * is prepared in the background, and a notification brings the link.
+   */
+  const exportExcel = async (
+    report: EInventoryReport,
+    filters: ReturnType<typeof reportQuery>,
+  ) => {
+    setExporting(true);
+    try {
+      const answer = await service.requestExport(report, filters);
+      if (answer.mode === "queued") notify.info(answer.message);
+      else window.location.assign(service.excelUrl(report, filters));
+    } catch (failure) {
+      notify.error(
+        failure instanceof Error
+          ? failure.message
+          : t("inventoryReports.export.failed"),
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const uses = (filter: IInventoryReportInfo["usesFilters"][number]) =>
     info?.usesFilters.includes(filter) ?? false;
@@ -261,6 +303,60 @@ function ReportsView({
               />
             </div>
           ) : null}
+          {uses("currency") ? (
+            <div className="w-36 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                {t("common.fields.currency")}
+              </Label>
+              <Combobox
+                options={[
+                  { value: "", label: t("inventoryReports.filters.all") },
+                  ...Object.values(ESubscriptionBillingCurrency).map((code) => ({
+                    value: code,
+                    label: code,
+                  })),
+                ]}
+                value={param("currency")}
+                onChange={(value) => set("currency", value)}
+              />
+            </div>
+          ) : null}
+          {uses("clientId") ? (
+            <div className="min-w-52 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                {t("inventoryReports.filters.client")}
+              </Label>
+              <Combobox
+                options={[
+                  { value: "", label: t("inventoryReports.filters.all") },
+                  ...(parties?.clients ?? []).map((party) => ({
+                    value: party.id,
+                    label: party.name,
+                  })),
+                ]}
+                value={param("clientId")}
+                onChange={(value) => set("clientId", value)}
+              />
+            </div>
+          ) : null}
+          {uses("staffId") ? (
+            <div className="min-w-52 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                {t("inventoryReports.filters.staff")}
+              </Label>
+              <Combobox
+                options={[
+                  { value: "", label: t("inventoryReports.filters.all") },
+                  ...(parties?.staff ?? []).map((party) => ({
+                    value: party.id,
+                    label: party.name,
+                  })),
+                ]}
+                value={param("staffId")}
+                onChange={(value) => set("staffId", value)}
+              />
+            </div>
+          ) : null}
           {uses("productId") ? (
             <div className="min-w-56 space-y-1.5">
               <Label className="text-xs text-muted-foreground">
@@ -304,11 +400,17 @@ function ReportsView({
             ) : null}
             {chosen ? (
               <>
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <a href={service.excelUrl(chosen, query)}>
-                    <FileSpreadsheet className="size-3.5" />
-                    {t("inventoryReports.export.excel")}
-                  </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting}
+                  onClick={() => void exportExcel(chosen, query)}
+                >
+                  <FileSpreadsheet className="size-3.5" />
+                  {exporting
+                    ? t("inventoryReports.export.preparing")
+                    : t("inventoryReports.export.excel")}
                 </Button>
                 <Button type="button" variant="outline" size="sm" asChild>
                   <a
@@ -336,6 +438,14 @@ function ReportsView({
               currency: report.baseCurrency,
             })}
           </p>
+          {report.truncated ? (
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              {t("inventoryReports.truncated", {
+                shown: report.rows.length.toLocaleString(),
+                total: report.rowCount.toLocaleString(),
+              })}
+            </p>
+          ) : null}
           {report.rows.length ? (
             <div className="overflow-x-auto rounded-xl border border-border/70">
               <table className="w-full text-sm">
@@ -373,29 +483,30 @@ function ReportsView({
                 </tbody>
                 {report.totals ? (
                   <tfoot className="bg-muted/40 font-semibold">
-                    <tr>
-                      {report.columns.map((column, index) => (
-                        <td
-                          key={column.key}
-                          className={cn(
-                            "px-3 py-2",
-                            isNumeric(column) && "text-end tabular-nums",
-                          )}
-                        >
-                          {report.totals?.[column.key] !== undefined
-                            ? // Only single-currency columns are totalled, so the
-                              // first row's currency is every row's.
-                              cell(
-                                column,
-                                report.totals[column.key],
-                                report.rows[0] ?? null,
-                              )
-                            : index === 0
-                              ? t("inventoryReports.total")
-                              : null}
-                        </td>
-                      ))}
-                    </tr>
+                    {/* One totals row per currency — each carries its currency
+                        in the same column the rows do. */}
+                    {report.totals.map((total, row) => (
+                      <tr key={row}>
+                        {report.columns.map((column, index) => {
+                          const value = total[column.key];
+                          return (
+                            <td
+                              key={column.key}
+                              className={cn(
+                                "px-3 py-2",
+                                isNumeric(column) && "text-end tabular-nums",
+                              )}
+                            >
+                              {value !== undefined && value !== null
+                                ? cell(column, value, total)
+                                : index === 0
+                                  ? t("inventoryReports.total")
+                                  : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
                   </tfoot>
                 ) : null}
               </table>

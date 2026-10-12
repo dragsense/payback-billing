@@ -6,6 +6,7 @@ import { CardRow, ListPagination } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import { API_BASE_URL } from "~/lib/api";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
 export function NotificationsList({
@@ -76,6 +77,17 @@ export function NotificationsList({
             }
           >
             <p className="text-sm text-muted-foreground">{row.message}</p>
+            {/* A file prepared in the background — the link is under the
+                API root, and the server only serves it inside the business
+                it was made for. */}
+            {typeof row.metadata?.downloadPath === "string" ? (
+              <a
+                href={`${API_BASE_URL}${row.metadata.downloadPath}`}
+                className="mt-1 inline-block text-sm font-medium text-primary underline underline-offset-4"
+              >
+                {t("notifications.download")}
+              </a>
+            ) : null}
             <p className="mt-1 text-xs text-muted-foreground">
               {row.isRead ? t("notifications.read") : t("notifications.unread")}
               {row.createdAt ? ` · ${formatDateTime(row.createdAt)}` : ""}

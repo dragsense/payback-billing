@@ -44,7 +44,7 @@ const listQuery = (params: Record<string, unknown>) => ({
   search: typeof params.search === "string" ? params.search : undefined,
   isActive: params.isActive === true || undefined,
   deleted: params.deleted === true || undefined,
-  ...pickDefined(params, ["createdAt"]),
+  ...pickDefined(params, ["createdAt", "clientType"]),
 });
 
 export const clientOpsCore = {
@@ -143,6 +143,26 @@ export const clientOpsCore = {
     component: EditClientCompanyModal,
     auto: true,
     onSuccess: refreshDetail,
+  },
+  /** `PATCH /clients/:id` — the client's type, changed from its row in the list. */
+  updateClientType: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & Pick<
+        TUpdateClientData,
+        "clientType"
+      >;
+      return clientsService.update(id, rest);
+    },
+    auto: false,
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "listClients");
+      invalidateQueriesKey(clientKeys.lists());
+    },
   },
   /**
    * `PATCH /clients/:id` — the client's portal rights, switched straight from

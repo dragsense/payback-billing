@@ -9,6 +9,7 @@ import {
   EPurchaseReturnStatus,
   EPurchaseStatus,
   EReportGroup,
+  ESupplierPaymentStatus,
 } from "@payback-billing/contracts";
 import { column, type TReportDefinition } from "./report-table";
 
@@ -72,10 +73,57 @@ const SALE_PRODUCT_LINES = `
  */
 const SALES_REPORTS: TReportDefinition[] = [
   {
+    report: EInventoryReport.CLIENTS_SUMMARY,
+    group: EReportGroup.SALES,
+    title: "All clients — billed, paid and owed",
+    usesFilters: ["dateRange", "clientId", "currency"],
+    needsCost: false,
+    columns: [
+      column.text("client", "Client"),
+      column.text("clientType", "Type"),
+      column.text("currency", "Currency"),
+      column.number("invoices", "Invoices"),
+      column.moneyIn("amount", "Billed"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    // One row per client and currency. A billing reaches its client through
+    // the company it is addressed to; one with no client behind it is listed
+    // under the company's own name.
+    query: ({ tenantId, from, to, clientId, currency }) => ({
+      sql: `SELECT u."id" AS "clientId",
+                   COALESCE(
+                     MAX(NULLIF(u."fullName", '')),
+                     MAX(NULLIF(TRIM(u."firstName" || ' ' || u."lastName"), '')),
+                     MAX(c."companyName")
+                   ) AS "client",
+                   MAX(cl."clientType") AS "clientType",
+                   b."billingCurrency"::text AS "currency", COUNT(*) AS "invoices",
+                   SUM(b."amount") AS "amount",
+                   SUM(COALESCE(b."paidAmount", 0)) AS "paid",
+                   SUM(b."amount" - COALESCE(b."paidAmount", 0)) AS "outstanding"
+            FROM "billings" b
+            LEFT JOIN "companies" c ON c."id" = b."companyId"
+            LEFT JOIN "users" u ON u."id" = c."userId"
+            LEFT JOIN "clients" cl
+              ON cl."userId" = u."id" AND cl."deletedAt" IS NULL
+             AND cl."tenantId" IS NOT DISTINCT FROM $1
+            WHERE ${live("b")} AND ${SALE}
+              AND ${between(`b."issueDate"`, 2, 3)}
+            AND ${optional(`c."userId"`, 4)}
+            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
+            GROUP BY u."id",
+                     (CASE WHEN u."id" IS NULL THEN c."id" END),
+                     b."billingCurrency"
+            ORDER BY 2 ASC, 4 ASC`,
+      values: [tenantId, from, to, clientId, currency],
+    }),
+  },
+  {
     report: EInventoryReport.SALES_REGISTER,
     group: EReportGroup.SALES,
     title: "Sales register",
-    usesFilters: ["dateRange"],
+    usesFilters: ["dateRange", "clientId", "currency"],
     needsCost: false,
     columns: [
       column.date("date", "Date"),
@@ -88,7 +136,7 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.moneyIn("paid", "Paid"),
       column.moneyIn("outstanding", "Outstanding"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, clientId, currency }) => ({
       sql: `SELECT b."id" AS "billingId", b."issueDate"::date AS "date",
                    b."invoiceRef", b."title", c."companyName" AS "customer",
                    b."status"::text AS "status", b."billingCurrency"::text AS "currency",
@@ -98,15 +146,17 @@ const SALES_REPORTS: TReportDefinition[] = [
             LEFT JOIN "companies" c ON c."id" = b."companyId"
             WHERE ${live("b")} AND ${SALE}
               AND ${between(`b."issueDate"`, 2, 3)}
+            AND ${optional(`c."userId"`, 4)}
+            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
             ORDER BY b."issueDate" ASC, b."invoiceRef" ASC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, clientId, currency],
     }),
   },
   {
     report: EInventoryReport.SALES_BY_CUSTOMER,
     group: EReportGroup.SALES,
     title: "Sales by customer",
-    usesFilters: ["dateRange"],
+    usesFilters: ["dateRange", "clientId", "currency"],
     needsCost: false,
     columns: [
       column.text("customer", "Customer"),
@@ -116,7 +166,7 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.moneyIn("paid", "Paid"),
       column.moneyIn("outstanding", "Outstanding"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, clientId, currency }) => ({
       sql: `SELECT c."id" AS "companyId", c."companyName" AS "customer",
                    b."billingCurrency"::text AS "currency", COUNT(*) AS "invoices",
                    SUM(b."amount") AS "amount",
@@ -126,16 +176,18 @@ const SALES_REPORTS: TReportDefinition[] = [
             LEFT JOIN "companies" c ON c."id" = b."companyId"
             WHERE ${live("b")} AND ${SALE}
               AND ${between(`b."issueDate"`, 2, 3)}
+            AND ${optional(`c."userId"`, 4)}
+            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
             GROUP BY c."id", b."billingCurrency"
             ORDER BY SUM(b."amount") DESC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, clientId, currency],
     }),
   },
   {
     report: EInventoryReport.SALES_BY_PRODUCT,
     group: EReportGroup.SALES,
     title: "Sales by product",
-    usesFilters: ["dateRange", "productId"],
+    usesFilters: ["dateRange", "productId", "currency"],
     needsCost: false,
     columns: [
       column.text("product", "Product"),
@@ -146,23 +198,24 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.text("currency", "Currency"),
       column.moneyIn("revenue", "Sales"),
     ],
-    query: ({ tenantId, from, to, productId }) => ({
+    query: ({ tenantId, from, to, productId, currency }) => ({
       sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
                    SUM(li."quantity") AS "quantity", p."unit",
                    b."billingCurrency"::text AS "currency",
                    ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
             ${SALE_PRODUCT_LINES}
               AND ${optional(`p."id"`, 4)}
+            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
             GROUP BY p."id", b."billingCurrency"
             ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
-      values: [tenantId, from, to, productId],
+      values: [tenantId, from, to, productId, currency],
     }),
   },
   {
     report: EInventoryReport.SALES_BY_CATEGORY,
     group: EReportGroup.SALES,
     title: "Sales by category",
-    usesFilters: ["dateRange"],
+    usesFilters: ["dateRange", "currency"],
     needsCost: false,
     columns: [
       column.text("category", "Category"),
@@ -171,23 +224,24 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.text("currency", "Currency"),
       column.moneyIn("revenue", "Sales"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, currency }) => ({
       sql: `SELECT COALESCE(p."category", 'Uncategorised') AS "category",
                    COUNT(DISTINCT p."id") AS "products",
                    SUM(li."quantity") AS "quantity",
                    b."billingCurrency"::text AS "currency",
                    ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
             ${SALE_PRODUCT_LINES}
+            AND ${optional(`b."billingCurrency"::text`, 4, "text")}
             GROUP BY p."category", b."billingCurrency"
             ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, currency],
     }),
   },
   {
     report: EInventoryReport.RECEIVABLES,
     group: EReportGroup.SALES,
     title: "Receivables — unpaid invoices",
-    usesFilters: [],
+    usesFilters: ["clientId", "currency", "dateRange"],
     needsCost: false,
     columns: [
       column.text("invoiceRef", "Invoice"),
@@ -200,7 +254,7 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.moneyIn("paid", "Paid"),
       column.moneyIn("outstanding", "Outstanding"),
     ],
-    query: ({ tenantId }) => ({
+    query: ({ tenantId, clientId, currency, from, to }) => ({
       sql: `SELECT b."id" AS "billingId", b."invoiceRef", c."companyName" AS "customer",
                    b."issueDate"::date AS "date", b."dueDate"::date AS "dueDate",
                    GREATEST(CURRENT_DATE - b."dueDate"::date, 0) AS "daysOverdue",
@@ -213,15 +267,18 @@ const SALES_REPORTS: TReportDefinition[] = [
               AND b."type" = '${EBillingType.SALE_INVOICE}'
               AND b."status" IN ('${EBillingStatus.PENDING}', '${EBillingStatus.PARTIALLY_PAID}', '${EBillingStatus.OVERDUE}')
               AND b."amount" > COALESCE(b."paidAmount", 0)
+            AND ${optional(`c."userId"`, 2)}
+            AND ${optional(`b."billingCurrency"::text`, 3, "text")}
+            AND ${between(`b."issueDate"`, 4, 5)}
             ORDER BY b."dueDate" ASC`,
-      values: [tenantId],
+      values: [tenantId, clientId, currency, from, to],
     }),
   },
   {
     report: EInventoryReport.SALES_RETURNS,
     group: EReportGroup.SALES,
     title: "Sales returns — credit notes",
-    usesFilters: ["dateRange"],
+    usesFilters: ["dateRange", "clientId", "currency"],
     needsCost: false,
     columns: [
       column.date("date", "Date"),
@@ -232,7 +289,7 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.text("currency", "Currency"),
       column.moneyIn("amount", "Amount"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, clientId, currency }) => ({
       sql: `SELECT b."id" AS "billingId", b."issueDate"::date AS "date",
                    b."invoiceRef", b."title", c."companyName" AS "customer",
                    b."status"::text AS "status", b."billingCurrency"::text AS "currency",
@@ -243,8 +300,10 @@ const SALES_REPORTS: TReportDefinition[] = [
               AND b."type" = '${EBillingType.CREDIT_NOTE}'
               AND b."status" <> '${EBillingStatus.CANCELLED}'
               AND ${between(`b."issueDate"`, 2, 3)}
+            AND ${optional(`c."userId"`, 4)}
+            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
             ORDER BY b."issueDate" ASC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, clientId, currency],
     }),
   },
 ];
@@ -257,38 +316,10 @@ const STAFF_NAME = `COALESCE(NULLIF(u."fullName", ''), TRIM(u."firstName" || ' '
  */
 const STAFF_REPORTS: TReportDefinition[] = [
   {
-    report: EInventoryReport.STAFF_DIRECTORY,
-    group: EReportGroup.STAFF,
-    title: "Staff directory",
-    usesFilters: [],
-    needsCost: false,
-    columns: [
-      column.text("staff", "Staff member"),
-      column.text("email", "Email"),
-      column.text("specialization", "Specialization"),
-      column.number("experience", "Experience (years)"),
-      column.text("payType", "Pay type"),
-      column.text("currency", "Currency"),
-      { ...column.moneyIn("salary", "Salary / rate"), total: false },
-      column.text("portalAccess", "Portal access"),
-    ],
-    query: ({ tenantId }) => ({
-      sql: `SELECT s."id" AS "staffId", ${STAFF_NAME} AS "staff", u."email",
-                   s."specialization", s."experience", s."payType"::text AS "payType",
-                   s."currency", s."salary",
-                   CASE WHEN s."portalAccess" THEN 'Yes' ELSE 'No' END AS "portalAccess"
-            FROM "staff" s
-            LEFT JOIN "users" u ON u."id" = s."userId"
-            WHERE ${live("s")}
-            ORDER BY ${STAFF_NAME} ASC`,
-      values: [tenantId],
-    }),
-  },
-  {
     report: EInventoryReport.STAFF_PAYROLL,
     group: EReportGroup.STAFF,
-    title: "Payroll summary",
-    usesFilters: ["dateRange"],
+    title: "All staff — paid, by currency",
+    usesFilters: ["dateRange", "staffId", "currency"],
     needsCost: false,
     columns: [
       column.text("staff", "Staff member"),
@@ -299,7 +330,7 @@ const STAFF_REPORTS: TReportDefinition[] = [
       column.number("hours", "Hours"),
       column.moneyIn("paid", "Paid"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, staffId, currency }) => ({
       sql: `SELECT s."id" AS "staffId", ${STAFF_NAME} AS "staff",
                    s."payType"::text AS "payType", s."currency", s."salary",
                    COUNT(sp."id") AS "payments",
@@ -312,16 +343,48 @@ const STAFF_REPORTS: TReportDefinition[] = [
              AND ($2::timestamptz IS NULL OR sp."paymentDate" >= $2::date)
              AND ($3::timestamptz IS NULL OR sp."paymentDate" <= $3::date)
             WHERE ${live("s")}
+            AND ${optional(`s."id"`, 4)}
+            AND ${optional(`s."currency"`, 5, "text")}
             GROUP BY s."id", u."id"
             ORDER BY COALESCE(SUM(sp."amount"), 0) DESC, ${STAFF_NAME} ASC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, staffId, currency],
+    }),
+  },
+  {
+    report: EInventoryReport.STAFF_DIRECTORY,
+    group: EReportGroup.STAFF,
+    title: "Staff directory",
+    usesFilters: ["staffId", "currency"],
+    needsCost: false,
+    columns: [
+      column.text("staff", "Staff member"),
+      column.text("email", "Email"),
+      column.text("specialization", "Specialization"),
+      column.number("experience", "Experience (years)"),
+      column.text("payType", "Pay type"),
+      column.text("currency", "Currency"),
+      { ...column.moneyIn("salary", "Salary / rate"), total: false },
+      column.text("portalAccess", "Portal access"),
+    ],
+    query: ({ tenantId, staffId, currency }) => ({
+      sql: `SELECT s."id" AS "staffId", ${STAFF_NAME} AS "staff", u."email",
+                   s."specialization", s."experience", s."payType"::text AS "payType",
+                   s."currency", s."salary",
+                   CASE WHEN s."portalAccess" THEN 'Yes' ELSE 'No' END AS "portalAccess"
+            FROM "staff" s
+            LEFT JOIN "users" u ON u."id" = s."userId"
+            WHERE ${live("s")}
+            AND ${optional(`s."id"`, 2)}
+            AND ${optional(`s."currency"`, 3, "text")}
+            ORDER BY ${STAFF_NAME} ASC`,
+      values: [tenantId, staffId, currency],
     }),
   },
   {
     report: EInventoryReport.STAFF_PAYMENTS,
     group: EReportGroup.STAFF,
     title: "Staff payments",
-    usesFilters: ["dateRange"],
+    usesFilters: ["dateRange", "staffId", "currency"],
     needsCost: false,
     columns: [
       column.date("date", "Date"),
@@ -333,7 +396,7 @@ const STAFF_REPORTS: TReportDefinition[] = [
       column.moneyIn("paid", "Paid"),
       column.text("notes", "Notes"),
     ],
-    query: ({ tenantId, from, to }) => ({
+    query: ({ tenantId, from, to, staffId, currency }) => ({
       sql: `SELECT sp."id" AS "paymentId", sp."paymentDate" AS "date",
                    ${STAFF_NAME} AS "staff",
                    COALESCE(sp."payType", s."payType"::text) AS "payType",
@@ -345,13 +408,83 @@ const STAFF_REPORTS: TReportDefinition[] = [
             WHERE ${live("sp")}
               AND ($2::timestamptz IS NULL OR sp."paymentDate" >= $2::date)
               AND ($3::timestamptz IS NULL OR sp."paymentDate" <= $3::date)
+            AND ${optional(`s."id"`, 4)}
+            AND ${optional(`s."currency"`, 5, "text")}
             ORDER BY sp."paymentDate" ASC`,
-      values: [tenantId, from, to],
+      values: [tenantId, from, to, staffId, currency],
     }),
   },
 ];
 
 const INVENTORY_REPORTS: TReportDefinition[] = [
+  {
+    report: EInventoryReport.SUPPLIERS_SUMMARY,
+    group: EReportGroup.INVENTORY,
+    title: "All suppliers — bought, paid and owed",
+    usesFilters: ["dateRange", "supplierId", "currency"],
+    needsCost: false,
+    columns: [
+      column.text("supplier", "Supplier"),
+      column.text("currency", "Currency"),
+      column.number("invoices", "Invoices"),
+      column.moneyIn("purchased", "Purchased"),
+      column.moneyIn("returned", "Returned"),
+      column.moneyIn("paid", "Paid"),
+      column.moneyIn("outstanding", "Outstanding"),
+    ],
+    // One row per supplier and currency: what was invoiced, sent back and
+    // paid (with the tax withheld) in the range, and what those invoices
+    // still owe. A supplier only paid in the range still gets its row.
+    query: ({ tenantId, from, to, supplierId, currency }) => ({
+      sql: `WITH bought AS (
+              SELECT pu."supplierId", pu."currency", COUNT(*) AS "invoices",
+                     SUM(pu."totalAmount") AS "purchased",
+                     SUM(pu."totalAmount" - pu."paidAmount") AS "outstanding"
+              FROM "purchases" pu
+              WHERE ${live("pu")} AND pu."status" = '${EPurchaseStatus.POSTED}'
+                AND ${between(`pu."purchaseDate"`, 2, 3)}
+              GROUP BY pu."supplierId", pu."currency"
+            ),
+            sent_back AS (
+              SELECT pr."supplierId", pr."currency", SUM(pr."totalAmount") AS "returned"
+              FROM "purchase_returns" pr
+              WHERE ${live("pr")} AND pr."status" = '${EPurchaseReturnStatus.POSTED}'
+                AND ${between(`pr."returnDate"`, 2, 3)}
+              GROUP BY pr."supplierId", pr."currency"
+            ),
+            settled AS (
+              SELECT sp."supplierId", sp."currency",
+                     SUM(sp."amount" + sp."withholdingTaxAmount") AS "paid"
+              FROM "supplier_payments" sp
+              WHERE ${live("sp")} AND sp."status" = '${ESupplierPaymentStatus.POSTED}'
+                AND ${between(`sp."paymentDate"`, 2, 3)}
+              GROUP BY sp."supplierId", sp."currency"
+            ),
+            pairs AS (
+              SELECT "supplierId", "currency" FROM bought
+              UNION SELECT "supplierId", "currency" FROM sent_back
+              UNION SELECT "supplierId", "currency" FROM settled
+            )
+            SELECT s."id" AS "supplierId", s."name" AS "supplier", k."currency",
+                   COALESCE(b."invoices", 0) AS "invoices",
+                   COALESCE(b."purchased", 0) AS "purchased",
+                   COALESCE(r."returned", 0) AS "returned",
+                   COALESCE(p."paid", 0) AS "paid",
+                   COALESCE(b."outstanding", 0) AS "outstanding"
+            FROM pairs k
+            JOIN "suppliers" s ON s."id" = k."supplierId"
+            LEFT JOIN bought b
+              ON b."supplierId" = k."supplierId" AND b."currency" = k."currency"
+            LEFT JOIN sent_back r
+              ON r."supplierId" = k."supplierId" AND r."currency" = k."currency"
+            LEFT JOIN settled p
+              ON p."supplierId" = k."supplierId" AND p."currency" = k."currency"
+            WHERE ${optional(`s."id"`, 4)}
+            AND ${optional(`k."currency"`, 5, "text")}
+            ORDER BY s."name" ASC, k."currency" ASC`,
+      values: [tenantId, from, to, supplierId, currency],
+    }),
+  },
   {
     report: EInventoryReport.STOCK_VALUATION,
     group: EReportGroup.INVENTORY,
@@ -519,7 +652,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
     report: EInventoryReport.PURCHASE_REGISTER,
     group: EReportGroup.INVENTORY,
     title: "Purchase register",
-    usesFilters: ["dateRange", "supplierId"],
+    usesFilters: ["dateRange", "supplierId", "currency"],
     needsCost: false,
     columns: [
       column.date("date", "Date"),
@@ -534,7 +667,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.moneyIn("paid", "Paid"),
       column.moneyIn("outstanding", "Outstanding"),
     ],
-    query: ({ tenantId, from, to, supplierId }) => ({
+    query: ({ tenantId, from, to, supplierId, currency }) => ({
       sql: `SELECT pu."id" AS "purchaseId", pu."purchaseDate"::date AS "date",
                    pu."documentNo", s."name" AS "supplier", pu."supplierInvoiceNo",
                    pu."currency", pu."subtotal", pu."salesTaxAmount" AS "salesTax",
@@ -546,15 +679,16 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
             WHERE ${live("pu")} AND pu."status" = '${EPurchaseStatus.POSTED}'
               AND ${between(`pu."purchaseDate"`, 2, 3)}
               AND ${optional(`pu."supplierId"`, 4)}
+            AND ${optional(`pu."currency"`, 5, "text")}
             ORDER BY pu."purchaseDate" ASC, pu."documentNo" ASC`,
-      values: [tenantId, from, to, supplierId],
+      values: [tenantId, from, to, supplierId, currency],
     }),
   },
   {
     report: EInventoryReport.PENDING_ORDERS,
     group: EReportGroup.INVENTORY,
     title: "Pending purchase orders",
-    usesFilters: ["supplierId", "productId"],
+    usesFilters: ["supplierId", "productId", "currency", "dateRange"],
     needsCost: false,
     columns: [
       column.text("orderNo", "Order"),
@@ -569,7 +703,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.text("currency", "Currency"),
       column.moneyIn("pendingValue", "Pending value"),
     ],
-    query: ({ tenantId, supplierId, productId }) => ({
+    query: ({ tenantId, supplierId, productId, currency, from, to }) => ({
       sql: `SELECT po."id" AS "purchaseOrderId", po."documentNo" AS "orderNo",
                    po."orderDate"::date AS "orderDate", po."expectedDate",
                    s."name" AS "supplier", p."name" AS "product",
@@ -587,15 +721,17 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
               AND i."quantity" > i."receivedQty"
               AND ${optional(`po."supplierId"`, 2)}
               AND ${optional(`i."productId"`, 3)}
+            AND ${optional(`po."currency"`, 4, "text")}
+            AND ${between(`po."orderDate"`, 5, 6)}
             ORDER BY po."expectedDate" ASC NULLS LAST, po."orderDate" ASC`,
-      values: [tenantId, supplierId, productId],
+      values: [tenantId, supplierId, productId, currency, from, to],
     }),
   },
   {
     report: EInventoryReport.RECEIPTS_NOT_INVOICED,
     group: EReportGroup.INVENTORY,
     title: "Goods received, not yet invoiced",
-    usesFilters: ["supplierId", "productId"],
+    usesFilters: ["supplierId", "productId", "dateRange"],
     needsCost: false,
     columns: [
       column.text("receiptNo", "Receipt"),
@@ -609,7 +745,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.text("unit", "Unit"),
       column.cost("value", "Value"),
     ],
-    query: ({ tenantId, supplierId, productId }) => ({
+    query: ({ tenantId, supplierId, productId, from, to }) => ({
       sql: `SELECT gr."id" AS "goodsReceiptId", gr."documentNo" AS "receiptNo",
                    gr."documentDate"::date AS "date", s."name" AS "supplier",
                    gr."supplierChallanNo" AS "challanNo", p."name" AS "product",
@@ -626,15 +762,16 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
               AND i."acceptedQty" > i."invoicedQty"
               AND ${optional(`gr."supplierId"`, 2)}
               AND ${optional(`i."productId"`, 3)}
+            AND ${between(`gr."documentDate"`, 4, 5)}
             ORDER BY gr."documentDate" ASC, gr."documentNo" ASC`,
-      values: [tenantId, supplierId, productId],
+      values: [tenantId, supplierId, productId, from, to],
     }),
   },
   {
     report: EInventoryReport.SUPPLIER_PURCHASES,
     group: EReportGroup.INVENTORY,
     title: "Supplier-wise purchases",
-    usesFilters: ["dateRange", "supplierId"],
+    usesFilters: ["dateRange", "supplierId", "currency"],
     needsCost: false,
     columns: [
       column.text("supplier", "Supplier"),
@@ -647,7 +784,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.moneyIn("outstanding", "Outstanding"),
     ],
     // One row per supplier and currency — never a sum across currencies.
-    query: ({ tenantId, from, to, supplierId }) => ({
+    query: ({ tenantId, from, to, supplierId, currency }) => ({
       sql: `WITH bought AS (
               SELECT pu."supplierId", pu."currency", COUNT(*) AS "invoices",
                      SUM(pu."totalAmount") AS "purchased",
@@ -674,15 +811,16 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
             LEFT JOIN sent_back r
               ON r."supplierId" = b."supplierId" AND r."currency" = b."currency"
             WHERE ${optional(`s."id"`, 4)}
+            AND ${optional(`b."currency"`, 5, "text")}
             ORDER BY b."purchased" DESC`,
-      values: [tenantId, from, to, supplierId],
+      values: [tenantId, from, to, supplierId, currency],
     }),
   },
   {
     report: EInventoryReport.RATE_HISTORY,
     group: EReportGroup.INVENTORY,
     title: "Product rate history",
-    usesFilters: ["dateRange", "productId", "supplierId"],
+    usesFilters: ["dateRange", "productId", "supplierId", "currency"],
     needsCost: false,
     columns: [
       column.date("date", "Date"),
@@ -696,7 +834,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.number("discountPercent", "Discount %"),
       { ...column.moneyIn("netRate", "Net rate"), total: false },
     ],
-    query: ({ tenantId, from, to, productId, supplierId }) => ({
+    query: ({ tenantId, from, to, productId, supplierId, currency }) => ({
       sql: `SELECT pu."id" AS "purchaseId", pu."purchaseDate"::date AS "date",
                    pu."documentNo", s."name" AS "supplier", p."name" AS "product",
                    i."quantity", COALESCE(i."unit", p."unit") AS "unit",
@@ -711,8 +849,9 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
               AND ${between(`pu."purchaseDate"`, 2, 3)}
               AND ${optional(`i."productId"`, 4)}
               AND ${optional(`pu."supplierId"`, 5)}
+            AND ${optional(`pu."currency"`, 6, "text")}
             ORDER BY p."name" ASC, pu."purchaseDate" DESC`,
-      values: [tenantId, from, to, productId, supplierId],
+      values: [tenantId, from, to, productId, supplierId, currency],
     }),
   },
   {

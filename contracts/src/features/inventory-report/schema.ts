@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { timestampSchema } from "../../common/schema";
 import {
   EInventoryReport,
   EInventoryReportColumnType,
+  EReportExportStatus,
   EReportGroup,
 } from "./enum";
 
@@ -25,6 +27,15 @@ export const inventoryReportQuerySchema = z.object({
   warehouseId: optionalUuid,
   supplierId: optionalUuid,
   productId: optionalUuid,
+  /** One client — the report then holds only their records. */
+  clientId: optionalUuid,
+  /** One staff member — the report then holds only their records. */
+  staffId: optionalUuid,
+  /** Only rows in this currency. */
+  currency: z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z.string().length(3).optional(),
+  ),
   /**
    * A number of days: how far ahead "near expiry" looks, or how long without
    * a sale makes stock dead. Blank takes the report's own default.
@@ -40,6 +51,9 @@ export const inventoryReportFilterSchema = z.enum([
   "warehouseId",
   "supplierId",
   "productId",
+  "clientId",
+  "staffId",
+  "currency",
   "days",
 ]);
 
@@ -54,11 +68,15 @@ export const inventoryReportColumnSchema = z.object({
    * the column is in the base currency stock is valued in.
    */
   currencyKey: z.string().optional(),
-  /** Add this column up in the totals row. Never set for mixed currencies. */
+  /** Add this column up in the totals — per currency where rows have one. */
   total: z.boolean().optional(),
 });
 
-/** A report as a table: its columns, its rows, and a totals row if it has one. */
+/**
+ * A report as a table: its columns, its rows, and its totals. Where rows are
+ * in different currencies there is one totals row per currency — each carries
+ * its currency in the same column the rows do — and never a sum across them.
+ */
 export const inventoryReportSchema = z.object({
   report: z.nativeEnum(EInventoryReport),
   title: z.string(),
@@ -68,7 +86,14 @@ export const inventoryReportSchema = z.object({
   baseCurrency: z.string(),
   columns: z.array(inventoryReportColumnSchema),
   rows: z.array(z.record(z.unknown())),
-  totals: z.record(z.number()).nullable(),
+  /** How many rows the report has in all. */
+  rowCount: z.number(),
+  /**
+   * The screen shows only the first part of a very long report — `rows` is
+   * cut short and there are no totals. The export has everything.
+   */
+  truncated: z.boolean(),
+  totals: z.array(z.record(z.unknown())).nullable(),
 });
 
 /** One report as the report list offers it. */
@@ -79,6 +104,29 @@ export const inventoryReportInfoSchema = z.object({
   usesFilters: z.array(inventoryReportFilterSchema),
   /** Shows what stock cost — only with `products:view_cost`. */
   needsCost: z.boolean(),
+});
+
+/** A report file prepared in the background, as its owner sees it. */
+export const reportExportSchema = z.object({
+  id: z.string().uuid(),
+  group: z.nativeEnum(EReportGroup),
+  report: z.nativeEnum(EInventoryReport),
+  title: z.string(),
+  status: z.nativeEnum(EReportExportStatus),
+  fileName: z.string(),
+  fileSize: z.number(),
+  rowCount: z.number(),
+  message: z.string().nullable(),
+  /** Under the API root; `null` until the file is ready. */
+  downloadPath: z.string().nullable(),
+  createdAt: timestampSchema,
+  completedAt: timestampSchema.nullable(),
+});
+
+/** Who a reports page can be narrowed to — its pickers' options. */
+export const reportPartyOptionsSchema = z.object({
+  clients: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
+  staff: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
 
 /** Raising draft purchase orders from the reorder report's suggestions. */

@@ -1069,6 +1069,14 @@ export const en = {
   },
 
   clients: {
+    types: {
+      B2B: "Business (B2B)",
+      B2C: "Consumer (B2C)",
+      GOVERNMENT: "Government",
+      NON_PROFIT: "Non-profit",
+      RESELLER: "Reseller / distributor",
+      OTHER: "Other",
+    },
     title: "Clients",
     description: "People subscribed to this business's client plans",
     loading: "Loading clients…",
@@ -1079,6 +1087,7 @@ export const en = {
     activeOnly: "Active only",
     notFound: "Client not found",
     fields: {
+      clientType: "Client type",
       firstName: "First name",
       lastName: "Last name",
       email: "Email",
@@ -2298,6 +2307,7 @@ export const en = {
   },
 
   inventoryReports: {
+    truncated: "Showing the first {{shown}} of {{total}} rows, without totals. Export to Excel for the whole report.",
     title: "Stock reports",
     description: "Purchasing and stock reports — narrow one, read it, and take it away as Excel or a printed page",
     notEnabled: "Turn on inventory in the inventory settings to use these reports.",
@@ -2307,6 +2317,8 @@ export const en = {
     total: "Total",
     asOf: "As of {{date}} · stock values in {{currency}}",
     filters: {
+      client: "Client",
+      staff: "Staff member",
       days: "Days",
       warehouse: "Warehouse",
       supplier: "Supplier",
@@ -2314,6 +2326,8 @@ export const en = {
       all: "All",
     },
     export: {
+      preparing: "Preparing…",
+      failed: "Could not prepare the export",
       excel: "Excel",
       print: "Print / PDF",
     },
@@ -2332,6 +2346,8 @@ export const en = {
       description: "Your staff and what they were paid",
     },
     reports: {
+      "clients-summary": "All clients",
+      "suppliers-summary": "All suppliers",
       "sales-register": "Sales register",
       "sales-by-customer": "By customer",
       "sales-by-product": "By product",
@@ -2339,7 +2355,7 @@ export const en = {
       receivables: "Receivables",
       "sales-returns": "Sales returns",
       "staff-directory": "Staff directory",
-      "staff-payroll": "Payroll summary",
+      "staff-payroll": "All staff — paid",
       "staff-payments": "Payments",
       "stock-valuation": "Stock valuation",
       reorder: "Low stock / reorder",
@@ -2354,6 +2370,8 @@ export const en = {
       "gross-profit-by-invoice": "Profit by invoice",
     },
     columns: {
+      clientType: "Type",
+      client: "Client",
       product: "Product",
       sku: "SKU",
       category: "Category",
@@ -3845,6 +3863,7 @@ export const en = {
   },
 
   notifications: {
+    download: "Download",
     title: "Notifications",
     description: "In-app alerts for your account",
     loading: "Loading notifications…",
