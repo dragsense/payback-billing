@@ -13,15 +13,22 @@ import { BusinessEntity } from "../../../common/base/business";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { BillingEntity } from "../../billings/entities/billing.entity";
+import { billingPaymentSql } from "../../billings/lib/payment-sql";
 import { BusinessIntegrationEntity } from "../../business-integrations/entities/business-integration.entity";
 import { BusinessSubscriptionEntity } from "../../business-subscriptions/entities";
 
-/** Statuses that still have money owed on them. */
-const UNSETTLED = [
-  EBillingStatus.PENDING,
-  EBillingStatus.PARTIALLY_PAID,
-  EBillingStatus.OVERDUE,
-];
+/** Where an invoice stands on its money — worked out, never stored. */
+const PAYMENT = billingPaymentSql("billing");
+const BUCKET = `CASE
+  WHEN NOT ${PAYMENT.stands} THEN 'DEAD'
+  WHEN ${PAYMENT.paid} THEN 'PAID'
+  WHEN ${PAYMENT.overdue} THEN 'OVERDUE'
+  WHEN ${PAYMENT.partial} THEN 'PARTIAL'
+  ELSE 'PENDING'
+END`;
+
+/** Buckets that still have money owed on them. */
+const UNSETTLED = ["PENDING", "PARTIAL", "OVERDUE"];
 
 @Injectable()
 export class OwnerDashboardService implements OnModuleInit {
@@ -138,23 +145,23 @@ export class OwnerDashboardService implements OnModuleInit {
       .innerJoin("billing.company", "company")
       .where("company.userId = :userId", { userId })
       .andWhere("billing.deletedAt IS NULL")
-      .select("billing.status", "status")
+      .select(BUCKET, "status")
       .addSelect("billing.billingCurrency", "currency")
       .addSelect("COUNT(*)", "count")
       .addSelect(
         'COALESCE(SUM(billing.amount - COALESCE(billing."paidAmount", 0)), 0)',
         "owed",
       )
-      .groupBy("billing.status")
+      .groupBy(BUCKET)
       .addGroupBy("billing.billingCurrency")
       .getRawMany<{
-        status: EBillingStatus;
+        status: string;
         currency: string;
         count: string;
         owed: string;
       }>();
 
-    const countOf = (...statuses: EBillingStatus[]) =>
+    const countOf = (...statuses: string[]) =>
       rows
         .filter((row) => statuses.includes(row.status))
         .reduce((sum, row) => sum + Number(row.count), 0);
@@ -169,9 +176,9 @@ export class OwnerDashboardService implements OnModuleInit {
     }
 
     return {
-      pending: countOf(EBillingStatus.PENDING, EBillingStatus.PARTIALLY_PAID),
-      overdue: countOf(EBillingStatus.OVERDUE),
-      paid: countOf(EBillingStatus.PAID),
+      pending: countOf("PENDING", "PARTIAL"),
+      overdue: countOf("OVERDUE"),
+      paid: countOf("PAID"),
       outstanding: [...owedByCurrency]
         .filter(([, amount]) => amount > 0)
         .map(([currency, amount]) => ({ currency, amount })),

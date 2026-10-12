@@ -1,12 +1,9 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * The remaining stock documents: purchase orders, purchase returns, stock
- * transfers, stock adjustments and stock counts — and the link from a goods
- * receipt to the order it receives against.
+ * The remaining stock documents: purchase returns and stock adjustments.
  *
- * New tables, three new ledger movement types and two nullable columns on the
- * goods-receipt tables. Nothing existing changes meaning.
+ * New tables and a new ledger movement type. Nothing existing changes meaning.
  */
 export class OrdersReturnsTransfersCounts1789300000000
   implements MigrationInterface
@@ -97,75 +94,11 @@ export class OrdersReturnsTransfersCounts1789300000000
       await foreignKey(table, "productId", "products");
     };
 
-    // ── New ledger movement types ─────────────────────────────────────────
-    for (const value of ["PURCHASE_RETURN", "TRANSFER_OUT", "TRANSFER_IN"]) {
-      await queryRunner.query(`
-        ALTER TYPE "public"."inventory_movements_type_enum"
-          ADD VALUE IF NOT EXISTS '${value}'
-      `);
-    }
-
-    // ── Purchase orders ───────────────────────────────────────────────────
-    await createEnum("purchase_orders_status_enum", [
-      "DRAFT",
-      "APPROVED",
-      "PARTIALLY_RECEIVED",
-      "RECEIVED",
-      "CLOSED",
-      "CANCELLED",
-    ]);
-    await header(
-      "purchase_orders",
-      `"supplierId" uuid NOT NULL,
-       "orderDate" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-       "expectedDate" date,
-       "warehouseId" uuid,
-       "status" "public"."purchase_orders_status_enum" NOT NULL DEFAULT 'DRAFT',
-       "subtotal" numeric(20,2) NOT NULL DEFAULT '0',
-       "taxAmount" numeric(20,2) NOT NULL DEFAULT '0',
-       "totalAmount" numeric(20,2) NOT NULL DEFAULT '0',
-       "terms" text,
-       "notes" text,
-       "approvedAt" TIMESTAMP WITH TIME ZONE,
-       "approvedByUserId" uuid,
-       ${cancelled}`,
-    );
+    // ── New ledger movement type ───────────────────────────────────────────
     await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS "idx_purchase_orders_supplierId"
-        ON "purchase_orders" ("supplierId")
+      ALTER TYPE "public"."inventory_movements_type_enum"
+        ADD VALUE IF NOT EXISTS 'PURCHASE_RETURN'
     `);
-    await foreignKey("purchase_orders", "supplierId", "suppliers");
-    await foreignKey("purchase_orders", "warehouseId", "warehouses");
-    await lines(
-      "purchase_order_items",
-      "purchaseOrderId",
-      "purchase_orders",
-      `"unit" character varying(50),
-       "unitFactor" numeric(20,6) NOT NULL DEFAULT '1',
-       "quantity" numeric(20,4) NOT NULL,
-       "unitCost" numeric(20,6) NOT NULL DEFAULT '0',
-       "discountPercent" numeric(5,2) NOT NULL DEFAULT '0',
-       "taxRate" numeric(5,2) NOT NULL DEFAULT '0',
-       "lineSubtotal" numeric(20,2) NOT NULL DEFAULT '0',
-       "taxAmount" numeric(20,2) NOT NULL DEFAULT '0',
-       "lineTotal" numeric(20,2) NOT NULL DEFAULT '0',
-       "receivedQty" numeric(20,4) NOT NULL DEFAULT '0'`,
-    );
-
-    // A goods receipt may receive against an order.
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipts" ADD COLUMN IF NOT EXISTS "purchaseOrderId" uuid
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipt_items"
-        ADD COLUMN IF NOT EXISTS "purchaseOrderItemId" uuid
-    `);
-    await foreignKey("goods_receipts", "purchaseOrderId", "purchase_orders");
-    await foreignKey(
-      "goods_receipt_items",
-      "purchaseOrderItemId",
-      "purchase_order_items",
-    );
 
     // ── Purchase returns ──────────────────────────────────────────────────
     await createEnum("purchase_returns_status_enum", [
@@ -229,78 +162,15 @@ export class OrdersReturnsTransfersCounts1789300000000
       "CASCADE",
     );
 
-    // ── Stock transfers ───────────────────────────────────────────────────
-    await createEnum("stock_transfers_status_enum", [
-      "DRAFT",
-      "IN_TRANSIT",
-      "RECEIVED",
-      "CANCELLED",
-    ]);
-    await header(
-      "stock_transfers",
-      `"transferDate" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-       "fromWarehouseId" uuid NOT NULL,
-       "toWarehouseId" uuid NOT NULL,
-       "status" "public"."stock_transfers_status_enum" NOT NULL DEFAULT 'DRAFT',
-       "notes" text,
-       "dispatchedAt" TIMESTAMP WITH TIME ZONE,
-       "dispatchedByUserId" uuid,
-       "receivedAt" TIMESTAMP WITH TIME ZONE,
-       "receivedByUserId" uuid,
-       ${cancelled}`,
-    );
-    await foreignKey("stock_transfers", "fromWarehouseId", "warehouses");
-    await foreignKey("stock_transfers", "toWarehouseId", "warehouses");
-    await lines(
-      "stock_transfer_items",
-      "stockTransferId",
-      "stock_transfers",
-      `"unit" character varying(50),
-       "unitFactor" numeric(20,6) NOT NULL DEFAULT '1',
-       "quantity" numeric(20,4) NOT NULL,
-       "toLocationId" uuid,
-       "unitCost" numeric(20,6),
-       "places" jsonb`,
-    );
-    await foreignKey("stock_transfer_items", "toLocationId", "warehouse_locations");
-
-    // ── Stock counts (before adjustments, which point back at them) ───────
-    await createEnum("stock_counts_status_enum", ["DRAFT", "POSTED", "CANCELLED"]);
-    await header(
-      "stock_counts",
-      `"countDate" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-       "warehouseId" uuid NOT NULL,
-       "status" "public"."stock_counts_status_enum" NOT NULL DEFAULT 'DRAFT',
-       "notes" text,
-       "stockAdjustmentId" uuid,
-       "postedAt" TIMESTAMP WITH TIME ZONE,
-       "postedByUserId" uuid,
-       ${cancelled}`,
-    );
-    await foreignKey("stock_counts", "warehouseId", "warehouses");
-    await lines(
-      "stock_count_items",
-      "stockCountId",
-      "stock_counts",
-      `"locationId" uuid,
-       "batchId" uuid,
-       "systemQty" numeric(20,4) NOT NULL DEFAULT '0',
-       "countedQty" numeric(20,4)`,
-    );
-    await foreignKey("stock_count_items", "locationId", "warehouse_locations");
-    await foreignKey("stock_count_items", "batchId", "batches");
-
     // ── Stock adjustments ─────────────────────────────────────────────────
     await createEnum("stock_adjustments_reason_enum", [
       "DAMAGE",
       "EXPIRY",
       "THEFT",
-      "COUNT_DIFFERENCE",
       "OTHER",
     ]);
     await createEnum("stock_adjustments_status_enum", [
       "DRAFT",
-      "PENDING_APPROVAL",
       "POSTED",
       "CANCELLED",
     ]);
@@ -311,15 +181,12 @@ export class OrdersReturnsTransfersCounts1789300000000
        "reason" "public"."stock_adjustments_reason_enum" NOT NULL,
        "status" "public"."stock_adjustments_status_enum" NOT NULL DEFAULT 'DRAFT',
        "notes" text NOT NULL,
-       "stockCountId" uuid,
        "totalValue" numeric(20,2),
        "postedAt" TIMESTAMP WITH TIME ZONE,
        "postedByUserId" uuid,
-       "approvedByUserId" uuid,
        ${cancelled}`,
     );
     await foreignKey("stock_adjustments", "warehouseId", "warehouses");
-    await foreignKey("stock_adjustments", "stockCountId", "stock_counts", "SET NULL");
     await lines(
       "stock_adjustment_items",
       "stockAdjustmentId",
@@ -336,8 +203,8 @@ export class OrdersReturnsTransfersCounts1789300000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // The three movement types stay: Postgres cannot drop an enum value, and
-    // an unused one is harmless.
+    // The movement type stays: Postgres cannot drop an enum value, and an
+    // unused one is harmless.
     await queryRunner.query(`
       DELETE FROM "input_tax_records" WHERE "purchaseReturnId" IS NOT NULL
     `);
@@ -347,38 +214,15 @@ export class OrdersReturnsTransfersCounts1789300000000
     for (const table of [
       "stock_adjustment_items",
       "stock_adjustments",
-      "stock_count_items",
-      "stock_counts",
-      "stock_transfer_items",
-      "stock_transfers",
       "purchase_return_items",
       "purchase_returns",
     ]) {
       await queryRunner.query(`DROP TABLE IF EXISTS "${table}"`);
     }
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipt_items"
-        DROP CONSTRAINT IF EXISTS "FK_goods_receipt_items_purchaseOrderItemId"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipt_items" DROP COLUMN IF EXISTS "purchaseOrderItemId"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipts"
-        DROP CONSTRAINT IF EXISTS "FK_goods_receipts_purchaseOrderId"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "goods_receipts" DROP COLUMN IF EXISTS "purchaseOrderId"
-    `);
-    await queryRunner.query(`DROP TABLE IF EXISTS "purchase_order_items"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "purchase_orders"`);
     for (const name of [
       "stock_adjustments_status_enum",
       "stock_adjustments_reason_enum",
-      "stock_counts_status_enum",
-      "stock_transfers_status_enum",
       "purchase_returns_status_enum",
-      "purchase_orders_status_enum",
     ]) {
       await queryRunner.query(`DROP TYPE IF EXISTS "public"."${name}"`);
     }

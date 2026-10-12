@@ -58,10 +58,6 @@ export class OpeningStockItemEntity extends GeneralBaseEntity {
   @Column({ type: "date", nullable: true })
   expiryDate!: string | null;
 
-  /** The serial / IMEI numbers received on the line, for a serial-tracked product. */
-  @Column({ type: "jsonb", nullable: true })
-  serials!: string[] | null;
-
   /** The batch the line went into — set when the document is posted. */
   @Column({ type: "uuid", nullable: true })
   batchId!: string | null;

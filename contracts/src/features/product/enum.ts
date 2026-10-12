@@ -6,6 +6,4 @@ export enum EProductTrackingType {
   NONE = "NONE",
   /** By batch number, each with its own expiry date. */
   BATCH = "BATCH",
-  /** One serial number or IMEI per piece. */
-  SERIAL = "SERIAL",
 }

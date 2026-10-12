@@ -2,10 +2,8 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   EProductTrackingType,
-  type IInventorySettings,
   type IOpeningStockItem,
   type IProduct,
-  type IWarehouseLocation,
   type TOpeningStockItemInput,
 } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
@@ -13,11 +11,6 @@ import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  SerialNumbersField,
-  isSerialTracked,
-  parseSerials,
-} from "~/features/products";
 import { useI18n } from "~/hooks";
 
 /** One line as it is typed — strings, turned into numbers on submit. */
@@ -25,42 +18,32 @@ export type OpeningStockItemDraft = {
   productId: string;
   /** Kept on the draft so a row still reads right once the picker moves on. */
   product: IProduct | null;
-  unit: string;
   quantity: string;
   unitCost: string;
-  locationId: string;
   batchNo: string;
   mfgDate: string;
   expiryDate: string;
-  /** Serial / IMEI numbers, one per line — for a serial-tracked product. */
-  serials: string;
 };
 
 const emptyItem = (): OpeningStockItemDraft => ({
   productId: "",
   product: null,
-  unit: "",
   quantity: "1",
   unitCost: "0",
-  locationId: "",
   batchNo: "",
   mfgDate: "",
   expiryDate: "",
-  serials: "",
 });
 
 /** A saved line, back as a draft for the edit form. */
 export const toItemDraft = (item: IOpeningStockItem): OpeningStockItemDraft => ({
   productId: item.productId,
   product: (item.product as IProduct | null | undefined) ?? null,
-  unit: item.unit ?? "",
   quantity: String(item.quantity),
   unitCost: String(item.unitCost),
-  locationId: item.locationId ?? "",
   batchNo: item.batchNo ?? "",
   mfgDate: item.mfgDate ?? "",
   expiryDate: item.expiryDate ?? "",
-  serials: (item.serials ?? []).join("\n"),
 });
 
 export const toItemsPayload = (
@@ -70,14 +53,11 @@ export const toItemsPayload = (
     .filter((item) => item.productId)
     .map((item) => ({
       productId: item.productId,
-      locationId: item.locationId || null,
-      unit: item.unit || null,
       quantity: Number(item.quantity || 0),
       unitCost: Number(item.unitCost || 0),
       batchNo: item.batchNo.trim() || null,
       mfgDate: item.mfgDate ? new Date(item.mfgDate) : null,
       expiryDate: item.expiryDate ? new Date(item.expiryDate) : null,
-      serials: parseSerials(item.serials),
     }));
 
 const lineValue = (item: OpeningStockItemDraft) =>
@@ -89,25 +69,18 @@ const isBatchTracked = (product: IProduct | null) =>
 /**
  * The lines of an opening stock document — one row each, with edit and
  * delete. Adding or editing a row opens a small modal holding just that row's
- * fields. Which fields it shows follows the business's switches: units only
- * with multiple units on, a rack only with bins on, batch details only for a
- * batch-tracked product.
+ * fields; batch details show only for a batch-tracked product.
  */
 export function OpeningStockItemsInput({
   items,
   onChange,
   products,
   onProductSearch,
-  locations,
-  settings,
 }: {
   items: OpeningStockItemDraft[];
   onChange: (items: OpeningStockItemDraft[]) => void;
   products: IProduct[];
   onProductSearch: (text: string) => void;
-  /** The racks of the document's warehouse. */
-  locations: IWarehouseLocation[];
-  settings: IInventorySettings;
 }) {
   const { t, intlLocale } = useI18n();
   // Previews only — the server works the stored figures out in decimals.
@@ -126,13 +99,7 @@ export function OpeningStockItemsInput({
     setEditing(index);
   };
   const needsBatch = isBatchTracked(draft.product) && !draft.batchNo.trim();
-  // A serial-tracked line needs one serial number per unit it brings in.
-  const serialUnits = Number(draft.quantity || 0);
-  const needsSerials =
-    isSerialTracked(draft.product) &&
-    parseSerials(draft.serials).length !== serialUnits;
   const canSave =
-    !needsSerials &&
     Boolean(draft.productId) && Number(draft.quantity) > 0 && !needsBatch;
   const save = () => {
     if (!canSave) return;
@@ -145,12 +112,6 @@ export function OpeningStockItemsInput({
   };
 
   const total = items.reduce((sum, item) => sum + lineValue(item), 0);
-  const unitOptions = (product: IProduct | null) => [
-    product?.unit ?? "",
-    ...(product?.units ?? []).map((row) => row.unit),
-  ];
-  const rackLabel = (locationId: string) =>
-    locations.find((location) => location.id === locationId)?.code;
 
   return (
     <div className="space-y-3">
@@ -167,16 +128,11 @@ export function OpeningStockItemsInput({
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {t("openingStocks.items.quantity")} {item.quantity}
-                  {item.unit || item.product?.unit
-                    ? ` ${item.unit || item.product?.unit}`
-                    : ""}{" "}
+                  {item.product?.unit ? ` ${item.product.unit}` : ""}{" "}
                   · {t("openingStocks.items.unitCost")}{" "}
                   {amount(Number(item.unitCost || 0))}
                   {item.batchNo
                     ? ` · ${t("openingStocks.items.batchNo")} ${item.batchNo}`
-                    : ""}
-                  {item.locationId && rackLabel(item.locationId)
-                    ? ` · ${t("openingStocks.items.rack")} ${rackLabel(item.locationId)}`
                     : ""}
                 </p>
               </div>
@@ -269,13 +225,8 @@ export function OpeningStockItemsInput({
                     : []),
                   ...products,
                 ]
-                  // Services and serial items never enter stock this way.
-                  .filter(
-                    (product) =>
-                      product.trackInventory &&
-                      (settings.serialTracking ||
-                        product.trackingType !== EProductTrackingType.SERIAL),
-                  )
+                  // Services hold no stock.
+                  .filter((product) => product.trackInventory)
                   .map((product) => ({
                     value: product.id,
                     label: product.name,
@@ -289,13 +240,11 @@ export function OpeningStockItemsInput({
                     ...draft,
                     productId,
                     product,
-                    unit: "",
                     // What the product already costs is the likeliest answer.
                     unitCost: String(product?.costPrice ?? 0),
                     batchNo: "",
                     mfgDate: "",
                     expiryDate: "",
-                    serials: "",
                   });
                 }}
                 onSearchChange={onProductSearch}
@@ -341,51 +290,6 @@ export function OpeningStockItemsInput({
                 </div>
               </div>
             </div>
-
-            {settings.multiUnit && (draft.product?.units?.length ?? 0) > 0 ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  {t("openingStocks.items.unit")}
-                </Label>
-                <Combobox
-                  options={unitOptions(draft.product).map((unit, index) => ({
-                    // The base unit is sent as "no unit".
-                    value: index === 0 ? "" : unit,
-                    label: unit || t("products.units.baseUnitFallback"),
-                  }))}
-                  value={draft.unit}
-                  onChange={(unit) => setDraft({ ...draft, unit })}
-                />
-              </div>
-            ) : null}
-
-            {settings.binLocations && locations.length ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  {t("openingStocks.items.rack")}
-                </Label>
-                <Combobox
-                  options={[
-                    { value: "", label: t("openingStocks.items.noRack") },
-                    ...locations.map((location) => ({
-                      value: location.id,
-                      label: location.code,
-                      description: location.name ?? undefined,
-                    })),
-                  ]}
-                  value={draft.locationId}
-                  onChange={(locationId) => setDraft({ ...draft, locationId })}
-                />
-              </div>
-            ) : null}
-
-            {isSerialTracked(draft.product) ? (
-              <SerialNumbersField
-                value={draft.serials}
-                onChange={(serials) => setDraft({ ...draft, serials })}
-                units={serialUnits}
-              />
-            ) : null}
 
             {isBatchTracked(draft.product) ? (
               <>

@@ -24,7 +24,6 @@ const optionalUuid = z.preprocess(
 export const inventoryReportQuerySchema = z.object({
   from: dateOnly,
   to: dateOnly,
-  warehouseId: optionalUuid,
   supplierId: optionalUuid,
   productId: optionalUuid,
   /** One client — the report then holds only their records. */
@@ -48,7 +47,6 @@ export const inventoryReportQuerySchema = z.object({
 
 export const inventoryReportFilterSchema = z.enum([
   "dateRange",
-  "warehouseId",
   "supplierId",
   "productId",
   "clientId",
@@ -129,9 +127,3 @@ export const reportPartyOptionsSchema = z.object({
   staff: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
 
-/** Raising draft purchase orders from the reorder report's suggestions. */
-export const createReorderPurchaseOrdersSchema = z.object({
-  /** Which suggested products to order. Blank is every suggestion. */
-  productIds: z.array(z.string().uuid()).max(500).optional(),
-  warehouseId: optionalUuid,
-});

@@ -52,6 +52,10 @@ export class SupplierPaymentEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 100, nullable: true })
   reference!: string | null;
 
+  /** The cash or bank account the money moved through, when one was named. */
+  @Column({ type: "uuid", nullable: true })
+  cashAccountId!: string | null;
+
   /** What was actually paid out. */
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   amount!: number;

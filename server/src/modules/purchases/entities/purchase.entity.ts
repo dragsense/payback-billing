@@ -6,9 +6,8 @@ import { WarehouseEntity } from "../../warehouses/entities";
 import { PurchaseItemEntity } from "./purchase-item.entity";
 
 /**
- * A purchase invoice — what the supplier billed. Where the business does not
- * keep goods receipts separately it is the combined "purchase bill" and
- * receives the goods into stock itself (`receivesStock`).
+ * A purchase bill — what the supplier billed. Posting it puts its lines into
+ * stock and makes it a payable.
  */
 @Entity("purchases")
 @Index(["supplierId"])
@@ -59,10 +58,6 @@ export class PurchaseEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "warehouseId" })
   warehouse?: WarehouseEntity | null;
 
-  /** A purchase bill: posting it puts its lines into stock. */
-  @Column({ type: "boolean", default: true })
-  receivesStock!: boolean;
-
   @Column({
     type: "enum",
     enum: EPurchaseStatus,
@@ -84,7 +79,35 @@ export class PurchaseEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   furtherTaxAmount!: number;
 
-  /** What is owed to the supplier for this invoice. */
+  /** Extra tax, as a percentage of the value excluding tax. */
+  @Column({ type: "decimal", precision: 5, scale: 2, default: 0, transformer: numericTransformer })
+  extraTaxRate!: number;
+
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  extraTaxAmount!: number;
+
+  /** Federal excise duty, as a percentage of the value excluding tax. */
+  @Column({ type: "decimal", precision: 5, scale: 2, default: 0, transformer: numericTransformer })
+  fedRate!: number;
+
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  fedAmount!: number;
+
+  /**
+   * The share of the sales tax the business keeps back as a withholding agent
+   * — a percentage of the sales tax, e.g. 20 for one-fifth. It is deposited
+   * with the tax authority, not paid to the supplier.
+   */
+  @Column({ type: "decimal", precision: 5, scale: 2, default: 0, transformer: numericTransformer })
+  salesTaxWithheldRate!: number;
+
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  salesTaxWithheldAmount!: number;
+
+  /**
+   * What is owed to the supplier for this invoice: the value and every tax on
+   * it, less the sales tax withheld.
+   */
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   totalAmount!: number;
 

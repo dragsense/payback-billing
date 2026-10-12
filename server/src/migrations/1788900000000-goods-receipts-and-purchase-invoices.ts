@@ -1,9 +1,8 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * Buying: goods receipts (GRN), and the old `purchases` table grown into the
- * purchase invoice — which doubles as the combined "purchase bill" for a
- * business that does not receive goods separately.
+ * Buying: the old `purchases` table grown into the purchase bill — an
+ * invoice from the supplier that puts its goods into stock when posted.
  *
  * `purchases` held no real data (it had no screen), so it is reshaped in
  * place rather than replaced: its PENDING / RECEIVED / CANCELLED statuses
@@ -49,84 +48,6 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
         EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       `);
 
-    // ── Goods receipts ────────────────────────────────────────────────────
-    await queryRunner.query(`
-      DO $$ BEGIN
-        CREATE TYPE "public"."goods_receipts_status_enum"
-          AS ENUM('DRAFT', 'POSTED', 'CANCELLED');
-      EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-    `);
-    await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "goods_receipts" (${base},
-        "documentNo" character varying(50) NOT NULL,
-        "documentDate" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-        "supplierId" uuid NOT NULL,
-        "warehouseId" uuid NOT NULL,
-        "supplierChallanNo" character varying(100),
-        "receivedBy" character varying(255),
-        "status" "public"."goods_receipts_status_enum" NOT NULL DEFAULT 'DRAFT',
-        "notes" text,
-        "postedAt" TIMESTAMP WITH TIME ZONE,
-        "postedByUserId" uuid,
-        "cancelledAt" TIMESTAMP WITH TIME ZONE,
-        "cancelledByUserId" uuid,
-        "cancelReason" text,
-        CONSTRAINT "PK_goods_receipts" PRIMARY KEY ("id")
-      )
-    `);
-    await tenantIndex("goods_receipts");
-    await queryRunner.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS "uq_goods_receipts_tenant_documentNo"
-        ON "goods_receipts" ("tenantId", "documentNo")
-    `);
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS "idx_goods_receipts_supplierId"
-        ON "goods_receipts" ("supplierId")
-    `);
-    await foreignKey("goods_receipts", "supplierId", "suppliers", "NO ACTION");
-    await foreignKey("goods_receipts", "warehouseId", "warehouses", "NO ACTION");
-
-    await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS "goods_receipt_items" (${base},
-        "goodsReceiptId" uuid NOT NULL,
-        "productId" uuid NOT NULL,
-        "locationId" uuid,
-        "unit" character varying(50),
-        "unitFactor" numeric(20,6) NOT NULL DEFAULT '1',
-        "orderedQty" numeric(20,4),
-        "receivedQty" numeric(20,4) NOT NULL,
-        "acceptedQty" numeric(20,4) NOT NULL,
-        "rejectedQty" numeric(20,4) NOT NULL DEFAULT '0',
-        "rejectReason" character varying(500),
-        "unitCost" numeric(20,6) NOT NULL DEFAULT '0',
-        "invoicedQty" numeric(20,4) NOT NULL DEFAULT '0',
-        "batchNo" character varying(100),
-        "mfgDate" date,
-        "expiryDate" date,
-        "batchId" uuid,
-        CONSTRAINT "PK_goods_receipt_items" PRIMARY KEY ("id")
-      )
-    `);
-    await tenantIndex("goods_receipt_items");
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS "idx_goods_receipt_items_goodsReceiptId"
-        ON "goods_receipt_items" ("goodsReceiptId")
-    `);
-    await foreignKey(
-      "goods_receipt_items",
-      "goodsReceiptId",
-      "goods_receipts",
-      "CASCADE",
-    );
-    await foreignKey("goods_receipt_items", "productId", "products", "NO ACTION");
-    await foreignKey(
-      "goods_receipt_items",
-      "locationId",
-      "warehouse_locations",
-      "NO ACTION",
-    );
-    await foreignKey("goods_receipt_items", "batchId", "batches", "NO ACTION");
-
     // ── Purchases → purchase invoices ─────────────────────────────────────
     // Only while the old labels are still there, so a re-run does nothing.
     await queryRunner.query(`
@@ -163,7 +84,6 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
         ADD COLUMN IF NOT EXISTS "supplierStrn" character varying(20),
         ADD COLUMN IF NOT EXISTS "dueDate" date,
         ADD COLUMN IF NOT EXISTS "warehouseId" uuid,
-        ADD COLUMN IF NOT EXISTS "receivesStock" boolean NOT NULL DEFAULT true,
         ADD COLUMN IF NOT EXISTS "subtotal" numeric(20,2) NOT NULL DEFAULT '0',
         ADD COLUMN IF NOT EXISTS "salesTaxAmount" numeric(20,2) NOT NULL DEFAULT '0',
         ADD COLUMN IF NOT EXISTS "furtherTaxRate" numeric(5,2) NOT NULL DEFAULT '0',
@@ -202,7 +122,6 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
 
     await queryRunner.query(`
       ALTER TABLE "purchase_items"
-        ADD COLUMN IF NOT EXISTS "goodsReceiptItemId" uuid,
         ADD COLUMN IF NOT EXISTS "locationId" uuid,
         ADD COLUMN IF NOT EXISTS "unit" character varying(50),
         ADD COLUMN IF NOT EXISTS "unitFactor" numeric(20,6) NOT NULL DEFAULT '1',
@@ -234,12 +153,6 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
         END IF;
       END $$;
     `);
-    await foreignKey(
-      "purchase_items",
-      "goodsReceiptItemId",
-      "goods_receipt_items",
-      "NO ACTION",
-    );
     await foreignKey(
       "purchase_items",
       "locationId",
@@ -283,20 +196,6 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
     await queryRunner.query(`DROP TABLE IF EXISTS "input_tax_records"`);
 
     // The purchase tables keep their new shape: the columns and statuses they
-    // had before carried no data worth restoring, and the goods-receipt link
-    // is all that has to go for the tables below to be dropped.
-    await queryRunner.query(`
-      ALTER TABLE "purchase_items"
-        DROP CONSTRAINT IF EXISTS "FK_purchase_items_goodsReceiptItemId"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "purchase_items" DROP COLUMN IF EXISTS "goodsReceiptItemId"
-    `);
-
-    await queryRunner.query(`DROP TABLE IF EXISTS "goods_receipt_items"`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "goods_receipts"`);
-    await queryRunner.query(
-      `DROP TYPE IF EXISTS "public"."goods_receipts_status_enum"`,
-    );
+    // had before carried no data worth restoring.
   }
 }

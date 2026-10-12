@@ -1,9 +1,10 @@
 import {
+  EBackupType,
+  EDataImportType,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
   type TBillingStatusChangeData,
-  type TCreateBillingBackupData,
   type TCreateBillingData,
   type TDuplicateBillingData,
   type TPayBillingData,
@@ -20,9 +21,11 @@ import {
   type OpsBag,
 } from "~/ops";
 import { notify } from "~/components/layout-ui/toast";
+import { backupOp } from "~/features/backups/ops/core";
+import { dataImportOp } from "~/features/data-imports/ops/core";
 import { productKeys } from "~/features/products/query-keys";
 import { pickDefined } from "~/lib/api";
-import { billingBackupsService, billingsService } from "../api";
+import { billingsService } from "../api";
 import { BillingFormModal } from "../form/billing-form-modal";
 import {
   CancelBillingModal,
@@ -34,11 +37,10 @@ import { EditBillingNotesModal } from "../form/edit-billing-notes-modal";
 import { ImportBillingsModal } from "../form/import-billings-modal";
 import { PayBillingModal } from "../form/pay-billing-modal";
 import { SendBillingIntegrationModal } from "../form/send-billing-integration-modal";
-import { BillingBackupsPanel } from "../view/billing-backups-panel";
 import { CreateBillingBackupModal } from "../form/create-billing-backup-modal";
 import { BillingDetail } from "../view/billing-detail";
 import { BillingsList } from "../list/billings-list";
-import { billingBackupKeys, billingKeys } from "../query-keys";
+import { billingKeys } from "../query-keys";
 
 /**
  * Every op billings owns — list page and detail page alike. Pages pick what
@@ -241,63 +243,25 @@ export const billingsOpsCore = {
     auto: true,
     onSuccess: () => invalidateQueriesKey(billingKeys.all),
   },
-  listBillingBackups: {
-    kind: "query" as const,
-    permission: {
-      resource: EResource.BILLINGS,
-      action: EPermissionAction.READ,
-    },
-    initialParams: { page: 1, limit: 10 },
-    queryKey: billingBackupKeys.list,
-    invalidateKey: billingBackupKeys.lists(),
-    /** `userId` scopes the panel to one recipient (detail pages); otherwise all. */
-    fetch: (params: Record<string, unknown>) => {
-      const query = {
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 10),
-        search: typeof params.search === "string" ? params.search : undefined,
-        status: typeof params.status === "string" ? params.status : undefined,
-      } as Parameters<typeof billingBackupsService.list>[0];
-      const userId =
-        typeof params.userId === "string" ? params.userId : "";
-      return userId
-        ? billingBackupsService.listForUser(userId, query)
-        : billingBackupsService.list(query);
-    },
-    component: BillingBackupsPanel,
-    auto: false,
-  },
-  createBillingBackup: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.BILLINGS,
-      action: EPermissionAction.CREATE,
-    },
-    mutate: (vars: unknown) =>
-      billingBackupsService.create((vars ?? {}) as TCreateBillingBackupData),
-    // Filter dialog — opened from the backups panel with `{ userId? }`.
+  /**
+   * The general import: any sheet of invoices, its columns mapped in the
+   * dialog. `importBillingsExcel` above stays the tax import — the FBR
+   * template, read by position.
+   */
+  importBillingsGeneral: dataImportOp({
+    type: EDataImportType.BILLINGS,
+    resource: EResource.BILLINGS,
+    invalidate: billingKeys.all,
+  }),
+  /**
+   * The billings backup — the dialog picks the filters, `mutate` asks for the
+   * file. Opened with `{ userId }` or `{ companyId }` to narrow it.
+   */
+  createBillingBackup: backupOp({
+    type: EBackupType.BILLINGS,
+    resource: EResource.BILLINGS,
     component: CreateBillingBackupModal,
-    auto: true,
-    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
-      refetchOp(ops, "listBillingBackups");
-    },
-  },
-  deleteBillingBackup: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.BILLINGS,
-      action: EPermissionAction.DELETE,
-    },
-    mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return billingBackupsService.remove(id);
-    },
-    confirm: { tone: "destructive" as const },
-    auto: false,
-    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
-      refetchOp(ops, "listBillingBackups");
-    },
-  },
+  }),
   getBilling: {
     kind: "query" as const,
     permission: {

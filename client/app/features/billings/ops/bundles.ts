@@ -52,10 +52,9 @@ export const billingsSectionOps = (
     "listBillings",
     "createBilling",
     "importBillingsExcel",
-    // Backups panel.
-    "listBillingBackups",
+    "importBillingsGeneral",
+    // The backup dialog.
     "createBillingBackup",
-    "deleteBillingBackup",
     // Row actions — every action the detail page offers, same ops and modals.
     "updateBilling",
     "updateBillingNotes",

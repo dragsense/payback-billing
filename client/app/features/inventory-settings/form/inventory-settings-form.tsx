@@ -17,13 +17,7 @@ import { useOp, type QueryOpComponentProps } from "~/ops";
 
 /** The switches, in the order and groups the page shows them. */
 const SECTIONS = [
-  { key: "purchasing", names: ["poRequired", "separateGrn", "landedCost"] },
-  { key: "storage", names: ["multiWarehouse", "binLocations"] },
-  { key: "tracking", names: ["batchTracking", "serialTracking", "multiUnit"] },
-  {
-    key: "control",
-    names: ["negativeStockPolicy", "approvalWorkflow", "approvalThreshold"],
-  },
+  { key: "control", names: ["negativeStockPolicy"] },
   { key: "tax", names: ["defaultSalesTaxRate", "furtherTaxRate"] },
 ] as const;
 
@@ -103,8 +97,7 @@ export function InventorySettingsForm({
         disabled: (values: IInventorySettings) =>
           busy ||
           readOnly ||
-          (name !== "inventoryEnabled" && !values.inventoryEnabled) ||
-          (name === "approvalThreshold" && !values.approvalWorkflow),
+          (name !== "inventoryEnabled" && !values.inventoryEnabled),
         ...(name === "negativeStockPolicy"
           ? {
               type: "select" as const,

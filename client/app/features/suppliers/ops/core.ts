@@ -1,5 +1,7 @@
 import {
   EPermissionAction,
+  EBackupType,
+  EDataImportType,
   EResource,
   ESupplierStatus,
   type TCreateSupplierData,
@@ -7,6 +9,8 @@ import {
   type TUpdateSupplierData,
 } from "@payback-billing/contracts";
 import { BadgeCheck, Ban, CircleCheck, Truck } from "lucide-react";
+import { backupOp } from "~/features/backups/ops/core";
+import { dataImportOp } from "~/features/data-imports/ops/core";
 import { pickDefined } from "~/lib/api";
 import {
   invalidateQueriesKey,
@@ -85,6 +89,17 @@ export const supplierOpsCore = {
       }),
     auto: false,
   },
+  /** Suppliers from a sheet — upload, map the columns, run. */
+  /** Every record as a sheet the import reads back. */
+  backupSuppliers: backupOp({
+    type: EBackupType.SUPPLIERS,
+    resource: EResource.SUPPLIERS,
+  }),
+  importSuppliers: dataImportOp({
+    type: EDataImportType.SUPPLIERS,
+    resource: EResource.SUPPLIERS,
+    invalidate: supplierKeys.all,
+  }),
   createSupplier: {
     kind: "mutation" as const,
     permission: {

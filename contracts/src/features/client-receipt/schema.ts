@@ -1,0 +1,192 @@
+import { z } from "zod";
+import {
+  queryDateRangeSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema";
+import {
+  conversionRateField,
+  documentCurrencyField,
+} from "../../lib/document-currency";
+import { field } from "../../lib/field-meta";
+import { EPaymentMethod } from "../billing/enum";
+import { EClientReceiptStatus } from "./enum";
+
+const emptyToNull = (v: unknown) =>
+  v === "" || v === undefined || v === null ? null : v;
+
+/** Part of a receipt set against one invoice. */
+export const clientReceiptAllocationSchema = z.object({
+  id: z.string().uuid(),
+  clientReceiptId: z.string().uuid(),
+  billingId: z.string().uuid(),
+  amount: z.number(),
+  /** The invoice it settles — its numbers, for showing the allocation. */
+  billing: z
+    .object({
+      id: z.string().uuid(),
+      invoiceRef: z.string().nullable().optional(),
+      title: z.string(),
+      amount: z.number(),
+    })
+    .nullish(),
+});
+
+/**
+ * Money received from a client. What it settles is `amount` plus any tax the
+ * client withheld from it (`withholdingTaxAmount`) — the client owes that much
+ * less, though only `amount` reached the bank. Whatever is not set against an
+ * invoice stays on the receipt as an advance (`unallocatedAmount`).
+ */
+export const clientReceiptSchema = z.object({
+  id: z.string().uuid(),
+  documentNo: z.string(),
+  /** The currency every amount on the document is in. */
+  currency: z.string(),
+  /** Its rate to the base currency on the document's date; `null` in the base currency. */
+  conversionRate: z.number().nullable(),
+  /** The client's company — who the invoices it settles are addressed to. */
+  companyId: z.string().uuid(),
+  receiptDate: timestampSchema,
+  method: z.nativeEnum(EPaymentMethod),
+  chequeNo: z.string().nullable(),
+  chequeDate: z.string().nullable(),
+  /** A bank or transaction reference. */
+  reference: z.string().nullable(),
+  /** What was actually received. */
+  amount: z.number(),
+  /** The cash or bank account it went into, when one was named. */
+  cashAccountId: z.string().uuid().nullable().optional(),
+  withholdingTaxAmount: z.number(),
+  allocatedAmount: z.number(),
+  unallocatedAmount: z.number(),
+  status: z.nativeEnum(EClientReceiptStatus),
+  notes: z.string().nullable(),
+  postedAt: timestampSchema.nullable(),
+  cancelledAt: timestampSchema.nullable(),
+  cancelReason: z.string().nullable(),
+  createdByUserId: z.string().uuid().nullable(),
+  allocations: z.array(clientReceiptAllocationSchema).optional(),
+  company: z
+    .object({
+      id: z.string().uuid(),
+      companyName: z.string().nullable(),
+    })
+    .nullish(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+export const clientReceiptAllocationInputSchema = z.object({
+  billingId: z.string().uuid(),
+  amount: z.coerce.number().positive(),
+});
+
+/** Saved as a draft — no invoice is settled until it is posted. */
+export const createClientReceiptSchema = z.object({
+  companyId: field(z.string().uuid(), {
+    type: "combobox",
+    label: "Client",
+    required: true,
+    order: 1,
+  }),
+  currency: documentCurrencyField(1.1),
+  conversionRate: conversionRateField(1.2),
+  receiptDate: field(z.coerce.date().optional(), {
+    type: "date",
+    label: "Receipt date",
+    order: 2,
+  }),
+  method: field(
+    z.nativeEnum(EPaymentMethod).optional().default(EPaymentMethod.CASH),
+    { type: "select", label: "Method", order: 3 },
+  ),
+  amount: field(z.coerce.number().min(0), {
+    type: "number",
+    label: "Amount received",
+    required: true,
+    order: 4,
+  }),
+  /** The cash or bank account the money went into or came out of. */
+  cashAccountId: field(
+    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+    { type: "combobox", label: "Cash / bank account", order: 4.5 },
+  ),
+  chequeNo: field(
+    z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
+    { type: "text", label: "Cheque no.", order: 5 },
+  ),
+  chequeDate: field(
+    z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
+    { type: "date", label: "Cheque date", order: 6 },
+  ),
+  reference: field(
+    z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
+    { type: "text", label: "Reference", order: 7 },
+  ),
+  /** Tax the client withheld from the payment, as an amount. */
+  withholdingTaxAmount: field(z.coerce.number().min(0).optional().default(0), {
+    type: "number",
+    label: "Tax withheld by the client",
+    order: 8,
+  }),
+  notes: field(
+    z.preprocess(emptyToNull, z.string().max(2000).nullable().optional()),
+    { type: "textarea", label: "Notes", order: 9 },
+  ),
+  /** Which invoices it settles. None at all makes the whole receipt an advance. */
+  allocations: field(
+    z.array(clientReceiptAllocationInputSchema).max(200).optional().default([]),
+    { type: "hidden", label: "Allocations", order: 10 },
+  ),
+});
+
+export const updateClientReceiptSchema = createClientReceiptSchema.partial();
+
+/** Setting more of a posted receipt's advance against invoices. */
+export const allocateClientReceiptSchema = z.object({
+  allocations: z.array(clientReceiptAllocationInputSchema).min(1).max(200),
+});
+
+/** The reversal carries this reason, so it is not optional. */
+export const cancelClientReceiptSchema = z.object({
+  reason: field(z.string().trim().min(1).max(500), {
+    type: "textarea",
+    label: "Reason",
+    required: true,
+    order: 1,
+  }),
+});
+
+export const clientReceiptListQuerySchema = querySchema.extend({
+  search: field(z.string().optional(), {
+    type: "text",
+    label: "Search",
+    placeholder: "Number, cheque or reference",
+    order: 1,
+  }),
+  status: field(z.nativeEnum(EClientReceiptStatus).optional(), {
+    type: "select",
+    label: "Status",
+    filter: "eq",
+    order: 2,
+  }),
+  companyId: field(z.string().uuid().optional(), {
+    type: "combobox",
+    label: "Client",
+    filter: "eq",
+    order: 3,
+  }),
+  method: field(z.nativeEnum(EPaymentMethod).optional(), {
+    type: "select",
+    label: "Method",
+    filter: "eq",
+    order: 4,
+  }),
+  receiptDate: field(queryDateRangeSchema, {
+    type: "dateRange",
+    label: "Date",
+    filter: "between",
+    order: 5,
+  }),
+});

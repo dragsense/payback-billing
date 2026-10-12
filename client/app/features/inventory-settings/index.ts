@@ -5,4 +5,7 @@ export {
   inventorySettingsPageOps,
   fetchInventorySettings,
 } from "./ops";
-export { useInventorySettings } from "./hooks/use-inventory-settings";
+export {
+  useInventorySettings,
+  useInventorySettingsState,
+} from "./hooks/use-inventory-settings";

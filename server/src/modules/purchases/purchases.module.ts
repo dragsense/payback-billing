@@ -1,9 +1,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
-import { GoodsReceiptsModule } from "../goods-receipts";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { ProductSerialsModule } from "../product-serials";
 import { InventorySettingsModule } from "../inventory-settings";
 import { NumberSeriesModule } from "../number-series";
 import { ProductsModule } from "../products";
@@ -30,11 +28,9 @@ import {
     InventorySettingsModule,
     WarehousesModule,
     SuppliersModule,
-    GoodsReceiptsModule,
     ProductsModule,
     NumberSeriesModule,
     InventoryMovementsModule,
-    ProductSerialsModule,
   ],
   controllers: [PurchasesController, InputTaxRecordsController],
   providers: [PurchasesService, InputTaxRecordsService],

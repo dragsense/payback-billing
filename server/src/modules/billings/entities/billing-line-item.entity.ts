@@ -71,4 +71,9 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   /** When the line's stock was put back (invoice cancelled, refunded or deleted). */
   @Column({ type: "timestamptz", nullable: true })
   stockReturnedAt!: Date | null;
+
+  /** On a credit note: the invoice line the goods are coming back from. */
+  @Column({ type: "uuid", nullable: true })
+  sourceLineItemId!: string | null;
+
 }

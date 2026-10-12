@@ -1,18 +1,21 @@
 import { Money } from "~/components/layout-ui";
 import { useEffect, useState } from "react";
 import {
+  EBackupType,
   EBillingStatus,
   EBillingType,
   ESubscriptionBillingCurrency,
   createBillingBackupSchema,
+  type IBackupPreview,
   type TCreateBillingBackupData,
+  type TRequestBackupResponse,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
+import { ExistingBackup, backupsService, useBackup } from "~/features/backups";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
-import { billingBackupsService, type IBillingBackupPreview } from "../api";
 import { BILLING_STATUS_KEYS, formatMoney } from "../format";
 
 const FORM_ID = "create-billing-backup-form";
@@ -20,9 +23,11 @@ const FORM_ID = "create-billing-backup-form";
 const ALL = "__all__";
 
 /**
- * Create-backup dialog: pick which billings go into the backup. One footer
- * button, two steps — "Check billings" counts what the filters match, then
- * "Create backup" starts it. Changing any filter goes back to step one.
+ * Backup dialog: pick which billings go into the backup. One footer button,
+ * two steps — "Check billings" counts what the filters match, then "Download
+ * backup" makes the file. A small backup downloads at once; a large one is
+ * prepared in the background and the dialog closes — the notification that
+ * follows carries the link. Changing any filter goes back to step one.
  * A detail page opens it with `{ userId }` — or `{ companyId }` from a company's
  * own page, which is narrower — scoping the backup to those billings.
  */
@@ -38,7 +43,8 @@ export function CreateBillingBackupModal({
   const { t, intlLocale } = useI18n();
   const userId = (payload as { userId?: string } | undefined)?.userId;
   const companyId = (payload as { companyId?: string } | undefined)?.companyId;
-  const [preview, setPreview] = useState<IBillingBackupPreview | null>(null);
+  const backup = useBackup(EBackupType.BILLINGS, isOpen);
+  const [preview, setPreview] = useState<IBackupPreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
@@ -63,8 +69,8 @@ export function CreateBillingBackupModal({
       ? t("billings.backups.preview.checking")
       : t("billings.backups.preview.check")
     : isPending
-      ? t("billings.backups.creating")
-      : t("billings.backups.create");
+      ? t("backups.preparing")
+      : t("backups.download");
 
   return (
     <Modal
@@ -95,6 +101,15 @@ export function CreateBillingBackupModal({
         </>
       }
     >
+      <div className="mb-4">
+        <ExistingBackup
+          backup={backup.existing}
+          onDownload={(path) => {
+            backup.download(path);
+            close();
+          }}
+        />
+      </div>
       <SchemaForm
         id={FORM_ID}
         schema={createBillingBackupSchema}
@@ -140,7 +155,9 @@ export function CreateBillingBackupModal({
             setChecking(true);
             setPreviewError(null);
             try {
-              setPreview(await billingBackupsService.preview(body));
+              setPreview(
+                await backupsService.preview(EBackupType.BILLINGS, body),
+              );
             } catch (err) {
               setPreviewError(
                 err instanceof Error
@@ -153,8 +170,9 @@ export function CreateBillingBackupModal({
             return;
           }
 
-          // Step two: start the backup with the checked filters.
-          await submit(body);
+          // Step two: make the backup with the checked filters — it either
+          // downloads now or is on its way by notification.
+          backup.handle((await submit(body)) as TRequestBackupResponse);
           close();
         }}
       >
@@ -180,7 +198,7 @@ export function CreateBillingBackupModal({
             </p>
           ) : (
             <div className="divide-y divide-border/60">
-              {preview.totals.map((row) => (
+              {(preview.totals ?? []).map((row) => (
                 <div
                   key={row.currency}
                   className="flex items-center justify-between gap-3 py-1.5 text-sm"

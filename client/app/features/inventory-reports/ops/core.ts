@@ -4,8 +4,6 @@ import {
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
-  type TCreateReorderPurchaseOrdersData,
-  type TCreateReorderPurchaseOrdersResponse,
   type TInventoryReportQuery,
 } from "@payback-billing/contracts";
 import { notify } from "~/components/layout-ui/toast";
@@ -38,7 +36,6 @@ export const reportQuery = (
 ): TInventoryReportQuery => ({
   from: text(params.from),
   to: text(params.to),
-  warehouseId: text(params.warehouseId),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
   clientId: text(params.clientId),
@@ -103,36 +100,6 @@ export const inventoryReportOpsCore = {
     },
     component: InventoryReportsView,
   }),
-  /**
-   * Draft purchase orders for what the reorder report suggests. It writes
-   * orders, so it asks for the grant to create them.
-   */
-  createReorderPurchaseOrders: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.PURCHASE_ORDERS,
-      action: EPermissionAction.CREATE,
-    },
-    mutate: (vars: unknown) =>
-      inventoryReportsService.createReorderOrders(
-        vars as TCreateReorderPurchaseOrdersData,
-      ),
-    confirm: {
-      title: () => opT("inventoryReports.reorder.title"),
-      description: () => opT("inventoryReports.reorder.description"),
-      confirmLabel: () => opT("inventoryReports.reorder.confirm"),
-      tone: "default" as const,
-    },
-    // The server says how many orders it raised — that is the message.
-    toast: { success: false as const },
-    auto: false,
-    onSuccess: (result: unknown) => {
-      const raised = result as TCreateReorderPurchaseOrdersResponse | null;
-      if (!raised) return;
-      if (raised.purchaseOrderIds.length > 0) notify.success(raised.message);
-      else notify.info(raised.message);
-    },
-  },
 } satisfies Record<string, OpConfig>;
 
 /** Sales are read from the billings, so reading those is the grant. */

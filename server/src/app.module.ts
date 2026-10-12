@@ -32,20 +32,20 @@ import { BillingsModule } from "./modules/billings";
 import { StaffModule } from "./modules/staff";
 import { ProductsModule } from "./modules/products";
 import { PurchasesModule } from "./modules/purchases";
-import { GoodsReceiptsModule } from "./modules/goods-receipts";
 import { InventoryMovementsModule } from "./modules/inventory-movements";
 import { InventorySettingsModule } from "./modules/inventory-settings";
 import { NumberSeriesModule } from "./modules/number-series";
 import { InventoryReportsModule } from "./modules/inventory-reports";
-import { LandedCostsModule } from "./modules/landed-costs";
+import { DataImportsModule } from "./modules/data-imports";
+import { BackupsModule } from "./modules/backups";
 import { OpeningStocksModule } from "./modules/opening-stocks";
-import { ProductSerialsModule } from "./modules/product-serials";
 import { PayablesModule } from "./modules/payables";
-import { PurchaseOrdersModule } from "./modules/purchase-orders";
+import { ReceivablesModule } from "./modules/receivables";
+import { SalesSettingsModule } from "./modules/sales-settings";
+import { ClientReceiptsModule } from "./modules/client-receipts";
+import { CashAccountsModule } from "./modules/cash-accounts";
 import { PurchaseReturnsModule } from "./modules/purchase-returns";
 import { StockAdjustmentsModule } from "./modules/stock-adjustments";
-import { StockCountsModule } from "./modules/stock-counts";
-import { StockTransfersModule } from "./modules/stock-transfers";
 import { SupplierPaymentsModule } from "./modules/supplier-payments";
 import { SuppliersModule } from "./modules/suppliers";
 import { WarehousesModule } from "./modules/warehouses";
@@ -108,18 +108,18 @@ import { HealthController } from "./health.controller";
     ProductsModule,
     SuppliersModule,
     OpeningStocksModule,
-    PurchaseOrdersModule,
-    GoodsReceiptsModule,
     PurchasesModule,
     SupplierPaymentsModule,
     PayablesModule,
+    ReceivablesModule,
+    SalesSettingsModule,
+    CashAccountsModule,
+    ClientReceiptsModule,
     PurchaseReturnsModule,
-    StockTransfersModule,
     StockAdjustmentsModule,
-    StockCountsModule,
     InventoryReportsModule,
-    LandedCostsModule,
-    ProductSerialsModule,
+    DataImportsModule,
+    BackupsModule,
     ClientsModule,
     BusinessFeaturesModule,
     CompaniesModule,

@@ -19,18 +19,24 @@ import {
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
+  applyBillingCreditSchema,
   billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
   billingListQuerySchema,
   billingStatusChangeSchema,
   createBillingSchema,
   duplicateBillingSchema,
+  outstandingBillingsQuerySchema,
   payBillingSchema,
   sendBillingIntegrationSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
   type IBilling,
   type IBillingIntegrationOption,
+  type IBillingReturnableLine,
+  type IOutstandingBilling,
+  type TApplyBillingCreditData,
+  type TOutstandingBillingsQuery,
   type TSendBillingIntegrationData,
   type TSendBillingIntegrationResponse,
   type IBillingCollectedSummary,
@@ -194,6 +200,57 @@ export class BillingsController {
     );
     await workbook.xlsx.write(res);
     res.end();
+  }
+
+  /** The days a client is given to pay — the invoice form sets the due date from it. */
+  @Get("payment-terms")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  async paymentTerms(
+    @Query("companyId", ParseUUIDPipe) companyId: string,
+  ): Promise<{ paymentTermsDays: number }> {
+    return { paymentTermsDays: await this.billings.paymentTermsDays(companyId) };
+  }
+
+  /** A client's invoices that are not fully paid — what a receipt or a credit settles. */
+  @Get("outstanding")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  outstanding(
+    @Query(new ZodValidationPipe(outstandingBillingsQuerySchema))
+    query: TOutstandingBillingsQuery,
+  ): Promise<IOutstandingBilling[]> {
+    return this.billings.outstanding(query.companyId, query.currency);
+  }
+
+  /** An invoice's lines as a credit note may return them. */
+  @Get(":id/returnable")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  returnable(
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IBillingReturnableLine[]> {
+    return this.billings.returnableLines(id);
+  }
+
+  /** Setting a credit note's credit against an invoice settles it — the same grant as paying. */
+  @Patch(":id/apply-credit")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionExtraAction.PAY,
+  })
+  applyCredit(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(applyBillingCreditSchema))
+    body: TApplyBillingCreditData,
+  ): Promise<IMessageResponse> {
+    return this.billings.applyCredit(id, body);
   }
 
   @Get(":id")

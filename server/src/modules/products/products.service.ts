@@ -37,6 +37,7 @@ import { StockLedgerService } from "../inventory-movements";
 import { InventorySettingsService } from "../inventory-settings";
 import { WarehousesService } from "../warehouses";
 import { ProductEntity, ProductUnitEntity } from "./entities";
+import { ProductCategoriesService } from "./product-categories.service";
 
 export const PRODUCT_QUERY: EntityQueryConfig = {
   alias: "product",
@@ -64,6 +65,7 @@ export class ProductsService implements OnModuleInit {
     private readonly ledger: StockLedgerService,
     private readonly inventorySettings: InventorySettingsService,
     private readonly warehouses: WarehousesService,
+    private readonly categories: ProductCategoriesService,
   ) {
     this.entity = this.entityService.bind(ProductEntity, PRODUCT_QUERY);
   }
@@ -132,8 +134,12 @@ export class ProductsService implements OnModuleInit {
     });
   }
 
+  /** The product carrying this SKU, if any — what an import matches rows on. */
+  findBySku(sku: string): Promise<ProductEntity | null> {
+    return this.entity.get({ sku }, { access: [] });
+  }
+
   async create(input: TCreateProductData): Promise<TCreateProductResponse> {
-    await this.assertPlace(input.defaultWarehouseId, input.defaultLocationId);
     const units = this.cleanUnits(input.units, input.unit);
 
     const row = await this.entity.create(
@@ -155,17 +161,16 @@ export class ProductsService implements OnModuleInit {
         isActive: input.isActive ?? true,
         category: input.category ?? null,
         minSalePrice: input.minSalePrice ?? null,
-        weight: input.weight ?? null,
         trackInventory: input.trackInventory ?? true,
         trackingType: input.trackingType ?? EProductTrackingType.NONE,
-        defaultWarehouseId: input.defaultWarehouseId ?? null,
-        defaultLocationId: input.defaultLocationId ?? null,
       },
       {
         afterCreate: (saved, manager) =>
           this.replaceUnits(saved.id, units, manager),
       },
     );
+    // A category typed here, or read from an imported sheet, joins the list.
+    await this.categories.ensure(input.category);
     this.logger.log(`Product created: ${row.id}`);
     return { message: "Product created successfully", id: row.id };
   }
@@ -186,20 +191,6 @@ export class ProductsService implements OnModuleInit {
         "Inventory tracking can only be changed while the product has no stock",
       );
     }
-    if (
-      fields.defaultWarehouseId !== undefined ||
-      fields.defaultLocationId !== undefined
-    ) {
-      await this.assertPlace(
-        fields.defaultWarehouseId === undefined
-          ? existing.defaultWarehouseId
-          : fields.defaultWarehouseId,
-        fields.defaultLocationId === undefined
-          ? existing.defaultLocationId
-          : fields.defaultLocationId,
-      );
-    }
-
     const patch: Record<string, unknown> = { ...fields };
     if (fields.reorderLevel !== undefined) {
       patch.reorderLevel = fields.reorderLevel ?? null;
@@ -214,6 +205,7 @@ export class ProductsService implements OnModuleInit {
         if (units) await this.replaceUnits(saved.id, units, manager);
       },
     });
+    await this.categories.ensure(fields.category);
     this.logger.log(`Product updated: ${row.id}`);
     return { message: "Product updated successfully", id: row.id };
   }
@@ -251,7 +243,7 @@ export class ProductsService implements OnModuleInit {
     ref?: TStockRef,
   ): Promise<void> {
     if (delta === 0) return;
-    const warehouse = await this.warehouses.resolve(product.defaultWarehouseId);
+    const warehouse = await this.warehouses.resolve();
 
     await this.entityService
       .getManager(ProductEntity)
@@ -284,23 +276,6 @@ export class ProductsService implements OnModuleInit {
   async restore(id: string): Promise<IMessageResponse> {
     await this.entity.restore(id, { access: [] });
     return { message: "Product restored successfully" };
-  }
-
-  /** The default warehouse exists, and the default rack is one of its racks. */
-  private async assertPlace(
-    warehouseId: string | null | undefined,
-    locationId: string | null | undefined,
-  ): Promise<void> {
-    if (!warehouseId) {
-      if (locationId) {
-        throw new BadRequestException(
-          "Choose a default warehouse before a default rack",
-        );
-      }
-      return;
-    }
-    await this.warehouses.get(warehouseId);
-    if (locationId) await this.warehouses.requireLocation(warehouseId, locationId);
   }
 
   /** One row per unit name, and never the base unit itself. */

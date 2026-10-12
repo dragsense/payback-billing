@@ -46,17 +46,13 @@ class StockAdjustmentsService extends BaseService<
     ) as Promise<TCreateStockAdjustmentResponse>;
   }
 
-  /** Posts it — or, above the approval limit, only sends it for approval. */
+  /** Posts it: the stock changes now. */
   postDocument(id: string) {
     return this.patch<TPostStockAdjustmentResponse>(
       {},
       undefined,
       `/${id}/post`,
     );
-  }
-
-  approve(id: string) {
-    return this.patch<IMessageResponse>({}, undefined, `/${id}/approve`);
   }
 
   cancel(id: string, body: TCancelStockAdjustmentData) {

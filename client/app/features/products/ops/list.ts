@@ -1,5 +1,5 @@
 import { createOps, pickOps } from "~/ops";
-import { warehousePickerOps } from "~/features/warehouses/ops/bundles";
+import { productCategoryOps } from "~/features/product-categories/ops/core";
 import { productOpsCore } from "./core";
 
 export const productsListOps = createOps({
@@ -13,8 +13,10 @@ export const productsListOps = createOps({
       "adjustProductStock",
       "deleteProduct",
       "restoreProduct",
+      "importProducts",
+      "backupProducts",
     ]),
-    // The product form's default-warehouse picker.
-    warehousePickerOps(),
+    // The categories dialog, and the product form's category picker.
+    productCategoryOps(),
   ],
 });

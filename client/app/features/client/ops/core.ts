@@ -1,5 +1,7 @@
 import {
   EPermissionAction,
+  EBackupType,
+  EDataImportType,
   EResource,
   type TCreateClientData,
   type TUpdateClientData,
@@ -11,11 +13,14 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { backupOp } from "~/features/backups/ops/core";
+import { dataImportOp } from "~/features/data-imports/ops/core";
 import { pickDefined } from "~/lib/api";
 import { opT } from "~/locales";
 import { clientsService } from "../api";
 import { clientKeys } from "../query-keys";
 import { CreateClientModal } from "../form/create-client-modal";
+import { ClientAccountModal } from "../form/client-account-modal";
 import { EditClientCompanyModal } from "../form/edit-client-modal";
 import { ClientList } from "../list/client-list";
 import { ClientDetail } from "../view/client-detail";
@@ -72,6 +77,17 @@ export const clientOpsCore = {
     component: ClientList,
     auto: false,
   },
+  /** Clients from a sheet — upload, map the columns, run. */
+  /** Every record as a sheet the import reads back. */
+  backupClients: backupOp({
+    type: EBackupType.CLIENTS,
+    resource: EResource.CLIENTS,
+  }),
+  importClients: dataImportOp({
+    type: EDataImportType.CLIENTS,
+    resource: EResource.CLIENTS,
+    invalidate: clientKeys.all,
+  }),
   createClient: {
     kind: "mutation" as const,
     permission: {
@@ -143,6 +159,35 @@ export const clientOpsCore = {
     component: EditClientCompanyModal,
     auto: true,
     onSuccess: refreshDetail,
+  },
+  /**
+   * `PATCH /clients/:id` — the client's account: opening balance, payment
+   * terms and credit limit. Opened with the client, from its row in the list.
+   */
+  updateClientAccount: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & Pick<
+        TUpdateClientData,
+        | "openingBalance"
+        | "openingBalanceCurrency"
+        | "creditLimit"
+        | "paymentTermsDays"
+      >;
+      return clientsService.update(id, rest);
+    },
+    component: ClientAccountModal,
+    auto: true,
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "listClients");
+      invalidateQueriesKey(clientKeys.lists());
+      // The ledger starts from the opening balance.
+      invalidateQueriesKey(["receivables"]);
+    },
   },
   /** `PATCH /clients/:id` — the client's type, changed from its row in the list. */
   updateClientType: {

@@ -372,6 +372,49 @@ export class CompaniesService implements OnModuleInit {
     return qb.orderBy("company.createdAt", "ASC").getOne();
   }
 
+  /**
+   * A client's company in this tenant, found by the client's email or — failing
+   * that — by the company's name. For imports whose rows carry no NTN.
+   */
+  async findBuyerByContact(
+    contact: { email?: string | null; name?: string | null },
+    tenantId: string | null,
+  ): Promise<CompanyEntity | null> {
+    const scoped = () => {
+      const qb = this.entity
+        .getRepository()
+        .createQueryBuilder("company")
+        .innerJoin("clients", "client", 'client."companyId" = company.id')
+        .where("company.type = :type", { type: ECompanyType.BUYER })
+        .andWhere("company.deletedAt IS NULL")
+        .andWhere('client."deletedAt" IS NULL');
+      if (tenantId) {
+        qb.andWhere('client."tenantId" = :tenantId', { tenantId });
+      } else {
+        qb.andWhere('client."tenantId" IS NULL');
+      }
+      return qb.orderBy("company.createdAt", "ASC");
+    };
+
+    if (contact.email) {
+      const byEmail = await scoped()
+        .innerJoin("users", "clientUser", 'clientUser.id = client."userId"')
+        .andWhere("LOWER(clientUser.email) = LOWER(:email)", {
+          email: contact.email.trim(),
+        })
+        .getOne();
+      if (byEmail) return byEmail;
+    }
+    if (contact.name) {
+      return scoped()
+        .andWhere('LOWER(company."companyName") = LOWER(:name)', {
+          name: contact.name.trim(),
+        })
+        .getOne();
+    }
+    return null;
+  }
+
   /** Companies with an NTN set, for reporting on duplicates. */
   findAllByNtn(ntn: string): Promise<CompanyEntity[]> {
     return this.entity.getRepository().find({

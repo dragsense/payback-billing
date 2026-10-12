@@ -55,11 +55,6 @@ export function PurchaseView({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <PurchaseStatusBadge status={doc.status} />
-          <Badge variant="outline">
-            {doc.receivesStock
-              ? t("purchases.modes.bill")
-              : t("purchases.modes.invoice")}
-          </Badge>
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
           <DetailField
@@ -85,12 +80,6 @@ export function PurchaseView({
             label={t("purchases.fields.dueDate")}
             value={doc.dueDate ? formatDate(doc.dueDate) : null}
           />
-          {doc.receivesStock ? (
-            <DetailField
-              label={t("purchases.fields.warehouse")}
-              value={doc.warehouse?.name}
-            />
-          ) : null}
           {doc.supplierNtn || doc.supplierStrn ? (
             <DetailField
               label="NTN / STRN"
@@ -171,6 +160,30 @@ export function PurchaseView({
                 {t("purchases.totals.furtherTax")} ({doc.furtherTaxRate}%)
               </dt>
               <dd className="tabular-nums">{amount(doc.furtherTaxAmount)}</dd>
+            </div>
+          ) : null}
+          {(doc.extraTaxAmount ?? 0) > 0 ? (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {t("purchases.totals.extraTax")} ({doc.extraTaxRate}%)
+              </dt>
+              <dd className="tabular-nums">{amount(doc.extraTaxAmount ?? 0)}</dd>
+            </div>
+          ) : null}
+          {(doc.fedAmount ?? 0) > 0 ? (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {t("purchases.totals.fed")} ({doc.fedRate}%)
+              </dt>
+              <dd className="tabular-nums">{amount(doc.fedAmount ?? 0)}</dd>
+            </div>
+          ) : null}
+          {(doc.salesTaxWithheldAmount ?? 0) > 0 ? (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {t("purchases.totals.salesTaxWithheld")}
+              </dt>
+              <dd className="tabular-nums">{amount(-(doc.salesTaxWithheldAmount ?? 0))}</dd>
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-4 border-t pt-1 font-semibold">

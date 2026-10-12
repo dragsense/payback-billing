@@ -72,29 +72,6 @@ export function StockLedgerList({
         cell: ({ row }) => row.original.product?.name ?? row.original.productId,
       },
       {
-        id: "warehouse",
-        header: t("stockLedger.fields.warehouse"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) => {
-          const { warehouse, location, batch } = row.original;
-          // Where exactly, when the business keeps racks or batches.
-          const detail = [
-            location ? t("stockLedger.rack", { code: location.code }) : null,
-            batch ? t("stockLedger.batch", { batchNo: batch.batchNo }) : null,
-          ].filter(Boolean);
-          return (
-            <div className="min-w-0">
-              <p className="truncate">
-                {warehouse?.name ?? t("common.status.dash")}
-              </p>
-              {detail.length ? (
-                <p className="truncate text-xs">{detail.join(" · ")}</p>
-              ) : null}
-            </div>
-          );
-        },
-      },
-      {
         id: "qtyIn",
         header: t("stockLedger.fields.qtyIn"),
         meta: { align: "right", className: "tabular-nums" },
@@ -144,11 +121,6 @@ export function StockLedgerList({
             label: t("stockLedger.fields.product"),
             placeholder: t("stockLedger.allProducts"),
             options: place.productOptions,
-          },
-          warehouseId: {
-            label: t("stockLedger.fields.warehouse"),
-            placeholder: t("stockLedger.allWarehouses"),
-            options: place.warehouseOptions,
           },
           type: {
             label: t("stockLedger.fields.type"),

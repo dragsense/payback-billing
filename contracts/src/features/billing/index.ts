@@ -4,6 +4,8 @@ export {
   EBillingType,
   ETaxAuthority,
   EPaymentMethod,
+  DEAD_BILLING_STATUS_VALUES,
+  billingDisplayStatus,
 } from "./enum";
 export {
   billingSchema,
@@ -33,6 +35,8 @@ export {
   updateBillingFormSchema,
   duplicateBillingSchema,
   payBillingSchema,
+  applyBillingCreditSchema,
+  billingReturnableLineSchema,
   updateBillingNotesSchema,
   sendBillingIntegrationSchema,
   billingIntegrationOptionSchema,
@@ -40,6 +44,7 @@ export {
 export type {
   IBilling,
   IBillingLineItem,
+  IBillingReturnableLine,
   IBillingTotals,
   IBillingHistory,
   IBillingBackup,
@@ -59,6 +64,7 @@ export type {
   TUpdateBillingData,
   TDuplicateBillingData,
   TPayBillingData,
+  TApplyBillingCreditData,
   TUpdateBillingNotesData,
   TBillingStatusChangeData,
   TSendBillingIntegrationData,

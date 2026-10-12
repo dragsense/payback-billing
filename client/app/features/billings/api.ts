@@ -1,6 +1,5 @@
 import type {
   IBilling,
-  IBillingBackup,
   IBillingCollectedSummary,
   IBillingHistory,
   IBillingIntegrationOption,
@@ -8,12 +7,10 @@ import type {
   IInvoiceNumberPreview,
   IMessageResponse,
   IPaginatedResponse,
-  TBillingBackupListQuery,
   TBillingCollectedQuery,
   TBillingHistoryListQuery,
   TBillingListQuery,
   TBillingStatusChangeData,
-  TCreateBillingBackupData,
   TCreateBillingData,
   TCreateBillingResponse,
   TDuplicateBillingData,
@@ -50,6 +47,14 @@ class BillingsService extends BaseService<IBilling> {
 
   getOne(id: string) {
     return this.getSingle<IBillingWithDetails>(undefined, `/${id}`);
+  }
+
+  /** The days a client is given to pay; zero where credit control is off. */
+  paymentTerms(companyId: string) {
+    return this.getSingle<{ paymentTermsDays: number }>(
+      { companyId },
+      "/payment-terms",
+    );
   }
 
   create(body: TCreateBillingData) {
@@ -174,6 +179,8 @@ class BillingsService extends BaseService<IBilling> {
     return apiRequest<IMessageResponse>("/billings/import/excel", {
       method: "POST",
       data: form,
+      // A sheet of a few megabytes outlasts the default request timeout.
+      timeout: 120_000,
     });
   }
 }
@@ -188,47 +195,7 @@ export const billingDownloadUrls = {
   importTemplate: () => `${API_BASE_URL}/billings/import/template`,
   receivableAging: (userId: string) =>
     `${API_BASE_URL}/billings/user/${userId}/export/receivable-aging`,
-  backup: (id: string) => `${API_BASE_URL}/billings-backups/${id}/download`,
 };
-
-export type IBillingBackupPreview = {
-  count: number;
-  totals: { currency: string; count: number; amount: number }[];
-};
-
-class BillingBackupsService extends BaseService<IBillingBackup> {
-  constructor() {
-    super("/billings-backups");
-  }
-
-  list(query: Partial<TBillingBackupListQuery> = {}) {
-    return this.get<IBillingBackup>({
-      page: query.page ?? 1,
-      limit: query.limit ?? 10,
-      ...query,
-    }) as Promise<IPaginatedResponse<IBillingBackup>>;
-  }
-
-  listForUser(userId: string, query: Partial<TBillingBackupListQuery> = {}) {
-    return this.get<IBillingBackup>(
-      { page: query.page ?? 1, limit: query.limit ?? 10, ...query },
-      `/user/${userId}`,
-    ) as Promise<IPaginatedResponse<IBillingBackup>>;
-  }
-
-  create(body: TCreateBillingBackupData) {
-    return this.post(body) as Promise<IMessageResponse & { id: string }>;
-  }
-
-  /** How many billings (and per-currency totals) these filters would back up. */
-  preview(body: TCreateBillingBackupData) {
-    return this.post(body, undefined, "/preview") as Promise<IBillingBackupPreview>;
-  }
-
-  remove(id: string) {
-    return this.delete(undefined, `/${id}`) as Promise<IMessageResponse>;
-  }
-}
 
 /** One live exchange rate, as the server's `/exchange-rates/convert` returns it. */
 export type TExchangeRate = {
@@ -254,4 +221,3 @@ class ExchangeRatesService extends BaseService<TExchangeRate> {
 export const exchangeRatesService = new ExchangeRatesService();
 
 export const billingsService = new BillingsService();
-export const billingBackupsService = new BillingBackupsService();

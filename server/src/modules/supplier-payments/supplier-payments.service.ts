@@ -31,6 +31,7 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import { countWhere, type EntityQueryConfig } from "../../common/query";
+import { CashAccountsService } from "../cash-accounts";
 import { dec, roundMoney } from "../inventory-movements";
 import { NUMBER_SERIES, NumberSeriesService } from "../number-series";
 import { PurchasesService } from "../purchases";
@@ -68,6 +69,7 @@ export class SupplierPaymentsService implements OnModuleInit {
     private readonly suppliers: SuppliersService,
     private readonly purchases: PurchasesService,
     private readonly numbers: NumberSeriesService,
+    private readonly cashAccounts: CashAccountsService,
   ) {
     this.entity = this.entityService.bind(
       SupplierPaymentEntity,
@@ -130,6 +132,9 @@ export class SupplierPaymentsService implements OnModuleInit {
     const total = settlementValue(input.amount, input.withholdingTaxAmount ?? 0);
     this.assertSomethingPaid(total);
     const money = documentCurrency(input);
+    if (input.cashAccountId) {
+      await this.cashAccounts.requireFor(input.cashAccountId, money.currency);
+    }
     const split = await this.checkAllocations(
       supplier.id,
       total,
@@ -154,6 +159,7 @@ export class SupplierPaymentsService implements OnModuleInit {
             chequeDate: toDateOnly(input.chequeDate),
             reference: input.reference ?? null,
             amount: roundMoney(input.amount).toNumber(),
+            cashAccountId: input.cashAccountId ?? null,
             withholdingTaxRate: input.withholdingTaxRate ?? 0,
             withholdingTaxAmount: roundMoney(
               input.withholdingTaxAmount ?? 0,
@@ -206,6 +212,13 @@ export class SupplierPaymentsService implements OnModuleInit {
     );
     const amount = input.amount ?? existing.amount;
     const withheld = input.withholdingTaxAmount ?? existing.withholdingTaxAmount;
+    const cashAccountId =
+      input.cashAccountId === undefined
+        ? existing.cashAccountId
+        : (input.cashAccountId ?? null);
+    if (cashAccountId) {
+      await this.cashAccounts.requireFor(cashAccountId, money.currency);
+    }
     const total = settlementValue(amount, withheld);
     this.assertSomethingPaid(total);
 
@@ -232,6 +245,7 @@ export class SupplierPaymentsService implements OnModuleInit {
         Object.assign(row, money);
         row.method = method;
         row.amount = roundMoney(amount).toNumber();
+        row.cashAccountId = cashAccountId;
         row.withholdingTaxAmount = roundMoney(withheld).toNumber();
         if (input.withholdingTaxRate !== undefined) {
           row.withholdingTaxRate = input.withholdingTaxRate;

@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { ProductSerialsModule } from "../product-serials";
 import { InventorySettingsModule } from "../inventory-settings";
 import { NumberSeriesModule } from "../number-series";
 import { ProductsModule } from "../products";
@@ -20,7 +19,6 @@ import { OpeningStockEntity, OpeningStockItemEntity } from "./entities";
     ProductsModule,
     NumberSeriesModule,
     InventoryMovementsModule,
-    ProductSerialsModule,
   ],
   controllers: [OpeningStocksController],
   providers: [OpeningStocksService],

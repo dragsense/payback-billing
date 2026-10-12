@@ -2,7 +2,6 @@ import { createOps, pickOps } from "~/ops";
 import { productPickerOps } from "~/features/products/ops/bundles";
 import { outstandingPurchasesOps } from "~/features/purchases/ops/bundles";
 import { supplierPickerOps } from "~/features/suppliers/ops/bundles";
-import { warehousePickerOps } from "~/features/warehouses/ops/bundles";
 import { purchaseReturnOpsCore } from "./core";
 
 export const purchaseReturnsListOps = createOps({
@@ -19,10 +18,9 @@ export const purchaseReturnsListOps = createOps({
       "cancelPurchaseReturn",
       "deletePurchaseReturn",
     ]),
-    // The form's pickers: who it goes back to, where from, what each line is —
+    // The form's pickers: who it goes back to, what each line is —
     // and the supplier's unpaid invoices the credit can come off.
     supplierPickerOps(),
-    warehousePickerOps(),
     productPickerOps(),
     outstandingPurchasesOps(),
   ],

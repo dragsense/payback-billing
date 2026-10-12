@@ -19,7 +19,6 @@ import {
   inventoryReportQuerySchema,
   type IInventoryReport,
   type IInventoryReportInfo,
-  type IReportExport,
   type IReportPartyOptions,
   type TInventoryReportQuery,
   type TRequestReportExportResponse,
@@ -70,15 +69,9 @@ export class StaffReportsController {
     return this.reports.partyOptions(GROUP);
   }
 
-  /** The signed-in user's own background exports — declared before `:report`. */
-  @Get("exports")
-  @RequirePermissions(READ)
-  listExports(): Promise<IReportExport[]> {
-    return this.exportJobs.list(GROUP);
-  }
-
   /**
-   * A finished background export. The id is looked up inside the signed-in
+   * A finished background export, removed once it has been downloaded. The
+   * id is looked up inside the signed-in
    * user's own business only — another business's id is a 404.
    */
   @Get("exports/:id/download")
@@ -88,16 +81,7 @@ export class StaffReportsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Res() res: Response,
   ): Promise<void> {
-    const { export: file, stream } = await this.exportJobs.openDownload(id, GROUP);
-    res.setHeader(
-      "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    );
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${file.fileName}"`,
-    );
-    stream.pipe(res);
+    await this.exportJobs.download(GROUP, id, res);
   }
 
   /**

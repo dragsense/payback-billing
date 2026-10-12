@@ -8,7 +8,6 @@ export {
   type TStockPlace,
   type TStockPosting,
   type TStockPostingResult,
-  type TStockRevaluation,
 } from "./stock-ledger.service";
 export {
   BatchEntity,

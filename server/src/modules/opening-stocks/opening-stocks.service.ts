@@ -12,7 +12,6 @@ import {
   EResource,
   filtersFromListSchema,
   openingStockListQuerySchema,
-  type IInventorySettings,
   type IMessageResponse,
   type IOpeningStock,
   type IPaginatedResponse,
@@ -49,11 +48,6 @@ import {
   toBaseUnitCost,
   unitFactor,
 } from "../products";
-import {
-  ProductSerialsService,
-  assertSerialCount,
-  cleanSerialNumbers,
-} from "../product-serials";
 import { WarehousesService, type WarehouseEntity } from "../warehouses";
 import { OpeningStockEntity, OpeningStockItemEntity } from "./entities";
 
@@ -82,7 +76,6 @@ type TLine = Pick<
   | "batchNo"
   | "mfgDate"
   | "expiryDate"
-  | "serials"
 >;
 
 /** A `date` column takes the day, not the moment. */
@@ -102,7 +95,6 @@ export class OpeningStocksService implements OnModuleInit {
     private readonly products: ProductsService,
     private readonly numbers: NumberSeriesService,
     private readonly ledger: StockLedgerService,
-    private readonly serials: ProductSerialsService,
   ) {
     this.entity = this.entityService.bind(
       OpeningStockEntity,
@@ -159,9 +151,9 @@ export class OpeningStocksService implements OnModuleInit {
   async create(
     input: TCreateOpeningStockData,
   ): Promise<TCreateOpeningStockResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
-    const warehouse = await this.warehouses.resolve(input.warehouseId);
-    const lines = await this.buildLines(input.items, warehouse, settings);
+    await this.inventorySettings.requireEnabled();
+    const warehouse = await this.warehouses.resolve();
+    const lines = await this.buildLines(input.items, warehouse);
 
     const row = await this.entityService
       .getManager(OpeningStockEntity)
@@ -194,23 +186,13 @@ export class OpeningStocksService implements OnModuleInit {
     id: string,
     input: TUpdateOpeningStockData,
   ): Promise<TCreateOpeningStockResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
+    await this.inventorySettings.requireEnabled();
     const existing = await this.entity.require(id, { access: [] });
     this.assertDraft(existing, "edited");
 
-    const warehouse =
-      input.warehouseId === undefined
-        ? await this.warehouses.resolve(existing.warehouseId)
-        : await this.warehouses.resolve(input.warehouseId);
-    // Lines belong to a warehouse (their racks do), so moving the document
-    // needs its lines sent again.
-    if (warehouse.id !== existing.warehouseId && !input.items) {
-      throw new BadRequestException(
-        "Send the items again when changing the warehouse",
-      );
-    }
+    const warehouse = await this.warehouses.resolve();
     const lines = input.items
-      ? await this.buildLines(input.items, warehouse, settings)
+      ? await this.buildLines(input.items, warehouse)
       : undefined;
 
     await this.entityService
@@ -241,7 +223,7 @@ export class OpeningStocksService implements OnModuleInit {
 
   /** Puts every line into stock and closes the document to editing. */
   async post(id: string): Promise<IMessageResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
+    await this.inventorySettings.requireEnabled();
     await this.entity.require(id, { access: [] });
 
     await this.entityService
@@ -256,7 +238,7 @@ export class OpeningStocksService implements OnModuleInit {
         }
 
         for (const item of items) {
-          const batchId = await this.resolveBatch(item, settings, manager);
+          const batchId = await this.resolveBatch(item, manager);
           await this.ledger.post(manager, {
             productId: item.productId,
             warehouseId: row.warehouseId,
@@ -270,17 +252,6 @@ export class OpeningStocksService implements OnModuleInit {
             documentNo: row.documentNo,
             referenceId: row.id,
             occurredAt: row.documentDate,
-          });
-          await this.serials.receive(manager, {
-            productId: item.productId,
-            serials: item.serials ?? [],
-            warehouseId: row.warehouseId,
-            locationId: item.locationId,
-            unitCost: toBaseUnitCost(item.unitCost, item.unitFactor).toNumber(),
-            sourceType: DOCUMENT_TYPE,
-            sourceId: row.id,
-            sourceNo: row.documentNo,
-            receivedAt: row.documentDate,
           });
           if (batchId !== item.batchId) {
             item.batchId = batchId;
@@ -319,9 +290,6 @@ export class OpeningStocksService implements OnModuleInit {
           );
         }
 
-        // Its serial-numbered units come off the record — refused if any
-        // has since been sold.
-        await this.serials.unreceive(manager, DOCUMENT_TYPE, row.id);
         for (const item of await this.itemsOf(id, manager)) {
           await this.ledger.post(manager, {
             productId: item.productId,
@@ -420,11 +388,10 @@ export class OpeningStocksService implements OnModuleInit {
   private async buildLines(
     items: TOpeningStockItemInput[],
     warehouse: WarehouseEntity,
-    settings: IInventorySettings,
   ): Promise<TLine[]> {
     const lines: TLine[] = [];
     for (const item of items) {
-      lines.push(await this.buildLine(item, warehouse, settings));
+      lines.push(await this.buildLine(item));
     }
     return lines;
   }
@@ -432,8 +399,6 @@ export class OpeningStocksService implements OnModuleInit {
   /** Checks one line against its product and works out what it puts in stock. */
   private async buildLine(
     item: TOpeningStockItemInput,
-    warehouse: WarehouseEntity,
-    settings: IInventorySettings,
   ): Promise<TLine> {
     const product = await this.products.get(item.productId);
     if (!product.isActive) {
@@ -444,19 +409,7 @@ export class OpeningStocksService implements OnModuleInit {
         `"${product.name}" is not a stock item — inventory is not tracked for it`,
       );
     }
-    const serialTracked = product.trackingType === EProductTrackingType.SERIAL;
-    if (serialTracked && !settings.serialTracking) {
-      throw new BadRequestException(
-        `"${product.name}" is tracked by serial number — turn on serial tracking in the inventory settings first`,
-      );
-    }
-
     const batchTracked = product.trackingType === EProductTrackingType.BATCH;
-    if (batchTracked && !settings.batchTracking) {
-      throw new BadRequestException(
-        `"${product.name}" is tracked by batch — turn on batch tracking in the inventory settings first`,
-      );
-    }
     if (batchTracked && !item.batchNo?.trim()) {
       throw new BadRequestException(
         `"${product.name}" is tracked by batch — give its batch number`,
@@ -471,23 +424,9 @@ export class OpeningStocksService implements OnModuleInit {
       );
     }
 
-    // One serial number per unit already on the shelf.
-    let serials: string[] | null = null;
-    if (serialTracked) {
-      serials = cleanSerialNumbers(item.serials, product.name);
-      assertSerialCount(serials.length, baseQuantity, product.name);
-    }
-
-    // A rack only means something when racks are in use.
-    const locationId =
-      settings.binLocations && item.locationId
-        ? (await this.warehouses.requireLocation(warehouse.id, item.locationId))
-            .id
-        : null;
-
     return {
       productId: product.id,
-      locationId,
+      locationId: null,
       unit: factor.eq(1) ? null : (item.unit?.trim() ?? null),
       unitFactor: factor.toNumber(),
       quantity: roundQty(item.quantity).toNumber(),
@@ -497,17 +436,15 @@ export class OpeningStocksService implements OnModuleInit {
       batchNo: batchTracked ? (item.batchNo?.trim() ?? null) : null,
       mfgDate: batchTracked ? toDateOnly(item.mfgDate) : null,
       expiryDate: batchTracked ? toDateOnly(item.expiryDate) : null,
-      serials,
     };
   }
 
   /** The batch a line goes into, created the first time its number is seen. */
   private async resolveBatch(
     item: OpeningStockItemEntity,
-    settings: IInventorySettings,
     manager: EntityManager,
   ): Promise<string | null> {
-    if (!item.batchNo || !settings.batchTracking) return null;
+    if (!item.batchNo) return null;
 
     const repo = manager.getRepository(BatchEntity);
     const existing = await repo.findOne({

@@ -101,11 +101,6 @@ export const createPurchaseReturnSchema = z.object({
     z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
     { type: "combobox", label: "Purchase invoice", order: 3 },
   ),
-  /** Where the goods leave from. Blank is the default warehouse. */
-  warehouseId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "combobox", label: "Warehouse", order: 4 },
-  ),
   reason: field(z.string().trim().min(1).max(500), {
     type: "text",
     label: "Reason",

@@ -24,8 +24,13 @@ import { StaffPaymentHours1789100000000 } from "./1789100000000-staff-payment-ho
 import { StaffCurrencyAndPaymentType1789200000000 } from "./1789200000000-staff-currency-and-payment-type";
 import { OrdersReturnsTransfersCounts1789300000000 } from "./1789300000000-orders-returns-transfers-counts";
 import { PurchasingCurrency1789400000000 } from "./1789400000000-purchasing-currency";
-import { SerialsAndLandedCost1789500000000 } from "./1789500000000-serials-and-landed-cost";
 import { ClientTypeAndReportExports1789600000000 } from "./1789600000000-client-type-and-report-exports";
+import { SalesDocuments1789700000000 } from "./1789700000000-sales-documents";
+import { PurchaseTaxes1789900000000 } from "./1789900000000-purchase-taxes";
+import { CashAccounts1790100000000 } from "./1790100000000-cash-accounts";
+import { DataImports1790200000000 } from "./1790200000000-data-imports";
+import { Backups1790300000000 } from "./1790300000000-backups";
+import { ProductCategories1790400000000 } from "./1790400000000-product-categories";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -92,6 +97,11 @@ export const migrations: (new () => MigrationInterface)[] = [
   StaffCurrencyAndPaymentType1789200000000,
   OrdersReturnsTransfersCounts1789300000000,
   PurchasingCurrency1789400000000,
-  SerialsAndLandedCost1789500000000,
   ClientTypeAndReportExports1789600000000,
+  SalesDocuments1789700000000,
+  PurchaseTaxes1789900000000,
+  CashAccounts1790100000000,
+  DataImports1790200000000,
+  Backups1790300000000,
+  ProductCategories1790400000000,
 ];

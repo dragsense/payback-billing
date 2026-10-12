@@ -2,7 +2,7 @@ import {
   createLookupFormSchema,
   type TCreateLookupFormData,
 } from "@payback-billing/contracts";
-import { Modal } from "~/components/layout-ui/modal";
+import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
@@ -89,6 +89,7 @@ export function LookupFormModal({
         isEdit ? "lookups.edit.description" : "lookups.create.description",
       )}
       onClose={close}
+      className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error

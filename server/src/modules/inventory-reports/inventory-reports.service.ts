@@ -14,8 +14,6 @@ import {
   type IInventoryReport,
   type IInventoryReportInfo,
   type IReportPartyOptions,
-  type TCreateReorderPurchaseOrdersData,
-  type TCreateReorderPurchaseOrdersResponse,
   type TInventoryReportQuery,
 } from "@payback-billing/contracts";
 import { PermissionsService } from "../../common/base";
@@ -23,7 +21,6 @@ import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
 import { InventorySettingsService } from "../inventory-settings";
 import { ProductEntity } from "../products";
-import { PurchaseOrdersService } from "../purchase-orders";
 import { REPORTS, REPORT_BY_KEY } from "./lib/report-definitions";
 import {
   buildReport,
@@ -52,7 +49,6 @@ export class InventoryReportsService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
     private readonly inventorySettings: InventorySettingsService,
-    private readonly purchaseOrders: PurchaseOrdersService,
   ) {}
 
   async onModuleInit() {
@@ -184,68 +180,6 @@ export class InventoryReportsService implements OnModuleInit {
     return { definition, canViewCost };
   }
 
-  /**
-   * Raises a draft purchase order per supplier from the reorder report: each
-   * suggested product at its suggested quantity and last rate. They are
-   * drafts — nothing is ordered until someone reviews and approves them.
-   */
-  async createReorderOrders(
-    input: TCreateReorderPurchaseOrdersData,
-  ): Promise<TCreateReorderPurchaseOrdersResponse> {
-    await this.inventorySettings.requireEnabled();
-    const wanted = input.productIds?.length ? new Set(input.productIds) : null;
-    const suggestions = (
-      await this.rows(this.definition(EInventoryReport.REORDER), {})
-    ).filter(
-      (row) =>
-        (!wanted || wanted.has(String(row.productId))) &&
-        Number(row.suggestedQty) > 0,
-    );
-
-    const bySupplier = new Map<string, typeof suggestions>();
-    let skipped = 0;
-    for (const row of suggestions) {
-      // Nobody is linked to the product, so there is nobody to order it from.
-      if (!row.supplierId) {
-        skipped += 1;
-        continue;
-      }
-      const key = String(row.supplierId);
-      bySupplier.set(key, [...(bySupplier.get(key) ?? []), row]);
-    }
-
-    const purchaseOrderIds: string[] = [];
-    for (const [supplierId, rows] of bySupplier) {
-      const created = await this.purchaseOrders.create({
-        supplierId,
-        warehouseId: input.warehouseId ?? null,
-        // Rates come from stock records, which are in the base currency.
-        currency: BASE_CURRENCY,
-        notes: "Raised from the reorder report",
-        items: rows.map((row) => ({
-          productId: String(row.productId),
-          quantity: Number(row.suggestedQty),
-          unitCost: Number(row.lastRate ?? 0),
-          discountPercent: 0,
-          taxRate: 0,
-        })),
-      });
-      purchaseOrderIds.push(created.id);
-    }
-
-    this.logger.log(
-      `Reorder: ${purchaseOrderIds.length} draft purchase orders raised`,
-    );
-    return {
-      message:
-        purchaseOrderIds.length > 0
-          ? `${purchaseOrderIds.length} draft purchase order(s) raised — review and approve them under Purchase orders`
-          : "Nothing to order — no suggested product has a supplier linked to it",
-      purchaseOrderIds,
-      skipped,
-    };
-  }
-
   // ── Internals ───────────────────────────────────────────────────────────
 
   private definition(report: EInventoryReport): TReportDefinition {
@@ -287,7 +221,7 @@ export class InventoryReportsService implements OnModuleInit {
       tenantId: RequestContext.get("tenantId") ?? null,
       from: query.from ? new Date(`${query.from}T00:00:00.000Z`) : null,
       to: query.to ? new Date(`${query.to}T23:59:59.999Z`) : null,
-      warehouseId: query.warehouseId ?? null,
+      warehouseId: null,
       supplierId: query.supplierId ?? null,
       productId: query.productId ?? null,
       clientId: query.clientId ?? null,

@@ -94,17 +94,6 @@ export type TStockIssue = TStockDocument & {
   reversalUnitCost?: TDecimalInput;
 };
 
-/** A change in what stock is worth, with no change in quantity. */
-export type TStockRevaluation = TStockDocument & {
-  productId: string;
-  warehouseId: string;
-  type: EInventoryMovementType;
-  /** In the base currency. Positive adds to cost, negative takes it off. */
-  value: TDecimalInput;
-  /** The quantity (base units) the value belongs to — what was received. */
-  forQuantity: TDecimalInput;
-};
-
 /** One place an issue drew from — enough to put the same stock back. */
 export type TStockPlace = {
   locationId: string | null;
@@ -289,72 +278,6 @@ export class StockLedgerService {
         quantity: place.quantity.toNumber(),
       })),
     };
-  }
-
-  /**
-   * Changes what a product's stock is worth without changing how much there
-   * is — landed cost added to goods already received (or taken off again).
-   * The value is spread over everything on hand, so the average cost moves by
-   * `value ÷ on hand`.
-   *
-   * Only what is still in stock can carry the cost: `value` is scaled down to
-   * the share of `forQuantity` that is on hand, and nothing at all is added
-   * when the product is out of stock. Returns what was actually added.
-   */
-  async revalue(
-    manager: EntityManager,
-    input: TStockRevaluation,
-  ): Promise<{ value: number; averageCost: number }> {
-    const product = await this.lockProduct(manager, input.productId);
-    const onHand = dec(product.quantityOnHand);
-    const average = dec(product.averageCost);
-    const forQuantity = roundQty(input.forQuantity);
-    if (onHand.lte(0) || forQuantity.lte(0)) {
-      return { value: 0, averageCost: average.toNumber() };
-    }
-
-    const share = onHand.lt(forQuantity) ? onHand.div(forQuantity) : dec(1);
-    let value = roundMoney(dec(input.value).times(share));
-    // Taking cost off cannot push what stock is worth below nothing.
-    const worth = roundMoney(onHand.times(average));
-    if (value.negated().gt(worth)) value = worth.negated();
-    if (value.isZero()) return { value: 0, averageCost: average.toNumber() };
-
-    const perUnit = value.div(onHand);
-    const nextAverage = roundCost(average.plus(perUnit));
-    const userId = RequestContext.get("userId");
-
-    product.averageCost = nextAverage.toNumber();
-    if (userId) product.updatedByUserId = userId;
-    await manager.save(product);
-
-    await this.entityService.create(
-      InventoryMovementEntity,
-      {
-        productId: product.id,
-        type: input.type,
-        // No goods move: the row is here for its value.
-        quantity: 0,
-        warehouseId: input.warehouseId,
-        locationId: null,
-        batchId: null,
-        documentType: input.documentType,
-        documentNo: input.documentNo ?? null,
-        qtyIn: 0,
-        qtyOut: 0,
-        unitCost: roundCost(perUnit).toNumber(),
-        value: value.toNumber(),
-        balanceAfter: onHand.toNumber(),
-        referenceType: input.documentType,
-        referenceId: input.referenceId ?? null,
-        notes: input.notes ?? null,
-        occurredAt: input.occurredAt ?? new Date(),
-      },
-      undefined,
-      manager,
-    );
-
-    return { value: value.toNumber(), averageCost: nextAverage.toNumber() };
   }
 
   /**

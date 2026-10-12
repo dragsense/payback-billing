@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EBillingStatus,
   EResource,
+  billingDisplayStatus,
   type IClientDashboardStats,
   type IClientDashboardSubscription,
   ESubscriptionAssignmentStatus,
@@ -11,14 +12,9 @@ import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { BillingEntity } from "../../billings/entities";
+import { billingPaymentSql } from "../../billings/lib/payment-sql";
 import { ClientSubscriptionEntity } from "../../client-subscriptions/entities";
 import { ClientEntity } from "../../clients/entities";
-
-const OUTSTANDING = [
-  EBillingStatus.PENDING,
-  EBillingStatus.OVERDUE,
-  EBillingStatus.PARTIALLY_PAID,
-];
 
 @Injectable()
 export class ClientDashboardService implements OnModuleInit {
@@ -126,7 +122,8 @@ export class ClientDashboardService implements OnModuleInit {
       .createQueryBuilder("billing")
       .leftJoin("billing.company", "company")
       .where("company.userId = :userId", { userId })
-      .andWhere("billing.status IN (:...statuses)", { statuses: OUTSTANDING })
+      .andWhere(billingPaymentSql("billing").owing)
+      .andWhere("billing.status <> :failed", { failed: EBillingStatus.FAILED })
       .select("billing.billingCurrency", "currency")
       .addSelect(
         "COALESCE(SUM(billing.amount - COALESCE(billing.paidAmount, 0)), 0)",
@@ -166,7 +163,7 @@ export class ClientDashboardService implements OnModuleInit {
         id: billing.id,
         title: billing.title,
         amount: Number(billing.amount),
-        status: billing.status,
+        status: billingDisplayStatus(billing),
         issueDate: new Date(billing.issueDate).toISOString(),
         dueDate: new Date(billing.dueDate).toISOString(),
       })),

@@ -3,7 +3,6 @@ import {
   EBillingType,
   EInventoryMovementType,
   ENegativeStockPolicy,
-  EProductTrackingType,
   type TCreateBillingLineItemData,
 } from "@payback-billing/contracts";
 import { IsNull, Not, type EntityManager } from "typeorm";
@@ -17,7 +16,6 @@ import {
   stockValue,
 } from "../../inventory-movements";
 import { InventorySettingsService } from "../../inventory-settings";
-import { ProductSerialsService, assertSerialCount } from "../../product-serials";
 import { ProductsService } from "../../products";
 import { WarehousesService } from "../../warehouses";
 import { BillingEntity, BillingLineItemEntity } from "../entities";
@@ -42,8 +40,6 @@ type TStockLine = {
   productId: string;
   productName: string;
   warehouseId: string;
-  /** The units of a serial-tracked product the line moves; `null` otherwise. */
-  serialIds: string[] | null;
 };
 
 /** What `prepare` worked out — handed to `post` once the billing exists. */
@@ -83,8 +79,12 @@ export class BillingStockService {
     private readonly warehouses: WarehousesService,
     private readonly products: ProductsService,
     private readonly ledger: StockLedgerService,
-    private readonly serials: ProductSerialsService,
   ) {}
+
+  /** A billing that moves no stock: a value-only credit note. */
+  none(): TPreparedBillingStock {
+    return NOTHING;
+  }
 
   /**
    * Checks the lines against stock *before* the billing is written, so a sale
@@ -95,11 +95,6 @@ export class BillingStockService {
   async prepare(
     type: EBillingType | null | undefined,
     lineItems: TCreateBillingLineItemData[],
-    /**
-     * `skipSerials`: a restored billing no longer knows which units it sold,
-     * so its serial-tracked lines are left alone and reported.
-     */
-    options: { skipSerials?: boolean } = {},
   ): Promise<TPreparedBillingStock> {
     const direction = directionOf(type);
     if (!direction || !lineItems.some((item) => item.productId)) return NOTHING;
@@ -122,41 +117,12 @@ export class BillingStockService {
       if (!item.productId || !(Number(item.quantity ?? 1) > 0)) continue;
       const product = await this.products.get(item.productId);
       if (!product.trackInventory) continue;
-      const serialTracked =
-        product.trackingType === EProductTrackingType.SERIAL;
-      if (serialTracked && (!settings.serialTracking || options.skipSerials)) {
-        warnings.push(
-          `"${product.name}" is tracked by serial number — its stock was not changed by this invoice`,
-        );
-        continue;
-      }
-
-      const warehouse = await this.warehouses.resolve(
-        item.warehouseId ?? product.defaultWarehouseId,
-      );
-      // A serial-tracked line names its units: one per unit of quantity.
-      let serialIds: string[] | null = null;
-      if (serialTracked) {
-        serialIds = [...new Set(item.serialIds ?? [])];
-        assertSerialCount(serialIds.length, item.quantity ?? 1, product.name);
-        if (direction === "out") {
-          await this.serials.assertSellable(
-            this.entityService.getManager(BillingLineItemEntity),
-            {
-              productId: product.id,
-              productName: product.name,
-              warehouseId: warehouse.id,
-              serialIds,
-            },
-          );
-        }
-      }
+      const warehouse = await this.warehouses.resolve();
       lines.push({
         index,
         productId: product.id,
         productName: product.name,
         warehouseId: warehouse.id,
-        serialIds,
       });
 
       const key = `${product.id}:${warehouse.id}`;
@@ -213,25 +179,6 @@ export class BillingStockService {
             direction,
             allowNegative: prepared.allowNegative,
           });
-          if (stockLine.serialIds?.length) {
-            const units = {
-              productId: stockLine.productId,
-              productName: stockLine.productName,
-              warehouseId: stockLine.warehouseId,
-              serialIds: stockLine.serialIds,
-            };
-            // A sale marks its units sold; a credit note brings them back.
-            if (direction === "out") {
-              await this.serials.sell(manager, {
-                ...units,
-                billingId: billing.id,
-                billingLineItemId: line.id,
-                billingNo: billing.invoiceRef,
-              });
-            } else {
-              await this.serials.restock(manager, units);
-            }
-          }
         }
       });
     this.logger.log(
@@ -302,8 +249,6 @@ export class BillingStockService {
           line.stockReturnedAt = returnedAt;
           await manager.save(line);
         }
-        // The units a sale named are in stock again with its goods.
-        if (direction === "out") await this.serials.unsell(manager, billingId);
       });
     this.logger.log(`Billing ${billingId}: stock returned (${reason})`);
   }
@@ -341,7 +286,6 @@ export class BillingStockService {
         productId: line.productId,
         warehouseId: line.warehouseId,
       })),
-      { skipSerials: true },
     );
     await this.post(billing, lines, prepared);
     return prepared.warnings;

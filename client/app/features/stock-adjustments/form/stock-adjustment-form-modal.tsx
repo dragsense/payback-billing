@@ -10,14 +10,12 @@ import {
 import { Button } from "~/components/ui/button";
 import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
 import { FormSection, SchemaForm } from "~/components/form-ui";
-import { useInventorySettings } from "~/features/inventory-settings";
 import {
   ProductLinesInput,
   toProductLineDraft,
   useProductOptions,
   type ProductLineDraft,
 } from "~/features/products";
-import { useWarehouseOptions } from "~/features/warehouses";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 
@@ -40,12 +38,7 @@ const EDIT_COPY = {
 /** The header fields — the items are a list, kept beside the form. */
 const headerSchema = createStockAdjustmentSchema.omit({ items: true });
 
-const LINE_FIELDS = { signed: true, unitCost: true, rack: true };
-
-/** A count's differences are raised by the count, never typed in by hand. */
-const MANUAL_REASONS = Object.values(EStockAdjustmentReason).filter(
-  (reason) => reason !== EStockAdjustmentReason.COUNT_DIFFERENCE,
-);
+const LINE_FIELDS = { signed: true, unitCost: true };
 
 export function isStockAdjustment(value: unknown): value is IStockAdjustment {
   return Boolean(
@@ -66,7 +59,6 @@ const toItemsPayload = (
       const quantityChange = Number(item.quantity || 0);
       return {
         productId: item.productId,
-        locationId: item.locationId || null,
         quantityChange,
         // A cost only means something for stock coming in; blank is the average.
         unitCost:
@@ -88,8 +80,6 @@ export function StockAdjustmentFormModal({
   payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const settings = useInventorySettings();
-  const { warehouses } = useWarehouseOptions(store);
   const { products, search } = useProductOptions(store);
   // The list's rows carry no items; the edit form reads them from the detail.
   const detail = useOp(store, "getStockAdjustment");
@@ -166,7 +156,6 @@ export function StockAdjustmentFormModal({
           adjustmentDate: row?.adjustmentDate
             ? new Date(row.adjustmentDate)
             : new Date(),
-          warehouseId: row?.warehouseId ?? null,
           reason: row?.reason ?? EStockAdjustmentReason.DAMAGE,
           notes: row?.notes ?? "",
         }}
@@ -175,19 +164,9 @@ export function StockAdjustmentFormModal({
             label: t("stockAdjustments.fields.adjustmentDate"),
             maxDate: new Date(),
           },
-          warehouseId: {
-            label: t("stockAdjustments.fields.warehouse"),
-            placeholder: t("stockAdjustments.fields.warehousePlaceholder"),
-            options: warehouses.map((candidate) => ({
-              value: candidate.id,
-              label: candidate.name,
-            })),
-            // One warehouse: there is nothing to choose.
-            hidden: !settings.multiWarehouse,
-          },
           reason: {
             label: t("stockAdjustments.fields.reason"),
-            options: MANUAL_REASONS.map((value) => ({
+            options: Object.values(EStockAdjustmentReason).map((value) => ({
               value,
               label: t(`stockAdjustments.reasons.${value}`),
             })),
@@ -211,18 +190,10 @@ export function StockAdjustmentFormModal({
           close();
         }}
       >
-        {({ fields, form }) => {
-          // Racks belong to a warehouse, so the lines follow the one chosen —
-          // or the default one, which is where a blank choice lands.
-          const chosen = form.watch("warehouseId");
-          const warehouse =
-            warehouses.find((candidate) => candidate.id === chosen) ??
-            warehouses.find((candidate) => candidate.isDefault);
-          return (
+        {({ fields }) => (
             <>
               {fields.adjustmentDate}
               {fields.reason}
-              {fields.warehouseId}
               <div className="sm:col-span-2">{fields.notes}</div>
 
               <FormSection
@@ -241,19 +212,14 @@ export function StockAdjustmentFormModal({
                     onChange={setItems}
                     products={products}
                     onProductSearch={search}
-                    settings={settings}
                     fields={LINE_FIELDS}
-                    locations={(warehouse?.locations ?? []).filter(
-                      (location) => location.isActive,
-                    )}
                     emptyText={t("stockAdjustments.items.empty")}
                     quantityLabel={t("stockAdjustments.items.quantityChange")}
                   />
                 )}
               </FormSection>
             </>
-          );
-        }}
+        )}
       </SchemaForm>
     </Modal>
   );

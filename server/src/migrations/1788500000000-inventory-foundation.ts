@@ -138,7 +138,7 @@ export class InventoryFoundation1788500000000 implements MigrationInterface {
     `);
 
     // ── Products: units, tracking, reorder points, cost ──────────────────
-    await createEnum("products_trackingtype_enum", ["NONE", "BATCH", "SERIAL"]);
+    await createEnum("products_trackingtype_enum", ["NONE", "BATCH"]);
     await queryRunner.query(`
       ALTER TABLE "products"
         ADD COLUMN IF NOT EXISTS "purchaseUnit" character varying(50),
@@ -148,8 +148,6 @@ export class InventoryFoundation1788500000000 implements MigrationInterface {
         ADD COLUMN IF NOT EXISTS "reorderQty" numeric(20,4),
         ADD COLUMN IF NOT EXISTS "minStock" numeric(20,4),
         ADD COLUMN IF NOT EXISTS "maxStock" numeric(20,4),
-        ADD COLUMN IF NOT EXISTS "defaultWarehouseId" uuid,
-        ADD COLUMN IF NOT EXISTS "defaultLocationId" uuid,
         ADD COLUMN IF NOT EXISTS "lastPurchaseRate" numeric(20,6),
         ADD COLUMN IF NOT EXISTS "averageCost" numeric(20,6) NOT NULL DEFAULT '0'
     `);
@@ -158,13 +156,6 @@ export class InventoryFoundation1788500000000 implements MigrationInterface {
         ALTER COLUMN "quantityOnHand" TYPE numeric(20,4),
         ALTER COLUMN "reorderLevel" TYPE numeric(20,4)
     `);
-    await foreignKey("products", "defaultWarehouseId", "warehouses", "SET NULL");
-    await foreignKey(
-      "products",
-      "defaultLocationId",
-      "warehouse_locations",
-      "SET NULL",
-    );
 
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "product_units" (${base},
@@ -426,8 +417,6 @@ export class InventoryFoundation1788500000000 implements MigrationInterface {
       ALTER TABLE "products"
         DROP COLUMN IF EXISTS "averageCost",
         DROP COLUMN IF EXISTS "lastPurchaseRate",
-        DROP COLUMN IF EXISTS "defaultLocationId",
-        DROP COLUMN IF EXISTS "defaultWarehouseId",
         DROP COLUMN IF EXISTS "maxStock",
         DROP COLUMN IF EXISTS "minStock",
         DROP COLUMN IF EXISTS "reorderQty",

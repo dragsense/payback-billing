@@ -80,9 +80,8 @@ export class BillingHistoryService {
       .createQueryBuilder("billingHistory")
       .innerJoin("billingHistory.billing", "billing")
       .where("billing.collectedByUserId = :userId", { userId })
-      .andWhere("billingHistory.status IN (:...statuses)", {
-        statuses: [EBillingStatus.PAID, EBillingStatus.PARTIALLY_PAID],
-      })
+      // Payment events only — whether it is paid in full is not kept on them.
+      .andWhere("billingHistory.source = :source", { source: "pay" })
       // Property paths, not raw SQL: the alias is mixed-case, and Postgres
       // lower-cases an unquoted `billingHistory` into a table that is not there.
       .andWhere("billingHistory.createdAt >= :fromDate", { fromDate })

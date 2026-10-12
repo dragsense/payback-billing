@@ -34,7 +34,7 @@ export function SupplierPaymentList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const viewOp = useOp(store, "getSupplierPayment");
   const editOp = useOp(store, "updateSupplierPayment");
   const postOp = useOp(store, "postSupplierPayment");
@@ -208,6 +208,8 @@ export function SupplierPaymentList({
             placeholder: t("supplierPayments.searchPlaceholder"),
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("supplierPayments.fields.supplier"),
             options: suppliers.map((supplier) => ({
               value: supplier.id,

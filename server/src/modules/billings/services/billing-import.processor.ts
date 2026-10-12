@@ -31,12 +31,13 @@ export class BillingImportProcessor {
   }
 
   /**
-   * The last line of defence for the uploaded file: an import job that fails
-   * outright, for any reason, still has its workbook deleted. The queue is
-   * shared, so only the import's own jobs are acted on.
+   * The last line of defence: an import job that fails outright, for any
+   * reason, still closes its import — the workbook then goes with the row at
+   * the next clean-up. The queue is shared, so only the import's own jobs are
+   * acted on.
    */
   @OnQueueFailed()
-  async onFailed(job: Job<BillingImportJobData>): Promise<void> {
+  async onFailed(job: Job<BillingImportJobData>, error: Error): Promise<void> {
     if (
       job.name !== PREPARE_BILLING_IMPORT_JOB &&
       job.name !== PROCESS_BILLING_IMPORT_BATCH_JOB
@@ -44,7 +45,7 @@ export class BillingImportProcessor {
       return;
     }
     await this.asUploader(job.data, () =>
-      this.imports.removeFile(job.data.fileId),
+      this.imports.abandon(job.data.importId, error.message),
     );
   }
 

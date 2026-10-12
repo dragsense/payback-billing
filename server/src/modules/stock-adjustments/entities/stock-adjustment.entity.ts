@@ -42,10 +42,6 @@ export class StockAdjustmentEntity extends GeneralBaseEntity {
   @Column({ type: "text" })
   notes!: string;
 
-  /** The stock count this came from, if any. */
-  @Column({ type: "uuid", nullable: true })
-  stockCountId!: string | null;
-
   /** Net value of the change at cost, set when posted; negative is a loss. */
   @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
   totalValue!: number | null;
@@ -55,10 +51,6 @@ export class StockAdjustmentEntity extends GeneralBaseEntity {
 
   @Column({ type: "uuid", nullable: true })
   postedByUserId!: string | null;
-
-  /** Who signed it off, where it was above the approval limit. */
-  @Column({ type: "uuid", nullable: true })
-  approvedByUserId!: string | null;
 
   @Column({ type: "timestamptz", nullable: true })
   cancelledAt!: Date | null;

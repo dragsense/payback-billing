@@ -1,112 +1,123 @@
-import { InjectQueue } from "@nestjs/bull";
+import { Injectable, OnModuleInit } from "@nestjs/common";
 import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from "@nestjs/common";
-import {
-  EBillingBackupStatus,
-  type IMessageResponse,
-  type IPaginatedResponse,
-  type TBillingBackupListQuery,
+  EBackupType,
+  createBillingBackupSchema,
+  type IBackupPreview,
   type TCreateBillingBackupData,
 } from "@payback-billing/contracts";
-import type { Queue } from "bull";
-import type { Readable } from "node:stream";
+import archiver from "archiver";
+import ExcelJS from "exceljs";
+import { PassThrough } from "node:stream";
 import { RequestContext } from "../../../common/context";
-import {
-  STORAGE_PROVIDER,
-  type StorageProvider,
-} from "../../../common/file-upload";
-import {
-  EntityService,
-  type IBoundEntityService,
-} from "../../../common/database";
-import type { EntityQueryConfig } from "../../../common/query";
-import { BillingBackupEntity, BillingEntity } from "../entities";
+import { EntityService } from "../../../common/database";
+import { BackupRegistry } from "../../backups";
+import { BillingEntity, BillingLineItemEntity } from "../entities";
 import { applyBackupScope } from "./billing-backup-scope";
 
-/** What a backup with the given filters would contain, before creating it. */
-export type TBillingBackupPreview = {
-  count: number;
-  /** Per-currency billing count and summed `amount`. */
-  totals: { currency: string; count: number; amount: number }[];
-};
+export const BILLING_QUEUE = "billing";
 
-export const BILLING_BACKUP_QUERY: EntityQueryConfig = {
-  alias: "billingBackup",
-  searchable: ["fileName", "message"],
-  sortable: ["createdAt", "fileName", "fileSize", "status"],
-  defaultSort: { field: "createdAt", order: "DESC" },
-  filters: {
-    status: { type: "eq", column: "status" },
-    userId: { type: "eq", column: "userId" },
-    companyId: { type: "eq", column: "companyId" },
-  },
-};
+/**
+ * Columns mirror the FBR DSI import template so an exported workbook can be
+ * fed straight back through the importer.
+ */
+const HEADERS = [
+  "#",
+  "Registration No",
+  "Name",
+  "Type",
+  "Province",
+  "Address",
+  "Doc Type",
+  "Doc No",
+  "Date",
+  "HS Code",
+  "Sale Type",
+  "Rate",
+  "",
+  "Qty",
+  "UoM",
+  "Subtotal",
+  "Status",
+  "Extra Tax",
+  "Further Tax",
+  "",
+  "ST Withheld",
+  "Total",
+  "SRO No",
+  "Item No",
+  "Currency",
+  "Description",
+  "Email",
+  "Due Date",
+  "Title",
+];
 
-/** Create body → the flat filter map stored on the row (`null` when none set). */
-function toBackupFilters(
-  input: TCreateBillingBackupData,
-): Record<string, string> | null {
+/**
+ * The dialog's filters as they are stored on the backup: the recipient or
+ * company it was opened for, and the flat filter map `applyBackupScope` reads
+ * — `status`, `type`, `billingCurrency`, ISO `issueDateFrom/To`, `dueDateFrom/To`.
+ */
+function toStoredFilters(input: TCreateBillingBackupData): Record<string, string> {
   const iso = (value: Date | null | undefined) =>
     value ? new Date(value).toISOString() : undefined;
   const [issueFrom, issueTo] = input.issueDate ?? [];
   const [dueFrom, dueTo] = input.dueDate ?? [];
-  const entries = Object.entries({
-    status: input.status,
-    type: input.type,
-    billingCurrency: input.billingCurrency,
-    issueDateFrom: iso(issueFrom),
-    issueDateTo: iso(issueTo),
-    dueDateFrom: iso(dueFrom),
-    dueDateTo: iso(dueTo),
-  }).filter((entry): entry is [string, string] => Boolean(entry[1]));
-  return entries.length ? Object.fromEntries(entries) : null;
+  return Object.fromEntries(
+    Object.entries({
+      userId: input.userId,
+      companyId: input.companyId,
+      status: input.status,
+      type: input.type,
+      billingCurrency: input.billingCurrency,
+      issueDateFrom: iso(issueFrom),
+      issueDateTo: iso(issueTo),
+      dueDateFrom: iso(dueFrom),
+      dueDateTo: iso(dueTo),
+    }).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  );
 }
 
-/** Same cap as the old system — deleting is the only way past it. */
-const MAX_BACKUPS = 10;
-
-export const BILLING_QUEUE = "billing";
-export const CREATE_BILLING_BACKUP_JOB = "create-billing-backup";
-
+/**
+ * The billings backup: a zip of one workbook per year, a sheet per month.
+ * Registered with the shared backups module, which keeps the one backup a
+ * business holds, queues a large one, and removes it once downloaded.
+ */
 @Injectable()
-export class BillingBackupService {
-  private readonly logger = new Logger(BillingBackupService.name);
-  private readonly entity: IBoundEntityService<BillingBackupEntity>;
-
+export class BillingBackupService implements OnModuleInit {
   constructor(
     private readonly entityService: EntityService,
-    @InjectQueue(BILLING_QUEUE) private readonly queue: Queue,
-    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
-  ) {
-    this.entity = entityService.bind(BillingBackupEntity, BILLING_BACKUP_QUERY);
+    private readonly registry: BackupRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register({
+      type: EBackupType.BILLINGS,
+      title: () => "Billings backup",
+      extension: "zip",
+      parse: (filters) =>
+        toStoredFilters(createBillingBackupSchema.parse(filters)),
+      preview: (filters) => this.preview(filters),
+      build: (filters) => this.build(filters),
+    });
   }
 
-  list(
-    query: TBillingBackupListQuery,
-  ): Promise<IPaginatedResponse<BillingBackupEntity>> {
-    return this.entity.list(query, { access: [] });
-  }
-
-  get(id: string): Promise<BillingBackupEntity> {
-    return this.entity.require(id, { access: [], _relations: ["user"] });
-  }
-
-  /** Counts the billings a backup with these filters would contain. */
-  async preview(input: TCreateBillingBackupData): Promise<TBillingBackupPreview> {
-    const rows = await applyBackupScope(
+  /** Tenant, recipient and the filters chosen when the backup was asked for. */
+  private scope(filters: Record<string, unknown>) {
+    const { userId, companyId, ...rest } = filters as Record<string, string>;
+    return applyBackupScope(
       this.entityService.getRepository(BillingEntity).createQueryBuilder("billing"),
       {
         tenantId: RequestContext.get("tenantId") ?? null,
-        userId: input.userId ?? null,
-        companyId: input.companyId ?? null,
-        filters: toBackupFilters(input),
+        userId: userId ?? null,
+        companyId: companyId ?? null,
+        filters: rest,
       },
-    )
+    );
+  }
+
+  /** The billings these filters match — the count, and the sum per currency. */
+  async preview(filters: Record<string, unknown>): Promise<IBackupPreview> {
+    const rows = await this.scope(filters)
       .select('billing."billingCurrency"', "currency")
       .addSelect("COUNT(*)", "count")
       .addSelect("COALESCE(SUM(billing.amount), 0)", "amount")
@@ -125,83 +136,137 @@ export class BillingBackupService {
     };
   }
 
-  /** Creates the PENDING row and hands the heavy work to the billing queue. */
-  async create(
-    input: TCreateBillingBackupData,
-  ): Promise<IMessageResponse & { id: string }> {
-    const existing = await this.entity.list({ page: 1, limit: 1 }, { access: [] });
-    if (existing.total >= MAX_BACKUPS) {
-      throw new BadRequestException(
-        `You exceeded the max limit of ${MAX_BACKUPS} backups. Please delete some backups before creating a new one.`,
-      );
+  private async build(
+    filters: Record<string, unknown>,
+  ): Promise<{ buffer: Buffer; rowCount: number }> {
+    const years = await this.scope(filters)
+      .select('DISTINCT EXTRACT(YEAR FROM billing."issueDate")', "year")
+      .orderBy("year", "ASC")
+      .getRawMany<{ year: string }>();
+
+    const files: { name: string; buffer: Buffer }[] = [];
+    let total = 0;
+    for (const row of years) {
+      const year = parseInt(row.year, 10);
+      const billings = await this.scope(filters)
+        .leftJoinAndSelect("billing.company", "company")
+        .leftJoinAndSelect("company.user", "companyUser")
+        .andWhere('EXTRACT(YEAR FROM billing."issueDate") = :year', { year })
+        .orderBy('billing."issueDate"', "ASC")
+        .getMany();
+      if (billings.length === 0) continue;
+
+      total += billings.length;
+      files.push({
+        name: `billing_backup_${year}.xlsx`,
+        buffer: await this.buildYearWorkbook(year, billings),
+      });
+    }
+    return { buffer: await this.zip(files), rowCount: total };
+  }
+
+  /** One sheet per month, one row per line item (billing fields repeated). */
+  private async buildYearWorkbook(
+    year: number,
+    billings: BillingEntity[],
+  ): Promise<Buffer> {
+    const workbook = new ExcelJS.Workbook();
+    const lineItemRepo = this.entityService.getRepository(BillingLineItemEntity);
+
+    const byMonth = new Map<number, BillingEntity[]>();
+    for (const billing of billings) {
+      const month = new Date(billing.issueDate).getMonth();
+      byMonth.set(month, [...(byMonth.get(month) ?? []), billing]);
     }
 
-    const row = await this.entity.create({
-      fileName: `backup_${new Date().toISOString().replace(/[:.]/g, "-")}.zip`,
-      filePath: "",
-      fileSize: 0,
-      status: EBillingBackupStatus.PENDING,
-      userId: input.userId ?? null,
-      companyId: input.companyId ?? null,
-      filters: toBackupFilters(input),
+    for (let month = 0; month < 12; month++) {
+      const monthName = new Date(year, month, 1).toLocaleString("default", {
+        month: "long",
+      });
+      const worksheet = workbook.addWorksheet(monthName);
+      worksheet.getRow(1).values = HEADERS;
+
+      let rowIndex = 2;
+      for (const billing of byMonth.get(month) ?? []) {
+        // The billed company travels with the billing, so no lookup and no
+        // per-user cache: each invoice reports the company it actually names.
+        const company = billing.company ?? null;
+        const taxRate = Number(billing.taxRate) || 0;
+        const effectiveTaxRate = taxRate > 1 ? taxRate / 100 : taxRate;
+
+        const stored = await lineItemRepo.find({
+          where: { billingId: billing.id },
+        });
+        const lineItems = stored.length
+          ? stored
+          : [
+              {
+                quantity: 1,
+                unitPrice: billing.amount,
+                description: billing.description ?? "",
+              } as BillingLineItemEntity,
+            ];
+
+        for (const item of lineItems) {
+          const subtotal =
+            (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+          const row = worksheet.getRow(rowIndex);
+          row.getCell(1).value = rowIndex - 1;
+          row.getCell(2).value = company?.ntn ?? "";
+          row.getCell(3).value = `${billing.company?.user?.firstName ?? ""} ${
+            billing.company?.user?.lastName ?? ""
+          }`.trim();
+          row.getCell(4).value = company?.isRegistered
+            ? "Registered"
+            : "Unregistered";
+          row.getCell(5).value = company?.companyProvince ?? "";
+          row.getCell(6).value = company?.companyAddress ?? "";
+          row.getCell(7).value = billing.type ?? "";
+          row.getCell(8).value = billing.externalRef ?? billing.invoiceRef ?? "";
+          row.getCell(9).value = billing.issueDate
+            ? new Date(billing.issueDate)
+            : null;
+          row.getCell(10).value = billing.hsCode ?? "";
+          row.getCell(11).value = billing.saleType ?? "";
+          row.getCell(12).value = effectiveTaxRate;
+          row.getCell(14).value = Number(item.quantity) || 1;
+          row.getCell(15).value = billing.uoM ?? "";
+          row.getCell(16).value = subtotal;
+          row.getCell(17).value = billing.status ?? "";
+          row.getCell(18).value = billing.extraTax ?? "";
+          row.getCell(19).value = billing.furtherTax ?? "";
+          row.getCell(21).value = billing.stWithheldAtSource ?? "";
+          row.getCell(22).value = subtotal + subtotal * effectiveTaxRate;
+          row.getCell(23).value = billing.sroNo ?? "";
+          row.getCell(24).value = billing.itemNo ?? "";
+          row.getCell(25).value = billing.billingCurrency ?? "";
+          row.getCell(26).value = item.description || billing.description || "";
+          row.getCell(27).value = billing.company?.user?.email ?? "";
+          row.getCell(28).value = billing.dueDate
+            ? new Date(billing.dueDate)
+            : null;
+          row.getCell(29).value = billing.title ?? "";
+          rowIndex++;
+        }
+      }
+    }
+
+    return Buffer.from(await workbook.xlsx.writeBuffer());
+  }
+
+  private zip(files: { name: string; buffer: Buffer }[]): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const archive = archiver("zip", { zlib: { level: 9 } });
+      const sink = new PassThrough();
+      const chunks: Buffer[] = [];
+
+      sink.on("data", (chunk: Buffer) => chunks.push(chunk));
+      sink.on("end", () => resolve(Buffer.concat(chunks)));
+      archive.on("error", reject);
+
+      archive.pipe(sink);
+      for (const file of files) archive.append(file.buffer, { name: file.name });
+      void archive.finalize();
     });
-
-    await this.queue.add(
-      CREATE_BILLING_BACKUP_JOB,
-      {
-        backupId: row.id,
-        tenantId: RequestContext.get("tenantId") ?? null,
-        userId: RequestContext.get("userId") ?? null,
-      },
-      { attempts: 2, backoff: { type: "exponential", delay: 10_000 } },
-    );
-
-    this.logger.log(`Billing backup queued: ${row.id}`);
-    return {
-      message:
-        "Backup creation started. It will be ready for download shortly.",
-      id: row.id,
-    };
-  }
-
-  /** Written by the processor — kept here so the entity binding stays in one place. */
-  async markProgress(
-    id: string,
-    patch: Partial<BillingBackupEntity>,
-  ): Promise<void> {
-    await this.entity.update(id, patch, undefined, { access: [] });
-  }
-
-  async openDownload(
-    id: string,
-  ): Promise<{ backup: BillingBackupEntity; stream: Readable }> {
-    const backup = await this.get(id);
-    if (backup.status !== EBillingBackupStatus.COMPLETED || !backup.filePath) {
-      throw new NotFoundException("Backup is not ready for download");
-    }
-    try {
-      const stream = await this.storage.getReadStream(backup.filePath);
-      return { backup, stream };
-    } catch {
-      throw new NotFoundException("Backup file not found in storage");
-    }
-  }
-
-  async remove(id: string): Promise<IMessageResponse> {
-    await this.entity.hardDelete(
-      id,
-      {
-        beforeDelete: async (backup) => {
-          if (!backup.filePath) return;
-          try {
-            await this.storage.delete(backup.filePath);
-          } catch {
-            /* file already gone — the row still goes */
-          }
-        },
-      },
-      { access: [] },
-    );
-    return { message: "Backup deleted successfully" };
   }
 }

@@ -26,7 +26,6 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
-import { goodsReceiptKeys } from "~/features/goods-receipts/query-keys";
 import { inventoryMovementKeys } from "~/features/inventory-movements/query-keys";
 import { productKeys } from "~/features/products/query-keys";
 import { inputTaxRecordsService, purchasesService } from "../api";
@@ -50,7 +49,6 @@ const onPosted = (result: unknown, vars: unknown, ops: OpsBag) => {
   onSuccess(result, vars, ops);
   invalidateQueriesKey(productKeys.all);
   invalidateQueriesKey(inventoryMovementKeys.all);
-  invalidateQueriesKey(goodsReceiptKeys.all);
   invalidateQueriesKey(inputTaxKeys.all);
 };
 

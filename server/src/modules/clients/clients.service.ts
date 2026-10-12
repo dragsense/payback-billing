@@ -181,6 +181,7 @@ export class ClientsService implements OnModuleInit {
       {
         ...portalRights(input.portalAccess, input.canCancelSubscription),
         clientType: input.clientType ?? EClientType.B2B,
+        ...accountFields(input),
       },
       {
         beforeCreate: async (data, manager) => {
@@ -292,10 +293,48 @@ export class ClientsService implements OnModuleInit {
       );
     }
 
+    const account = accountFields(input);
+    if (Object.keys(account).length > 0) {
+      await this.entity.update(existing.id, account, undefined, { access: [] });
+    }
+
     this.logger.log(`Client updated: ${existing.id}`);
     return { message: "Client updated successfully" };
   }
 
+}
+
+/**
+ * The account fields a request actually sent — what the client owed to begin
+ * with, their credit limit and their payment terms. A field left out is left
+ * alone.
+ */
+function accountFields(input: {
+  openingBalance?: number;
+  openingBalanceCurrency?: string;
+  /** Parsed by the schema to a number or `null`; typed loosely by its preprocess step. */
+  creditLimit?: unknown;
+  paymentTermsDays?: number;
+}): Partial<
+  Pick<
+    ClientEntity,
+    "openingBalance" | "openingBalanceCurrency" | "creditLimit" | "paymentTermsDays"
+  >
+> {
+  return {
+    ...(input.openingBalance !== undefined && {
+      openingBalance: input.openingBalance,
+    }),
+    ...(input.openingBalanceCurrency !== undefined && {
+      openingBalanceCurrency: input.openingBalanceCurrency,
+    }),
+    ...(input.creditLimit !== undefined && {
+      creditLimit: input.creditLimit as number | null,
+    }),
+    ...(input.paymentTermsDays !== undefined && {
+      paymentTermsDays: input.paymentTermsDays,
+    }),
+  };
 }
 
 /**

@@ -16,7 +16,6 @@ import { Label } from "~/components/ui/label";
 import { useProductOptions } from "~/features/products";
 import { useDateFormat } from "~/features/settings";
 import { useSupplierOptions } from "~/features/suppliers";
-import { useWarehouseOptions } from "~/features/warehouses";
 import { useApiQueryKeyed, useI18n } from "~/hooks";
 import type { TranslationKey } from "~/locales";
 import { cn } from "~/lib/utils";
@@ -35,7 +34,6 @@ const text = (value: unknown) =>
 const reportQuery = (params: Record<string, unknown>) => ({
   from: text(params.from),
   to: text(params.to),
-  warehouseId: text(params.warehouseId),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
   clientId: text(params.clientId),
@@ -78,11 +76,8 @@ function ReportsView({
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
   const { suppliers } = useSupplierOptions(store);
-  const { warehouses } = useWarehouseOptions(store);
   const { products, search } = useProductOptions(store);
   const reportOp = useOp(store, "getReport");
-  // Only the stock reports page has it.
-  const reorderOp = useMaybeOp(store, "createReorderPurchaseOrders");
 
   const reports = (data as IInventoryReportInfo[] | undefined) ?? [];
   // The clients or staff a report can be narrowed to — fetched only where a
@@ -203,11 +198,6 @@ function ReportsView({
   }
 
   const query = reportQuery(params);
-  const canReorder =
-    chosen === EInventoryReport.REORDER &&
-    reorderOp?.allowed &&
-    reorderOp.kind === "mutation" &&
-    (report?.rows.length ?? 0) > 0;
 
   return (
     <div className="space-y-4">
@@ -264,24 +254,6 @@ function ReportsView({
                 value={param("days")}
                 placeholder="90"
                 onChange={(e) => set("days", e.target.value)}
-              />
-            </div>
-          ) : null}
-          {uses("warehouseId") && warehouses.length > 1 ? (
-            <div className="min-w-48 space-y-1.5">
-              <Label className="text-xs text-muted-foreground">
-                {t("inventoryReports.filters.warehouse")}
-              </Label>
-              <Combobox
-                options={[
-                  { value: "", label: t("inventoryReports.filters.all") },
-                  ...warehouses.map((warehouse) => ({
-                    value: warehouse.id,
-                    label: warehouse.name,
-                  })),
-                ]}
-                value={param("warehouseId")}
-                onChange={(value) => set("warehouseId", value)}
               />
             </div>
           ) : null}
@@ -379,25 +351,6 @@ function ReportsView({
           ) : null}
 
           <div className="ms-auto flex flex-wrap gap-2">
-            {canReorder && reorderOp?.kind === "mutation" ? (
-              <Button
-                type="button"
-                size="sm"
-                disabled={reorderOp.isPending}
-                onClick={() =>
-                  void reorderOp
-                    .run({
-                      productIds: (report?.rows ?? [])
-                        .map((row) => row.productId)
-                        .filter((id): id is string => typeof id === "string"),
-                    })
-                    .catch(() => {})
-                }
-              >
-                <ShoppingCart className="size-3.5" />
-                {t("inventoryReports.reorder.action")}
-              </Button>
-            ) : null}
             {chosen ? (
               <>
                 <Button

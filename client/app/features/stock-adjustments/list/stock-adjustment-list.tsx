@@ -1,4 +1,4 @@
-import { Ban, BadgeCheck, CircleCheck, Eye, Pencil } from "lucide-react";
+import { Ban, CircleCheck, Eye, Pencil } from "lucide-react";
 import {
   EStockAdjustmentReason,
   EStockAdjustmentStatus,
@@ -35,7 +35,6 @@ export function StockAdjustmentList({
   const viewOp = useOp(store, "getStockAdjustment");
   const editOp = useOp(store, "updateStockAdjustment");
   const postOp = useOp(store, "postStockAdjustment");
-  const approveOp = useOp(store, "approveStockAdjustment");
   const cancelOp = useOp(store, "cancelStockAdjustment");
   const remove = useOp(store, "deleteStockAdjustment");
 
@@ -93,8 +92,6 @@ export function StockAdjustmentList({
         cell: ({ row }) => {
           const doc = row.original;
           const isDraft = doc.status === EStockAdjustmentStatus.DRAFT;
-          const isWaiting =
-            doc.status === EStockAdjustmentStatus.PENDING_APPROVAL;
           const isPosted = doc.status === EStockAdjustmentStatus.POSTED;
           return (
             <div className="flex justify-end gap-2">
@@ -131,21 +128,8 @@ export function StockAdjustmentList({
                   {t("stockAdjustments.post.action")}
                 </Button>
               ) : null}
-              {isWaiting && approveOp.allowed && approveOp.kind === "mutation" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={approveOp.isPending}
-                  onClick={() =>
-                    void approveOp.run({ id: doc.id }).catch(() => {})
-                  }
-                >
-                  <BadgeCheck className="size-3.5" />
-                  {t("stockAdjustments.approve.action")}
-                </Button>
-              ) : null}
-              {/* Posted: reversed. Waiting: withdrawn. Either way it asks why. */}
-              {(isPosted || isWaiting) && cancelOp.allowed ? (
+              {/* Posted: reversed, and it asks why. */}
+              {isPosted && cancelOp.allowed ? (
                 <Button
                   type="button"
                   variant="destructive"
@@ -153,9 +137,7 @@ export function StockAdjustmentList({
                   onClick={() => cancelOp.open(doc)}
                 >
                   <Ban className="size-3.5" />
-                  {isWaiting
-                    ? t("stockAdjustments.cancel.reject")
-                    : t("stockAdjustments.cancel.action")}
+                  {t("stockAdjustments.cancel.action")}
                 </Button>
               ) : null}
               {isDraft ? <DeleteRowButton op={remove} id={doc.id} /> : null}
@@ -164,7 +146,7 @@ export function StockAdjustmentList({
         },
       },
     ],
-    [t, formatDate, viewOp, editOp, postOp, approveOp, cancelOp, remove],
+    [t, formatDate, viewOp, editOp, postOp, cancelOp, remove],
   );
 
   return (

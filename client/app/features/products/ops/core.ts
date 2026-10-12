@@ -1,4 +1,6 @@
 import {
+  EBackupType,
+  EDataImportType,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
@@ -7,6 +9,8 @@ import {
   type TUpdateProductData,
 } from "@payback-billing/contracts";
 import { CircleCheck, CircleOff, Package, PackageMinus } from "lucide-react";
+import { backupOp } from "~/features/backups/ops/core";
+import { dataImportOp } from "~/features/data-imports/ops/core";
 import { pickDefined } from "~/lib/api";
 import {
   invalidateQueriesKey,
@@ -144,4 +148,15 @@ export const productOpsCore = {
     auto: false,
     onSuccess,
   },
+  /** Products from a sheet — upload, map the columns, run. */
+  /** Every record as a sheet the import reads back. */
+  backupProducts: backupOp({
+    type: EBackupType.PRODUCTS,
+    resource: EResource.PRODUCTS,
+  }),
+  importProducts: dataImportOp({
+    type: EDataImportType.PRODUCTS,
+    resource: EResource.PRODUCTS,
+    invalidate: productKeys.all,
+  }),
 } satisfies Record<string, OpConfig>;

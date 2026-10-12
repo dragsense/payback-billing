@@ -107,6 +107,11 @@ export class SuppliersService implements OnModuleInit {
     return this.entity.require(id, { access: [] });
   }
 
+  /** The supplier carrying this code, if any — what an import matches rows on. */
+  findByCode(code: string): Promise<SupplierEntity | null> {
+    return this.entity.get({ code }, { access: [] });
+  }
+
   async create(input: TCreateSupplierData): Promise<TCreateSupplierResponse> {
     const { code, lastAtlCheckDate, ...fields } = input;
     if (code) await this.assertCodeFree(code);

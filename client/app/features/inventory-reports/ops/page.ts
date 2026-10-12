@@ -1,7 +1,6 @@
 import { createOps } from "~/ops";
 import { productPickerOps } from "~/features/products/ops/bundles";
 import { supplierPickerOps } from "~/features/suppliers/ops/bundles";
-import { warehousePickerOps } from "~/features/warehouses/ops/bundles";
 import {
   inventoryReportOpsCore,
   salesReportOpsCore,
@@ -15,7 +14,6 @@ export const inventoryReportsPageOps = createOps({
     inventoryReportOpsCore,
     // What a report can be narrowed by.
     supplierPickerOps(),
-    warehousePickerOps(),
     productPickerOps(),
   ],
 });

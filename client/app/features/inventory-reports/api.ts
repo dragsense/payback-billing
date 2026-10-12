@@ -3,8 +3,6 @@ import type {
   IInventoryReport,
   IInventoryReportInfo,
   IReportPartyOptions,
-  TCreateReorderPurchaseOrdersData,
-  TCreateReorderPurchaseOrdersResponse,
   TInventoryReportQuery,
   TRequestReportExportResponse,
 } from "@payback-billing/contracts";
@@ -65,16 +63,6 @@ class ReportsService extends BaseService<IInventoryReport> {
       path: `/${report}/print`,
       query,
     })}`;
-  }
-
-  /** A draft purchase order per supplier for the suggested products. */
-  createReorderOrders(body: TCreateReorderPurchaseOrdersData) {
-    return this.post<TCreateReorderPurchaseOrdersResponse>(
-      // A sub-path with its own body, not the entity's create shape.
-      body as never,
-      undefined,
-      "/reorder/purchase-orders",
-    );
   }
 }
 

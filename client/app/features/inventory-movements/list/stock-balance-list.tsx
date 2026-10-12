@@ -10,17 +10,12 @@ import {
   type TableColumnDef,
 } from "~/components/layout-ui";
 import { ListFilters } from "~/components/form-ui";
-import { Badge } from "~/components/ui/badge";
-import { useInventorySettings } from "~/features/inventory-settings";
-import { useCurrencyFormat, useDateFormat } from "~/features/settings";
+import { useCurrencyFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import type { QueryOpComponentProps } from "~/ops";
 import { usePlaceFilters } from "./use-place-filters";
 
-const isExpired = (expiryDate: string | null | undefined) =>
-  Boolean(expiryDate && expiryDate < new Date().toISOString().slice(0, 10));
-
-/** Stock in hand — one row per product, warehouse, rack and batch. */
+/** Stock in hand — one row per product. */
 export function StockBalanceList({
   data,
   isPending,
@@ -32,8 +27,6 @@ export function StockBalanceList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatCurrency } = useCurrencyFormat();
-  const { formatDate } = useDateFormat();
-  const settings = useInventorySettings();
   const place = usePlaceFilters(store);
 
   const page = data as IPaginatedResponse<IStockBalance> | undefined;
@@ -65,55 +58,6 @@ export function StockBalanceList({
         ),
       },
       {
-        id: "warehouse",
-        header: t("stockInHand.fields.warehouse"),
-        meta: { className: "text-muted-foreground" },
-        cell: ({ row }) =>
-          row.original.warehouse?.name ?? t("common.status.dash"),
-      },
-      // Rack and batch only where the business keeps them.
-      ...(settings.binLocations
-        ? [
-            {
-              id: "rack",
-              header: t("stockInHand.fields.rack"),
-              meta: { className: "text-muted-foreground" },
-              cell: ({ row }) =>
-                row.original.location?.code ?? t("common.status.dash"),
-            } satisfies TableColumnDef<IStockBalance>,
-          ]
-        : []),
-      ...(settings.batchTracking
-        ? [
-            {
-              id: "batch",
-              header: t("stockInHand.fields.batch"),
-              meta: { className: "text-muted-foreground" },
-              cell: ({ row }) =>
-                row.original.batch?.batchNo ?? t("common.status.dash"),
-            } satisfies TableColumnDef<IStockBalance>,
-            {
-              id: "expiry",
-              header: t("stockInHand.fields.expiry"),
-              meta: { className: "text-muted-foreground" },
-              cell: ({ row }) => {
-                const expiryDate = row.original.batch?.expiryDate;
-                if (!expiryDate) return t("common.status.dash");
-                return (
-                  <>
-                    {formatDate(expiryDate)}
-                    {isExpired(expiryDate) ? (
-                      <Badge variant="destructive" className="ml-2">
-                        {t("stockInHand.expired")}
-                      </Badge>
-                    ) : null}
-                  </>
-                );
-              },
-            } satisfies TableColumnDef<IStockBalance>,
-          ]
-        : []),
-      {
         id: "quantity",
         header: t("stockInHand.fields.quantity"),
         meta: { align: "right", className: "tabular-nums font-medium" },
@@ -138,7 +82,7 @@ export function StockBalanceList({
           ),
       },
     ],
-    [t, formatCurrency, formatDate, settings.binLocations, settings.batchTracking],
+    [t, formatCurrency],
   );
 
   return (
@@ -157,11 +101,6 @@ export function StockBalanceList({
             label: t("stockInHand.fields.product"),
             placeholder: t("stockLedger.allProducts"),
             options: place.productOptions,
-          },
-          warehouseId: {
-            label: t("stockInHand.fields.warehouse"),
-            placeholder: t("stockLedger.allWarehouses"),
-            options: place.warehouseOptions,
           },
           inStockOnly: { label: t("stockInHand.inStockOnly") },
         }}

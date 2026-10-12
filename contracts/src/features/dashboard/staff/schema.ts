@@ -29,13 +29,9 @@ export const staffDashboardStatsSchema = businessDashboardStatsSchema.extend({
     collections: z.boolean(),
     /** Upcoming renewals — `client_clientSubscriptions:read`. */
     renewals: z.boolean(),
-    /** Top products and customers, sales returns — `billings:read`. */
+    /** Sales returns — `billings:read`. */
     sales: z.boolean().optional(),
-    /** Stock counts and what needs attention — `products:read`. */
-    stock: z.boolean().optional(),
     /** Stock value and profit — `products:view_cost`. */
     cost: z.boolean().optional(),
-    /** What is owed to suppliers — `payables:read`. */
-    payables: z.boolean().optional(),
   }),
 });

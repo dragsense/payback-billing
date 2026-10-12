@@ -1,4 +1,5 @@
 import { Button } from "~/components/ui/button";
+import { ImportBackupActions } from "~/features/data-imports";
 import { clientsListOps } from "~/features/client";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
@@ -17,11 +18,18 @@ export default function ClientsPage() {
       title={t("clients.title")}
       description={t("clients.description")}
       actions={
-        createOp.allowed ? (
-          <Button type="button" onClick={() => createOp.open()}>
-            {t("clients.new")}
-          </Button>
-        ) : null
+        <div className="flex flex-wrap gap-2">
+          {createOp.allowed ? (
+            <Button type="button" onClick={() => createOp.open()}>
+              {t("clients.new")}
+            </Button>
+          ) : null}
+          <ImportBackupActions
+            store={clientsListOps}
+            importOp="importClients"
+            backupOp="backupClients"
+          />
+        </div>
       }
     >
       <OpsProvider store={clientsListOps}>

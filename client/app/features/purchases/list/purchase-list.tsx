@@ -33,7 +33,7 @@ export function PurchaseList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const viewOp = useOp(store, "getPurchase");
   const editOp = useOp(store, "updatePurchase");
   const postOp = useOp(store, "postPurchase");
@@ -177,6 +177,8 @@ export function PurchaseList({
             placeholder: t("purchases.searchPlaceholder"),
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("purchases.fields.supplier"),
             options: suppliers.map((supplier) => ({
               value: supplier.id,

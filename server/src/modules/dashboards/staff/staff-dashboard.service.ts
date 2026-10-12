@@ -49,9 +49,7 @@ export class StaffDashboardService {
       collections: can(EResource.BILLINGS, EPermissionExtraAction.PAY),
       renewals: can(EResource.CLIENT_SUBSCRIPTIONS, EPermissionAction.READ),
       sales: can(EResource.BILLINGS, EPermissionAction.READ),
-      stock: can(EResource.PRODUCTS, EPermissionAction.READ),
       cost: can(EResource.PRODUCTS, EPermissionExtraAction.VIEW_COST),
-      payables: can(EResource.PAYABLES, EPermissionAction.READ),
     };
 
     // Cost and profit are never even worked out for a reader without the grant.
@@ -123,11 +121,6 @@ export class StaffDashboardService {
         salesReturns: sections.sales
           ? insights.salesReturns
           : { amount: 0, count: 0 },
-        topCustomers: sections.sales ? insights.topCustomers : [],
-        topProducts: sections.sales ? insights.topProducts : [],
-        salesByCategory: sections.sales ? insights.salesByCategory : [],
-        inventory: sections.stock ? insights.inventory : null,
-        payables: sections.payables ? (insights.payables ?? null) : null,
         profit: sections.cost ? insights.profit : null,
       },
     };

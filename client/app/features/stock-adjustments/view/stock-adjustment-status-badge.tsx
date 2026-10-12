@@ -4,7 +4,6 @@ import { useI18n } from "~/hooks";
 
 const VARIANT = {
   [EStockAdjustmentStatus.DRAFT]: "outline",
-  [EStockAdjustmentStatus.PENDING_APPROVAL]: "secondary",
   [EStockAdjustmentStatus.POSTED]: "success",
   [EStockAdjustmentStatus.CANCELLED]: "destructive",
 } as const;

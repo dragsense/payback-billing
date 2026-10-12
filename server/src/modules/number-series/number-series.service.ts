@@ -8,15 +8,11 @@ import { NumberSeriesEntity } from "./entities";
 export const NUMBER_SERIES = {
   SUPPLIER: { documentType: "supplier", prefix: "SUP" },
   OPENING_STOCK: { documentType: "opening_stock", prefix: "OS" },
-  GOODS_RECEIPT: { documentType: "goods_receipt", prefix: "GRN" },
   PURCHASE: { documentType: "purchase", prefix: "PI" },
   SUPPLIER_PAYMENT: { documentType: "supplier_payment", prefix: "SP" },
-  PURCHASE_ORDER: { documentType: "purchase_order", prefix: "PO" },
   PURCHASE_RETURN: { documentType: "purchase_return", prefix: "PR" },
-  STOCK_TRANSFER: { documentType: "stock_transfer", prefix: "ST" },
   STOCK_ADJUSTMENT: { documentType: "stock_adjustment", prefix: "SA" },
-  STOCK_COUNT: { documentType: "stock_count", prefix: "SC" },
-  LANDED_COST: { documentType: "landed_cost", prefix: "LC" },
+  CLIENT_RECEIPT: { documentType: "client_receipt", prefix: "RC" },
 } as const;
 
 export type TNumberSeries = (typeof NUMBER_SERIES)[keyof typeof NUMBER_SERIES];

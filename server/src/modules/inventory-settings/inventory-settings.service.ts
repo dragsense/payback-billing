@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   Logger,
   OnModuleInit,
@@ -65,43 +64,6 @@ export class InventorySettingsService implements OnModuleInit {
       );
     }
     return settings;
-  }
-
-  /**
-   * Whether a document of this value needs someone with the `approve` grant.
-   * Only where the business uses approvals, and only above its threshold — a
-   * threshold of zero sends everything for approval.
-   */
-  async needsApproval(amount: number): Promise<boolean> {
-    const settings = await this.get();
-    return (
-      settings.approvalWorkflow && Math.abs(amount) > settings.approvalThreshold
-    );
-  }
-
-  /**
-   * Throws unless the signed-in user may sign this document off: anyone may
-   * when it needs no approval; otherwise only a holder of `<resource>:approve`
-   * (or `manage` on it, or the wildcard an admin has).
-   */
-  async assertMayApprove(resource: EResource, amount: number): Promise<void> {
-    if (!(await this.mayApprove(resource, amount))) {
-      throw new ForbiddenException(
-        "This document is above the approval limit — it needs someone with approval rights",
-      );
-    }
-  }
-
-  /** The same question as `assertMayApprove`, answered rather than enforced. */
-  async mayApprove(resource: EResource, amount: number): Promise<boolean> {
-    if (!(await this.needsApproval(amount))) return true;
-    const userId = RequestContext.get("userId");
-    const level = RequestContext.get("userLevel");
-    const names =
-      userId && level !== undefined
-        ? await this.permissions.resolveForUser({ id: userId, level })
-        : [];
-    return permissionNamesAllow(names, resource, EPermissionExtraAction.APPROVE);
   }
 
   /**

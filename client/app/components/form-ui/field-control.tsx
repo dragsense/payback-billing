@@ -63,6 +63,7 @@ export type FieldControlProps<TFieldValues extends FieldValues> = {
     endAdornment?: React.ReactNode | null;
     minDate?: Date;
     maxDate?: Date;
+    onSearch?: (text: string) => void;
   };
   register: UseFormRegister<TFieldValues>;
   control: Control<TFieldValues>;
@@ -217,6 +218,7 @@ export function FieldControl<TFieldValues extends FieldValues>({
               placeholder={meta.placeholder}
               disabled={disabled}
               invalid={Boolean(error)}
+              onSearchChange={meta.onSearch}
             />
           )}
         />

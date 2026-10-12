@@ -10,6 +10,7 @@ import {
   EPurchaseStatus,
   EResource,
   ESupplierStatus,
+  describePayment,
   filtersFromListSchema,
   purchaseListQuerySchema,
   type IInventorySettings,
@@ -35,8 +36,8 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import { countWhere, type EntityQueryConfig } from "../../common/query";
-import { GoodsReceiptsService } from "../goods-receipts";
 import {
+  InventoryMovementEntity,
   StockLedgerService,
   dec,
   roundCost,
@@ -52,7 +53,6 @@ import {
   toBaseQuantity,
   toBaseUnitCost,
 } from "../products";
-import { ProductSerialsService } from "../product-serials";
 import { SuppliersService } from "../suppliers";
 import { WarehousesService } from "../warehouses";
 import {
@@ -67,9 +67,8 @@ import {
 } from "./lib/document-currency";
 import {
   purchaseLineAmounts,
-  purchaseMatchWarnings,
   purchaseTotals,
-  type TMatchLine,
+  stockUnitCost,
 } from "./lib/purchase-totals";
 
 export const PURCHASE_QUERY: EntityQueryConfig = {
@@ -94,8 +93,6 @@ const DOCUMENT_TYPE = NUMBER_SERIES.PURCHASE.documentType;
 type TLine = Pick<
   PurchaseItemEntity,
   | "productId"
-  | "goodsReceiptItemId"
-  | "locationId"
   | "unit"
   | "unitFactor"
   | "quantity"
@@ -109,7 +106,6 @@ type TLine = Pick<
   | "batchNo"
   | "mfgDate"
   | "expiryDate"
-  | "serials"
 >;
 
 /** A `date` column takes the day, not the moment. */
@@ -136,11 +132,9 @@ export class PurchasesService implements OnModuleInit {
     private readonly inventorySettings: InventorySettingsService,
     private readonly warehouses: WarehousesService,
     private readonly suppliers: SuppliersService,
-    private readonly goodsReceipts: GoodsReceiptsService,
     private readonly intake: StockIntakeService,
     private readonly numbers: NumberSeriesService,
     private readonly ledger: StockLedgerService,
-    private readonly serials: ProductSerialsService,
   ) {
     this.entity = this.entityService.bind(PurchaseEntity, PURCHASE_QUERY);
   }
@@ -159,11 +153,33 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  list(query: TPurchaseListQuery): Promise<IPaginatedResponse<IPurchase>> {
-    return this.entity.list(
+  async list(query: TPurchaseListQuery): Promise<IPaginatedResponse<IPurchase>> {
+    const page = await this.entity.list(
       { ...query, _relations: query._relations ?? ["supplier", "warehouse"] },
       { access: [] },
-    ) as Promise<IPaginatedResponse<IPurchase>>;
+    );
+    return {
+      ...page,
+      data: page.data.map((row) => this.withPayment(row)),
+    } as IPaginatedResponse<IPurchase>;
+  }
+
+  /** A bill with what its money says about it: paid or not, and overdue or not. */
+  private withPayment<
+    T extends Pick<
+      PurchaseEntity,
+      "totalAmount" | "paidAmount" | "dueDate" | "status"
+    >,
+  >(row: T) {
+    return {
+      ...row,
+      ...describePayment({
+        amount: row.totalAmount,
+        settled: row.paidAmount,
+        dueDate: row.dueDate,
+        stands: row.status === EPurchaseStatus.POSTED,
+      }),
+    };
   }
 
   /** The list page's figures, over the invoices its filters match. */
@@ -181,29 +197,20 @@ export class PurchasesService implements OnModuleInit {
     );
   }
 
-  get(id: string): Promise<IPurchase> {
-    return this.entity.require(id, {
+  async get(id: string): Promise<IPurchase> {
+    const row = await this.entity.require(id, {
       access: [],
       _relations: ["supplier", "warehouse", "items", "items.product"],
-    }) as Promise<IPurchase>;
+    });
+    return this.withPayment(row) as unknown as IPurchase;
   }
 
   /** Saved as a draft — nothing is owed or received until `post`. */
   async create(input: TCreatePurchaseData): Promise<TCreatePurchaseResponse> {
     const settings = await this.inventorySettings.requireEnabled();
     const supplier = await this.requireActiveSupplier(input.supplierId);
-    // Decided once, when the document is created: a business that keeps goods
-    // receipts invoices them; any other receives the goods on the bill itself.
-    const receivesStock = !settings.separateGrn;
-    const warehouse = receivesStock
-      ? await this.warehouses.resolve(input.warehouseId)
-      : null;
-    const lines = await this.buildLines(
-      input.items,
-      supplier.id,
-      warehouse?.id ?? null,
-      settings,
-    );
+    const warehouse = await this.warehouses.resolve();
+    const lines = await this.buildLines(input.items);
 
     const purchaseDate = input.purchaseDate ?? new Date();
     const furtherTaxRate = this.furtherTaxRateFor(
@@ -211,7 +218,13 @@ export class PurchasesService implements OnModuleInit {
       supplier,
       settings,
     );
-    const totals = purchaseTotals(lines.map(toDecimals), furtherTaxRate);
+    const rates = {
+      furtherTaxRate,
+      extraTaxRate: input.extraTaxRate ?? 0,
+      fedRate: input.fedRate ?? 0,
+      salesTaxWithheldRate: input.salesTaxWithheldRate ?? 0,
+    };
+    const totals = purchaseTotals(lines.map(toDecimals), rates);
 
     const row = await this.entityService
       .getManager(PurchaseEntity)
@@ -228,13 +241,15 @@ export class PurchasesService implements OnModuleInit {
               input.dueDate ??
                 addDays(purchaseDate, supplier.paymentTermsDays ?? 0),
             ),
-            warehouseId: warehouse?.id ?? null,
-            receivesStock,
+            warehouseId: warehouse.id,
             status: EPurchaseStatus.DRAFT,
             subtotal: totals.subtotal.toNumber(),
             salesTaxAmount: totals.salesTaxAmount.toNumber(),
-            furtherTaxRate,
+            ...rates,
             furtherTaxAmount: totals.furtherTaxAmount.toNumber(),
+            extraTaxAmount: totals.extraTaxAmount.toNumber(),
+            fedAmount: totals.fedAmount.toNumber(),
+            salesTaxWithheldAmount: totals.salesTaxWithheldAmount.toNumber(),
             totalAmount: totals.totalAmount.toNumber(),
             paidAmount: 0,
             notes: input.notes ?? null,
@@ -262,32 +277,7 @@ export class PurchasesService implements OnModuleInit {
     const supplier = await this.requireActiveSupplier(
       input.supplierId ?? (existing.supplierId as string),
     );
-    const warehouse = existing.receivesStock
-      ? await this.warehouses.resolve(
-          input.warehouseId === undefined
-            ? existing.warehouseId
-            : input.warehouseId,
-        )
-      : null;
-    // The lines hang off the supplier (their receipts) and the warehouse
-    // (their racks), so changing either needs the lines sent again.
-    const moved =
-      supplier.id !== existing.supplierId ||
-      (warehouse?.id ?? null) !== existing.warehouseId;
-    if (moved && !input.items) {
-      throw new BadRequestException(
-        "Send the items again when changing the supplier or the warehouse",
-      );
-    }
-    const lines = input.items
-      ? await this.buildLines(
-          input.items,
-          supplier.id,
-          warehouse?.id ?? null,
-          settings,
-          existing.receivesStock,
-        )
-      : undefined;
+    const lines = input.items ? await this.buildLines(input.items) : undefined;
 
     await this.entityService
       .getManager(PurchaseEntity)
@@ -296,7 +286,6 @@ export class PurchasesService implements OnModuleInit {
         this.assertDraft(row, "edited");
 
         row.supplierId = supplier.id;
-        row.warehouseId = warehouse?.id ?? null;
         Object.assign(row, mergeDocumentCurrency(row, input));
         if (input.purchaseDate !== undefined) row.purchaseDate = input.purchaseDate;
         if (input.supplierInvoiceNo !== undefined) {
@@ -320,10 +309,20 @@ export class PurchasesService implements OnModuleInit {
           await manager.getRepository(PurchaseItemEntity).delete({ purchaseId: id });
           await this.saveLines(id, lines, manager);
         }
-        const totals = purchaseTotals(stored.map(toDecimals), row.furtherTaxRate);
+        if (input.extraTaxRate !== undefined) {
+          row.extraTaxRate = input.extraTaxRate ?? 0;
+        }
+        if (input.fedRate !== undefined) row.fedRate = input.fedRate ?? 0;
+        if (input.salesTaxWithheldRate !== undefined) {
+          row.salesTaxWithheldRate = input.salesTaxWithheldRate ?? 0;
+        }
+        const totals = purchaseTotals(stored.map(toDecimals), row);
         row.subtotal = totals.subtotal.toNumber();
         row.salesTaxAmount = totals.salesTaxAmount.toNumber();
         row.furtherTaxAmount = totals.furtherTaxAmount.toNumber();
+        row.extraTaxAmount = totals.extraTaxAmount.toNumber();
+        row.fedAmount = totals.fedAmount.toNumber();
+        row.salesTaxWithheldAmount = totals.salesTaxWithheldAmount.toNumber();
         row.totalAmount = totals.totalAmount.toNumber();
         this.stampUpdate(row);
         await manager.save(row);
@@ -334,17 +333,15 @@ export class PurchasesService implements OnModuleInit {
   }
 
   /**
-   * Makes the invoice final: it becomes a payable and an input tax record. A
-   * purchase bill also puts its lines into stock; an invoice against goods
-   * receipts marks them invoiced, and reports where it disagrees with them.
+   * Makes the bill final: it puts its lines into stock and becomes a payable
+   * and an input tax record.
    */
   async post(id: string): Promise<TPostPurchaseResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
+    await this.inventorySettings.requireEnabled();
     const existing = await this.entity.require(id, { access: [] });
     const supplier = await this.requireActiveSupplier(
       existing.supplierId as string,
     );
-    const warnings: string[] = [];
 
     await this.entityService
       .getManager(PurchaseEntity)
@@ -359,11 +356,7 @@ export class PurchasesService implements OnModuleInit {
         // Stock is valued, and tax filed, in the base currency.
         const toBase = requireBaseRate(row);
 
-        if (row.receivesStock) {
-          await this.receiveStock(manager, row, items, settings);
-        } else {
-          warnings.push(...(await this.invoiceReceipts(manager, row, items)));
-        }
+        await this.receiveStock(manager, row, items, supplier);
 
         for (const item of items) {
           const rate = toBaseUnitCost(netUnitCost(item), item.unitFactor)
@@ -406,6 +399,13 @@ export class PurchasesService implements OnModuleInit {
             furtherTaxAmount: roundMoney(
               toBase.times(row.furtherTaxAmount),
             ).toNumber(),
+            extraTaxAmount: roundMoney(
+              toBase.times(row.extraTaxAmount),
+            ).toNumber(),
+            fedAmount: roundMoney(toBase.times(row.fedAmount)).toNumber(),
+            salesTaxWithheldAmount: roundMoney(
+              toBase.times(row.salesTaxWithheldAmount),
+            ).toNumber(),
             // The supplier's invoice date decides the tax month it is claimed in.
             taxPeriod: (
               row.supplierInvoiceDate ?? row.purchaseDate.toISOString()
@@ -419,16 +419,12 @@ export class PurchasesService implements OnModuleInit {
       });
 
     this.logger.log(`Purchase invoice posted: ${id}`);
-    return {
-      message: "Purchase invoice posted successfully",
-      ...(warnings.length ? { warnings } : {}),
-    };
+    return { message: "Purchase invoice posted successfully" };
   }
 
   /**
-   * Reverses a posted invoice. A purchase bill's stock leaves again at the
-   * cost it came in at; an invoice against receipts frees them to be invoiced
-   * again. Refused once anything has been paid against it.
+   * Reverses a posted bill. Its stock leaves again at the cost it came in at.
+   * Refused once anything has been paid against it.
    */
   async cancel(id: string, input: TCancelPurchaseData): Promise<IMessageResponse> {
     await this.entity.require(id, { access: [] });
@@ -448,48 +444,7 @@ export class PurchasesService implements OnModuleInit {
           );
         }
 
-        const items = await this.itemsOf(id, manager);
-        if (row.receivesStock) {
-          await this.assertNoLandedCost(manager, row.id);
-          // Its serial-numbered units come off the record — refused if any
-          // has since been sold.
-          await this.serials.unreceive(manager, DOCUMENT_TYPE, row.id);
-          for (const item of items) {
-            await this.ledger.post(manager, {
-              productId: item.productId,
-              warehouseId: row.warehouseId as string,
-              locationId: item.locationId,
-              batchId: item.batchId,
-              type: EInventoryMovementType.PURCHASE_IN,
-              direction: "out",
-              reversal: true,
-              quantity: toBaseQuantity(item.quantity, item.unitFactor),
-              unitCost: toBaseUnitCost(netUnitCost(item), item.unitFactor).times(
-                requireBaseRate(row),
-              ),
-              documentType: DOCUMENT_TYPE,
-              documentNo: row.documentNo,
-              referenceId: row.id,
-              notes: `Cancelled: ${input.reason}`,
-            });
-          }
-        } else {
-          const receiptItems = await this.goodsReceipts.lockItemsForInvoice(
-            manager,
-            row.supplierId as string,
-            items.map((item) => item.goodsReceiptItemId as string),
-          );
-          for (const item of items) {
-            const receiptItem = receiptItems.get(item.goodsReceiptItemId as string);
-            if (receiptItem) {
-              await this.goodsReceipts.addInvoiced(
-                manager,
-                receiptItem,
-                -item.quantity,
-              );
-            }
-          }
-        }
+        await this.reverseStock(manager, row, input.reason);
 
         // The tax on a cancelled invoice is no longer there to claim.
         await manager
@@ -613,45 +568,41 @@ export class PurchasesService implements OnModuleInit {
 
   // ── Posting ─────────────────────────────────────────────────────────────
 
-  /** A purchase bill: every line into stock, at its cost after discount. */
+  /**
+   * Every line into stock. A supplier who is sales-tax registered charges tax
+   * that is claimed back as input tax, so a unit costs its price excluding
+   * tax; from an unregistered supplier the sales tax and further tax cannot
+   * be claimed, so they are part of what the goods cost.
+   */
   private async receiveStock(
     manager: EntityManager,
     row: PurchaseEntity,
     items: PurchaseItemEntity[],
-    settings: IInventorySettings,
+    supplier: ISupplier,
   ): Promise<void> {
+    const toBase = requireBaseRate(row);
     for (const item of items) {
-      const batchId = await this.intake.resolveBatch(manager, item, settings);
+      const batchId = await this.intake.resolveBatch(manager, item);
       await this.ledger.post(manager, {
         productId: item.productId,
         warehouseId: row.warehouseId as string,
-        locationId: item.locationId,
+        locationId: null,
         batchId,
         type: EInventoryMovementType.PURCHASE_IN,
         direction: "in",
         quantity: toBaseQuantity(item.quantity, item.unitFactor),
-        // Before sales tax: that is claimed back as input tax, not a cost.
         // In the base currency, whatever the invoice is in.
-        unitCost: toBaseUnitCost(netUnitCost(item), item.unitFactor).times(
-          requireBaseRate(row),
-        ),
+        unitCost: toBaseUnitCost(
+          stockUnitCost(item, {
+            salesTaxRegistered: supplier.isSalesTaxRegistered,
+            furtherTaxRate: row.furtherTaxRate,
+          }),
+          item.unitFactor,
+        ).times(toBase),
         documentType: DOCUMENT_TYPE,
         documentNo: row.documentNo,
         referenceId: row.id,
         occurredAt: row.purchaseDate,
-      });
-      await this.serials.receive(manager, {
-        productId: item.productId,
-        serials: item.serials ?? [],
-        warehouseId: row.warehouseId as string,
-        locationId: item.locationId,
-        unitCost: toBaseUnitCost(netUnitCost(item), item.unitFactor)
-          .times(requireBaseRate(row))
-          .toNumber(),
-        sourceType: DOCUMENT_TYPE,
-        sourceId: row.id,
-        sourceNo: row.documentNo,
-        receivedAt: row.purchaseDate,
       });
       if (batchId !== item.batchId) {
         item.batchId = batchId;
@@ -660,44 +611,38 @@ export class PurchasesService implements OnModuleInit {
     }
   }
 
-  /**
-   * An invoice against goods receipts: marks each receipt line invoiced and
-   * returns where the invoice disagrees with it (rate, quantity).
-   */
-  private async invoiceReceipts(
+  /** Takes a posted bill's stock out again, at the cost each row came in at. */
+  private async reverseStock(
     manager: EntityManager,
     row: PurchaseEntity,
-    items: PurchaseItemEntity[],
-  ): Promise<string[]> {
-    const receiptItems = await this.goodsReceipts.lockItemsForInvoice(
-      manager,
-      row.supplierId as string,
-      items.map((item) => item.goodsReceiptItemId as string),
-    );
-    const products = await manager.getRepository(ProductEntity).find({
-      where: { id: In([...new Set(items.map((item) => item.productId))]) },
+    reason: string,
+  ): Promise<void> {
+    const received = await manager.getRepository(InventoryMovementEntity).find({
+      where: {
+        documentType: DOCUMENT_TYPE,
+        referenceId: row.id,
+        type: EInventoryMovementType.PURCHASE_IN,
+        qtyOut: 0,
+      },
+      order: { createdAt: "ASC" },
     });
-    const nameOf = new Map(products.map((p) => [p.id, p.name]));
-
-    const match: TMatchLine[] = [];
-    for (const item of items) {
-      const receiptItem = receiptItems.get(item.goodsReceiptItemId as string);
-      if (!receiptItem) continue;
-      match.push({
-        productName: nameOf.get(item.productId) ?? item.productId,
-        quantity: item.quantity,
-        // A receipt is valued in the base currency, so the invoice's rate is
-        // put into it before the two are compared.
-        unitCost: requireBaseRate(row).times(item.unitCost),
-        receivedUnitCost: receiptItem.unitCost,
-        pendingQty: roundQty(
-          dec(receiptItem.acceptedQty).minus(receiptItem.invoicedQty),
-        ),
-        receiptNo: receiptItem.receiptNo,
+    for (const movement of received) {
+      await this.ledger.post(manager, {
+        productId: movement.productId,
+        warehouseId: movement.warehouseId as string,
+        locationId: movement.locationId,
+        batchId: movement.batchId,
+        type: EInventoryMovementType.PURCHASE_IN,
+        direction: "out",
+        reversal: true,
+        quantity: movement.qtyIn,
+        unitCost: movement.unitCost,
+        documentType: DOCUMENT_TYPE,
+        documentNo: row.documentNo,
+        referenceId: row.id,
+        notes: `Cancelled: ${reason}`,
       });
-      await this.goodsReceipts.addInvoiced(manager, receiptItem, item.quantity);
     }
-    return purchaseMatchWarnings(match);
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
@@ -723,27 +668,6 @@ export class PurchasesService implements OnModuleInit {
   ): number {
     if (given !== null && given !== undefined) return given;
     return supplier.isSalesTaxRegistered ? 0 : settings.furtherTaxRate;
-  }
-
-/**
-   * Charges added to these goods have to come off before the goods do —
-   * otherwise they would stay in the average cost of stock that is gone.
-   */
-  private async assertNoLandedCost(
-    manager: EntityManager,
-    id: string,
-  ): Promise<void> {
-    const rows: unknown[] = await manager.query(
-      `SELECT 1 FROM "landed_costs"
-       WHERE "purchaseId" = $1 AND "status" = 'POSTED' AND "deletedAt" IS NULL
-       LIMIT 1`,
-      [id],
-    );
-    if (rows.length > 0) {
-      throw new BadRequestException(
-        "Landed cost has been added to this purchase bill — cancel the landed cost first",
-      );
-    }
   }
 
   private assertDraft(row: PurchaseEntity, verb: string): void {
@@ -792,27 +716,19 @@ export class PurchasesService implements OnModuleInit {
     }
   }
 
-  /**
-   * Checks the lines and works out their amounts. On a purchase bill
-   * (`warehouseId` given) each line is a stock-in line like any other. On an
-   * invoice against receipts each line must name the receipt line it bills,
-   * and takes its product, unit and conversion from it.
-   */
-  private async buildLines(
-    items: TCreatePurchaseItemData[],
-    supplierId: string,
-    warehouseId: string | null,
-    settings: IInventorySettings,
-    receivesStock = warehouseId !== null,
-  ): Promise<TLine[]> {
-    const receiptItems = receivesStock
-      ? null
-      : await this.receiptItemsFor(items, supplierId);
-
+  /** Checks the lines and works out their amounts. */
+  private async buildLines(items: TCreatePurchaseItemData[]): Promise<TLine[]> {
     const lines: TLine[] = [];
     for (const item of items) {
       const amounts = purchaseLineAmounts(item);
-      const money = {
+      const line = await this.intake.resolveLine(item);
+      lines.push({
+        productId: line.product.id,
+        unit: line.unit,
+        unitFactor: line.factor.toNumber(),
+        batchNo: line.batchNo,
+        mfgDate: line.mfgDate,
+        expiryDate: line.expiryDate,
         quantity: roundQty(item.quantity).toNumber(),
         unitCost: roundCost(item.unitCost).toNumber(),
         discountPercent: item.discountPercent ?? 0,
@@ -822,71 +738,9 @@ export class PurchasesService implements OnModuleInit {
         lineSubtotal: amounts.lineSubtotal.toNumber(),
         taxAmount: amounts.taxAmount.toNumber(),
         lineTotal: amounts.lineTotal.toNumber(),
-      };
-
-      if (receiptItems) {
-        const receiptItem = receiptItems.get(item.goodsReceiptItemId as string);
-        if (!receiptItem || receiptItem.productId !== item.productId) {
-          throw new BadRequestException(
-            "An invoice line does not match the goods receipt line it bills",
-          );
-        }
-        lines.push({
-          ...money,
-          productId: receiptItem.productId,
-          goodsReceiptItemId: receiptItem.id,
-          locationId: null,
-          unit: receiptItem.unit,
-          unitFactor: receiptItem.unitFactor,
-          batchNo: null,
-          mfgDate: null,
-          expiryDate: null,
-          // The receipt recorded the units; the invoice only bills them.
-          serials: null,
-        });
-        continue;
-      }
-
-      const line = await this.intake.resolveLine(
-        item,
-        warehouseId as string,
-        settings,
-      );
-      lines.push({
-        ...money,
-        productId: line.product.id,
-        goodsReceiptItemId: null,
-        locationId: line.locationId,
-        unit: line.unit,
-        unitFactor: line.factor.toNumber(),
-        batchNo: line.batchNo,
-        mfgDate: line.mfgDate,
-        expiryDate: line.expiryDate,
-        serials: line.serials,
       });
     }
     return lines;
-  }
-
-  /** The receipt lines a draft names — read (and checked) under a short lock. */
-  private async receiptItemsFor(
-    items: TCreatePurchaseItemData[],
-    supplierId: string,
-  ) {
-    if (items.some((item) => !item.goodsReceiptItemId)) {
-      throw new BadRequestException(
-        "Goods are received separately for this business — every invoice line must come from a goods receipt",
-      );
-    }
-    return this.entityService
-      .getManager(PurchaseEntity)
-      .transaction((manager) =>
-        this.goodsReceipts.lockItemsForInvoice(
-          manager,
-          supplierId,
-          items.map((item) => item.goodsReceiptItemId as string),
-        ),
-      );
   }
 }
 

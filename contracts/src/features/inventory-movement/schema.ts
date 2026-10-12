@@ -63,12 +63,6 @@ export const inventoryMovementListQuerySchema = querySchema.extend({
     filter: "eq",
     order: 2,
   }),
-  warehouseId: field(z.string().uuid().optional(), {
-    type: "select",
-    label: "Warehouse",
-    filter: "eq",
-    order: 3,
-  }),
   type: field(z.nativeEnum(EInventoryMovementType).optional(), {
     type: "select",
     label: "Type",
@@ -113,12 +107,6 @@ export const stockBalanceListQuerySchema = querySchema.extend({
     label: "Product",
     filter: "eq",
     order: 2,
-  }),
-  warehouseId: field(z.string().uuid().optional(), {
-    type: "select",
-    label: "Warehouse",
-    filter: "eq",
-    order: 3,
   }),
   /** Leave out the places stock has passed through and left. */
   inStockOnly: field(z.coerce.boolean().optional(), {

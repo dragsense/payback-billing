@@ -33,7 +33,7 @@ export function PurchaseReturnList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const viewOp = useOp(store, "getPurchaseReturn");
   const editOp = useOp(store, "updatePurchaseReturn");
   const postOp = useOp(store, "postPurchaseReturn");
@@ -181,6 +181,8 @@ export function PurchaseReturnList({
             placeholder: t("purchaseReturns.searchPlaceholder"),
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("purchaseReturns.fields.supplier"),
             options: suppliers.map((supplier) => ({
               value: supplier.id,

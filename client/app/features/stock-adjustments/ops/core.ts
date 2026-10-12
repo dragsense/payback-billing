@@ -7,7 +7,7 @@ import {
   type TPostStockAdjustmentResponse,
   type TUpdateStockAdjustmentData,
 } from "@payback-billing/contracts";
-import { CircleCheck, FilePen, Hourglass, SlidersHorizontal } from "lucide-react";
+import { CircleCheck, FilePen, SlidersHorizontal } from "lucide-react";
 import { notify } from "~/components/layout-ui/toast";
 import { pickDefined } from "~/lib/api";
 import { opT } from "~/locales";
@@ -31,7 +31,7 @@ const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   invalidateQueriesKey(stockAdjustmentKeys.all);
 };
 
-/** Posting, approving and cancelling move stock, so stock figures are stale too. */
+/** Posting and cancelling move stock, so stock figures are stale too. */
 const onStockMoved = (result: unknown, vars: unknown, ops: OpsBag) => {
   onSuccess(result, vars, ops);
   invalidateQueriesKey(productKeys.all);
@@ -70,11 +70,6 @@ export const stockAdjustmentOpsCore = {
           icon: SlidersHorizontal,
         },
         { key: "draft", label: "listStats.draft", icon: FilePen },
-        {
-          key: "pendingApproval",
-          label: "listStats.pendingApproval",
-          icon: Hourglass,
-        },
         { key: "posted", label: "listStats.posted", icon: CircleCheck },
       ],
     },
@@ -123,9 +118,7 @@ export const stockAdjustmentOpsCore = {
     onSuccess,
   },
   /**
-   * Its own grant (`stock_adjustments:post`). Above the business's approval
-   * limit, a poster without `approve` only sends it for approval — the
-   * server's message says which happened.
+   * Its own grant (`stock_adjustments:post`).
    */
   postStockAdjustment: {
     kind: "mutation" as const,
@@ -141,24 +134,9 @@ export const stockAdjustmentOpsCore = {
     auto: false,
     onSuccess: (result: unknown, vars: unknown, ops: OpsBag) => {
       const posted = result as TPostStockAdjustmentResponse | null;
-      if (posted?.awaitingApproval) notify.info(posted.message);
-      else if (posted?.message) notify.success(posted.message);
+      if (posted?.message) notify.success(posted.message);
       onStockMoved(result, vars, ops);
     },
-  },
-  approveStockAdjustment: {
-    kind: "mutation" as const,
-    permission: permission(EPermissionExtraAction.APPROVE),
-    mutate: (vars: unknown) =>
-      stockAdjustmentsService.approve((vars as { id: string }).id),
-    confirm: {
-      title: () => opT("stockAdjustments.approve.title"),
-      description: () => opT("stockAdjustments.approve.description"),
-      confirmLabel: () => opT("stockAdjustments.approve.confirm"),
-      tone: "default" as const,
-    },
-    auto: false,
-    onSuccess: onStockMoved,
   },
   /** Reverses a posted adjustment — opened with it, to ask for the reason. */
   cancelStockAdjustment: {

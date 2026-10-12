@@ -1,11 +1,6 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import {
-  EProductTrackingType,
-  type IInventorySettings,
-  type IProduct,
-  type IWarehouseLocation,
-} from "@payback-billing/contracts";
+import type { IProduct } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
 import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
@@ -19,22 +14,17 @@ export type ProductLineDraft = {
   productId: string;
   /** Kept on the draft so a row still reads right once the picker moves on. */
   product: IProduct | null;
-  unit: string;
   quantity: string;
   unitCost: string;
   discountPercent: string;
   taxRate: string;
-  locationId: string;
 };
 
 /** Which parts of a line the document uses. Everything is off unless asked for. */
 export type ProductLineFields = {
-  /** A unit other than the base one, where the business uses units. */
-  unit?: boolean;
   unitCost?: boolean;
   discount?: boolean;
   tax?: boolean;
-  rack?: boolean;
   /**
    * The quantity is a change: positive adds, negative removes. The cost then
    * only applies to a line that adds, and may be left blank.
@@ -47,12 +37,10 @@ export const emptyProductLine = (
 ): ProductLineDraft => ({
   productId: "",
   product: null,
-  unit: "",
   quantity: "1",
   unitCost: "0",
   discountPercent: "0",
   taxRate: "0",
-  locationId: "",
   ...patch,
 });
 
@@ -60,21 +48,17 @@ export const emptyProductLine = (
 export const toProductLineDraft = (item: {
   productId: string;
   product?: unknown;
-  unit?: string | null;
   quantity: number;
   unitCost?: number | null;
   discountPercent?: number | null;
   taxRate?: number | null;
-  locationId?: string | null;
 }): ProductLineDraft => ({
   productId: item.productId,
   product: (item.product as IProduct | null | undefined) ?? null,
-  unit: item.unit ?? "",
   quantity: String(item.quantity),
   unitCost: item.unitCost == null ? "" : String(item.unitCost),
   discountPercent: String(item.discountPercent ?? 0),
   taxRate: String(item.taxRate ?? 0),
-  locationId: item.locationId ?? "",
 });
 
 /** A preview only — the server works the stored figures out in decimals. */
@@ -89,38 +73,30 @@ export const productLineAmount = (line: ProductLineDraft): number => {
 /**
  * The lines of a stock document that only names products and quantities — an
  * order, a return, a transfer, an adjustment. One row each, with edit and
- * delete; `fields` says which of rate, discount, tax, unit and rack the
- * document has.
+ * delete; `fields` says which of rate, discount and tax the document has.
  */
 export function ProductLinesInput({
   items,
   onChange,
   products,
   onProductSearch,
-  settings,
   fields = {},
-  locations = [],
   purchaseDefaults = false,
   defaultTaxRate = 0,
   emptyText,
   quantityLabel,
-  rackLabel,
   currency,
 }: {
   items: ProductLineDraft[];
   onChange: (items: ProductLineDraft[]) => void;
   products: IProduct[];
   onProductSearch: (text: string) => void;
-  settings: IInventorySettings;
   fields?: ProductLineFields;
-  /** The racks a line may name. */
-  locations?: IWarehouseLocation[];
-  /** Start a line in the product's purchase unit, at what it last cost. */
+  /** Start a line at what the product last cost. */
   purchaseDefaults?: boolean;
   defaultTaxRate?: number;
   emptyText?: string;
   quantityLabel?: string;
-  rackLabel?: string;
   /**
    * The document's currency, where it has one. Without it amounts show in
    * the Settings currency — as on a stock adjustment, which has no currency
@@ -163,11 +139,7 @@ export function ProductLinesInput({
     setEditing(null);
   };
 
-  const unitOf = (line: ProductLineDraft) =>
-    line.unit || line.product?.unit || "";
-  const showUnit =
-    fields.unit && settings.multiUnit && (draft.product?.units?.length ?? 0) > 0;
-  const showRack = fields.rack && settings.binLocations && locations.length > 0;
+  const unitOf = (line: ProductLineDraft) => line.product?.unit || "";
   // A cost only means something for stock coming in.
   const showCost = fields.unitCost && (!fields.signed || quantity > 0);
   const showAmount = fields.unitCost && !fields.signed;
@@ -285,12 +257,8 @@ export function ProductLinesInput({
                     : []),
                   ...products,
                 ]
-                  // Services hold no stock; serial items are handled one by one.
-                  .filter(
-                    (product) =>
-                      product.trackInventory &&
-                      product.trackingType !== EProductTrackingType.SERIAL,
-                  )
+                  // Services hold no stock.
+                  .filter((product) => product.trackInventory)
                   .map((product) => ({
                     value: product.id,
                     label: product.name,
@@ -300,19 +268,10 @@ export function ProductLinesInput({
                 onChange={(productId) => {
                   const product =
                     products.find((p) => p.id === productId) ?? null;
-                  const purchaseUnit =
-                    purchaseDefaults &&
-                    fields.unit &&
-                    settings.multiUnit &&
-                    product?.purchaseUnit &&
-                    product.units?.some((u) => u.unit === product.purchaseUnit)
-                      ? product.purchaseUnit
-                      : "";
                   setDraft({
                     ...draft,
                     productId,
                     product,
-                    unit: purchaseUnit,
                     unitCost: purchaseDefaults
                       ? String(
                           product?.lastPurchaseRate ?? product?.costPrice ?? 0,
@@ -410,46 +369,6 @@ export function ProductLinesInput({
                     <Money value={productLineAmount(draft)} {...unit} />
                   </div>
                 </div>
-              </div>
-            ) : null}
-
-            {showUnit ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  {t("products.lines.unit")}
-                </Label>
-                <Combobox
-                  options={[
-                    draft.product?.unit ?? "",
-                    ...(draft.product?.units ?? []).map((row) => row.unit),
-                  ].map((unit, index) => ({
-                    // The base unit is sent as "no unit".
-                    value: index === 0 ? "" : unit,
-                    label: unit || t("products.units.baseUnitFallback"),
-                  }))}
-                  value={draft.unit}
-                  onChange={(unit) => setDraft({ ...draft, unit })}
-                />
-              </div>
-            ) : null}
-
-            {showRack ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  {rackLabel ?? t("products.lines.rack")}
-                </Label>
-                <Combobox
-                  options={[
-                    { value: "", label: t("products.lines.noRack") },
-                    ...locations.map((location) => ({
-                      value: location.id,
-                      label: location.code,
-                      description: location.name ?? undefined,
-                    })),
-                  ]}
-                  value={draft.locationId}
-                  onChange={(locationId) => setDraft({ ...draft, locationId })}
-                />
               </div>
             ) : null}
           </div>

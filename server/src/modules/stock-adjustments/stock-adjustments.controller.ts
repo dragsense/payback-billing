@@ -100,7 +100,6 @@ export class StockAdjustmentsController {
     return this.adjustments.update(id, body);
   }
 
-  /** Above the approval limit, a poster without `approve` only submits it. */
   @Patch(":id/post")
   @RequirePermissions({
     resource: EResource.STOCK_ADJUSTMENTS,
@@ -110,15 +109,6 @@ export class StockAdjustmentsController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<TPostStockAdjustmentResponse> {
     return this.adjustments.post(id);
-  }
-
-  @Patch(":id/approve")
-  @RequirePermissions({
-    resource: EResource.STOCK_ADJUSTMENTS,
-    action: EPermissionExtraAction.APPROVE,
-  })
-  approve(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
-    return this.adjustments.approve(id);
   }
 
   @Patch(":id/cancel")

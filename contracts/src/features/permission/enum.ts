@@ -17,20 +17,11 @@ export enum EResource {
   PURCHASES = "purchases",
   INVENTORY_MOVEMENTS = "inventory_movements",
   SUPPLIERS = "suppliers",
-  WAREHOUSES = "warehouses",
   /** The per-business inventory switches. */
   INVENTORY_SETTINGS = "inventory_settings",
   OPENING_STOCKS = "opening_stocks",
-  GOODS_RECEIPTS = "goods_receipts",
-  PURCHASE_ORDERS = "purchase_orders",
   PURCHASE_RETURNS = "purchase_returns",
-  STOCK_TRANSFERS = "stock_transfers",
   STOCK_ADJUSTMENTS = "stock_adjustments",
-  STOCK_COUNTS = "stock_counts",
-  /** Freight, duty and other charges added to what received goods cost. */
-  LANDED_COSTS = "landed_costs",
-  /** Serial / IMEI numbers and where each unit is. */
-  PRODUCT_SERIALS = "product_serials",
   /** The purchasing and stock reports. */
   INVENTORY_REPORTS = "inventory_reports",
   SUPPLIER_PAYMENTS = "supplier_payments",
@@ -39,6 +30,14 @@ export enum EResource {
   /** The input tax register. */
   INPUT_TAX = "input_tax",
   BILLINGS = "billings",
+  /** The per-business sales switches. */
+  SALES_SETTINGS = "sales_settings",
+  /** What clients owe: their ledgers and the aging of unpaid invoices. */
+  RECEIVABLES = "receivables",
+  /** Money received from clients, and the invoices it is set against. */
+  CLIENT_RECEIPTS = "client_receipts",
+  /** Cash and bank accounts, and the book of each. */
+  CASH_ACCOUNTS = "cash_accounts",
   SCHEDULES = "schedules",
   ACTIVITY_LOGS = "activity_logs",
   FILES = "files",
@@ -91,12 +90,8 @@ export enum EPermissionExtraAction {
    * sold, gross profit. Without it those figures are not sent at all.
    */
   VIEW_COST = "view_cost",
-  /** Take delivery of a purchase. */
-  RECEIVE = "receive",
   /** Make a stock document final — from here it can only be cancelled. */
   POST = "post",
-  /** Sign off a document that needs a second person — an order, an adjustment. */
-  APPROVE = "approve",
 }
 
 /** Any action a permission can name: `<resource>:<action>`. */

@@ -155,7 +155,7 @@ export class PurchaseReturnsService implements OnModuleInit {
   ): Promise<TCreatePurchaseReturnResponse> {
     await this.inventorySettings.requireEnabled();
     await this.suppliers.get(input.supplierId);
-    const warehouse = await this.warehouses.resolve(input.warehouseId);
+    const warehouse = await this.warehouses.resolve();
     const lines = await this.buildLines(input.items);
     const money = documentCurrency(input);
 
@@ -211,10 +211,6 @@ export class PurchaseReturnsService implements OnModuleInit {
     if (input.supplierId && input.supplierId !== existing.supplierId) {
       await this.suppliers.get(input.supplierId);
     }
-    const warehouse =
-      input.warehouseId === undefined
-        ? null
-        : await this.warehouses.resolve(input.warehouseId);
     const lines = input.items ? await this.buildLines(input.items) : undefined;
 
     await this.entityService
@@ -238,7 +234,6 @@ export class PurchaseReturnsService implements OnModuleInit {
             row.currency,
           );
         }
-        if (warehouse) row.warehouseId = warehouse.id;
         if (input.returnDate !== undefined) row.returnDate = input.returnDate;
         if (input.reason !== undefined) row.reason = input.reason;
         if (input.notes !== undefined) row.notes = input.notes ?? null;

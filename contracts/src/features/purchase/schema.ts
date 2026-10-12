@@ -9,7 +9,7 @@ import {
   documentCurrencyField,
 } from "../../lib/document-currency";
 import { field } from "../../lib/field-meta";
-import { serialNumbersSchema } from "../product-serial/schema";
+import { EPaymentStatus } from "../../lib/payment-status";
 import { productSchema } from "../product/schema";
 import { supplierSchema } from "../supplier/schema";
 import { warehouseSchema } from "../warehouse/schema";
@@ -22,8 +22,6 @@ export const purchaseItemSchema = z.object({
   id: z.string().uuid(),
   purchaseId: z.string().uuid(),
   productId: z.string().uuid(),
-  /** The goods receipt line this invoices; `null` on a purchase bill. */
-  goodsReceiptItemId: z.string().uuid().nullable(),
   locationId: z.string().uuid().nullable(),
   unit: z.string().nullable(),
   unitFactor: z.number(),
@@ -46,16 +44,12 @@ export const purchaseItemSchema = z.object({
   batchNo: z.string().nullable(),
   mfgDate: z.string().nullable(),
   expiryDate: z.string().nullable(),
-  /** The serial / IMEI numbers received on the line, for a serial-tracked product. */
-  serials: z.array(z.string()).nullish(),
   product: productSchema.nullish(),
 });
 
 /**
- * A purchase invoice — what the supplier billed. With goods receipts kept
- * separately it only invoices goods already received; otherwise it is the
- * combined "purchase bill" and receives the goods into stock itself
- * (`receivesStock`).
+ * A purchase bill — what the supplier billed. Posting it puts its lines into
+ * stock and makes it a payable.
  */
 export const purchaseSchema = z.object({
   id: z.string().uuid(),
@@ -74,15 +68,28 @@ export const purchaseSchema = z.object({
   supplierStrn: z.string().nullable(),
   dueDate: z.string().nullable(),
   warehouseId: z.string().uuid().nullable(),
-  receivesStock: z.boolean(),
   status: z.nativeEnum(EPurchaseStatus),
   /** Value excluding tax. */
   subtotal: z.number(),
   salesTaxAmount: z.number(),
   furtherTaxRate: z.number(),
   furtherTaxAmount: z.number(),
+  extraTaxRate: z.number().optional(),
+  extraTaxAmount: z.number().optional(),
+  /** Federal excise duty. */
+  fedRate: z.number().optional(),
+  fedAmount: z.number().optional(),
+  /** Sales tax kept back from the supplier, as a percentage of the sales tax. */
+  salesTaxWithheldRate: z.number().optional(),
+  salesTaxWithheldAmount: z.number().optional(),
+  /** What is owed to the supplier — every tax added, the tax withheld taken off. */
   totalAmount: z.number(),
+  /** Paid so far: the payments set against it. */
   paidAmount: z.number(),
+  /** Worked out from `totalAmount`, `paidAmount` and `dueDate` — never stored. */
+  paymentStatus: z.nativeEnum(EPaymentStatus).optional(),
+  outstandingAmount: z.number().optional(),
+  isOverdue: z.boolean().optional(),
   notes: z.string().nullable(),
   postedAt: timestampSchema.nullable(),
   cancelledAt: timestampSchema.nullable(),
@@ -97,12 +104,6 @@ export const purchaseSchema = z.object({
 
 export const createPurchaseItemSchema = z.object({
   productId: z.string().uuid(),
-  /** Set when invoicing a goods receipt line; the product must match it. */
-  goodsReceiptItemId: z.preprocess(
-    emptyToNull,
-    z.string().uuid().nullable().optional(),
-  ),
-  locationId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   unit: z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
   quantity: z.coerce.number().positive(),
   unitCost: z.coerce.number().min(0),
@@ -115,7 +116,6 @@ export const createPurchaseItemSchema = z.object({
   batchNo: z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
   mfgDate: z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
   expiryDate: z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
-  serials: serialNumbersSchema,
 });
 
 /** Saved as a draft — nothing is owed or received until it is posted. */
@@ -146,11 +146,6 @@ export const createPurchaseSchema = z.object({
     z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
     { type: "date", label: "Due date", order: 5 },
   ),
-  /** Purchase bill only — where the goods go. Blank is the default warehouse. */
-  warehouseId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "combobox", label: "Warehouse", order: 6 },
-  ),
   /**
    * Further tax, as a percentage of the value excluding tax. Blank takes the
    * business's own rate when the supplier is not sales-tax registered, and
@@ -162,6 +157,33 @@ export const createPurchaseSchema = z.object({
       z.coerce.number().min(0).max(100).nullable().optional(),
     ),
     { type: "number", label: "Further tax %", order: 7 },
+  ),
+  /** Extra tax, as a percentage of the value excluding tax. */
+  extraTaxRate: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "Extra tax %", order: 7.1 },
+  ),
+  /** Federal excise duty, as a percentage of the value excluding tax. */
+  fedRate: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "FED %", order: 7.2 },
+  ),
+  /**
+   * For a withholding agent: the share of the sales tax kept back from the
+   * supplier, as a percentage of it — 20 for one-fifth, 100 for the whole.
+   */
+  salesTaxWithheldRate: field(
+    z.preprocess(
+      emptyToNull,
+      z.coerce.number().min(0).max(100).nullable().optional(),
+    ),
+    { type: "number", label: "Sales tax withheld (% of the tax)", order: 7.3 },
   ),
   notes: field(
     z.preprocess(emptyToNull, z.string().max(2000).nullable().optional()),
@@ -232,6 +254,10 @@ export const inputTaxRecordSchema = z.object({
   value: z.number(),
   salesTaxAmount: z.number(),
   furtherTaxAmount: z.number(),
+  extraTaxAmount: z.number().optional(),
+  fedAmount: z.number().optional(),
+  /** Kept back from the supplier, to be deposited by the business. */
+  salesTaxWithheldAmount: z.number().optional(),
   /** The tax month the invoice falls in, `YYYY-MM`. */
   taxPeriod: z.string(),
   isClaimed: z.boolean(),

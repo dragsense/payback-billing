@@ -1,4 +1,4 @@
-import type { EBillingStatus, IBilling } from "@payback-billing/contracts";
+import { billingDisplayStatus, type IBilling } from "@payback-billing/contracts";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { DataTable, type TableColumnDef, Money } from "~/components/layout-ui";
@@ -53,7 +53,7 @@ export function BillingsSection({ billings }: { billings: IBilling[] }) {
         id: "status",
         header: t("common.fields.status"),
         cell: ({ row }) => {
-          const status = row.original.status as EBillingStatus;
+          const status = billingDisplayStatus(row.original);
           return (
             <Badge variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}>
               {BILLING_STATUS_KEYS[status]

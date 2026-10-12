@@ -1,11 +1,12 @@
 import type { IBillingOutstandingSummary } from "@payback-billing/contracts";
-import { Download, Upload } from "lucide-react";
+import { Archive, Download } from "lucide-react";
 import { useEffect } from "react";
 import { DetailStat } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type OpsStore } from "~/ops";
 import { billingDownloadUrls } from "../api";
+import { BillingImportMenu } from "./billing-import-menu";
 import { formatMoney } from "../format";
 
 /**
@@ -30,8 +31,8 @@ export function OutstandingBillingsSection({
   const { t, intlLocale } = useI18n();
   const summaryOp = useOp(store, "getOutstandingBillings");
   const createBilling = useOp(store, "createBilling");
-  // Optional — packs that don't offer Excel import simply don't pick the op.
-  const importBillings = useMaybeOp(store, "importBillingsExcel");
+  // Optional — a pack without the backup dialog simply doesn't pick the op.
+  const backupBillings = useMaybeOp(store, "createBillingBackup");
 
   useEffect(() => {
     if (!userId) return;
@@ -63,17 +64,19 @@ export function OutstandingBillingsSection({
               </a>
             </Button>
           ) : null}
-          {importBillings?.kind === "mutation" && importBillings.allowed ? (
+          {userId && backupBillings?.allowed ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => importBillings.open()}
+              onClick={() => backupBillings.open({ userId })}
             >
-              <Upload className="size-3.5" />
-              {t("billings.actions.import")}
+              <Archive className="size-3.5" />
+              {t("backups.action")}
             </Button>
           ) : null}
+          {/* Tax or general — packs that offer neither show nothing. */}
+          <BillingImportMenu store={store} size="sm" />
           {userId &&
           createBilling.kind === "mutation" &&
           createBilling.allowed ? (

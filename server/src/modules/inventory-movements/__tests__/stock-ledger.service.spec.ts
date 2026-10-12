@@ -409,52 +409,6 @@ describe("StockLedgerService", () => {
     });
   });
 
-  describe("stock transfer", () => {
-    const OTHER = "warehouse-2";
-
-    it("moves stock between warehouses without changing its total or cost", async () => {
-      const batch = addBatch("B-1", day(30));
-      await stockIn(10, 100, { batchId: batch.id });
-      await stockIn(10, 140);
-
-      const out = await ledger.issue(db.manager, {
-        productId: product.id,
-        warehouseId: WAREHOUSE,
-        type: EInventoryMovementType.TRANSFER_OUT,
-        quantity: 6,
-        expiredStock: "any",
-        documentType: "stock_transfer",
-      });
-      // In transit: in neither warehouse.
-      expect(product.quantityOnHand).toBe(14);
-
-      for (const place of out.places) {
-        await ledger.post(db.manager, {
-          productId: product.id,
-          warehouseId: OTHER,
-          batchId: place.batchId,
-          type: EInventoryMovementType.TRANSFER_IN,
-          direction: "in",
-          quantity: place.quantity,
-          unitCost: out.unitCost,
-          documentType: "stock_transfer",
-        });
-      }
-
-      const inWarehouse = (warehouseId: string) =>
-        sum(
-          balances()
-            .filter((row) => row.warehouseId === warehouseId)
-            .map((row) => row.quantity),
-        );
-      expect(inWarehouse(WAREHOUSE)).toBe(14);
-      expect(inWarehouse(OTHER)).toBe(6);
-      expect(product.quantityOnHand).toBe(20);
-      expect(product.averageCost).toBe(120);
-      expectInStep();
-    });
-  });
-
   describe("writing off expired stock", () => {
     it("takes only expired batches", async () => {
       const good = addBatch("B-GOOD", day(30));
@@ -483,64 +437,6 @@ describe("StockLedgerService", () => {
     });
   });
 
-  describe("landed cost", () => {
-    const addCost = (value: number, forQuantity: number) =>
-      ledger.revalue(db.manager, {
-        productId: product.id,
-        warehouseId: WAREHOUSE,
-        type: EInventoryMovementType.LANDED_COST,
-        value,
-        forQuantity,
-        documentType: "landed_cost",
-        documentNo: "LC-00001",
-      });
-
-    it("raises the average cost without changing the quantity", async () => {
-      await stockIn(10, 100);
-
-      const added = await addCost(250, 10);
-
-      expect(added).toEqual({ value: 250, averageCost: 125 });
-      expect(product.quantityOnHand).toBe(10);
-      expect(product.averageCost).toBe(125);
-      expect(movements().at(-1)).toMatchObject({
-        type: EInventoryMovementType.LANDED_COST,
-        qtyIn: 0,
-        qtyOut: 0,
-        value: 250,
-      });
-      expectInStep();
-    });
-
-    it("adds only the share of goods still in stock", async () => {
-      await stockIn(10, 100);
-      await sell(6);
-
-      // 4 of the 10 received are left, so 40% of the charge can be carried.
-      const added = await addCost(250, 10);
-
-      expect(added.value).toBe(100);
-      expect(product.averageCost).toBe(125);
-    });
-
-    it("adds nothing when the product is out of stock", async () => {
-      await stockIn(5, 100);
-      await sell(5);
-
-      expect((await addCost(250, 5)).value).toBe(0);
-      expect(movements().some((row) => row.type === EInventoryMovementType.LANDED_COST)).toBe(false);
-    });
-
-    it("comes off again when the landed cost is cancelled", async () => {
-      await stockIn(10, 100);
-      const added = await addCost(250, 10);
-
-      await addCost(-added.value, 10);
-
-      expect(product.averageCost).toBe(100);
-      expect(product.quantityOnHand).toBe(10);
-    });
-  });
 
   it("keeps ledger, balances and product total in step over a mixed run", async () => {
     await stockIn(12.5, 80.25);

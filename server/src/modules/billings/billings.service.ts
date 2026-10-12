@@ -9,16 +9,27 @@ import {
 import {
   ECompanyType,
   EBillingStatus,
+  EBillingType,
+  ECreditLimitPolicy,
   billingListQuerySchema,
   filtersFromListSchema,
   EPermissionExtraAction,
   EResource,
   EUserLevels,
+  EIntegrationSubmissionStatus,
+  EIntegrationType,
+  EPaymentStatus,
+  billingDisplayStatus,
   buildInvoiceNumber,
+  describePayment,
+  paymentStatusOf,
   resolveBillingSettings,
   type TBillingSettings,
   type IBilling,
   type IBillingIntegrationOption,
+  type IBillingReturnableLine,
+  type IOutstandingBilling,
+  type TApplyBillingCreditData,
   type IBillingOutstandingSummary,
   type IBillingTotals,
   calculateBillingTotals,
@@ -26,6 +37,7 @@ import {
   type IMessageResponse,
   type IPaginatedResponse,
   type TBillingListQuery,
+  type TPaymentFilter,
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
@@ -33,7 +45,7 @@ import {
   type TPayBillingData,
   type TUpdateBillingData,
 } from "@payback-billing/contracts";
-import { In, IsNull, Like, Not } from "typeorm";
+import { In, IsNull, Like, Not, type EntityManager } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -49,7 +61,10 @@ import {
 } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
 import { BillingIntegrationStatusEntity } from "../business-integrations/entities";
+import { ClientEntity } from "../clients/entities";
 import { CompaniesService } from "../companies";
+import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
+import { SalesSettingsService } from "../sales-settings";
 import { UserEntity } from "../../common/base/users/entities/user.entity";
 import { SettingEntity } from "../../common/base/settings/entities";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
@@ -57,6 +72,7 @@ import { BillingEntity, BillingLineItemEntity } from "./entities";
 // `billing-import.service`, which imports this file back (circular → undefined).
 import { BillingEmailService } from "./services/billing-email.service";
 import { BillingHistoryService } from "./services/billing-history.service";
+import { DEAD_BILLING_STATUSES, billingPaymentSql } from "./lib/payment-sql";
 import { BillingStockService } from "./services/billing-stock.service";
 
 export const BILLING_QUERY: EntityQueryConfig = {
@@ -101,6 +117,12 @@ export const BILLING_LINE_ITEM_QUERY: EntityQueryConfig = {
   },
 };
 
+/** What a client is charged on, and so what a receipt or a credit can settle. */
+const CHARGE_TYPES = [EBillingType.SALE_INVOICE, EBillingType.DEBIT_NOTE];
+
+/** A billing in one of these no longer stands — nothing is owed on it. */
+const DEAD_STATUSES = DEAD_BILLING_STATUSES;
+
 /** The event announced for each non-payment status change. */
 const STATUS_EVENTS: Partial<Record<EBillingStatus, string>> = {
   [EBillingStatus.FAILED]: "failed",
@@ -123,6 +145,7 @@ export class BillingsService implements OnModuleInit {
     private readonly events: EventService,
     private readonly emails: BillingEmailService,
     private readonly businessIntegrations: BusinessIntegrationsService,
+    private readonly salesSettings: SalesSettingsService,
   ) {
     this.entity = this.entityService.bind(BillingEntity, BILLING_QUERY);
     this.lineItemEntity = this.entityService.bind(
@@ -194,27 +217,110 @@ export class BillingsService implements OnModuleInit {
         : [];
   }
 
-  list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
-    return this.entity.list(query, { access: this.listAccess() });
+  /**
+   * The row access, plus the payment filter when one is asked for. Payment is
+   * worked out from the money and the due date, so there is no column to
+   * filter on — it becomes a condition on those.
+   */
+  private accessFor(paymentStatus?: TPaymentFilter): AccessScope[] {
+    const base = this.listAccess();
+    const scopes = Array.isArray(base) ? base : [base];
+    if (!paymentStatus) return scopes;
+    return [
+      ...scopes,
+      {
+        type: "custom",
+        apply: (qb, alias) => {
+          const sql = billingPaymentSql(`"${alias}"`);
+          const condition = {
+            UNPAID: sql.unpaid,
+            PARTIAL: sql.partial,
+            PAID: sql.paid,
+            OVERDUE: sql.overdue,
+          }[paymentStatus];
+          qb.andWhere(condition);
+        },
+      },
+    ];
+  }
+
+  async list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
+    const { paymentStatus, ...rest } = query as TBillingListQuery & {
+      paymentStatus?: TPaymentFilter;
+    };
+    const page = await this.entity.list(rest as TBillingListQuery, {
+      access: this.accessFor(paymentStatus),
+    });
+    const filed = await this.fbrSubmittedAmong(page.data.map((row) => row.id));
+    return {
+      ...page,
+      data: page.data.map((row) => this.withPayment(row, filed.has(row.id))),
+    } as IPaginatedResponse<IBilling>;
+  }
+
+  /** A billing with what its money says about it: paid or not, and overdue or not. */
+  private withPayment<
+    T extends Pick<BillingEntity, "amount" | "paidAmount" | "dueDate" | "status">,
+  >(row: T, fbrSubmitted = false) {
+    return {
+      ...row,
+      ...describePayment({
+        amount: row.amount,
+        settled: row.paidAmount,
+        dueDate: row.dueDate,
+        stands: !DEAD_STATUSES.includes(row.status),
+      }),
+      fbrSubmitted,
+    };
+  }
+
+  /** Which of these billings have been filed with FBR. */
+  private async fbrSubmittedAmong(ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.entityService
+      .getRepository(BillingIntegrationStatusEntity)
+      .find({
+        where: {
+          billingId: In(ids),
+          type: EIntegrationType.FBR,
+          status: EIntegrationSubmissionStatus.SUBMITTED,
+          deletedAt: IsNull(),
+        },
+        select: { billingId: true },
+      });
+    return new Set(rows.map((row) => row.billingId));
   }
 
   /**
-   * The list page's figures, over the billings its filters match. Overdue is
-   * the dashboard's rule: marked overdue, or still pending past its due date.
+   * An invoice filed with FBR is final. Nothing about it may change, and it
+   * cannot be cancelled or deleted: a correction is a credit note or a debit
+   * note that refers to it.
+   */
+  private async assertNotFiledWithFbr(id: string, verb: string): Promise<void> {
+    if ((await this.fbrSubmittedAmong([id])).size > 0) {
+      throw new BadRequestException(
+        `This invoice has been submitted to FBR and cannot be ${verb} — correct it with a credit note or a debit note against it`,
+      );
+    }
+  }
+
+  /**
+   * The list page's figures, over the billings its filters match. Paid,
+   * unpaid and overdue come from the money and the due date.
    */
   stats(query: TBillingListQuery) {
-    const status = (value: EBillingStatus) =>
-      `"billing"."status" = '${value}'`;
+    const { paymentStatus, ...rest } = query as TBillingListQuery & {
+      paymentStatus?: TPaymentFilter;
+    };
+    const sql = billingPaymentSql('"billing"');
     return this.entity.stats(
-      query,
+      rest as TBillingListQuery,
       {
-        paid: countWhere(status(EBillingStatus.PAID)),
-        pending: countWhere(status(EBillingStatus.PENDING)),
-        overdue: countWhere(
-          `${status(EBillingStatus.OVERDUE)} OR (${status(EBillingStatus.PENDING)} AND "billing"."dueDate" < NOW())`,
-        ),
+        paid: countWhere(sql.paid),
+        pending: countWhere(`${sql.unpaid} OR ${sql.partial}`),
+        overdue: countWhere(sql.overdue),
       },
-      { access: this.listAccess() },
+      { access: this.accessFor(paymentStatus) },
     );
   }
 
@@ -262,17 +368,27 @@ export class BillingsService implements OnModuleInit {
   ): Promise<TCreateBillingResponse> {
     await this.assertTaxableLinesFilable(input.lineItems ?? []);
     await this.assertBuyerCompany(input.companyId);
-    // Before anything is written: a sale the stock policy refuses is refused
-    // here, while there is still nothing to undo.
-    const stock = await this.stock.prepare(input.type, input.lineItems ?? []);
-
-    const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef, options);
+    // A credit note against an invoice: checked before anything is written.
+    const source = await this.resolveReturnSource(input);
 
     // `amount` stores what the customer actually pays, so every aggregate
     // (outstanding, aging, dashboards) can read it without re-deriving the
     // totals per row. It is never taken from the caller — always the line
     // items' grand total (0 with none).
     const amount = this.resolveAmount(input);
+    const creditWarnings = await this.checkCreditLimit(input, amount);
+
+    this.assertValueOnlyCreditNote(input);
+
+    // Before anything is written: a sale the stock policy refuses is refused
+    // here, while there is still nothing to undo. A credit note that returns no
+    // goods (a price correction, a discount) moves no stock.
+    const stock =
+      input.returnsGoods === false
+        ? this.stock.none()
+        : await this.stock.prepare(input.type, input.lineItems ?? []);
+
+    const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef, options);
 
     const row = await this.entity.create({
       invoiceRef,
@@ -302,6 +418,7 @@ export class BillingsService implements OnModuleInit {
       discount: input.discount ?? null,
       additionalInformation: input.additionalInformation ?? null,
       invoiceSettings: input.invoiceSettings ?? null,
+      sourceBillingId: source?.id ?? null,
     });
 
     const savedLines: BillingLineItemEntity[] = [];
@@ -315,6 +432,7 @@ export class BillingsService implements OnModuleInit {
           notes: item.notes ?? null,
           isTaxable: item.isTaxable ?? false,
           productId: item.productId ?? null,
+          sourceLineItemId: source ? (item.sourceLineItemId ?? null) : null,
         }),
       );
     }
@@ -349,14 +467,16 @@ export class BillingsService implements OnModuleInit {
       },
     });
 
+    const warnings = [...stock.warnings, ...creditWarnings];
     return {
       message: "Billing created successfully",
       id: row.id,
-      ...(stock.warnings.length ? { warnings: stock.warnings } : {}),
+      ...(warnings.length ? { warnings } : {}),
     };
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
+    await this.assertNotFiledWithFbr(id, "edited");
     const { taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
       input;
 
@@ -449,6 +569,9 @@ export class BillingsService implements OnModuleInit {
 
   async remove(id: string): Promise<IMessageResponse> {
     const row = await this.entity.require(id, { access: [] });
+    await this.assertNotFiledWithFbr(id, "deleted");
+    await this.assertNotSettledElsewhere(row, "deleted");
+    await this.releaseCredit(row);
     await this.history.append({
       billingId: row.id,
       status: row.status,
@@ -473,9 +596,10 @@ export class BillingsService implements OnModuleInit {
 
   /**
    * Sets `paidAmount` directly (the column holds the current total paid, not
-   * a running ledger). Fully paid → PAID and (only then) emits `billing.paid`
-   * so `BillingEventListenerService` sends the receipt email; otherwise
-   * PARTIALLY_PAID with no email — matches "only email when it's paid".
+   * a running ledger). Whether the billing is then paid in full or only in part
+   * is worked out from it, not stored. Only a billing paid in full emits
+   * `billing.paid`, so `BillingEventListenerService` sends the receipt email —
+   * "only email when it's paid".
    */
   async pay(id: string, input: TPayBillingData): Promise<IMessageResponse> {
     const existing = await this.entity.require(id, { access: [] });
@@ -494,15 +618,19 @@ export class BillingsService implements OnModuleInit {
         `Total payment amount (${paidAmount}) cannot exceed billing amount (${due})`,
       );
     }
-    const status =
-      paidAmount >= due && due > 0
-        ? EBillingStatus.PAID
-        : EBillingStatus.PARTIALLY_PAID;
+    // The figure is the total paid, so it includes whatever receipts and
+    // credit notes have already settled — it cannot be set below that.
+    const settled = await this.settledElsewhere(id);
+    if (paidAmount < settled) {
+      throw new BadRequestException(
+        `Receipts and credit notes have already settled ${settled} of this billing — the total paid cannot be less than that`,
+      );
+    }
+    const paidInFull = paymentStatusOf(due, paidAmount) === EPaymentStatus.PAID;
 
     const row = await this.entity.update(
       id,
       {
-        status,
         paidAmount,
         collectedByUserId: RequestContext.get("userId") ?? null,
       },
@@ -516,7 +644,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      status: billingDisplayStatus(row),
       source: "pay",
       message: input.method ?? undefined,
       metadata: {
@@ -527,7 +655,7 @@ export class BillingsService implements OnModuleInit {
       },
     });
 
-    if (status === EBillingStatus.PAID) {
+    if (paidInFull) {
       // `get` loads `company.user` — the owner the receipt email goes to.
       const withRecipient = await this.get(id);
       if (withRecipient) {
@@ -595,6 +723,12 @@ export class BillingsService implements OnModuleInit {
   ): Promise<IMessageResponse> {
     const existing = await this.entity.require(id, { access: [] });
     this.assertNotRecipient(existing);
+    if (DEAD_STATUSES.includes(status)) {
+      await this.assertNotFiledWithFbr(id, status.toLowerCase());
+      await this.assertNotSettledElsewhere(existing, status.toLowerCase());
+      // A credit note that no longer stands gives its credit back.
+      await this.releaseCredit(existing);
+    }
 
     const row = await this.entity.update(
       id,
@@ -793,12 +927,6 @@ export class BillingsService implements OnModuleInit {
   async getOutstandingSummary(
     userId: string,
   ): Promise<IBillingOutstandingSummary> {
-    const statuses = [
-      EBillingStatus.PENDING,
-      EBillingStatus.PARTIALLY_PAID,
-      EBillingStatus.OVERDUE,
-    ];
-
     const page = await this.entity.list(
       {
         page: 1,
@@ -809,10 +937,13 @@ export class BillingsService implements OnModuleInit {
       },
       {
         access: {
-          type: "in",
-          column: "status",
-          values: statuses,
-          param: "outstandingStatuses",
+          type: "custom",
+          apply: (qb, alias) => {
+            qb.andWhere(billingPaymentSql(`"${alias}"`).owing).andWhere(
+              `"${alias}"."status" <> :failed`,
+              { failed: EBillingStatus.FAILED },
+            );
+          },
         },
         skipPagination: true,
       },
@@ -865,7 +996,7 @@ export class BillingsService implements OnModuleInit {
       .leftJoin("company.user", "companyUser")
       .where("company.userId = :userId", { userId })
       .andWhere("billing.deletedAt IS NULL")
-      .andWhere("billing.status != :paid", { paid: EBillingStatus.PAID })
+      .andWhere(billingPaymentSql("billing").owing)
       .select([
         "billing.id AS id",
         'billing."invoiceRef" AS "invoiceNumber"',
@@ -1097,18 +1228,559 @@ export class BillingsService implements OnModuleInit {
 
   async getWithDetails(
     id: string,
-  ): Promise<(BillingEntity & { lineItems: BillingLineItemEntity[]; totals: IBillingTotals }) | null> {
+  ): Promise<
+    | (BillingEntity & {
+        lineItems: BillingLineItemEntity[];
+        totals: IBillingTotals;
+        sourceBilling: Pick<BillingEntity, "id" | "invoiceRef" | "title"> | null;
+      })
+    | null
+  > {
     const row = await this.get(id);
     if (!row) return null;
     const lineItems = await this.lineItemEntity.list(
       { page: 1, limit: 500, billingId: id },
       { access: [] },
     );
+    // The invoice a credit note returns against, for showing the link.
+    const source = row.sourceBillingId
+      ? await this.entity.get(row.sourceBillingId, { access: [] })
+      : null;
+    const filed = await this.fbrSubmittedAmong([id]);
     return {
-      ...row,
+      ...this.withPayment(row, filed.has(id)),
       lineItems: lineItems.data,
       totals: this.computeTotals(row, lineItems.data),
+      sourceBilling: source
+        ? { id: source.id, invoiceRef: source.invoiceRef, title: source.title }
+        : null,
     };
+  }
+
+  // ── Returns, credit and settlement ──────────────────────────────────────
+
+  /**
+   * The lines of an invoice as a credit note may return them: what was sold,
+   * what credit notes that still stand have already brought back, and what is
+   * left.
+   */
+  async returnableLines(billingId: string): Promise<IBillingReturnableLine[]> {
+    const source = await this.entity.require(billingId, { access: [] });
+    const lines = await this.lineItemEntity.list(
+      { page: 1, limit: 500, billingId: source.id },
+      { access: [] },
+    );
+    const ids = lines.data.map((line) => line.id);
+    const returned = new Map<string, number>();
+    if (ids.length > 0) {
+      const rows: { id: string; quantity: string }[] = await this.entity
+        .getRepository()
+        .query(
+          `SELECT li."sourceLineItemId" AS "id", SUM(li."quantity") AS "quantity"
+           FROM "billing_line_items" li
+           JOIN "billings" b ON b."id" = li."billingId"
+           WHERE li."sourceLineItemId" = ANY($1::uuid[])
+             AND li."deletedAt" IS NULL AND b."deletedAt" IS NULL
+             AND b."status" <> '${EBillingStatus.CANCELLED}'
+           GROUP BY li."sourceLineItemId"`,
+          [ids],
+        );
+      for (const row of rows) returned.set(row.id, Number(row.quantity) || 0);
+    }
+    return lines.data.map((line) => {
+      const back = returned.get(line.id) ?? 0;
+      const left = roundMoney(dec(line.quantity).minus(back));
+      return {
+        id: line.id,
+        description: line.description,
+        productId: line.productId,
+        unitPrice: line.unitPrice,
+        isTaxable: line.isTaxable,
+        soldQuantity: line.quantity,
+        returnedQuantity: back,
+        returnableQuantity: left.lt(0) ? 0 : left.toNumber(),
+      };
+    });
+  }
+
+  /**
+   * A credit note that returns no goods still has to be a credit note, raised
+   * against an invoice, and cannot name invoice lines it brings back.
+   */
+  private assertValueOnlyCreditNote(input: TCreateBillingData): void {
+    if (input.returnsGoods !== false) return;
+    if (input.type !== EBillingType.CREDIT_NOTE || !input.sourceBillingId) {
+      throw new BadRequestException(
+        "Only a credit note raised against an invoice can be for value alone",
+      );
+    }
+    if ((input.lineItems ?? []).some((item) => item.sourceLineItemId)) {
+      throw new BadRequestException(
+        "A credit note for value alone returns no goods — its lines cannot name invoice lines",
+      );
+    }
+  }
+
+  /**
+   * A credit note raised against an invoice: the invoice must be the same
+   * client's, in the same currency and still standing, and no line may bring
+   * back more than was sold on it less what has already come back.
+   */
+  private async resolveReturnSource(
+    input: TCreateBillingData,
+  ): Promise<BillingEntity | null> {
+    const lineItems = input.lineItems ?? [];
+    if (!input.sourceBillingId) {
+      if (lineItems.some((item) => item.sourceLineItemId)) {
+        throw new BadRequestException(
+          "Name the invoice the lines are returned from",
+        );
+      }
+      return null;
+    }
+    await this.salesSettings.requireEnabled("linkedReturns");
+    if (input.type !== EBillingType.CREDIT_NOTE) {
+      throw new BadRequestException(
+        "Only a credit note is raised against an invoice",
+      );
+    }
+    const source = await this.entity.require(input.sourceBillingId, {
+      access: [],
+    });
+    if (
+      source.type !== EBillingType.SALE_INVOICE ||
+      DEAD_STATUSES.includes(source.status)
+    ) {
+      throw new BadRequestException(
+        "A credit note can only be raised against a sales invoice that still stands",
+      );
+    }
+    if (source.companyId !== input.companyId) {
+      throw new BadRequestException(
+        "The invoice belongs to a different client",
+      );
+    }
+    if (source.billingCurrency !== input.billingCurrency) {
+      throw new BadRequestException(
+        `The invoice is in ${source.billingCurrency} — the credit note must be in the same currency`,
+      );
+    }
+
+    const returnable = new Map(
+      (await this.returnableLines(source.id)).map((line) => [line.id, line]),
+    );
+    const asked = new Map<string, number>();
+    for (const item of lineItems) {
+      // A line with no source is a charge of its own (a fee, an adjustment).
+      if (!item.sourceLineItemId) continue;
+      if (!returnable.has(item.sourceLineItemId)) {
+        throw new BadRequestException(
+          "One or more lines are not lines of the invoice being returned",
+        );
+      }
+      asked.set(
+        item.sourceLineItemId,
+        roundMoney(
+          dec(asked.get(item.sourceLineItemId) ?? 0).plus(item.quantity ?? 1),
+        ).toNumber(),
+      );
+    }
+    for (const [lineId, quantity] of asked) {
+      const line = returnable.get(lineId)!;
+      if (quantity > line.returnableQuantity) {
+        throw new BadRequestException(
+          `"${line.description}" has only ${line.returnableQuantity} left to return — ${quantity} is too much`,
+        );
+      }
+    }
+    return source;
+  }
+
+  /**
+   * The days a client is given to pay — what the invoice form sets the due
+   * date from. Zero where the business does not use credit control, so the
+   * form leaves the date alone.
+   */
+  async paymentTermsDays(companyId: string): Promise<number> {
+    const settings = await this.salesSettings.get();
+    if (!settings.creditControl) return 0;
+    const client = await this.entityService
+      .getRepository(ClientEntity)
+      .findOne({ where: { companyId, ...this.tenantWhere() } });
+    return client?.paymentTermsDays ?? 0;
+  }
+
+  /**
+   * When an invoice raised today for this client is due: the date given, or —
+   * where the business uses credit control — today plus the client's payment
+   * terms. Without either it is due on the day.
+   */
+  async dueDateFor(companyId: string, given?: Date | null): Promise<Date> {
+    if (given) return given;
+    const due = new Date();
+    const settings = await this.salesSettings.get();
+    if (!settings.creditControl) return due;
+    const client = await this.entityService
+      .getRepository(ClientEntity)
+      .findOne({ where: { companyId, ...this.tenantWhere() } });
+    const days = client?.paymentTermsDays ?? 0;
+    if (days > 0) due.setDate(due.getDate() + days);
+    return due;
+  }
+
+  /**
+   * With credit control on, an invoice that would take the client past their
+   * limit is refused — or let through with a warning, as the business chose.
+   * The limit is in the client's own currency; an invoice in another one is
+   * not measured against it.
+   */
+  private async checkCreditLimit(
+    input: TCreateBillingData,
+    amount: number,
+  ): Promise<string[]> {
+    const type = input.type ?? EBillingType.SALE_INVOICE;
+    if (!CHARGE_TYPES.includes(type) || !(amount > 0)) return [];
+    const settings = await this.salesSettings.get();
+    if (!settings.creditControl) return [];
+
+    const client = await this.entityService
+      .getRepository(ClientEntity)
+      .findOne({ where: { companyId: input.companyId, ...this.tenantWhere() } });
+    if (!client || client.creditLimit === null) return [];
+    if (client.openingBalanceCurrency !== input.billingCurrency) return [];
+
+    const owed = await this.owedBy(input.companyId, input.billingCurrency);
+    const after = roundMoney(dec(owed).plus(amount));
+    if (after.lte(client.creditLimit)) return [];
+
+    const message = `This invoice takes the client to ${after.toFixed(2)} ${input.billingCurrency} owed — their credit limit is ${roundMoney(client.creditLimit).toFixed(2)}`;
+    if (settings.creditLimitPolicy === ECreditLimitPolicy.BLOCK) {
+      throw new BadRequestException(message);
+    }
+    return [message];
+  }
+
+  /**
+   * What a client owes in one currency, all told: their opening balance and
+   * unpaid charges, less the credit notes and advances they still hold.
+   */
+  private async owedBy(companyId: string, currency: string): Promise<number> {
+    const tenantId = RequestContext.get("tenantId") ?? null;
+    const [row]: { owed: string }[] = await this.entity.getRepository().query(
+      `SELECT
+         (SELECT COALESCE(SUM(cl."openingBalance"), 0) FROM "clients" cl
+           WHERE cl."companyId" = $2 AND cl."deletedAt" IS NULL
+             AND cl."tenantId" IS NOT DISTINCT FROM $1
+             AND cl."openingBalanceCurrency" = $3)
+         + (SELECT COALESCE(SUM(b."amount" - COALESCE(b."paidAmount", 0)), 0)
+             FROM "billings" b
+             WHERE b."tenantId" IS NOT DISTINCT FROM $1 AND b."deletedAt" IS NULL
+               AND b."companyId" = $2 AND b."billingCurrency"::text = $3
+               AND b."type" IN ('${CHARGE_TYPES.join("', '")}')
+               AND b."status" NOT IN ('${DEAD_STATUSES.join("', '")}'))
+         - (SELECT COALESCE(SUM(b."amount" - COALESCE(b."paidAmount", 0) - b."creditAppliedAmount"), 0)
+             FROM "billings" b
+             WHERE b."tenantId" IS NOT DISTINCT FROM $1 AND b."deletedAt" IS NULL
+               AND b."companyId" = $2 AND b."billingCurrency"::text = $3
+               AND b."type" = '${EBillingType.CREDIT_NOTE}'
+               AND b."status" <> '${EBillingStatus.CANCELLED}')
+         - (SELECT COALESCE(SUM(r."unallocatedAmount"), 0) FROM "client_receipts" r
+             WHERE r."tenantId" IS NOT DISTINCT FROM $1 AND r."deletedAt" IS NULL
+               AND r."companyId" = $2 AND r."currency" = $3
+               AND r."status" = 'POSTED') AS "owed"`,
+      [tenantId, companyId, currency],
+    );
+    return Number(row?.owed) || 0;
+  }
+
+  /**
+   * How much of a billing has been settled by something other than a payment
+   * recorded on it: posted receipts allocated to it, and credit notes whose
+   * credit was set against it.
+   */
+  private async settledElsewhere(billingId: string): Promise<number> {
+    const [row]: { settled: string }[] = await this.entity.getRepository().query(
+      `SELECT
+         (SELECT COALESCE(SUM(a."amount"), 0)
+            FROM "client_receipt_allocations" a
+            JOIN "client_receipts" r ON r."id" = a."clientReceiptId"
+            WHERE a."billingId" = $1 AND a."deletedAt" IS NULL
+              AND r."deletedAt" IS NULL AND r."status" = 'POSTED')
+         + (SELECT COALESCE(SUM(c."creditAppliedAmount"), 0) FROM "billings" c
+            WHERE c."creditAppliedBillingId" = $1 AND c."deletedAt" IS NULL
+              AND c."status" <> '${EBillingStatus.CANCELLED}') AS "settled"`,
+      [billingId],
+    );
+    return Number(row?.settled) || 0;
+  }
+
+  /** A billing that receipts or credit notes have settled is undone from their side first. */
+  private async assertNotSettledElsewhere(
+    billing: BillingEntity,
+    verb: string,
+  ): Promise<void> {
+    if ((await this.settledElsewhere(billing.id)) > 0) {
+      throw new BadRequestException(
+        `This billing is settled by a receipt or a credit note — cancel that first, then it can be ${verb}`,
+      );
+    }
+  }
+
+  /**
+   * A credit note that is going away gives back the credit it had set against
+   * an invoice: that invoice is owed that much again.
+   */
+  private async releaseCredit(note: BillingEntity): Promise<void> {
+    const applied = Number(note.creditAppliedAmount) || 0;
+    if (!note.creditAppliedBillingId || !(applied > 0)) return;
+    const targetId = note.creditAppliedBillingId;
+    await this.entityService
+      .getManager(BillingEntity)
+      .transaction(async (manager) => {
+        const target = await this.lockOne(manager, targetId);
+        if (target) await this.addPaid(manager, target, -applied);
+        await manager
+          .getRepository(BillingEntity)
+          .update(note.id, { creditAppliedBillingId: null, creditAppliedAmount: 0 });
+      });
+    await this.history.append({
+      billingId: targetId,
+      status: (await this.entity.require(targetId, { access: [] })).status,
+      source: "credit",
+      message: `Credit of ${note.invoiceRef ?? "a credit note"} removed`,
+      metadata: { creditNoteId: note.id, amount: -applied },
+    });
+  }
+
+  /**
+   * Sets a credit note's credit against an unpaid invoice of the same client
+   * and currency — as much of it as the invoice still owes. A note's credit
+   * sits against one invoice; what the invoice could not take stays with the
+   * client, to be paid back or left on their account.
+   */
+  async applyCredit(
+    id: string,
+    input: TApplyBillingCreditData,
+  ): Promise<IMessageResponse> {
+    await this.salesSettings.requireEnabled("linkedReturns");
+    const note = await this.entity.require(id, { access: [] });
+    this.assertNotRecipient(note);
+
+    const applied = await this.entityService
+      .getManager(BillingEntity)
+      .transaction(async (manager) => {
+        const row = await this.lockOne(manager, id);
+        if (
+          !row ||
+          row.type !== EBillingType.CREDIT_NOTE ||
+          row.status === EBillingStatus.CANCELLED
+        ) {
+          throw new BadRequestException(
+            "Only a credit note that still stands holds a credit",
+          );
+        }
+        if (dec(row.creditAppliedAmount).gt(0)) {
+          throw new BadRequestException(
+            "This credit note is already set against an invoice — its credit stays with that one",
+          );
+        }
+        // What was paid back to the client is no longer theirs to use.
+        const available = roundMoney(
+          dec(row.amount).minus(row.paidAmount ?? 0),
+        );
+        if (available.lte(0)) {
+          throw new BadRequestException(
+            "This credit note has no credit left to apply",
+          );
+        }
+        if (!row.companyId) {
+          throw new BadRequestException("This credit note names no client");
+        }
+
+        const target = (
+          await this.lockForPayment(
+            manager,
+            row.companyId,
+            [input.billingId],
+            row.billingCurrency,
+          )
+        ).get(input.billingId)!;
+        const outstanding = dec(target.amount).minus(target.paidAmount ?? 0);
+        if (outstanding.lte(0)) {
+          throw new BadRequestException(
+            `Invoice ${target.invoiceRef ?? ""} is already paid in full`,
+          );
+        }
+        const amount = roundMoney(
+          outstanding.lt(available) ? outstanding : available,
+        ).toNumber();
+        await this.addPaid(manager, target, amount);
+        await manager.getRepository(BillingEntity).update(row.id, {
+          creditAppliedBillingId: target.id,
+          creditAppliedAmount: amount,
+        });
+        return { amount, targetId: target.id, invoiceRef: target.invoiceRef };
+      });
+
+    const target = await this.entity.require(applied.targetId, { access: [] });
+    await this.history.append({
+      billingId: target.id,
+      status: target.status,
+      source: "credit",
+      message: `Credit of ${note.invoiceRef ?? "a credit note"} applied`,
+      metadata: { creditNoteId: note.id, amount: applied.amount },
+    });
+    await this.announceSettled([target.id]);
+
+    this.logger.log(`Credit note ${id} applied to ${applied.targetId}`);
+    return {
+      message: `${applied.amount.toLocaleString()} set against invoice ${applied.invoiceRef ?? ""}`.trim(),
+    };
+  }
+
+  /**
+   * A client's invoices that are not fully paid, oldest first — what a
+   * receipt or a credit note can be set against.
+   */
+  async outstanding(
+    companyId: string,
+    /** Only invoices in this currency — a receipt settles its own. */
+    currency?: string,
+  ): Promise<IOutstandingBilling[]> {
+    const page = await this.entity.list(
+      { page: 1, limit: 100, companyId, sortBy: "issueDate", sortOrder: "ASC" },
+      {
+        access: {
+          type: "custom",
+          apply: (qb, alias) => {
+            qb.andWhere(`${alias}.type IN (:...chargeTypes)`, {
+              chargeTypes: CHARGE_TYPES,
+            })
+              .andWhere(`${alias}.status NOT IN (:...deadStatuses)`, {
+                deadStatuses: DEAD_STATUSES,
+              })
+              .andWhere(`${alias}.amount > COALESCE(${alias}.paidAmount, 0)`);
+            if (currency) {
+              qb.andWhere(`${alias}.billingCurrency = :settleCurrency`, {
+                settleCurrency: currency,
+              });
+            }
+            return qb;
+          },
+        },
+        skipPagination: true,
+      },
+    );
+    return page.data.map((row) => ({
+      id: row.id,
+      invoiceRef: row.invoiceRef,
+      title: row.title,
+      issueDate: row.issueDate,
+      dueDate: row.dueDate,
+      amount: row.amount,
+      paidAmount: Number(row.paidAmount) || 0,
+      outstandingAmount: roundMoney(
+        dec(row.amount).minus(row.paidAmount ?? 0),
+      ).toNumber(),
+      currency: row.billingCurrency,
+    }));
+  }
+
+  /** One billing, held until the transaction ends. */
+  private lockOne(
+    manager: EntityManager,
+    id: string,
+  ): Promise<BillingEntity | null> {
+    return manager.getRepository(BillingEntity).findOne({
+      where: { id },
+      lock: { mode: "pessimistic_write" },
+      // The eager company join cannot be locked — and is not needed here.
+      loadEagerRelations: false,
+    });
+  }
+
+  /**
+   * The invoices a receipt or a credit note is about to settle, held until
+   * the transaction ends. Each must be this client's, still standing and in
+   * the currency of what is being set against it.
+   */
+  async lockForPayment(
+    manager: EntityManager,
+    companyId: string,
+    billingIds: string[],
+    currency: string,
+  ): Promise<Map<string, BillingEntity>> {
+    const ids = [...new Set(billingIds)];
+    const rows = ids.length
+      ? await manager.getRepository(BillingEntity).find({
+          where: { id: In(ids) },
+          lock: { mode: "pessimistic_write" },
+          loadEagerRelations: false,
+        })
+      : [];
+    const usable = rows.filter(
+      (row) =>
+        row.companyId === companyId &&
+        CHARGE_TYPES.includes(row.type) &&
+        !DEAD_STATUSES.includes(row.status) &&
+        !row.deletedAt,
+    );
+    if (usable.length !== ids.length) {
+      throw new BadRequestException(
+        "One or more invoices are not standing invoices of this client",
+      );
+    }
+    const foreign = usable.find((row) => row.billingCurrency !== currency);
+    if (foreign) {
+      throw new BadRequestException(
+        `Invoice ${foreign.invoiceRef ?? ""} is in ${foreign.billingCurrency}, not ${currency} — amounts in different currencies cannot be set against each other`,
+      );
+    }
+    return new Map(usable.map((row) => [row.id, row]));
+  }
+
+  /**
+   * Moves what has been paid on an invoice by `delta` (negative to undo).
+   * Paid in full, in part or not at all follows from the figure — nothing
+   * else is kept.
+   */
+  async addPaid(
+    manager: EntityManager,
+    billing: BillingEntity,
+    delta: TDecimalInput,
+  ): Promise<void> {
+    const next = roundMoney(dec(billing.paidAmount ?? 0).plus(delta));
+    const paid = next.lt(0) ? 0 : next.toNumber();
+    billing.paidAmount = paid;
+    await manager
+      .getRepository(BillingEntity)
+      .update(billing.id, { paidAmount: paid });
+  }
+
+  /**
+   * After receipts or credit have settled invoices: each one that is now paid
+   * in full is announced as `pay` announces it, so the receipt email and the
+   * notifications go out the same way.
+   */
+  async announceSettled(billingIds: string[]): Promise<void> {
+    for (const id of new Set(billingIds)) {
+      const entity = await this.get(id).catch(() => null);
+      if (
+        !entity ||
+        DEAD_STATUSES.includes(entity.status) ||
+        paymentStatusOf(entity.amount, entity.paidAmount) !== EPaymentStatus.PAID
+      ) {
+        continue;
+      }
+      this.events.emitEntity({
+        source: "billing",
+        operation: "paid",
+        entity,
+        entityId: id,
+        tableName: "billings",
+        data: { paidAmount: entity.paidAmount },
+      });
+    }
   }
 
   /**

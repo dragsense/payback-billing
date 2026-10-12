@@ -9,6 +9,8 @@ import {
 import {
   ECompanyType,
   EBillingType,
+  EDataImportStatus,
+  EDataImportType,
   EIntegrationType,
   ENotificationType,
   ESubscriptionBillingCurrency,
@@ -24,13 +26,13 @@ import { join } from "node:path";
 import { NotificationDispatcher } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import {
-  FileUploadService,
   STORAGE_PROVIDER,
   type StorageProvider,
 } from "../../../common/file-upload";
 import { BusinessIntegrationsService } from "../../business-integrations";
 import { ClientsService } from "../../clients";
 import { CompaniesService } from "../../companies";
+import { DataImportsService } from "../../data-imports";
 import { BillingsService } from "../billings.service";
 import { BILLING_QUEUE } from "./billing-backup.service";
 
@@ -78,8 +80,6 @@ const toSafeNumber = (value: unknown): number => {
 export const PREPARE_BILLING_IMPORT_JOB = "prepare-billing-import";
 export const PROCESS_BILLING_IMPORT_BATCH_JOB = "process-billing-import-batch";
 
-/** File-manager folder the uploaded workbooks sit in while they are imported. */
-const IMPORT_FOLDER = "billing-imports";
 /** Data rows per batch job. */
 const IMPORT_BATCH_SIZE = 50;
 /** Errors and unmatched NTNs kept on the result — it travels in job data. */
@@ -89,8 +89,8 @@ const IMPORT_JOB_OPTIONS = { attempts: 1, removeOnComplete: 100 };
 
 /** What every import job carries: the stored file and who asked for it. */
 export type BillingImportJobData = {
-  /** The uploaded workbook's row in the file manager. */
-  fileId: string;
+  /** The import's row in `data_imports` — its status, totals and file. */
+  importId: string;
   /** Its storage key. */
   fileKey: string;
   fileName: string;
@@ -103,6 +103,8 @@ export type BillingImportJobData = {
 export type BillingImportBatchJobData = BillingImportJobData & {
   /** Inclusive sheet row ranges, one per batch. */
   batches: [number, number][];
+  /** Data rows in the whole sheet. */
+  total: number;
   /** The batch this job imports. */
   index: number;
   /** Running totals from the batches before it. */
@@ -115,6 +117,11 @@ export type BillingImportBatchJobData = BillingImportJobData & {
  * As in the old system, the request only uploads the file; the import itself
  * runs on the billing queue. It goes further than the old one by splitting the
  * sheet into batches, each its own job, run one after another.
+ *
+ * Every import is recorded in `data_imports`, the table the mapped imports
+ * use: the row names the uploaded workbook and carries the running totals.
+ * The workbook is not deleted here — the nightly import clean-up removes the
+ * row and its file together.
  */
 @Injectable()
 export class BillingImportService {
@@ -126,7 +133,7 @@ export class BillingImportService {
     private readonly companies: CompaniesService,
     private readonly businessIntegrations: BusinessIntegrationsService,
     private readonly dispatcher: NotificationDispatcher,
-    private readonly fileUploads: FileUploadService,
+    private readonly imports: DataImportsService,
     @InjectQueue(BILLING_QUEUE) private readonly queue: Queue,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
@@ -153,38 +160,36 @@ export class BillingImportService {
     file: Express.Multer.File,
     body: TBillingImportData,
   ): Promise<IMessageResponse> {
-    const tenantId = RequestContext.get("tenantId") ?? null;
-    const userId = RequestContext.get("userId") ?? null;
-    // Through the file manager, so a copy that outlives its import is listed
-    // there and an admin or the platform owner can delete it.
-    const upload = await this.fileUploads.createFile(
-      { name: file.originalname, folder: IMPORT_FOLDER },
+    // Stored through the file manager and recorded as an import: the row
+    // links the workbook, so the clean-up can find and remove it later.
+    const record = await this.imports.createRecord(
+      EDataImportType.BILLING_TAX,
       file,
-      true,
-      userId ? { id: userId, tenantId } : undefined,
+      { options: body },
     );
+    const fileKey = record.file?.path ?? "";
 
     try {
       await this.queue.add(
         PREPARE_BILLING_IMPORT_JOB,
         {
-          fileId: upload.id,
-          fileKey: upload.path,
+          importId: record.id,
+          fileKey,
           fileName: file.originalname,
           body,
-          tenantId,
-          userId,
+          tenantId: RequestContext.get("tenantId") ?? null,
+          userId: RequestContext.get("userId") ?? null,
           userLevel: RequestContext.get("userLevel") ?? null,
         } satisfies BillingImportJobData,
         IMPORT_JOB_OPTIONS,
       );
     } catch (error) {
       // Nothing will ever import it — do not leave it behind.
-      await this.removeFile(upload.id);
+      await this.imports.discard(record.id);
       throw error;
     }
 
-    this.logger.log(`Billing import queued: ${upload.path}`);
+    this.logger.log(`Billing import queued: ${fileKey}`);
     return {
       message:
         "Billing import started. You will be notified when it finishes.",
@@ -196,6 +201,8 @@ export class BillingImportService {
    * the first. A workbook that cannot be read ends the import here.
    */
   async prepare(data: BillingImportJobData): Promise<void> {
+    // Cancelled while it waited in the queue.
+    if (!(await this.imports.isActive(data.importId))) return;
     try {
       const worksheet = await this.loadWorksheet(data.fileKey);
       const rows: number[] = [];
@@ -225,12 +232,22 @@ export class BillingImportService {
         errors: [],
         message: "",
       };
+      await this.imports.markProgress(data.importId, {
+        status: EDataImportStatus.PROCESSING,
+        totalRows: rows.length,
+      });
       if (batches.length === 0) return await this.finish(data, result);
 
       this.logger.log(
         `Billing import ${data.fileKey}: ${rows.length} rows in ${batches.length} batches`,
       );
-      await this.queueBatch({ ...data, batches, index: 0, result });
+      await this.queueBatch({
+        ...data,
+        batches,
+        total: rows.length,
+        index: 0,
+        result,
+      });
     } catch (error) {
       await this.fail(data, error);
     }
@@ -242,6 +259,8 @@ export class BillingImportService {
    * totals. The last one reports the outcome.
    */
   async processBatch(data: BillingImportBatchJobData): Promise<void> {
+    // A cancel between batches ends the chain here.
+    if (!(await this.imports.isActive(data.importId))) return;
     const [from, to] = data.batches[data.index];
     const result = data.result;
     try {
@@ -261,6 +280,11 @@ export class BillingImportService {
       0,
       IMPORT_RESULT_DETAIL_LIMIT,
     );
+
+    await this.imports.markProgress(data.importId, {
+      processedRows: Math.min((data.index + 1) * IMPORT_BATCH_SIZE, data.total),
+      ...this.totals(result),
+    });
 
     if (data.index + 1 < data.batches.length) {
       try {
@@ -282,7 +306,21 @@ export class BillingImportService {
     );
   }
 
-  /** Tell whoever uploaded the file how it went, and drop the stored copy. */
+  /** The running result as the import row's own columns. */
+  private totals(result: IBillingImportResult) {
+    return {
+      successCount: result.success,
+      failedCount: result.failed,
+      // An error without a failure is a row left out on purpose — a duplicate.
+      skippedCount: Math.max(0, result.errors.length - result.failed),
+      errors: result.errors.map((item) => ({
+        row: null,
+        message: `${item.ntn}: ${item.error}`,
+      })),
+    };
+  }
+
+  /** Tell whoever uploaded the file how it went, and close the import. */
   private async finish(
     data: BillingImportJobData,
     result: IBillingImportResult,
@@ -315,7 +353,14 @@ export class BillingImportService {
         `Billing import ${data.fileKey} complete: ${result.success} created, ${result.failed} failed`,
       );
     } finally {
-      await this.removeFile(data.fileId);
+      await this.imports.markProgress(data.importId, {
+        status: EDataImportStatus.COMPLETED,
+        ...this.totals(result),
+        message: `${result.success} created, ${result.failed} failed${
+          skipped > 0 ? `, ${skipped} skipped` : ""
+        }.${unmatched}`,
+        completedAt: new Date(),
+      });
     }
   }
 
@@ -333,25 +378,20 @@ export class BillingImportService {
         metadata: { event: "import", fileName: data.fileName },
       });
     } finally {
-      await this.removeFile(data.fileId);
+      await this.imports.markProgress(data.importId, {
+        status: EDataImportStatus.FAILED,
+        message,
+        completedAt: new Date(),
+      });
     }
   }
 
   /**
-   * Deletes the uploaded workbook — its file-manager row and the stored copy.
-   * Called on every way out of an import; never throws, and deleting a file
-   * that is already gone is not an error.
+   * Closes the import of a job that died outright, so its row never sits at
+   * "processing" — and the person who uploaded the file hears about it.
    */
-  async removeFile(fileId: string): Promise<void> {
-    await this.fileUploads
-      .deleteFile(fileId, { unscoped: true })
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `Could not delete import file ${fileId}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        ),
-      );
+  abandon(importId: string, reason: string): Promise<void> {
+    return this.imports.fail(importId, reason);
   }
 
   private async loadWorksheet(fileKey: string): Promise<ExcelJS.Worksheet> {

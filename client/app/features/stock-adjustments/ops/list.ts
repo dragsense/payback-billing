@@ -1,6 +1,5 @@
 import { createOps, pickOps } from "~/ops";
 import { productPickerOps } from "~/features/products/ops/bundles";
-import { warehousePickerOps } from "~/features/warehouses/ops/bundles";
 import { stockAdjustmentOpsCore } from "./core";
 
 export const stockAdjustmentsListOps = createOps({
@@ -13,12 +12,10 @@ export const stockAdjustmentsListOps = createOps({
       "createStockAdjustment",
       "updateStockAdjustment",
       "postStockAdjustment",
-      "approveStockAdjustment",
       "cancelStockAdjustment",
       "deleteStockAdjustment",
     ]),
-    // The form's pickers: which warehouse, and what each line is.
-    warehousePickerOps(),
+    // The form's picker: what each line is.
     productPickerOps(),
   ],
 });

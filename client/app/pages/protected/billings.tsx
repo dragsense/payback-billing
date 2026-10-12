@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { billingsPageOps } from "~/features/billings";
+import { BillingImportMenu, billingsPageOps } from "~/features/billings";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
@@ -14,10 +13,8 @@ export default function BillingsRoute() {
   const [searchParams] = useSearchParams();
   const search = searchParams.get("search") ?? undefined;
   const { t } = useI18n();
-  const [showBackups, setShowBackups] = useState(false);
   const createOp = useOp(billingsPageOps, "createBilling");
-  const importOp = useOp(billingsPageOps, "importBillingsExcel");
-  const backupsOp = useOp(billingsPageOps, "listBillingBackups");
+  const backupOp = useOp(billingsPageOps, "createBillingBackup");
 
   return (
     <Page
@@ -30,20 +27,14 @@ export default function BillingsRoute() {
               {t("billings.new")}
             </Button>
           ) : null}
-          {importOp.allowed ? (
-            <Button type="button" variant="outline" onClick={() => importOp.open()}>
-              {t("billings.actions.import")}
-            </Button>
-          ) : null}
-          {backupsOp.allowed ? (
+          <BillingImportMenu store={billingsPageOps} />
+          {backupOp.allowed ? (
             <Button
               type="button"
               variant="outline"
-              onClick={() => setShowBackups((prev) => !prev)}
+              onClick={() => backupOp.open()}
             >
-              {showBackups
-                ? t("billings.actions.hideBackups")
-                : t("billings.actions.backups")}
+              {t("backups.action")}
             </Button>
           ) : null}
         </div>
@@ -53,12 +44,7 @@ export default function BillingsRoute() {
         store={billingsPageOps}
         initialParams={{ listBillings: { search, page: 1 } }}
       >
-        {({ components }) => (
-          <div className="space-y-6">
-            {showBackups ? components.listBillingBackups : null}
-            {components.listBillings}
-          </div>
-        )}
+        {({ components }) => components.listBillings}
       </OpsProvider>
     </Page>
   );

@@ -16,6 +16,7 @@ import { BillingEntity } from "../../billings/entities/billing.entity";
 import { BusinessIntegrationEntity } from "../../business-integrations/entities/business-integration.entity";
 import { BusinessSubscriptionEntity } from "../../business-subscriptions/entities/business-subscription.entity";
 import { BusinessSubscriptionBillingEntity } from "../../business-subscriptions/entities";
+import { billingPaymentSql } from "../../billings/lib/payment-sql";
 import {
   bucketKeys,
   DAILY_BUCKET_MAX_DAYS,
@@ -41,6 +42,8 @@ function toIsoDate(d: Date): string {
  * on the controller). Deliberately unscoped, like the platform-owner/bootstrap
  * lookups in `BaseUsersService` / `BaseBusinessService`.
  */
+const PAY = billingPaymentSql("b");
+
 @Injectable()
 export class PlatformOwnerDashboardService implements OnModuleInit {
   constructor(
@@ -142,13 +145,13 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
         `
         SELECT
           COUNT(*)::int as total_count,
-          COUNT(*) FILTER (WHERE b.status = 'PAID')::int as paid_count,
-          COUNT(*) FILTER (WHERE b.status = 'PENDING')::int as pending_count,
-          COUNT(*) FILTER (WHERE (b.status = 'OVERDUE' OR (b.status = 'PENDING' AND b."dueDate" < NOW())))::int as overdue_count,
+          COUNT(*) FILTER (WHERE ${PAY.paid})::int as paid_count,
+          COUNT(*) FILTER (WHERE ${PAY.unpaid})::int as pending_count,
+          COUNT(*) FILTER (WHERE ${PAY.overdue})::int as overdue_count,
           COALESCE(SUM(b.amount), 0)::float as billed,
-          COALESCE(SUM(CASE WHEN b.status = 'PAID' THEN b.amount ELSE 0 END), 0)::float as paid,
-          COALESCE(SUM(CASE WHEN b.status = 'PENDING' THEN b.amount ELSE 0 END), 0)::float as pending_amount,
-          COALESCE(SUM(CASE WHEN (b.status = 'OVERDUE' OR (b.status = 'PENDING' AND b."dueDate" < NOW())) THEN b.amount ELSE 0 END), 0)::float as overdue_amount,
+          COALESCE(SUM(CASE WHEN ${PAY.paid} THEN b.amount ELSE 0 END), 0)::float as paid,
+          COALESCE(SUM(CASE WHEN ${PAY.unpaid} THEN b.amount ELSE 0 END), 0)::float as pending_amount,
+          COALESCE(SUM(CASE WHEN ${PAY.overdue} THEN b.amount ELSE 0 END), 0)::float as overdue_amount,
           COALESCE(AVG(b.amount), 0)::float as average
         FROM billings b
         WHERE b."createdAt" BETWEEN $1 AND $2
@@ -163,7 +166,7 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
         SELECT
           TO_CHAR(b."createdAt" AT TIME ZONE 'UTC', '${bucketFormat}') as period,
           COALESCE(SUM(b.amount), 0)::float as total,
-          COALESCE(SUM(CASE WHEN b.status = 'PAID' THEN b.amount ELSE 0 END), 0)::float as paid
+          COALESCE(SUM(CASE WHEN ${PAY.paid} THEN b.amount ELSE 0 END), 0)::float as paid
         FROM billings b
         WHERE b."createdAt" BETWEEN $1 AND $2
           AND b."deletedAt" IS NULL
@@ -244,7 +247,7 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
           s.color as subscription_color,
           COUNT(DISTINCT bs."businessId")::int as count,
           COALESCE(SUM(
-            CASE WHEN billing.status = 'PAID' AND billing."billingCurrency"::text = $3
+            CASE WHEN ${billingPaymentSql("billing").paid} AND billing."billingCurrency"::text = $3
               AND billing."createdAt" BETWEEN $1 AND $2
               THEN billing.amount ELSE 0 END
           ), 0)::float as revenue

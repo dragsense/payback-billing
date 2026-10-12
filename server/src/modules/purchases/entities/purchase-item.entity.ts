@@ -22,10 +22,6 @@ export class PurchaseItemEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "productId" })
   product?: ProductEntity;
 
-  /** The goods receipt line this invoices; `null` on a purchase bill. */
-  @Column({ type: "uuid", nullable: true })
-  goodsReceiptItemId!: string | null;
-
   @Column({ type: "uuid", nullable: true })
   locationId!: string | null;
 
@@ -71,10 +67,6 @@ export class PurchaseItemEntity extends GeneralBaseEntity {
 
   @Column({ type: "date", nullable: true })
   expiryDate!: string | null;
-
-  /** The serial / IMEI numbers received on the line, for a serial-tracked product. */
-  @Column({ type: "jsonb", nullable: true })
-  serials!: string[] | null;
 
   /** The batch the line went into — set when a purchase bill is posted. */
   @Column({ type: "uuid", nullable: true })

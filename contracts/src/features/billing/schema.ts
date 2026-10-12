@@ -1,4 +1,3 @@
-import { serialIdsSchema } from "../product-serial/schema";
 import { z } from "zod";
 import {
   queryDateRangeSchema,
@@ -6,6 +5,7 @@ import {
   timestampSchema,
 } from "../../common/schema";
 import { field } from "../../lib/field-meta";
+import { EPaymentStatus, PAYMENT_FILTERS } from "../../lib/payment-status";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import { companySchema } from "../company/schema";
 import { fileUploadSchema } from "../file-upload/schema";
@@ -37,10 +37,6 @@ export const billingLineItemSchema = z.object({
   /** Legacy — superseded by `isTaxable` — a billing files with one authority. */
   taxAuthority: z.nativeEnum(ETaxAuthority).optional(),
   productId: z.string().uuid().nullable(),
-  /** The serial-numbered units sold on the line. */
-  serials: z
-    .array(z.object({ id: z.string().uuid(), serialNo: z.string() }))
-    .optional(),
   /**
    * Set when the line moved stock: the warehouse it left (or, on a credit
    * note, came back to), what one unit cost at that moment and the cost of the
@@ -51,6 +47,8 @@ export const billingLineItemSchema = z.object({
   costAmount: z.number().nullable().optional(),
   /** When the line's stock was put back — the invoice was cancelled or refunded. */
   stockReturnedAt: timestampSchema.nullable().optional(),
+  /** On a credit note: the invoice line the goods are coming back from. */
+  sourceLineItemId: z.string().uuid().nullable().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -70,10 +68,11 @@ export const createBillingLineItemSchema = z.object({
   /** Where the stock leaves from. Blank is the product's default warehouse. */
   warehouseId: z.string().uuid().nullable().optional(),
   /**
-   * For a serial-tracked product: the units being sold, one per unit of
-   * quantity. On a credit note, the units coming back.
+   * On a credit note raised against an invoice: the line of that invoice the
+   * goods are coming back from. The quantity cannot pass what was sold on it,
+   * less what has already come back.
    */
-  serialIds: serialIdsSchema,
+  sourceLineItemId: z.string().uuid().nullable().optional(),
 });
 
 /**
@@ -173,7 +172,14 @@ export const billingSchema = z.object({
   description: z.string().nullable(),
   status: z.nativeEnum(EBillingStatus),
   amount: z.number(),
+  /** Settled so far: receipts, payments and credit applied to it. */
   paidAmount: z.number().nullable(),
+  /** Worked out from `amount`, `paidAmount` and `dueDate` — never stored. */
+  paymentStatus: z.nativeEnum(EPaymentStatus).optional(),
+  outstandingAmount: z.number().optional(),
+  isOverdue: z.boolean().optional(),
+  /** Filed with FBR: the invoice is final, corrected only by a credit or debit note. */
+  fbrSubmitted: z.boolean().optional(),
   taxRate: z.number().nullable(),
   issueDate: timestampSchema,
   dueDate: timestampSchema,
@@ -206,6 +212,23 @@ export const billingSchema = z.object({
   totals: billingTotalsSchema.optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
+  /** On a credit note: the invoice it returns against. */
+  sourceBillingId: z.string().uuid().nullable().optional(),
+  /** Its number and title, for showing the link. */
+  sourceBilling: z
+    .object({
+      id: z.string().uuid(),
+      invoiceRef: z.string().nullable().optional(),
+      title: z.string(),
+    })
+    .nullable()
+    .optional(),
+  /**
+   * On a credit note: the invoice its credit was set against, and how much of
+   * it. The rest of the credit is still the client's to use or be paid back.
+   */
+  creditAppliedBillingId: z.string().uuid().nullable().optional(),
+  creditAppliedAmount: z.number().optional(),
   /** The company billed. Its `user` is the portal account that receives it. */
   company: companySchema.nullable().optional(),
   /** Payment proof / receipts uploaded when paying (Payback `billing_documents`). */
@@ -224,11 +247,21 @@ export const billingListQuerySchema = querySchema.extend({
     placeholder: "Title, invoice ref, recipient",
     order: 1,
   }),
-  status: field(z.nativeEnum(EBillingStatus).optional(), {
+  /** Whether the document stands: open, cancelled, refunded or failed. */
+  status: field(
+    z.enum([EBillingStatus.PENDING, EBillingStatus.CANCELLED, EBillingStatus.REFUNDED, EBillingStatus.FAILED]).optional(),
+    {
+      type: "select",
+      label: "Status",
+      filter: "eq",
+      order: 2,
+    },
+  ),
+  /** Worked out from the money and the due date, so it has no column to filter on. */
+  paymentStatus: field(z.enum(PAYMENT_FILTERS).optional(), {
     type: "select",
-    label: "Status",
-    filter: "eq",
-    order: 2,
+    label: "Payment",
+    order: 2.5,
   }),
   type: field(z.nativeEnum(EBillingType).optional(), {
     type: "select",
@@ -288,6 +321,11 @@ export const billingListQuerySchema = querySchema.extend({
     type: "hidden",
     filter: "eq",
   }),
+  /** The credit notes raised against one invoice. */
+  sourceBillingId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+  }),
 });
 
 export const createBillingSchema = z.object({
@@ -331,6 +369,17 @@ export const createBillingSchema = z.object({
   invoiceSettings: billingInvoiceSettingsSchema.nullable().optional(),
   /** Optional — creating with line items deducts stock for any with a productId. */
   lineItems: z.array(createBillingLineItemSchema).optional(),
+  /**
+   * For a credit note: the invoice the goods are coming back from. Its lines
+   * then name the invoice lines they return (`sourceLineItemId`).
+   */
+  sourceBillingId: z.string().uuid().nullable().optional(),
+  /**
+   * For a credit note against an invoice: `false` when no goods come back — a
+   * price correction or a discount. It credits the client and the tax like any
+   * credit note, and moves no stock. Blank means goods are returned.
+   */
+  returnsGoods: z.boolean().optional(),
 });
 
 /**
@@ -592,6 +641,26 @@ export const payBillingSchema = z.object({
       order: 3,
     },
   ),
+});
+
+/** PATCH /billings/:id/apply-credit body — the invoice a credit note's credit is set against. */
+export const applyBillingCreditSchema = z.object({
+  billingId: z.string().uuid(),
+});
+
+/**
+ * A line of an invoice as a credit note may return it: what was sold, what
+ * has already come back, and what is left to return.
+ */
+export const billingReturnableLineSchema = z.object({
+  id: z.string().uuid(),
+  description: z.string(),
+  productId: z.string().uuid().nullable(),
+  unitPrice: z.number(),
+  isTaxable: z.boolean(),
+  soldQuantity: z.number(),
+  returnedQuantity: z.number(),
+  returnableQuantity: z.number(),
 });
 
 /** PATCH /billings/:id/notes body. */

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
   EBillingStatus,
+  billingDisplayStatus,
   EIntegrationSubmissionStatus,
   EIntegrationType,
   type IBillingTotals,
@@ -314,8 +315,10 @@ export class InvoiceService {
 
     const paid = Number(billing.paidAmount) || 0;
     const remaining = Math.round((totals.grandTotal - paid) * 100) / 100;
-    const statusColor = STATUS_COLOR[billing.status] ?? "#6b7280";
-    const statusLabel = billing.status.replaceAll("_", " ");
+    // How it stands on its money is worked out here, not read from a column.
+    const displayStatus = billingDisplayStatus(billing);
+    const statusColor = STATUS_COLOR[displayStatus] ?? "#6b7280";
+    const statusLabel = displayStatus.replaceAll("_", " ");
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
     // The copy that was asked for decides the heading — filed yet or not.
     const invoiceTitle = taxType ? "Sales Tax Invoice" : "Commercial Invoice";

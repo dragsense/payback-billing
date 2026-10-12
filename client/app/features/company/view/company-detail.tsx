@@ -4,13 +4,12 @@ import {
   Pencil,
   Plus,
   Receipt,
-  Upload,
 } from "lucide-react";
 import type { ICompany } from "@payback-billing/contracts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { DetailBoolean, DetailField } from "~/components/layout-ui";
+import { BillingImportMenu } from "~/features/billings/view/billing-import-menu";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useMaybeOp, type QueryOpComponentProps } from "~/ops";
 
@@ -33,6 +32,8 @@ export function CompanyDetail({
   const editCompany = useMaybeOp(store, "updateCompany");
   const createBilling = useMaybeOp(store, "createBilling");
   const importBillings = useMaybeOp(store, "importBillingsExcel");
+  const importGeneral = useMaybeOp(store, "importBillingsGeneral");
+  const backupBillings = useMaybeOp(store, "createBillingBackup");
   const company = data as ICompany | null | undefined;
 
   if (isPending && !company) {
@@ -125,39 +126,38 @@ export function CompanyDetail({
         </div>
       </section>
 
-      {/* Both scoped to this company by `billings.companyId` — the billings
-          it was issued, and the backups taken of them. */}
-      <Tabs defaultValue="billings" className="min-w-0">
-        <TabsList>
-          <TabsTrigger value="billings">
-            <Receipt className="size-4" />
-            {t("billings.title")}
-          </TabsTrigger>
-          <TabsTrigger value="backups">
-            <Archive className="size-4" />
-            {t("billings.backups.title")}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="billings" className="mt-4 space-y-4">
-          {/* Both open with this company pre-selected and locked. */}
-          {createBilling?.allowed || importBillings?.allowed ? (
+      {/* Scoped to this company by `billings.companyId` — the billings it
+          was issued, and the backup of them. */}
+      <section className="min-w-0 space-y-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+          <Receipt className="size-4" />
+          {t("billings.title")}
+        </h2>
+          {/* Each opens with this company pre-selected and locked. */}
+          {createBilling?.allowed ||
+          importBillings?.allowed ||
+          importGeneral?.allowed ||
+          backupBillings?.allowed ? (
             <div className="flex flex-wrap justify-end gap-2">
-              {importBillings?.allowed ? (
+              {backupBillings?.allowed ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() =>
-                    importBillings.open({
-                      companyId: company.id,
-                      companyName: company.companyName,
-                    })
-                  }
+                  onClick={() => backupBillings.open({ companyId: company.id })}
                 >
-                  <Upload className="size-4" />
-                  {t("billings.actions.import")}
+                  <Archive className="size-4" />
+                  {t("backups.action")}
                 </Button>
               ) : null}
+              <BillingImportMenu
+                store={store}
+                size="sm"
+                payload={{
+                  companyId: company.id,
+                  companyName: company.companyName,
+                }}
+              />
               {createBilling?.allowed ? (
                 <Button
                   type="button"
@@ -173,11 +173,7 @@ export function CompanyDetail({
             </div>
           ) : null}
           <OpsComponent store={store} name="listBillings" />
-        </TabsContent>
-        <TabsContent value="backups" className="mt-4">
-          <OpsComponent store={store} name="listBillingBackups" />
-        </TabsContent>
-      </Tabs>
+      </section>
     </div>
   );
 }

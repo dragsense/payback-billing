@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
+import { CashAccountsModule } from "../cash-accounts";
 import { NumberSeriesModule } from "../number-series";
 import { PurchasesModule } from "../purchases";
 import { SuppliersModule } from "../suppliers";
@@ -21,6 +22,7 @@ import {
     SuppliersModule,
     PurchasesModule,
     NumberSeriesModule,
+    CashAccountsModule,
   ],
   controllers: [SupplierPaymentsController],
   providers: [SupplierPaymentsService],

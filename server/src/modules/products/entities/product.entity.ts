@@ -60,10 +60,6 @@ export class ProductEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
   minSalePrice!: number | null;
 
-  /** Weight of one base unit, in kilograms — for sharing landed cost out by weight. */
-  @Column({ type: "decimal", precision: 20, scale: 4, nullable: true, transformer: numericTransformer })
-  weight!: number | null;
-
   /** Off for services — sold, but never counted. */
   @Column({ type: "boolean", default: true })
   trackInventory!: boolean;
@@ -75,12 +71,6 @@ export class ProductEntity extends GeneralBaseEntity {
     default: EProductTrackingType.NONE,
   })
   trackingType!: EProductTrackingType;
-
-  @Column({ type: "uuid", nullable: true })
-  defaultWarehouseId!: string | null;
-
-  @Column({ type: "uuid", nullable: true })
-  defaultLocationId!: string | null;
 
   /** Per base unit, from the last posted purchase. System-set. */
   @Column({ type: "decimal", precision: 20, scale: 6, nullable: true, transformer: numericTransformer })

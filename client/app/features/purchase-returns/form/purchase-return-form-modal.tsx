@@ -22,7 +22,6 @@ import {
 } from "~/features/products";
 import { OUTSTANDING_PURCHASES_OP } from "~/features/purchases/ops/bundles";
 import { useSupplierOptions } from "~/features/suppliers";
-import { useWarehouseOptions } from "~/features/warehouses";
 import {
   DocumentCurrencyFields,
   conversionRateFor,
@@ -55,7 +54,7 @@ const EDIT_COPY = {
 /** The header fields — the items are a list, kept beside the form. */
 const headerSchema = createPurchaseReturnSchema.omit({ items: true });
 
-const LINE_FIELDS = { unit: true, unitCost: true, tax: true };
+const LINE_FIELDS = { unitCost: true, tax: true };
 
 export function isPurchaseReturn(value: unknown): value is IPurchaseReturn {
   return Boolean(
@@ -74,7 +73,6 @@ const toItemsPayload = (
     .filter((item) => item.productId)
     .map((item) => ({
       productId: item.productId,
-      unit: item.unit || null,
       quantity: Number(item.quantity || 0),
       unitCost: Number(item.unitCost || 0),
       taxRate: Number(item.taxRate || 0),
@@ -115,8 +113,7 @@ export function PurchaseReturnFormModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const settings = useInventorySettings();
-  const { warehouses } = useWarehouseOptions(store);
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const { products, search } = useProductOptions(store);
   const invoicesOp = useMaybeOp(store, OUTSTANDING_PURCHASES_OP);
   // The list's rows carry no items; the edit form reads them from the detail.
@@ -227,7 +224,6 @@ export function PurchaseReturnFormModal({
           conversionRate: money.conversionRate,
           returnDate: row?.returnDate ? new Date(row.returnDate) : new Date(),
           purchaseId: row?.purchaseId ?? null,
-          warehouseId: row?.warehouseId ?? null,
           reason: row?.reason ?? "",
           notes: row?.notes ?? null,
         }}
@@ -238,6 +234,8 @@ export function PurchaseReturnFormModal({
             hidden: (values) => values.currency === BASE_CURRENCY,
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("purchaseReturns.fields.supplier"),
             placeholder: t("purchaseReturns.fields.supplierPlaceholder"),
             options: supplierOptions,
@@ -250,17 +248,6 @@ export function PurchaseReturnFormModal({
             label: t("purchaseReturns.fields.purchase"),
             placeholder: t("purchaseReturns.fields.purchasePlaceholder"),
             options: invoiceOptions,
-          },
-          warehouseId: {
-            label: t("purchaseReturns.fields.warehouse"),
-            type: "select",
-            placeholder: t("purchaseReturns.fields.warehousePlaceholder"),
-            options: warehouses.map((candidate) => ({
-              value: candidate.id,
-              label: candidate.name,
-            })),
-            // One warehouse: there is nothing to choose.
-            hidden: !settings.multiWarehouse,
           },
           reason: { label: t("purchaseReturns.fields.reason") },
           notes: { label: t("purchaseReturns.fields.notes") },
@@ -314,7 +301,6 @@ export function PurchaseReturnFormModal({
                 {t("purchaseReturns.fields.purchaseHint")}
               </p>
             </div>
-            {fields.warehouseId}
             <div className="sm:col-span-2">{fields.reason}</div>
             <div className="sm:col-span-2">{fields.notes}</div>
 
@@ -335,7 +321,6 @@ export function PurchaseReturnFormModal({
                     onChange={setItems}
                     products={products}
                     onProductSearch={search}
-                    settings={settings}
                     fields={LINE_FIELDS}
                     purchaseDefaults
                     defaultTaxRate={settings.defaultSalesTaxRate}

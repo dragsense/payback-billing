@@ -25,6 +25,10 @@ export enum EInventoryReport {
   RECEIVABLES = "receivables",
   /** Credit notes — what customers sent back. */
   SALES_RETURNS = "sales-returns",
+  /** Every invoice and credit note with the tax on it — what a sales tax return is filled from. */
+  OUTPUT_TAX_REGISTER = "output-tax-register",
+  /** Money received from clients, receipt by receipt. */
+  RECEIPTS_REGISTER = "receipts-register",
   // Staff
   STAFF_DIRECTORY = "staff-directory",
   /** What each staff member was paid in the range. */
@@ -41,8 +45,6 @@ export enum EInventoryReport {
   /** Stock that has not sold for a while. */
   DEAD_STOCK = "dead-stock",
   PURCHASE_REGISTER = "purchase-register",
-  PENDING_ORDERS = "pending-orders",
-  RECEIPTS_NOT_INVOICED = "receipts-not-invoiced",
   SUPPLIER_PURCHASES = "supplier-purchases",
   RATE_HISTORY = "rate-history",
   GROSS_PROFIT_BY_PRODUCT = "gross-profit-by-product",

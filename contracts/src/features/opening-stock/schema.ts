@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema";
 import { field } from "../../lib/field-meta";
-import { serialNumbersSchema } from "../product-serial/schema";
 import { productSchema } from "../product/schema";
 import { warehouseSchema } from "../warehouse/schema";
 import { EOpeningStockStatus } from "./enum";
@@ -27,8 +26,6 @@ export const openingStockItemSchema = z.object({
   batchNo: z.string().nullable(),
   mfgDate: z.string().nullable(),
   expiryDate: z.string().nullable(),
-  /** The serial / IMEI numbers received on the line, for a serial-tracked product. */
-  serials: z.array(z.string()).nullish(),
   product: productSchema.nullish(),
 });
 
@@ -53,17 +50,12 @@ export const openingStockSchema = z.object({
 
 export const openingStockItemInputSchema = z.object({
   productId: z.string().uuid(),
-  locationId: z.preprocess(
-    emptyToNull,
-    z.string().uuid().nullable().optional(),
-  ),
   unit: z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
   quantity: z.coerce.number().positive(),
   unitCost: z.coerce.number().min(0),
   batchNo: z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
   mfgDate: z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
   expiryDate: z.preprocess(emptyToNull, z.coerce.date().nullable().optional()),
-  serials: serialNumbersSchema,
 });
 
 /** Saved as a draft — nothing moves until it is posted. */
@@ -73,11 +65,6 @@ export const createOpeningStockSchema = z.object({
     label: "Date",
     order: 1,
   }),
-  /** Blank is the business's default warehouse. */
-  warehouseId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "combobox", label: "Warehouse", order: 2 },
-  ),
   notes: field(
     z.preprocess(emptyToNull, z.string().max(2000).nullable().optional()),
     { type: "textarea", label: "Notes", order: 3 },
@@ -113,11 +100,5 @@ export const openingStockListQuerySchema = querySchema.extend({
     label: "Status",
     filter: "eq",
     order: 2,
-  }),
-  warehouseId: field(z.string().uuid().optional(), {
-    type: "hidden",
-    label: "Warehouse",
-    filter: "eq",
-    order: 3,
   }),
 });

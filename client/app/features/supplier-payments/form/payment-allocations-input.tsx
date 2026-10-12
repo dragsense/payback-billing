@@ -120,7 +120,8 @@ export function PaymentAllocationsInput({
               </Button>
             </div>
           </div>
-          <div className="divide-y divide-border/70 rounded-xl border border-border/70">
+          {/* A client with many unpaid invoices: the list scrolls, the totals stay in view. */}
+          <div className="max-h-80 divide-y divide-border/70 overflow-y-auto rounded-xl border border-border/70">
             {invoices.map((invoice) => {
               const typed = Number(drafts[invoice.id] || 0);
               const tooMuch = typed > invoice.outstandingAmount;

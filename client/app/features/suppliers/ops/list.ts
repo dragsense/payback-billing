@@ -13,6 +13,8 @@ export const suppliersListOps = createOps({
       "updateSupplier",
       "deleteSupplier",
       "restoreSupplier",
+      "importSuppliers",
+      "backupSuppliers",
       "listSupplierProducts",
       "linkSupplierProduct",
       "unlinkSupplierProduct",

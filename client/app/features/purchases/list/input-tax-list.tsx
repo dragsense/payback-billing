@@ -35,7 +35,7 @@ export function InputTaxList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const update = useOp(store, "updateInputTaxRecord");
 
   const page = data as IPaginatedResponse<IInputTaxRecord> | undefined;
@@ -157,6 +157,8 @@ export function InputTaxList({
           },
           taxPeriod: { label: t("inputTax.fields.taxPeriod") },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("inputTax.fields.supplier"),
             options: suppliers.map((supplier) => ({
               value: supplier.id,

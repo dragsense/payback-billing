@@ -48,6 +48,17 @@ export class InputTaxRecordEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   furtherTaxAmount!: number;
 
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  extraTaxAmount!: number;
+
+  /** Federal excise duty on the invoice. */
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  fedAmount!: number;
+
+  /** Sales tax kept back from the supplier, to be deposited by the business. */
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  salesTaxWithheldAmount!: number;
+
   /** The tax month the invoice falls in, `YYYY-MM`. */
   @Column({ type: "varchar", length: 7 })
   taxPeriod!: string;

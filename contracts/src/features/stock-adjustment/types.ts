@@ -28,7 +28,4 @@ export type TCreateStockAdjustmentResponse = IMessageResponse & {
   id: string;
 };
 
-/** Posting either changes stock, or leaves the adjustment waiting for approval. */
-export type TPostStockAdjustmentResponse = IMessageResponse & {
-  awaitingApproval: boolean;
-};
+export type TPostStockAdjustmentResponse = IMessageResponse;

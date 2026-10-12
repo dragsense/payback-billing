@@ -4,7 +4,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * Purchasing documents say what currency they are in, the way a billing does:
  * a currency, and its rate to PKR when it is not PKR.
  *
- * Two nullable-or-defaulted columns on four tables, and the currency of a
+ * Two nullable-or-defaulted columns on three tables, and the currency of a
  * supplier's opening balance. Rows written before this were all entered as
  * plain amounts, so they take the default.
  */
@@ -12,7 +12,6 @@ export class PurchasingCurrency1789400000000 implements MigrationInterface {
   name = "PurchasingCurrency1789400000000";
 
   private readonly tables = [
-    "purchase_orders",
     "purchases",
     "purchase_returns",
     "supplier_payments",

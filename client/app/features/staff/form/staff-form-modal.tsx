@@ -141,7 +141,8 @@ export function StaffFormModal({
           title={t(copy.title)}
           description={t(copy.description)}
           onClose={close}
-          className={isEdit ? undefined : MODAL_LARGE_CLASS}
+          // Assigning roles or permissions is one list — that stays small.
+          className={access ? undefined : MODAL_LARGE_CLASS}
           error={
             isError
               ? error instanceof Error
@@ -275,20 +276,18 @@ export function StaffFormModal({
               ) : (
               <>
                 {isEdit ? null : (
-                  <>
-                    <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                      {fields["user.firstName"]}
-                      {fields["user.lastName"]}
-                    </div>
+                  <div className="grid items-start gap-4 sm:grid-cols-3">
+                    {fields["user.firstName"]}
+                    {fields["user.lastName"]}
                     {fields["user.email"]}
-                  </>
+                  </div>
                 )}
-                <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                <div className="grid items-start gap-4 sm:grid-cols-3">
                   {fields.specialization}
                   {fields.experience}
                 </div>
                 {canSetPay ? (
-                  <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                  <div className="grid items-start gap-4 sm:grid-cols-3">
                     {fields.payType}
                     {fields.salary}
                     {fields.currency}

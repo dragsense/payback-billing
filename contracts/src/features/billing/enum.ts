@@ -1,3 +1,5 @@
+import { EPaymentStatus, describePayment } from "../../lib/payment-status";
+
 /** Matches DB `billings_status_enum` (Payback). */
 export enum EBillingStatus {
   PENDING = "PENDING",
@@ -50,4 +52,48 @@ export enum EPaymentMethod {
   UPAISA = "UPAISA",
   PAYMAX = "PAYMAX",
   OTHER = "OTHER",
+}
+
+/** The statuses a billing is never paid on: it no longer stands. */
+export const DEAD_BILLING_STATUS_VALUES: readonly EBillingStatus[] = [
+  EBillingStatus.CANCELLED,
+  EBillingStatus.REFUNDED,
+];
+
+/**
+ * The one status a screen shows for a billing: how it stands, then — for one
+ * that does — what its money says. Paid, part-paid and overdue are worked out
+ * from the amount, what has been settled and the due date; they are never
+ * stored on the billing.
+ */
+export function billingDisplayStatus(
+  billing: {
+    status: EBillingStatus;
+    amount: number | string | null | undefined;
+    paidAmount: number | string | null | undefined;
+    dueDate: string | Date | null | undefined;
+  },
+  now: Date = new Date(),
+): EBillingStatus {
+  if (
+    billing.status === EBillingStatus.CANCELLED ||
+    billing.status === EBillingStatus.REFUNDED ||
+    billing.status === EBillingStatus.FAILED
+  ) {
+    return billing.status;
+  }
+  const payment = describePayment(
+    {
+      amount: billing.amount,
+      settled: billing.paidAmount,
+      dueDate: billing.dueDate,
+    },
+    now,
+  );
+  if (payment.paymentStatus === EPaymentStatus.PAID) return EBillingStatus.PAID;
+  if (payment.isOverdue) return EBillingStatus.OVERDUE;
+  if (payment.paymentStatus === EPaymentStatus.PARTIAL) {
+    return EBillingStatus.PARTIALLY_PAID;
+  }
+  return EBillingStatus.PENDING;
 }

@@ -103,7 +103,13 @@ export function Combobox({
     );
   }, [options, search, remote]);
 
-  const selected = options.find((opt) => opt.value === value) ?? null;
+  // Under a remote search the options are only the current matches, so the
+  // chosen one may not be among them: it is remembered from when it was.
+  const remembered = React.useRef<ComboboxOption | null>(null);
+  const found = options.find((opt) => opt.value === value) ?? null;
+  if (found) remembered.current = found;
+  const selected =
+    found ?? (remembered.current?.value === value ? remembered.current : null);
 
   const handleSearch = (next: string) => {
     setSearch(next);

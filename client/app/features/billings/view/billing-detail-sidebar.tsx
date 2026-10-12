@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { EBillingStatus } from "@payback-billing/contracts";
+import { billingDisplayStatus } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
@@ -66,7 +66,11 @@ export function BillingDetailSidebar({
   const navigate = useNavigate();
   const toRoute = useLevelRoute();
 
-  const payable = isBillingPayable(billing.status);
+  // How it stands on its money is worked out, not read from a column.
+  const status = billingDisplayStatus(billing);
+  const payable = isBillingPayable(status);
+  // Filed with FBR: final. Only a credit or debit note corrects it.
+  const locked = Boolean(billing.fbrSubmitted);
 
   return (
     <aside className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
@@ -77,9 +81,9 @@ export function BillingDetailSidebar({
         <div className="min-w-0">
           <p className="truncate font-medium">{billing.title}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {BILLING_STATUS_KEYS[billing.status]
-              ? t(BILLING_STATUS_KEYS[billing.status])
-              : billing.status}
+            {BILLING_STATUS_KEYS[status]
+              ? t(BILLING_STATUS_KEYS[status])
+              : status}
           </p>
         </div>
       </div>
@@ -152,7 +156,7 @@ export function BillingDetailSidebar({
       ) : null}
 
       <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
-        {editBilling.allowed ? (
+        {editBilling.allowed && !locked ? (
           <Button
             type="button"
             size="sm"
@@ -236,11 +240,12 @@ export function BillingDetailSidebar({
         <InvoiceMenu billingId={billing.id} className="w-full" />
       </div>
 
-      {(refundBilling.allowed && isBillingRefundable(billing.status)) ||
-      (cancelBilling.allowed && isBillingCancellable(billing.status)) ||
-      (markFailed.allowed && isBillingFailable(billing.status)) ? (
+      {(!locked &&
+        ((refundBilling.allowed && isBillingRefundable(status)) ||
+          (cancelBilling.allowed && isBillingCancellable(status)))) ||
+      (markFailed.allowed && isBillingFailable(status)) ? (
         <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
-          {refundBilling.allowed && isBillingRefundable(billing.status) ? (
+          {!locked && refundBilling.allowed && isBillingRefundable(status) ? (
             <Button
               type="button"
               size="sm"
@@ -251,7 +256,7 @@ export function BillingDetailSidebar({
               {t("billings.actions.refund")}
             </Button>
           ) : null}
-          {cancelBilling.allowed && isBillingCancellable(billing.status) ? (
+          {!locked && cancelBilling.allowed && isBillingCancellable(status) ? (
             <Button
               type="button"
               size="sm"
@@ -262,7 +267,7 @@ export function BillingDetailSidebar({
               {t("billings.actions.cancel")}
             </Button>
           ) : null}
-          {markFailed.allowed && isBillingFailable(billing.status) ? (
+          {markFailed.allowed && isBillingFailable(status) ? (
             <Button
               type="button"
               size="sm"
@@ -276,7 +281,7 @@ export function BillingDetailSidebar({
         </div>
       ) : null}
 
-      {deleteBilling.allowed ? (
+      {deleteBilling.allowed && !locked ? (
         <div className="border-t border-border/60 pt-4">
           <Button
             type="button"

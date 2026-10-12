@@ -6,6 +6,7 @@ import type {
   billingImportResultSchema,
   billingIntegrationOptionSchema,
   billingLineItemSchema,
+  billingReturnableLineSchema,
   billingOutstandingSummarySchema,
   billingSchema,
   billingTotalsSchema,
@@ -13,6 +14,8 @@ import type {
 } from "./schema";
 
 export interface IBilling extends z.infer<typeof billingSchema> {}
+export interface IBillingReturnableLine
+  extends z.infer<typeof billingReturnableLineSchema> {}
 export interface IBillingLineItem
   extends z.infer<typeof billingLineItemSchema> {}
 export interface IBillingTotals extends z.infer<typeof billingTotalsSchema> {}

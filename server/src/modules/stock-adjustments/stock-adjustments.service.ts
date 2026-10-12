@@ -106,7 +106,6 @@ export class StockAdjustmentsService implements OnModuleInit {
     await this.permissions.ensureResource(EResource.STOCK_ADJUSTMENTS, {
       extraActions: [
         EPermissionExtraAction.POST,
-        EPermissionExtraAction.APPROVE,
         EPermissionExtraAction.CANCEL,
       ],
     });
@@ -136,7 +135,6 @@ export class StockAdjustmentsService implements OnModuleInit {
       query,
       {
         draft: status(EStockAdjustmentStatus.DRAFT),
-        pendingApproval: status(EStockAdjustmentStatus.PENDING_APPROVAL),
         posted: status(EStockAdjustmentStatus.POSTED),
       },
       { access: [] },
@@ -155,22 +153,32 @@ export class StockAdjustmentsService implements OnModuleInit {
   async create(
     input: TCreateStockAdjustmentData,
   ): Promise<TCreateStockAdjustmentResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
-    const warehouse = await this.warehouses.resolve(input.warehouseId);
-    const lines = await this.buildLines(input.items, warehouse.id, settings);
+    await this.inventorySettings.requireEnabled();
+    const warehouse = await this.warehouses.resolve();
+    const lines = await this.buildLines(input.items);
 
     const row = await this.entityService
       .getManager(StockAdjustmentEntity)
-      .transaction((manager) =>
-        this.createWithin(manager, {
-          adjustmentDate: input.adjustmentDate ?? new Date(),
-          warehouseId: warehouse.id,
-          reason: input.reason,
-          notes: input.notes,
-          stockCountId: null,
-          lines,
-        }),
-      );
+      .transaction(async (manager) => {
+        const created = await this.entity.create(
+          {
+            adjustmentDate: input.adjustmentDate ?? new Date(),
+            warehouseId: warehouse.id,
+            reason: input.reason,
+            notes: input.notes,
+            documentNo: await this.numbers.next(
+              NUMBER_SERIES.STOCK_ADJUSTMENT,
+              manager,
+            ),
+            status: EStockAdjustmentStatus.DRAFT,
+            totalValue: null,
+          },
+          undefined,
+          manager,
+        );
+        await this.saveLines(created.id, lines, manager);
+        return created;
+      });
 
     this.logger.log(`Stock adjustment created: ${row.id}`);
     return { message: "Stock adjustment saved as a draft", id: row.id };
@@ -181,21 +189,13 @@ export class StockAdjustmentsService implements OnModuleInit {
     id: string,
     input: TUpdateStockAdjustmentData,
   ): Promise<TCreateStockAdjustmentResponse> {
-    const settings = await this.inventorySettings.requireEnabled();
+    await this.inventorySettings.requireEnabled();
     const existing = await this.entity.require(id, { access: [] });
     this.assertDraft(existing, "edited");
 
-    const warehouse = await this.warehouses.resolve(
-      input.warehouseId === undefined ? existing.warehouseId : input.warehouseId,
-    );
-    // Lines name racks of the warehouse, so moving it needs them again.
-    if (warehouse.id !== existing.warehouseId && !input.items) {
-      throw new BadRequestException(
-        "Send the items again when changing the warehouse",
-      );
-    }
+    const warehouse = await this.warehouses.resolve();
     const lines = input.items
-      ? await this.buildLines(input.items, warehouse.id, settings)
+      ? await this.buildLines(input.items)
       : undefined;
 
     await this.entityService
@@ -224,36 +224,8 @@ export class StockAdjustmentsService implements OnModuleInit {
     return { message: "Stock adjustment updated successfully", id };
   }
 
-  /**
-   * Makes the correction. Where the business uses approvals and this one is
-   * above the limit, someone without approval rights only sends it for
-   * approval — stock does not change until it is approved.
-   */
+  /** Makes the correction: the ledger rows are written and the document closes. */
   async post(id: string): Promise<TPostStockAdjustmentResponse> {
-    await this.inventorySettings.requireEnabled();
-    await this.entity.require(id, { access: [] });
-
-    const awaitingApproval = await this.entityService
-      .getManager(StockAdjustmentEntity)
-      .transaction(async (manager) => {
-        const row = await this.lock(id, manager);
-        this.assertDraft(row, "posted");
-        return this.postWithin(manager, row);
-      });
-
-    this.logger.log(
-      `Stock adjustment ${awaitingApproval ? "sent for approval" : "posted"}: ${id}`,
-    );
-    return {
-      message: awaitingApproval
-        ? "Stock adjustment sent for approval — stock changes once it is approved"
-        : "Stock adjustment posted successfully",
-      awaitingApproval,
-    };
-  }
-
-  /** Signs off an adjustment that was waiting, and posts it. */
-  async approve(id: string): Promise<IMessageResponse> {
     await this.inventorySettings.requireEnabled();
     await this.entity.require(id, { access: [] });
 
@@ -261,27 +233,21 @@ export class StockAdjustmentsService implements OnModuleInit {
       .getManager(StockAdjustmentEntity)
       .transaction(async (manager) => {
         const row = await this.lock(id, manager);
-        if (row.status !== EStockAdjustmentStatus.PENDING_APPROVAL) {
-          throw new BadRequestException(
-            "Only an adjustment waiting for approval can be approved",
-          );
-        }
+        this.assertDraft(row, "posted");
         const items = await this.itemsOf(id, manager);
-        await this.inventorySettings.assertMayApprove(
-          EResource.STOCK_ADJUSTMENTS,
-          await this.estimateValue(manager, items),
-        );
-        row.approvedByUserId = RequestContext.get("userId") ?? null;
+        if (items.length === 0) {
+          throw new BadRequestException("Add at least one item before posting");
+        }
         await this.apply(manager, row, items);
       });
 
-    this.logger.log(`Stock adjustment approved: ${id}`);
-    return { message: "Stock adjustment approved and posted" };
+    this.logger.log(`Stock adjustment posted: ${id}`);
+    return { message: "Stock adjustment posted successfully" };
   }
 
   /**
    * A posted adjustment is undone with reversing entries, at the cost it was
-   * made at. One still waiting for approval is simply withdrawn.
+   * made at.
    */
   async cancel(
     id: string,
@@ -293,16 +259,13 @@ export class StockAdjustmentsService implements OnModuleInit {
       .getManager(StockAdjustmentEntity)
       .transaction(async (manager) => {
         const row = await this.lock(id, manager);
-        if (
-          row.status !== EStockAdjustmentStatus.POSTED &&
-          row.status !== EStockAdjustmentStatus.PENDING_APPROVAL
-        ) {
+        if (row.status !== EStockAdjustmentStatus.POSTED) {
           throw new BadRequestException(
-            "Only a posted or pending adjustment can be cancelled — delete a draft instead",
+            "Only a posted adjustment can be cancelled — delete a draft instead",
           );
         }
 
-        if (row.status === EStockAdjustmentStatus.POSTED) {
+        {
           for (const item of await this.itemsOf(id, manager)) {
             const added = dec(item.quantityChange).gt(0);
             for (const place of item.places ?? []) {
@@ -346,93 +309,7 @@ export class StockAdjustmentsService implements OnModuleInit {
     return { message: "Stock adjustment deleted successfully" };
   }
 
-  // ── For stock counts ────────────────────────────────────────────────────
-
-  /** A draft adjustment written inside another document's transaction. */
-  async createWithin(
-    manager: EntityManager,
-    input: Pick<
-      StockAdjustmentEntity,
-      "adjustmentDate" | "warehouseId" | "reason" | "notes" | "stockCountId"
-    > & { lines: TStockAdjustmentLine[] },
-  ): Promise<StockAdjustmentEntity> {
-    const { lines, ...header } = input;
-    const created = await this.entity.create(
-      {
-        ...header,
-        documentNo: await this.numbers.next(
-          NUMBER_SERIES.STOCK_ADJUSTMENT,
-          manager,
-        ),
-        status: EStockAdjustmentStatus.DRAFT,
-        totalValue: null,
-      },
-      undefined,
-      manager,
-    );
-    await this.saveLines(created.id, lines, manager);
-    return created;
-  }
-
-  /**
-   * Posts a draft the caller holds locked — or, above the approval limit for
-   * someone who may not approve, leaves it waiting. Returns whether it is
-   * waiting.
-   */
-  async postWithin(
-    manager: EntityManager,
-    row: StockAdjustmentEntity,
-  ): Promise<boolean> {
-    const items = await this.itemsOf(row.id, manager);
-    if (items.length === 0) {
-      throw new BadRequestException("Add at least one item before posting");
-    }
-
-    const value = await this.estimateValue(manager, items);
-    const mayApprove = await this.inventorySettings.mayApprove(
-      EResource.STOCK_ADJUSTMENTS,
-      value,
-    );
-    if (!mayApprove) {
-      row.status = EStockAdjustmentStatus.PENDING_APPROVAL;
-      this.stampUpdate(row);
-      await manager.save(row);
-      return true;
-    }
-    if (await this.inventorySettings.needsApproval(value)) {
-      row.approvedByUserId = RequestContext.get("userId") ?? null;
-    }
-    await this.apply(manager, row, items);
-    return false;
-  }
-
   // ── Internals ───────────────────────────────────────────────────────────
-
-  /**
-   * What the adjustment is worth before it is posted: every line at the cost
-   * it names, or the product's average. Losses and gains both count — the
-   * approval limit is about how much stock is being touched.
-   */
-  private async estimateValue(
-    manager: EntityManager,
-    items: StockAdjustmentItemEntity[],
-  ): Promise<number> {
-    const products = await manager.getRepository(ProductEntity).find({
-      where: { id: In([...new Set(items.map((item) => item.productId))]) },
-    });
-    const costOf = new Map(products.map((p) => [p.id, p.averageCost]));
-    return roundMoney(
-      items.reduce(
-        (sum, item) =>
-          sum.plus(
-            dec(item.quantityChange)
-              .abs()
-              .times(item.unitCost ?? costOf.get(item.productId) ?? 0),
-          ),
-        dec(0),
-      ),
-    ).toNumber();
-  }
 
   /** Writes the ledger rows and marks the adjustment posted. */
   private async apply(
@@ -453,11 +330,7 @@ export class StockAdjustmentsService implements OnModuleInit {
         notes: row.notes,
         occurredAt: row.adjustmentDate,
       };
-      // A count's lines are about one exact place, even the unnamed one.
-      const pinned =
-        row.stockCountId !== null ||
-        item.locationId !== null ||
-        item.batchId !== null;
+      const pinned = item.locationId !== null || item.batchId !== null;
       const place = {
         locationId: item.locationId,
         batchId: item.batchId,
@@ -559,8 +432,6 @@ export class StockAdjustmentsService implements OnModuleInit {
 
   private async buildLines(
     items: TStockAdjustmentItemInput[],
-    warehouseId: string,
-    settings: IInventorySettings,
   ): Promise<TStockAdjustmentLine[]> {
     const lines: TStockAdjustmentLine[] = [];
     for (const item of items) {
@@ -570,11 +441,6 @@ export class StockAdjustmentsService implements OnModuleInit {
           `"${product.name}" is not a stock item — there is nothing to adjust`,
         );
       }
-      const locationId =
-        settings.binLocations && item.locationId
-          ? (await this.warehouses.requireLocation(warehouseId, item.locationId))
-              .id
-          : null;
       if (item.batchId) {
         const batch = await this.entityService
           .getManager(BatchEntity)
@@ -589,7 +455,7 @@ export class StockAdjustmentsService implements OnModuleInit {
       const change = roundQty(item.quantityChange);
       lines.push({
         productId: product.id,
-        locationId,
+        locationId: null,
         batchId: item.batchId ?? null,
         quantityChange: change.toNumber(),
         // A cost only means something for stock coming in.

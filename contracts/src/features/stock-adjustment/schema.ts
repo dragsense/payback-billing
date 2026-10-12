@@ -34,12 +34,9 @@ export const stockAdjustmentSchema = z.object({
   status: z.nativeEnum(EStockAdjustmentStatus),
   /** What happened — required, so every correction explains itself. */
   notes: z.string(),
-  /** The stock count this came from, if any. */
-  stockCountId: z.string().uuid().nullable(),
   /** Net value of the change at cost; negative is a loss. */
   totalValue: z.number().nullable(),
   postedAt: timestampSchema.nullable(),
-  approvedByUserId: z.string().uuid().nullable(),
   cancelledAt: timestampSchema.nullable(),
   cancelReason: z.string().nullable(),
   createdByUserId: z.string().uuid().nullable(),
@@ -51,7 +48,6 @@ export const stockAdjustmentSchema = z.object({
 
 export const stockAdjustmentItemInputSchema = z.object({
   productId: z.string().uuid(),
-  locationId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   batchId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   quantityChange: z.coerce
     .number()
@@ -70,11 +66,6 @@ export const createStockAdjustmentSchema = z.object({
     label: "Date",
     order: 1,
   }),
-  /** Blank is the business's default warehouse. */
-  warehouseId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "select", label: "Warehouse", order: 2 },
-  ),
   reason: field(z.nativeEnum(EStockAdjustmentReason), {
     type: "select",
     label: "Reason",

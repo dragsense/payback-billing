@@ -17,10 +17,3 @@ export const billingKeys = {
   collected: (params: Record<string, unknown> = {}) =>
     [...billingKeys.all, "collected", params] as const,
 };
-
-export const billingBackupKeys = {
-  all: ["billing-backups"] as const,
-  lists: () => [...billingBackupKeys.all, "list"] as const,
-  list: (params: Record<string, unknown>) =>
-    [...billingBackupKeys.lists(), params] as const,
-};

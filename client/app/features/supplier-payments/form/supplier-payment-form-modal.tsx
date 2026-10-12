@@ -16,6 +16,7 @@ import {
   conversionRateFor,
   useDocumentCurrencyDefaults,
 } from "~/features/purchases";
+import { useCashAccountOptions } from "~/features/cash-accounts/hooks/use-cash-account-options";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 import {
@@ -66,7 +67,8 @@ export function SupplierPaymentFormModal({
   payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
+  const cash = useCashAccountOptions(store);
   // The list's rows carry no allocations; the edit form reads them from the detail.
   const detail = useOp(store, "getSupplierPayment");
   const row = isSupplierPayment(payload) ? payload : null;
@@ -88,6 +90,7 @@ export function SupplierPaymentFormModal({
   const [drafts, setDrafts] = useState<AllocationDrafts>({});
 
   useEffect(() => {
+    if (isOpen) cash.search("");
     if (!isOpen || !row) return;
     if (detail.kind === "query") detail.setParams({ id: row.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +159,7 @@ export function SupplierPaymentFormModal({
           paymentDate: row?.paymentDate ? new Date(row.paymentDate) : new Date(),
           method: row?.method ?? ESupplierPaymentMethod.CASH,
           amount: row?.amount ?? 0,
+          cashAccountId: row?.cashAccountId ?? null,
           chequeNo: row?.chequeNo ?? null,
           chequeDate: row?.chequeDate ? new Date(row.chequeDate) : null,
           reference: row?.reference ?? null,
@@ -170,6 +174,8 @@ export function SupplierPaymentFormModal({
             hidden: (values) => values.currency === BASE_CURRENCY,
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("supplierPayments.fields.supplier"),
             placeholder: t("supplierPayments.fields.supplierPlaceholder"),
             options: supplierList.map((supplier) => ({
@@ -187,6 +193,13 @@ export function SupplierPaymentFormModal({
               value,
               label: t(`supplierPayments.methods.${value}`),
             })),
+          },
+          // Only the accounts kept in the document's own currency.
+          cashAccountId: {
+            label: t("supplierPayments.fields.cashAccount"),
+            placeholder: t("cashAccounts.pickerPlaceholder"),
+            options: (values) => cash.forCurrency(values.currency),
+            onSearch: cash.search,
           },
           amount: { label: t("supplierPayments.fields.amount") },
           // A cheque is identified by its number and date; nothing else has one.
@@ -256,6 +269,7 @@ export function SupplierPaymentFormModal({
               {fields.paymentDate}
               {fields.method}
               {fields.amount}
+              {fields.cashAccountId}
               {fields.chequeNo}
               {fields.chequeDate}
               {fields.reference}

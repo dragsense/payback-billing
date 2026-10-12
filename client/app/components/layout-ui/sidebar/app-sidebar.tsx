@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { LogOutIcon } from "lucide-react";
+import { ChevronDown, LogOutIcon } from "lucide-react";
 import type { EUserLevels, IAuthUser } from "@payback-billing/contracts";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
@@ -14,11 +15,18 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
+  useSidebar,
 } from "~/components/ui/sidebar";
 import { APP_ROUTES, buildLevelRoute, getAppConfig, getNavItems } from "~/config";
+import { getHubForPath, type HubId } from "~/config/hubs.config";
 import { useLogout } from "~/features/auth/hooks";
 import { useI18n } from "~/hooks";
+import { useHubFlags } from "~/layouts/hub/use-hub-flags";
+import { cn } from "~/lib/utils";
 
 /** A business portal's own branding (from `portal-bootstrap`) — overrides the app's. */
 export type SidebarBranding = {
@@ -36,7 +44,27 @@ export type AppSidebarProps = {
 /** Sidebar with nav groups + account footer (name, email, logout — no level). */
 export function AppSidebar({ user, branding }: AppSidebarProps) {
   const location = useLocation();
-  const navGroups = getNavItems(user);
+  const { flags } = useHubFlags();
+  const navGroups = getNavItems(user, flags);
+  // The hub the open page belongs to — its submenu is open, and it is lit.
+  const currentHub = getHubForPath(location.pathname, flags);
+  const { state, isMobile } = useSidebar();
+  // Narrowed to icons there is no room for a submenu: a hub is then a link.
+  const iconsOnly = state === "collapsed" && !isMobile;
+  const [openHubs, setOpenHubs] = useState<HubId[]>(
+    currentHub ? [currentHub] : [],
+  );
+  // Arriving on a hub's page opens its submenu; the others stay as they were.
+  useEffect(() => {
+    if (!currentHub) return;
+    setOpenHubs((open) =>
+      open.includes(currentHub) ? open : [...open, currentHub],
+    );
+  }, [currentHub]);
+  const toggleHub = (hub: HubId) =>
+    setOpenHubs((open) =>
+      open.includes(hub) ? open.filter((id) => id !== hub) : [...open, hub],
+    );
   const app = getAppConfig();
   const { logout, isLoading } = useLogout();
   const { t, sidebarSide } = useI18n();
@@ -87,10 +115,61 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const label = t(item.titleKey);
-                  const isActive =
-                    !item.external &&
-                    (location.pathname === item.url ||
-                      location.pathname.startsWith(`${item.url}/`));
+                  const isActive = item.hub
+                    ? item.hub === currentHub
+                    : !item.external &&
+                      (location.pathname === item.url ||
+                        location.pathname.startsWith(`${item.url}/`));
+                  // A hub: a button that opens and closes its submenu.
+                  if (item.hub && !iconsOnly) {
+                    const hub = item.hub;
+                    const isOpen = openHubs.includes(hub);
+                    return (
+                      <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
+                        <SidebarMenuButton
+                          type="button"
+                          // Lit only while closed — open, the page's own entry is.
+                          isActive={isActive && !isOpen}
+                          aria-expanded={isOpen}
+                          onClick={() => toggleHub(hub)}
+                        >
+                          {Icon ? <Icon /> : null}
+                          <span>{label}</span>
+                          <ChevronDown
+                            className={cn(
+                              "ms-auto transition-transform",
+                              isOpen && "rotate-180",
+                            )}
+                          />
+                        </SidebarMenuButton>
+                        {isOpen ? (
+                          <SidebarMenuSub>
+                            {(item.children ?? []).map((child) => {
+                              const ChildIcon = child.icon;
+                              return (
+                                <SidebarMenuSubItem key={child.url}>
+                                  <SidebarMenuSubButton
+                                    asChild
+                                    isActive={
+                                      location.pathname === child.url ||
+                                      location.pathname.startsWith(
+                                        `${child.url}/`,
+                                      )
+                                    }
+                                  >
+                                    <Link to={child.url}>
+                                      {ChildIcon ? <ChildIcon /> : null}
+                                      <span>{t(child.titleKey)}</span>
+                                    </Link>
+                                  </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                              );
+                            })}
+                          </SidebarMenuSub>
+                        ) : null}
+                      </SidebarMenuItem>
+                    );
+                  }
                   return (
                     <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
                       <SidebarMenuButton

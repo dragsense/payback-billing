@@ -26,7 +26,7 @@ export const inventoryMovementOpsCore = {
     fetch: (params: Record<string, unknown>) =>
       inventoryMovementsService.list({
         ...paging(params),
-        ...pickDefined(params, ["productId", "warehouseId", "type"]),
+        ...pickDefined(params, ["productId", "type"]),
         occurredAt: params.occurredAt as never,
       }),
     component: StockLedgerList,
@@ -45,7 +45,7 @@ export const inventoryMovementOpsCore = {
     fetch: (params: Record<string, unknown>) =>
       inventoryMovementsService.listBalances({
         ...paging(params),
-        ...pickDefined(params, ["productId", "warehouseId"]),
+        ...pickDefined(params, ["productId"]),
         inStockOnly: params.inStockOnly === true || undefined,
       }),
     component: StockBalanceList,

@@ -40,8 +40,6 @@ export const productSchema = z.object({
   reorderQty: z.number().nullable(),
   minStock: z.number().nullable(),
   maxStock: z.number().nullable(),
-  defaultWarehouseId: z.string().uuid().nullable(),
-  defaultLocationId: z.string().uuid().nullable(),
   /** Per base unit, from the last posted purchase. Set by the system. */
   lastPurchaseRate: z.number().nullable(),
   /** Weighted average cost per base unit. Set by the system on every stock-in. */
@@ -49,8 +47,6 @@ export const productSchema = z.object({
   category: z.string().nullable().optional(),
   /** Selling below this is flagged, not blocked. */
   minSalePrice: z.number().nullable().optional(),
-  /** Weight of one base unit, in kilograms — for sharing landed cost out by weight. */
-  weight: z.number().nullable().optional(),
   units: z.array(productUnitSchema).optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
@@ -178,20 +174,6 @@ export const createProductSchema = z.object({
     ),
     { type: "number", label: "Maximum stock", order: 15 },
   ),
-  defaultWarehouseId: field(
-    z.preprocess(
-      emptyToNull,
-      z.string().uuid().nullable().optional().default(null),
-    ),
-    { type: "combobox", label: "Default warehouse", order: 16 },
-  ),
-  defaultLocationId: field(
-    z.preprocess(
-      emptyToNull,
-      z.string().uuid().nullable().optional().default(null),
-    ),
-    { type: "hidden", label: "Default rack / bin", order: 17 },
-  ),
   category: field(
     z.preprocess(
       emptyToNull,
@@ -205,13 +187,6 @@ export const createProductSchema = z.object({
       z.coerce.number().min(0).nullable().optional().default(null),
     ),
     { type: "number", label: "Minimum sale price", order: 20 },
-  ),
-  weight: field(
-    z.preprocess(
-      emptyToNull,
-      z.coerce.number().min(0).nullable().optional().default(null),
-    ),
-    { type: "number", label: "Weight per unit (kg)", order: 21 },
   ),
   /** Replaces the product's other units when present. */
   units: field(z.array(productUnitInputSchema).max(20).optional(), {

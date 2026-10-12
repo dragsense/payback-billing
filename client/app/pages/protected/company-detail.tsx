@@ -27,9 +27,8 @@ export default function CompanyDetailPage() {
         store={companyDetailOps}
         initialParams={{
           getCompany: { id },
-          // Both scoped to this company, not to its owner.
+          // Scoped to this company, not to its owner.
           listBillings: { companyId: id, page: 1, limit: 30 },
-          listBillingBackups: { companyId: id, page: 1, limit: 10 },
         }}
       >
         {({ components }) => components.getCompany}

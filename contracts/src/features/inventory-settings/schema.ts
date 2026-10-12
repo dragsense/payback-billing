@@ -25,21 +25,6 @@ const toggle = (label: string, order: number) =>
 export const inventorySettingsSchema = z.object({
   inventoryEnabled: toggle("Inventory enabled", 1),
   enabledAt: z.string().nullable().default(null),
-  poRequired: toggle("Purchase order required", 2),
-  separateGrn: toggle("Goods receipt separate from purchase invoice", 3),
-  multiWarehouse: toggle("Multiple warehouses", 4),
-  binLocations: toggle("Rack / bin locations", 5),
-  batchTracking: toggle("Batch and expiry tracking", 6),
-  serialTracking: toggle("Serial / IMEI tracking", 7),
-  multiUnit: toggle("Multiple units with conversion", 8),
-  landedCost: toggle("Landed cost", 9),
-  approvalWorkflow: toggle("Approval workflow", 10),
-  /** Documents above this amount need a manager's approval. `0` = all of them. */
-  approvalThreshold: field(z.coerce.number().min(0).default(0), {
-    type: "number",
-    label: "Approval needed above",
-    order: 11,
-  }),
   /** Sales tax a new purchase line starts with, as a percentage. */
   defaultSalesTaxRate: field(z.coerce.number().min(0).max(100).default(18), {
     type: "number",
@@ -53,7 +38,7 @@ export const inventorySettingsSchema = z.object({
     order: 14,
   }),
   negativeStockPolicy: field(
-    z.nativeEnum(ENegativeStockPolicy).default(ENegativeStockPolicy.WARN),
+    z.nativeEnum(ENegativeStockPolicy).default(ENegativeStockPolicy.BLOCK),
     { type: "select", label: "Selling more than in stock", order: 12 },
   ),
 });
@@ -65,16 +50,6 @@ export const inventorySettingsSchema = z.object({
 export const updateInventorySettingsSchema = z
   .object({
     inventoryEnabled: z.boolean(),
-    poRequired: z.boolean(),
-    separateGrn: z.boolean(),
-    multiWarehouse: z.boolean(),
-    binLocations: z.boolean(),
-    batchTracking: z.boolean(),
-    serialTracking: z.boolean(),
-    multiUnit: z.boolean(),
-    landedCost: z.boolean(),
-    approvalWorkflow: z.boolean(),
-    approvalThreshold: z.coerce.number().min(0),
     defaultSalesTaxRate: z.coerce.number().min(0).max(100),
     furtherTaxRate: z.coerce.number().min(0).max(100),
     negativeStockPolicy: z.nativeEnum(ENegativeStockPolicy),

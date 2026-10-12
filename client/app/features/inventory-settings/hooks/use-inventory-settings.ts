@@ -18,6 +18,17 @@ import { inventorySettingsKeys } from "../query-keys";
  * business with the products feature — who is never asked.
  */
 export function useInventorySettings(): IInventorySettings {
+  return useInventorySettingsState().settings;
+}
+
+/**
+ * The same switches, with whether the answer is still on its way — for the
+ * few places that must not act on "off" before it is known (a redirect).
+ */
+export function useInventorySettingsState(): {
+  settings: IInventorySettings;
+  isLoading: boolean;
+} {
   const session = useSession();
   const user = session?.user;
   const inBusiness =
@@ -36,7 +47,10 @@ export function useInventorySettings(): IInventorySettings {
     },
   );
 
-  return resolveInventorySettings(
-    query.data as Record<string, unknown> | undefined,
-  );
+  return {
+    settings: resolveInventorySettings(
+      query.data as Record<string, unknown> | undefined,
+    ),
+    isLoading: inBusiness && query.isPending,
+  };
 }

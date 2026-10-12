@@ -1,9 +1,8 @@
 import { createOps, pickOps } from "~/ops";
 import { productPickerOps } from "~/features/products/ops/bundles";
-import { warehousePickerOps } from "~/features/warehouses/ops/bundles";
 import { inventoryMovementOpsCore } from "./core";
 
-// Both pages filter by product and warehouse, so both carry the two pickers.
+// Both pages filter by product, so both carry the picker.
 
 export const stockLedgerPageOps = createOps({
   id: "stock-ledger-page",
@@ -11,7 +10,6 @@ export const stockLedgerPageOps = createOps({
   ops: [
     pickOps(inventoryMovementOpsCore, ["listStockLedger"]),
     productPickerOps(),
-    warehousePickerOps(),
   ],
 });
 
@@ -21,6 +19,5 @@ export const stockInHandPageOps = createOps({
   ops: [
     pickOps(inventoryMovementOpsCore, ["listStockBalances"]),
     productPickerOps(),
-    warehousePickerOps(),
   ],
 });

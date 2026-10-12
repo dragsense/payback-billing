@@ -13,7 +13,6 @@ import { FormSection, SchemaForm } from "~/components/form-ui";
 import { useInventorySettings } from "~/features/inventory-settings";
 import { useProductOptions } from "~/features/products";
 import { useSupplierOptions } from "~/features/suppliers";
-import { useWarehouseOptions } from "~/features/warehouses";
 import {
   DocumentCurrencyFields,
   conversionRateFor,
@@ -21,7 +20,6 @@ import {
 } from "./document-currency-fields";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
-import { PendingReceiptLines } from "./pending-receipt-lines";
 import {
   PurchaseItemsInput,
   previewLine,
@@ -39,18 +37,11 @@ export function isPurchase(value: unknown): value is IPurchase {
       typeof value === "object" &&
       "id" in value &&
       "documentNo" in value &&
-      "receivesStock" in value,
+      "supplierInvoiceNo" in value,
   );
 }
 
-/**
- * Single create/edit form — edit mode when the op passes a draft invoice.
- *
- * It is one of two documents depending on the business: a purchase bill
- * (lines are products, and posting receives them) or an invoice against goods
- * receipts (lines come from what was received). A new one follows the
- * "separate goods receipt" switch; an existing one keeps what it was made as.
- */
+/** Single create/edit form — edit mode when the op passes a draft bill. */
 export function PurchaseFormModal({
   store,
   isOpen,
@@ -63,8 +54,7 @@ export function PurchaseFormModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const settings = useInventorySettings();
-  const { warehouses } = useWarehouseOptions(store);
-  const { suppliers } = useSupplierOptions(store);
+  const { suppliers, search: searchSuppliers } = useSupplierOptions(store);
   const { products, search } = useProductOptions(store);
   // The list's rows carry no items; the edit form reads them from the detail.
   const detail = useOp(store, "getPurchase");
@@ -72,7 +62,6 @@ export function PurchaseFormModal({
   // A new document starts in the Settings currency; a saved one keeps its own.
   const money = useDocumentCurrencyDefaults(row);
   const isEdit = Boolean(row);
-  const receivesStock = row ? row.receivesStock : !settings.separateGrn;
   const formId = isEdit ? "edit-purchase-form" : "create-purchase-form";
 
   const loaded =
@@ -98,9 +87,7 @@ export function PurchaseFormModal({
 
   const title = isEdit
     ? t("purchases.edit.title")
-    : receivesStock
-      ? t("purchases.create.titleBill")
-      : t("purchases.create.title");
+    : t("purchases.create.titleBill");
   const failed = isEdit
     ? t("purchases.edit.failed")
     : t("purchases.create.failed");
@@ -162,9 +149,11 @@ export function PurchaseFormModal({
             ? new Date(row.supplierInvoiceDate)
             : null,
           dueDate: row?.dueDate ? new Date(row.dueDate) : null,
-          warehouseId: row?.warehouseId ?? null,
           // Blank on a new invoice: the server picks it from the supplier.
           furtherTaxRate: row ? row.furtherTaxRate : null,
+          extraTaxRate: row?.extraTaxRate || null,
+          fedRate: row?.fedRate || null,
+          salesTaxWithheldRate: row?.salesTaxWithheldRate || null,
           notes: row?.notes ?? null,
         }}
         fieldConfig={{
@@ -174,6 +163,8 @@ export function PurchaseFormModal({
             hidden: (values) => values.currency === BASE_CURRENCY,
           },
           supplierId: {
+            // The list may be longer than one page of options.
+            onSearch: searchSuppliers,
             label: t("purchases.fields.supplier"),
             placeholder: t("purchases.fields.supplierPlaceholder"),
             options: supplierList.map((supplier) => ({
@@ -191,20 +182,15 @@ export function PurchaseFormModal({
             maxDate: new Date(),
           },
           dueDate: { label: t("purchases.fields.dueDate") },
-          warehouseId: {
-            label: t("purchases.fields.warehouse"),
-            type: "select",
-            placeholder: t("purchases.fields.warehousePlaceholder"),
-            options: warehouses.map((candidate) => ({
-              value: candidate.id,
-              label: candidate.name,
-            })),
-            // Only a bill has a warehouse, and only when there is a choice.
-            hidden: !receivesStock || !settings.multiWarehouse,
-          },
           furtherTaxRate: {
             label: t("purchases.fields.furtherTaxRate"),
             placeholder: t("purchases.fields.furtherTaxPlaceholder"),
+          },
+          extraTaxRate: { label: t("purchases.fields.extraTaxRate") },
+          fedRate: { label: t("purchases.fields.fedRate") },
+          salesTaxWithheldRate: {
+            label: t("purchases.fields.salesTaxWithheldRate"),
+            placeholder: t("purchases.fields.salesTaxWithheldPlaceholder"),
           },
           notes: { label: t("purchases.fields.notes") },
         }}
@@ -237,12 +223,6 @@ export function PurchaseFormModal({
           const amount = (value: number) => (
             <Money value={value} currency={currency} />
           );
-          // Racks belong to a warehouse, so the lines follow the one chosen —
-          // or the default one, which is where a blank choice lands.
-          const chosen = form.watch("warehouseId");
-          const warehouse =
-            warehouses.find((candidate) => candidate.id === chosen) ??
-            warehouses.find((candidate) => candidate.isDefault);
 
           // The same sums the server does when it saves — a preview only.
           const given = form.watch("furtherTaxRate");
@@ -256,6 +236,12 @@ export function PurchaseFormModal({
           const subtotal = lines.reduce((sum, line) => sum + line.subtotal, 0);
           const salesTax = lines.reduce((sum, line) => sum + line.tax, 0);
           const furtherTax = (subtotal * furtherTaxRate) / 100;
+          const extraTax =
+            (subtotal * Number(form.watch("extraTaxRate") || 0)) / 100;
+          const fed = (subtotal * Number(form.watch("fedRate") || 0)) / 100;
+          // Kept back from the supplier, so it comes off what they are owed.
+          const withheld =
+            (salesTax * Number(form.watch("salesTaxWithheldRate") || 0)) / 100;
 
           return (
             <>
@@ -278,7 +264,9 @@ export function PurchaseFormModal({
               {fields.supplierInvoiceDate}
               {fields.dueDate}
               {fields.furtherTaxRate}
-              {fields.warehouseId}
+              {fields.extraTaxRate}
+              {fields.fedRate}
+              {fields.salesTaxWithheldRate}
               <div className="sm:col-span-2">{fields.notes}</div>
 
               <FormSection
@@ -293,26 +281,12 @@ export function PurchaseFormModal({
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    {receivesStock ? null : (
-                      <PendingReceiptLines
-                        store={store}
-                        supplierId={supplierId}
-                        items={items}
-                        onAdd={(item) => setItems([...items, item])}
-                        onSupplierChange={() => setItems([])}
-                        taxRate={settings.defaultSalesTaxRate}
-                      />
-                    )}
                     <PurchaseItemsInput
                       items={items}
                       onChange={setItems}
-                      receivesStock={receivesStock}
                       products={products}
                       onProductSearch={search}
-                      locations={(warehouse?.locations ?? []).filter(
-                        (location) => location.isActive,
-                      )}
-                      settings={settings}
+                      defaultTaxRate={settings.defaultSalesTaxRate}
                       currency={currency}
                     />
 
@@ -324,6 +298,13 @@ export function PurchaseFormModal({
                             ["salesTax", salesTax],
                             ...(furtherTax > 0
                               ? ([["furtherTax", furtherTax]] as const)
+                              : []),
+                            ...(extraTax > 0
+                              ? ([["extraTax", extraTax]] as const)
+                              : []),
+                            ...(fed > 0 ? ([["fed", fed]] as const) : []),
+                            ...(withheld > 0
+                              ? ([["salesTaxWithheld", -withheld]] as const)
                               : []),
                           ] as const
                         ).map(([key, value]) => (
@@ -340,7 +321,14 @@ export function PurchaseFormModal({
                         <div className="flex items-center justify-between gap-4 border-t pt-1 font-semibold">
                           <dt>{t("purchases.totals.total")}</dt>
                           <dd className="tabular-nums">
-                            {amount(subtotal + salesTax + furtherTax)}
+                            {amount(
+                              subtotal +
+                                salesTax +
+                                furtherTax +
+                                extraTax +
+                                fed -
+                                withheld,
+                            )}
                           </dd>
                         </div>
                       </dl>

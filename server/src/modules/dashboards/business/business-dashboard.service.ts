@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EBillingStatus,
+  billingDisplayStatus,
   EResource,
   ESubscriptionBillingCurrency,
   type IBusinessDashboardStats,
@@ -13,6 +14,7 @@ import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { BILLING_QUERY } from "../../billings/billings.service";
 import { BillingEntity } from "../../billings/entities/billing.entity";
+import { billingPaymentSql } from "../../billings/lib/payment-sql";
 import { CLIENT_SUBSCRIPTION_PLAN_QUERY } from "../../client-subscription-plans/client-subscription-plans.service";
 import { ClientSubscriptionPlanEntity } from "../../client-subscription-plans/entities";
 import { CLIENT_SUBSCRIPTION_QUERY } from "../../client-subscriptions/client-subscriptions.service";
@@ -28,15 +30,14 @@ import { BusinessInsightsService } from "./business-insights.service";
 /** Ranges up to this many days chart per day; longer ones per month. */
 export const DAILY_BUCKET_MAX_DAYS = 62;
 
-/** Marked overdue, or still pending past its due date. */
-const OVERDUE_SQL = `(billing.status = 'OVERDUE' OR (billing.status = 'PENDING' AND billing."dueDate" < :now))`;
+/** Payment is worked out from the money and the due date, never stored. */
+const PAYMENT = billingPaymentSql("billing");
+
+/** Still owing something and past its due date. */
+const OVERDUE_SQL = PAYMENT.overdue;
 
 /** Money actually received — a part-paid billing counts only its paid part. */
-const COLLECTED_SQL = `CASE
-  WHEN billing.status = 'PAID' THEN billing.amount
-  WHEN billing.status = 'PARTIALLY_PAID' THEN COALESCE(billing."paidAmount", 0)
-  ELSE 0
-END`;
+const COLLECTED_SQL = PAYMENT.collected;
 
 function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -232,7 +233,7 @@ export class BusinessDashboardService implements OnModuleInit {
           .addSelect("COALESCE(SUM(billing.amount), 0)", "totalAmount")
           .addSelect(`COALESCE(SUM(${COLLECTED_SQL}), 0)`, "paidAmount")
           .addSelect(
-            "COALESCE(SUM(CASE WHEN billing.status = 'PENDING' THEN billing.amount ELSE 0 END), 0)",
+            `COALESCE(SUM(CASE WHEN ${PAYMENT.unpaid} THEN billing.amount ELSE 0 END), 0)`,
             "pendingAmount",
           )
           .addSelect(
@@ -242,11 +243,11 @@ export class BusinessDashboardService implements OnModuleInit {
           .addSelect("COALESCE(AVG(billing.amount), 0)", "averageAmount")
           .addSelect("COUNT(*)", "totalCount")
           .addSelect(
-            "COUNT(*) FILTER (WHERE billing.status = 'PAID')",
+            `COUNT(*) FILTER (WHERE ${PAYMENT.paid})`,
             "paidCount",
           )
           .addSelect(
-            "COUNT(*) FILTER (WHERE billing.status = 'PENDING')",
+            `COUNT(*) FILTER (WHERE ${PAYMENT.unpaid})`,
             "pendingCount",
           )
           .addSelect(`COUNT(*) FILTER (WHERE ${OVERDUE_SQL})`, "overdueCount")
@@ -267,9 +268,9 @@ export class BusinessDashboardService implements OnModuleInit {
       ),
       billingsInRange().then((qb) =>
         qb
-          .select("billing.status::text", "status")
+          .select(PAYMENT.display, "status")
           .addSelect("COUNT(*)", "count")
-          .groupBy("billing.status")
+          .groupBy(PAYMENT.display)
           .orderBy('"count"', "DESC")
           .getRawMany<{ status: string; count: string }>(),
       ),
@@ -299,9 +300,9 @@ export class BusinessDashboardService implements OnModuleInit {
       this.entityService.query(
         BillingEntity,
         BILLING_QUERY,
-        { page: 1, limit: 1, status: EBillingStatus.PENDING },
+        { page: 1, limit: 1 },
         { access: [] },
-      ).then((qb) => qb.getCount()),
+      ).then((qb) => qb.andWhere(PAYMENT.unpaid).getCount()),
       this.entityService.query(
         BillingEntity,
         BILLING_QUERY,
@@ -314,12 +315,12 @@ export class BusinessDashboardService implements OnModuleInit {
         {
           page: 1,
           limit: 1,
-          status: EBillingStatus.PAID,
           billingCurrency: currency,
         },
         { access: [] },
       ).then((qb) =>
         qb
+          .andWhere(PAYMENT.paid)
           .andWhere('billing."createdAt" >= :monthStart', { monthStart })
           .select("COALESCE(SUM(billing.amount), 0)", "total")
           // A sum has no rows to order — the list's default sort would make
@@ -437,7 +438,7 @@ export class BusinessDashboardService implements OnModuleInit {
         title: billing.title,
         amount: Number(billing.amount),
         currency: billing.billingCurrency,
-        status: billing.status,
+        status: billingDisplayStatus(billing),
         dueDate: billing.dueDate.toISOString(),
       })),
       upcomingRenewals: upcomingRenewalsRaw.map((row) => ({

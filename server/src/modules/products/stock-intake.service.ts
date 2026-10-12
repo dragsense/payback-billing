@@ -1,19 +1,12 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import {
   EProductTrackingType,
-  type IInventorySettings,
   type IProduct,
 } from "@payback-billing/contracts";
 import type Decimal from "decimal.js";
 import type { EntityManager } from "typeorm";
 import { EntityService } from "../../common/database";
 import { BatchEntity, type TDecimalInput } from "../inventory-movements";
-// The lib file, not the module — product-serials is a leaf module.
-import {
-  assertSerialCount,
-  cleanSerialNumbers,
-} from "../product-serials/lib/serial-numbers";
-import { WarehousesService } from "../warehouses";
 import { toBaseQuantity, unitFactor } from "./lib/unit-conversion";
 import { ProductsService } from "./products.service";
 
@@ -22,17 +15,9 @@ export type TIntakeLineInput = {
   productId: string;
   unit?: string | null;
   quantity: TDecimalInput;
-  locationId?: string | null;
   batchNo?: string | null;
   mfgDate?: Date | null;
   expiryDate?: Date | null;
-  /** For a serial-tracked product: one serial / IMEI number per unit. */
-  serials?: string[] | null;
-  /**
-   * How many units the serial numbers must cover, in the line's unit. Blank
-   * is `quantity`; a goods receipt passes what it accepted.
-   */
-  serialQuantity?: TDecimalInput;
 };
 
 /** The same line, checked against its product and the business's switches. */
@@ -42,12 +27,9 @@ export type TIntakeLine = {
   unit: string | null;
   factor: Decimal;
   baseQuantity: Decimal;
-  locationId: string | null;
   batchNo: string | null;
   mfgDate: string | null;
   expiryDate: string | null;
-  /** The cleaned serial numbers; `null` unless the product is serial-tracked. */
-  serials: string[] | null;
 };
 
 /** A `date` column takes the day, not the moment. */
@@ -56,9 +38,9 @@ const toDateOnly = (value: Date | null | undefined): string | null =>
 
 /**
  * The checks every stock-in line goes through, whichever document it is on —
- * a goods receipt, a purchase bill: is the product a stock item, what does
- * its unit convert to, does it need a batch, is the rack one of this
- * warehouse's. Kept in one place so the documents cannot drift apart.
+ * an opening stock, a purchase bill: is the product a stock item, what does
+ * its unit convert to, does it need a batch. Kept in one place so the
+ * documents cannot drift apart.
  *
  * Nothing here looks at who the supplier is: a product is received from
  * whoever delivered it, linked to them or not.
@@ -68,13 +50,10 @@ export class StockIntakeService {
   constructor(
     private readonly entityService: EntityService,
     private readonly products: ProductsService,
-    private readonly warehouses: WarehousesService,
   ) {}
 
   async resolveLine(
     input: TIntakeLineInput,
-    warehouseId: string,
-    settings: IInventorySettings,
   ): Promise<TIntakeLine> {
     const product = await this.products.get(input.productId);
     if (!product.isActive) {
@@ -85,19 +64,7 @@ export class StockIntakeService {
         `"${product.name}" is not a stock item — inventory is not tracked for it`,
       );
     }
-    const serialTracked = product.trackingType === EProductTrackingType.SERIAL;
-    if (serialTracked && !settings.serialTracking) {
-      throw new BadRequestException(
-        `"${product.name}" is tracked by serial number — turn on serial tracking in the inventory settings first`,
-      );
-    }
-
     const batchTracked = product.trackingType === EProductTrackingType.BATCH;
-    if (batchTracked && !settings.batchTracking) {
-      throw new BadRequestException(
-        `"${product.name}" is tracked by batch — turn on batch tracking in the inventory settings first`,
-      );
-    }
     if (batchTracked && !input.batchNo?.trim()) {
       throw new BadRequestException(
         `"${product.name}" is tracked by batch — give its batch number`,
@@ -112,33 +79,14 @@ export class StockIntakeService {
       );
     }
 
-    let serials: string[] | null = null;
-    if (serialTracked) {
-      serials = cleanSerialNumbers(input.serials, product.name);
-      assertSerialCount(
-        serials.length,
-        toBaseQuantity(input.serialQuantity ?? input.quantity, factor),
-        product.name,
-      );
-    }
-
-    // A rack only means something when racks are in use.
-    const locationId =
-      settings.binLocations && input.locationId
-        ? (await this.warehouses.requireLocation(warehouseId, input.locationId))
-            .id
-        : null;
-
     return {
       product,
       unit: factor.eq(1) ? null : (input.unit?.trim() ?? null),
       factor,
       baseQuantity,
-      locationId,
       batchNo: batchTracked ? (input.batchNo?.trim() ?? null) : null,
       mfgDate: batchTracked ? toDateOnly(input.mfgDate) : null,
       expiryDate: batchTracked ? toDateOnly(input.expiryDate) : null,
-      serials,
     };
   }
 
@@ -151,9 +99,8 @@ export class StockIntakeService {
       mfgDate: string | null;
       expiryDate: string | null;
     },
-    settings: IInventorySettings,
   ): Promise<string | null> {
-    if (!line.batchNo || !settings.batchTracking) return null;
+    if (!line.batchNo) return null;
 
     const existing = await manager.getRepository(BatchEntity).findOne({
       where: { productId: line.productId, batchNo: line.batchNo },

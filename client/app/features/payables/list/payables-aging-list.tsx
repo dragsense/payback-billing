@@ -3,7 +3,7 @@ import type {
   IPayablesAging,
   IPayablesAgingRow,
 } from "@payback-billing/contracts";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   DataTable,
   Money,
@@ -11,6 +11,7 @@ import {
   type TableColumnDef,
 } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
@@ -24,6 +25,9 @@ const BUCKETS = [
   "days61To90",
   "daysOver90",
 ] as const;
+
+/** Supplier rows shown at first, and added by each "show more". */
+const PAGE = 50;
 
 /** A supplier row, or the totals row under them. */
 type TRow = IPayablesAgingRow & { isTotal?: boolean };
@@ -42,6 +46,8 @@ export function PayablesAgingList({
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
   const ledgerOp = useOp(store, "getSupplierLedger");
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(PAGE);
 
   const aging = data as IPayablesAging | undefined;
   const errorMessage =
@@ -51,11 +57,24 @@ export function PayablesAgingList({
         ? t("payables.loadFailed")
         : null;
 
+  // Narrowed by name or code here: the totals stay those of every supplier.
+  const matching = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const all = aging?.rows ?? [];
+    return needle
+      ? all.filter(
+          (row) =>
+            row.supplierName.toLowerCase().includes(needle) ||
+            row.supplierCode.toLowerCase().includes(needle),
+        )
+      : all;
+  }, [aging, search]);
+
   const rows = useMemo<TRow[]>(() => {
     if (!aging || aging.rows.length === 0) return [];
     // A total per currency — amounts in different currencies are not added.
     return [
-      ...aging.rows,
+      ...matching.slice(0, shown),
       ...aging.totals.map((total) => ({
         ...total,
         supplierId: `total-${total.currency}`,
@@ -64,7 +83,7 @@ export function PayablesAgingList({
         isTotal: true,
       })),
     ];
-  }, [aging, t]);
+  }, [aging, matching, shown, t]);
 
   const columns = useMemo<TableColumnDef<TRow>[]>(() => {
     const amount = (value: number, row: TRow, danger = false) =>
@@ -214,6 +233,17 @@ export function PayablesAgingList({
         );
       })}
 
+      {(aging?.rows.length ?? 0) > 10 ? (
+        <Input
+          className="max-w-xs"
+          value={search}
+          placeholder={t("payables.searchPlaceholder")}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setShown(PAGE);
+          }}
+        />
+      ) : null}
       <DataTable
         columns={columns}
         items={rows}
@@ -221,6 +251,21 @@ export function PayablesAgingList({
         error={errorMessage}
         emptyText={t("payables.empty")}
       />
+      {matching.length > shown ? (
+        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span>
+            {t("payables.showing", { shown, total: matching.length })}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShown(shown + PAGE)}
+          >
+            {t("payables.showMore")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

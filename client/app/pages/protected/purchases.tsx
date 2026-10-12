@@ -11,24 +11,21 @@ export function meta() {
 
 export default function PurchasesPage() {
   const { t } = useI18n();
-  const { inventoryEnabled, separateGrn } = useInventorySettings();
+  const { inventoryEnabled } = useInventorySettings();
   const createOp = useOp(purchasesListOps, "createPurchase");
 
   return (
     <Page
       title={t("purchases.title")}
-      // Without separate goods receipts this page is the purchase bill.
       description={
-        !inventoryEnabled
-          ? t("purchases.notEnabled")
-          : separateGrn
-            ? t("purchases.description")
-            : t("purchases.descriptionBill")
+        inventoryEnabled
+          ? t("purchases.descriptionBill")
+          : t("purchases.notEnabled")
       }
       actions={
         createOp.allowed && inventoryEnabled ? (
           <Button type="button" onClick={() => createOp.open()}>
-            {separateGrn ? t("purchases.new") : t("purchases.newBill")}
+            {t("purchases.newBill")}
           </Button>
         ) : null
       }

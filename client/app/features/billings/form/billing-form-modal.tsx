@@ -28,6 +28,8 @@ import {
   type AdditionalInformationDraft,  INVOICE_SETTING_KEYS,
 } from "./invoice-options-input";
 import { useInventorySettings } from "~/features/inventory-settings";
+import { useSalesSettings } from "~/features/sales-settings";
+import { DueDateFromTerms } from "./due-date-from-terms";
 import { taxLookupFields } from "~/features/lookups";
 import { useProductOptions } from "~/features/products/hooks/use-product-options";
 import { useCurrencyFormat } from "~/features/settings";
@@ -82,7 +84,8 @@ export function BillingFormModal({
   // never calls those APIs itself.
   // Absent on business / client detail stores, where the recipient is fixed.
   const companiesOp = useMaybeOp(store, COMPANIES_OP);
-  const { inventoryEnabled, serialTracking } = useInventorySettings();
+  const { inventoryEnabled } = useInventorySettings();
+  const { creditControl } = useSalesSettings();
   const productOptions = useProductOptions(store);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
@@ -287,7 +290,6 @@ export function BillingFormModal({
                 notes: li.notes.trim() ? li.notes.trim() : null,
                 isTaxable: li.isTaxable,
                 ...(li.productId ? { productId: li.productId } : {}),
-                ...(li.serialIds?.length ? { serialIds: li.serialIds } : {}),
               }));
             await submit({
               ...values,
@@ -300,6 +302,11 @@ export function BillingFormModal({
         >
           {({ fields, form }) => (
             <>
+              {/* A new invoice is due by the client's payment terms. */}
+              <DueDateFromTerms
+                form={form as never}
+                enabled={!isEdit && creditControl}
+              />
               {/* The general fields are not collapsible — they are the form, so
                   they sit outside the sections rather than behind a toggle. */}
               <div className="sm:col-span-2">{fields.title}</div>
@@ -383,7 +390,6 @@ export function BillingFormModal({
                     // A line can name a product once the business keeps stock.
                     products={inventoryEnabled ? productOptions.products : undefined}
                     onProductSearch={productOptions.search}
-                    serialTracking={serialTracking}
                   />
                 </FormSection>
               )}

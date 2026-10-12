@@ -7,14 +7,11 @@ import {
   AlertTriangle,
   ArrowDown,
   CalendarClock,
-  CircleAlert,
   Clock,
   CreditCard,
   LineChart,
   Package,
-  Layers,
   Users,
-  UserSquare2,
   Wallet,
 } from "lucide-react";
 import {
@@ -39,12 +36,7 @@ import { cn } from "~/lib/utils";
 import type { QueryOpComponentProps } from "~/ops";
 import { scrollToSection } from "../../shared/scroll";
 import { BillingStatusMix, Meter, VIZ_VARS } from "../../shared/viz";
-import {
-  InsightPanels,
-  PayablesGlance,
-  PerformanceInsights,
-  StockGlance,
-} from "./business-insights";
+import { PerformanceInsights } from "./business-insights";
 import { RevenueTrendChart } from "./revenue-trend-chart";
 
 /** Anchor for the "Business at a glance" jump button. */
@@ -103,13 +95,7 @@ export function BusinessDashboardView({
     renewals: sections?.renewals ?? true,
     sales: sections?.sales ?? true,
   };
-  // Stock needs no flag here: the server sends no `inventory` to a reader who
-  // may not see it, and none at all while the business keeps no stock.
-  const showsAnything =
-    show.billings ||
-    show.collections ||
-    show.renewals ||
-    Boolean(stats.insights?.inventory);
+  const showsAnything = show.billings || show.collections || show.renewals;
   // Optional reads: a cached response from before this layout may lack them.
   const billing = stats.billing;
   const currencyTotals = stats.currencyTotals ?? [];
@@ -391,40 +377,13 @@ export function BusinessDashboardView({
             })}
           />
           <StatCard
-            icon={UserSquare2}
-            tone="violet"
-            label={t("dashboard.business.kpis.totalStaff")}
-            value={overview.totalStaff}
-          />
-          <StatCard
             icon={Package}
             tone="amber"
             label={t("dashboard.business.kpis.lowStockProducts")}
             value={overview.lowStockProducts}
           />
-          <StatCard
-            icon={Layers}
-            tone="blue"
-            label={t("dashboard.business.kpis.totalPlans")}
-            value={overview.totalPlans ?? 0}
-            hint={t("dashboard.business.kpis.plansHint", {
-              used: overview.plansInUse ?? 0,
-              disabled: overview.disabledPlans ?? 0,
-            })}
-          />
-          <StatCard
-            icon={CircleAlert}
-            tone="red"
-            label={t("dashboard.business.kpis.overdueBillings")}
-            value={overview.overdueBillings ?? 0}
-            hint={t("dashboard.business.kpis.overdueBillingsHint")}
-          />
         </div>
       </section>
-
-      {/* Stock now, and what is waiting on someone — only with inventory on. */}
-      <StockGlance inventory={stats.insights?.inventory} />
-      <PayablesGlance payables={stats.insights?.payables} />
 
       {/* Staff have no "at a glance" section above, so this row gets its own heading. */}
       {staff && (show.billings || show.renewals) ? (
@@ -527,13 +486,6 @@ export function BusinessDashboardView({
         </CardPanel>
         ) : null}
       </div>
-
-      {/* Who and what sold in the range, and how stock moved. */}
-      <InsightPanels
-        insights={stats.insights}
-        currency={currency}
-        showSales={show.sales}
-      />
     </div>
   );
 }

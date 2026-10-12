@@ -50,6 +50,12 @@ export type FieldUiConfig<TValues extends FieldValues = FieldValues> = {
   /** `date` fields: earliest / latest selectable day (e.g. no future birthdays). */
   minDate?: Date;
   maxDate?: Date;
+  /**
+   * `combobox` fields: search the options on the server. Given, the box stops
+   * filtering what it holds and asks for matches instead — for a list longer
+   * than one page of options (clients, suppliers, products).
+   */
+  onSearch?: (text: string) => void;
 };
 
 /**
@@ -70,6 +76,7 @@ export type ResolvedFieldMeta = IFieldMeta & {
   endAdornment?: ReactNode | null;
   minDate?: Date;
   maxDate?: Date;
+  onSearch?: (text: string) => void;
 };
 
 export type FieldRenderProps<TValues extends FieldValues> = {
@@ -121,6 +128,7 @@ export function mergeFieldMeta(
     | "endAdornment"
     | "minDate"
     | "maxDate"
+    | "onSearch"
   >,
 ): ResolvedFieldMeta {
   return {
@@ -136,6 +144,8 @@ export function mergeFieldMeta(
     ...(ui && "endAdornment" in ui ? { endAdornment: ui.endAdornment } : null),
     ...(ui?.minDate ? { minDate: ui.minDate } : null),
     ...(ui?.maxDate ? { maxDate: ui.maxDate } : null),
+    ...(ui?.onSearch ? { onSearch: ui.onSearch } : null),
+    ...(ui?.onSearch ? { onSearch: ui.onSearch } : null),
     type: ui?.type ?? base.type,
   };
 }

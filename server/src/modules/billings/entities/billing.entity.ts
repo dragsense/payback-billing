@@ -174,6 +174,21 @@ export class BillingEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "companyId" })
   company?: CompanyEntity | null;
 
+  /** On a credit note: the invoice it returns against. */
+  @Column({ type: "uuid", nullable: true })
+  sourceBillingId!: string | null;
+
+  /**
+   * On a credit note: the invoice its credit was set against, and how much.
+   * That amount is part of the invoice's `paidAmount`; the rest of the
+   * credit is still the client's.
+   */
+  @Column({ type: "uuid", nullable: true })
+  creditAppliedBillingId!: string | null;
+
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  creditAppliedAmount!: number;
+
   /** Staff user who recorded the payment (`pay()`) — for "collected amount" reporting. */
   @Column({ type: "uuid", nullable: true })
   collectedByUserId!: string | null;

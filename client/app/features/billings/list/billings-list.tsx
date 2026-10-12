@@ -1,6 +1,8 @@
 import {
   EBillingStatus,
   EBillingType,
+  PAYMENT_FILTERS,
+  billingDisplayStatus,
   billingListQuerySchema,
   type IBilling,
   type IPaginatedResponse,
@@ -46,6 +48,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import type { TranslationKey } from "~/locales";
 import { InvoiceMenu } from "../view/invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import { cn } from "~/lib/utils";
@@ -103,6 +106,7 @@ export function BillingsList({
         names={[
           "search",
           "status",
+          "paymentStatus",
           "type",
           "billingCurrency",
           "amountMin",
@@ -119,9 +123,22 @@ export function BillingsList({
           status: {
             label: t("common.fields.status"),
             placeholder: t("billings.allStatuses"),
-            options: Object.values(EBillingStatus).map((status) => ({
+            options: [
+              EBillingStatus.PENDING,
+              EBillingStatus.CANCELLED,
+              EBillingStatus.REFUNDED,
+              EBillingStatus.FAILED,
+            ].map((status) => ({
               label: t(BILLING_STATUS_KEYS[status]),
               value: status,
+            })),
+          },
+          paymentStatus: {
+            label: t("billings.filters.payment"),
+            placeholder: t("billings.filters.anyPayment"),
+            options: PAYMENT_FILTERS.map((value) => ({
+              label: t(`billings.filters.${value}` as TranslationKey),
+              value,
             })),
           },
           type: { label: t("common.fields.type") },
@@ -227,7 +244,10 @@ function BillingRow({
   const restore = useOp(store, "restoreBilling");
   const historyOp = useOp(store, "getBillingHistory");
 
-  const status = billing.status as EBillingStatus;
+  // How it stands on its money is worked out, not read from a column.
+  const status = billingDisplayStatus(billing);
+  // Filed with FBR: final. Only a credit or debit note corrects it.
+  const locked = Boolean(billing.fbrSubmitted);
   const currency = billing.billingCurrency;
   const money = (value: number) => <Money value={value} currency={currency} />;
   const total = billing.totals?.grandTotal ?? Number(billing.amount);
@@ -252,8 +272,8 @@ function BillingRow({
   const typeKey = BILLING_TYPE_KEYS[billing.type as EBillingType];
 
   const canPay = pay.allowed && isBillingPayable(status);
-  const canRefund = refundBilling.allowed && isBillingRefundable(status);
-  const canCancel = cancelBilling.allowed && isBillingCancellable(status);
+  const canRefund = !locked && refundBilling.allowed && isBillingRefundable(status);
+  const canCancel = !locked && cancelBilling.allowed && isBillingCancellable(status);
   const canFail = markFailed.allowed && isBillingFailable(status);
   const hasStatusActions = canRefund || canCancel || canFail;
 
@@ -358,7 +378,7 @@ function BillingRow({
         ) : (
           <>
             <InvoiceMenu billingId={billing.id} variant="ghost" size="sm" />
-            {editBilling.allowed ? (
+            {editBilling.allowed && !locked ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -459,7 +479,7 @@ function BillingRow({
                   </DropdownMenuItem>
                 ) : null}
 
-                {deleteBilling.allowed && deleteBilling.kind === "mutation" ? (
+                {deleteBilling.allowed && deleteBilling.kind === "mutation" && !locked ? (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

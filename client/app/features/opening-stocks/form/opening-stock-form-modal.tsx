@@ -8,9 +8,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
 import { FormSection, SchemaForm } from "~/components/form-ui";
-import { useInventorySettings } from "~/features/inventory-settings";
 import { useProductOptions } from "~/features/products";
-import { useWarehouseOptions } from "~/features/warehouses";
 import { useI18n } from "~/hooks";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 import {
@@ -45,7 +43,7 @@ export function isOpeningStock(value: unknown): value is IOpeningStock {
       typeof value === "object" &&
       "id" in value &&
       "documentNo" in value &&
-      "warehouseId" in value,
+      "documentDate" in value,
   );
 }
 
@@ -61,8 +59,6 @@ export function OpeningStockFormModal({
   payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
-  const settings = useInventorySettings();
-  const { warehouses } = useWarehouseOptions(store);
   const { products, search } = useProductOptions(store);
   // The list's rows carry no items; the edit form reads them from the detail.
   const detail = useOp(store, "getOpeningStock");
@@ -131,24 +127,12 @@ export function OpeningStockFormModal({
           documentDate: row?.documentDate
             ? new Date(row.documentDate)
             : new Date(),
-          warehouseId: row?.warehouseId ?? null,
           notes: row?.notes ?? null,
         }}
         fieldConfig={{
           documentDate: {
             label: t("openingStocks.fields.documentDate"),
             maxDate: new Date(),
-          },
-          warehouseId: {
-            label: t("openingStocks.fields.warehouse"),
-            type: "select",
-            placeholder: t("openingStocks.fields.warehousePlaceholder"),
-            options: warehouses.map((candidate) => ({
-              value: candidate.id,
-              label: candidate.name,
-            })),
-            // One warehouse: there is nothing to choose.
-            hidden: !settings.multiWarehouse,
           },
           notes: { label: t("openingStocks.fields.notes") },
         }}
@@ -165,17 +149,9 @@ export function OpeningStockFormModal({
           close();
         }}
       >
-        {({ fields, form }) => {
-          // Racks belong to a warehouse, so the lines follow the one chosen —
-          // or the default one, which is where a blank choice lands.
-          const chosen = form.watch("warehouseId");
-          const warehouse =
-            warehouses.find((candidate) => candidate.id === chosen) ??
-            warehouses.find((candidate) => candidate.isDefault);
-          return (
+        {({ fields }) => (
             <>
               {fields.documentDate}
-              {fields.warehouseId}
               <div className="sm:col-span-2">{fields.notes}</div>
 
               <FormSection
@@ -194,16 +170,11 @@ export function OpeningStockFormModal({
                     onChange={setItems}
                     products={products}
                     onProductSearch={search}
-                    locations={(warehouse?.locations ?? []).filter(
-                      (location) => location.isActive,
-                    )}
-                    settings={settings}
                   />
                 )}
               </FormSection>
             </>
-          );
-        }}
+        )}
       </SchemaForm>
     </Modal>
   );

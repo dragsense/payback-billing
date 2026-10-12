@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { dec } from "../../inventory-movements/lib/stock-math";
 import {
   purchaseLineAmounts,
-  purchaseMatchWarnings,
   purchaseTotals,
+  stockUnitCost,
 } from "../lib/purchase-totals";
 
 const amounts = (line: Parameters<typeof purchaseLineAmounts>[0]) => {
@@ -84,37 +85,63 @@ describe("purchase totals", () => {
   });
 });
 
-describe("three-way match", () => {
-  const received = {
-    productName: "Biscuits",
-    receivedUnitCost: 100,
-    pendingQty: 10,
-    receiptNo: "GRN-00001",
-  };
+describe("stock cost of a purchased unit", () => {
+  // 10 units at 100 = 1,000, with 180 of sales tax.
+  const line = { quantity: 10, lineSubtotal: 1000, taxAmount: 180 };
 
-  it("says nothing when the invoice agrees with the receipt", () => {
+  it("excludes the sales tax when the supplier is registered", () => {
     expect(
-      purchaseMatchWarnings([{ ...received, quantity: 10, unitCost: 100 }]),
-    ).toEqual([]);
+      stockUnitCost(line, { salesTaxRegistered: true, furtherTaxRate: 4 }).toNumber(),
+    ).toBe(100);
   });
 
-  it("flags a different rate", () => {
-    const [warning] = purchaseMatchWarnings([
-      { ...received, quantity: 10, unitCost: 105 },
-    ]);
-    expect(warning).toMatch(/invoiced at 105 but received at 100 on GRN-00001/);
-  });
-
-  it("flags more than was received and is still uninvoiced", () => {
-    const [warning] = purchaseMatchWarnings([
-      { ...received, quantity: 12, unitCost: 100 },
-    ]);
-    expect(warning).toMatch(/invoiced 12 but only 10 received/);
-  });
-
-  it("lets a partial invoice through without comment", () => {
+  it("adds sales tax and further tax when the supplier is unregistered", () => {
+    // (1,000 + 180 + 4% of 1,000) / 10
     expect(
-      purchaseMatchWarnings([{ ...received, quantity: 4, unitCost: 100 }]),
-    ).toEqual([]);
+      stockUnitCost(line, { salesTaxRegistered: false, furtherTaxRate: 4 }).toNumber(),
+    ).toBe(122);
+  });
+
+  it("adds only the sales tax when no further tax is charged", () => {
+    expect(stockUnitCost(line, { salesTaxRegistered: false }).toNumber()).toBe(118);
+  });
+});
+
+describe("purchase invoice taxes beyond sales and further tax", () => {
+  // Value 1,000 with 170 of sales tax — the figures of the withholding rules' own example.
+  const lines = [{ lineSubtotal: dec(1000), taxAmount: dec(170) }];
+
+  it("leaves an invoice with none of them as it was", () => {
+    const totals = purchaseTotals(lines, {});
+    expect(totals.extraTaxAmount.toNumber()).toBe(0);
+    expect(totals.fedAmount.toNumber()).toBe(0);
+    expect(totals.salesTaxWithheldAmount.toNumber()).toBe(0);
+    expect(totals.totalAmount.toNumber()).toBe(1170);
+  });
+
+  it("still takes a bare number as the further tax rate", () => {
+    const totals = purchaseTotals(lines, 4);
+    expect(totals.furtherTaxAmount.toNumber()).toBe(40);
+    expect(totals.totalAmount.toNumber()).toBe(1210);
+  });
+
+  it("adds extra tax and FED on the value excluding tax", () => {
+    const totals = purchaseTotals(lines, { extraTaxRate: 2, fedRate: 5 });
+    expect(totals.extraTaxAmount.toNumber()).toBe(20);
+    expect(totals.fedAmount.toNumber()).toBe(50);
+    expect(totals.totalAmount.toNumber()).toBe(1240);
+  });
+
+  it("takes the sales tax withheld off what the supplier is owed", () => {
+    // One-fifth of 170 is kept back: the supplier is paid 1,136.
+    const totals = purchaseTotals(lines, { salesTaxWithheldRate: 20 });
+    expect(totals.salesTaxWithheldAmount.toNumber()).toBe(34);
+    expect(totals.salesTaxAmount.toNumber()).toBe(170);
+    expect(totals.totalAmount.toNumber()).toBe(1136);
+  });
+
+  it("can keep back the whole of the sales tax", () => {
+    const totals = purchaseTotals(lines, { salesTaxWithheldRate: 100 });
+    expect(totals.totalAmount.toNumber()).toBe(1000);
   });
 });

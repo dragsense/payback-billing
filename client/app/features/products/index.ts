@@ -15,8 +15,3 @@ export {
   type ProductLineDraft,
   type ProductLineFields,
 } from "./form/product-lines-input";
-export {
-  SerialNumbersField,
-  isSerialTracked,
-  parseSerials,
-} from "./form/serial-numbers-field";
