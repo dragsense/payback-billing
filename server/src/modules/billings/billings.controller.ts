@@ -31,6 +31,7 @@ import {
   sendBillingIntegrationSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
+  updateBillingLineItemsSchema,
   type IBilling,
   type IBillingIntegrationOption,
   type IBillingReturnableLine,
@@ -55,6 +56,7 @@ import {
   type TDuplicateBillingData,
   type TPayBillingData,
   type TUpdateBillingData,
+  type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
 import { RequirePermissions } from "../../common/auth";
@@ -300,6 +302,19 @@ export class BillingsController {
     body: TUpdateBillingNotesData,
   ): Promise<IMessageResponse> {
     return this.billings.updateNotes(id, body.notes);
+  }
+
+  @Patch(":id/line-items")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.UPDATE,
+  })
+  updateLineItems(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateBillingLineItemsSchema))
+    body: TUpdateBillingLineItemsData,
+  ): Promise<IMessageResponse> {
+    return this.billings.updateLineItems(id, body);
   }
 
   @Patch(":id/pay")

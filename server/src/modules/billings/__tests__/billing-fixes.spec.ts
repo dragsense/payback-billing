@@ -3,6 +3,7 @@ import {
   EBillingStatus,
   EBillingType,
   EIntegrationSubmissionStatus,
+  EIntegrationType,
   EPaymentStatus,
   ENegativeStockPolicy,
   billingDisplayStatus,
@@ -18,17 +19,21 @@ import { billingPaymentSql } from "../lib/payment-sql";
 import { BillingStockService } from "../services/billing-stock.service";
 
 /** A BillingsService with only what the paths under test touch. */
-function serviceWith(options: { fbrSubmitted: boolean }) {
+function serviceWith(options: {
+  submittedToTaxAuthority: boolean;
+  paidAmount?: number;
+}) {
   const service = Object.create(BillingsService.prototype) as BillingsService &
     Record<string, unknown>;
   service.entityService = {
     getRepository: () => ({
       find: async () =>
-        options.fbrSubmitted
+        options.submittedToTaxAuthority
           ? [
               {
                 billingId: "b1",
                 status: EIntegrationSubmissionStatus.SUBMITTED,
+                type: EIntegrationType.PRA,
               },
             ]
           : [],
@@ -38,7 +43,7 @@ function serviceWith(options: { fbrSubmitted: boolean }) {
     id: "b1",
     status: EBillingStatus.PENDING,
     amount: 100,
-    paidAmount: 0,
+    paidAmount: options.paidAmount ?? 0,
     dueDate: new Date(),
     type: EBillingType.SALE_INVOICE,
     company: null,
@@ -48,6 +53,9 @@ function serviceWith(options: { fbrSubmitted: boolean }) {
     update: vi.fn(async () => existing),
     softDelete: vi.fn(async () => undefined),
   };
+  Object.assign(service, {
+    lineItemEntity: { list: async () => ({ data: [] }) },
+  });
   service.history = { append: vi.fn(async () => undefined) };
   service.stock = { returnStock: vi.fn(async () => undefined) };
   service.emitLifecycle = vi.fn(async () => undefined);
@@ -57,32 +65,86 @@ function serviceWith(options: { fbrSubmitted: boolean }) {
   return service;
 }
 
-describe("an invoice filed with FBR is final", () => {
-  it("cannot be edited", async () => {
-    const service = serviceWith({ fbrSubmitted: true });
-    await expect(service.update("b1", { title: "New" })).rejects.toThrow(
-      /submitted to FBR.*credit note or a debit note/,
+describe("an invoice submitted to a tax authority", () => {
+  it("allows general information edits", async () => {
+    const service = serviceWith({ submittedToTaxAuthority: true });
+    await service.update("b1", { title: "New" });
+    expect(service.entity.update).toHaveBeenCalled();
+  });
+
+  it("rejects tax edits", async () => {
+    const service = serviceWith({ submittedToTaxAuthority: true });
+    await expect(service.update("b1", { taxRate: 10 })).rejects.toThrow(
+      /submitted to the tax authorities.*Only general information/,
     );
     expect(service.entity.update).not.toHaveBeenCalled();
   });
 
   it("cannot be deleted", async () => {
-    const service = serviceWith({ fbrSubmitted: true });
+    const service = serviceWith({ submittedToTaxAuthority: true });
     await expect(service.remove("b1")).rejects.toThrow(BadRequestException);
     expect(service.entity.softDelete).not.toHaveBeenCalled();
   });
 
   it("cannot be cancelled or refunded", async () => {
-    const service = serviceWith({ fbrSubmitted: true });
+    const service = serviceWith({ submittedToTaxAuthority: true });
     await expect(service.cancel("b1")).rejects.toThrow(/cannot be cancelled/);
     await expect(service.refund("b1")).rejects.toThrow(/cannot be refunded/);
     expect(service.entity.update).not.toHaveBeenCalled();
   });
 
-  it("is edited as before when it has not been filed", async () => {
-    const service = serviceWith({ fbrSubmitted: false });
-    await service.update("b1", { title: "New" });
+  it("allows tax edits before submission", async () => {
+    const service = serviceWith({ submittedToTaxAuthority: false });
+    await service.update("b1", { taxRate: 10 });
     expect(service.entity.update).toHaveBeenCalled();
+  });
+});
+
+describe("line-item edits on invoices with payments", () => {
+  const assertAmountCoversPaid = (
+    paidAmount: number,
+    newGrandTotal: number,
+  ) =>
+    (
+      BillingsService.prototype as unknown as {
+        assertAmountCoversPaid(paidAmount: number, grandTotal: number): void;
+      }
+    ).assertAmountCoversPaid(paidAmount, newGrandTotal);
+
+  it.each([["partially paid", 40], ["paid", 100]])(
+    "allows a new total equal to the amount already paid on a %s invoice",
+    (_status, paidAmount) => {
+      expect(() => assertAmountCoversPaid(paidAmount, paidAmount)).not.toThrow();
+    },
+  );
+
+  it("allows a new total above the amount already paid", () => {
+    expect(() => assertAmountCoversPaid(40, 40.01)).not.toThrow();
+  });
+
+  it("rejects a new total below the amount already paid", () => {
+    expect(() => assertAmountCoversPaid(40, 39.99)).toThrow(
+      /cannot be less than the amount already paid/,
+    );
+  });
+
+  it("rejects line-item edits that reduce a partially paid invoice below its paid amount", async () => {
+    const service = serviceWith({
+      submittedToTaxAuthority: false,
+      paidAmount: 40,
+    });
+    const privateMethods = service as unknown as {
+      resolveAmount: () => number;
+      assertTaxableLinesFilable: () => Promise<void>;
+    };
+    privateMethods.resolveAmount = () => 39.99;
+    privateMethods.assertTaxableLinesFilable = async () => undefined;
+
+    await expect(
+      service.updateLineItems("b1", {
+        lineItems: [{ description: "Item", unitPrice: 1 }],
+      }),
+    ).rejects.toThrow(/cannot be less than the amount already paid/);
   });
 });
 

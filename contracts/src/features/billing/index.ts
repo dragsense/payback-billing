@@ -8,6 +8,12 @@ export {
   billingDisplayStatus,
 } from "./enum";
 export {
+  BILLING_POST_SUBMISSION_UPDATE_KEYS,
+  billingPostSubmissionForbiddenKeys,
+  billingAmountCoversPaid,
+} from "./edit-policy";
+export type { TBillingPostSubmissionUpdateKey } from "./edit-policy";
+export {
   billingSchema,
   billingLineItemSchema,
   billingTotalsSchema,
@@ -33,6 +39,7 @@ export {
   createBillingLineItemSchema,
   updateBillingSchema,
   updateBillingFormSchema,
+  updateBillingLineItemsSchema,
   duplicateBillingSchema,
   payBillingSchema,
   applyBillingCreditSchema,
@@ -62,6 +69,7 @@ export type {
   TCreateBillingLineItemData,
   TCreateBillingBackupData,
   TUpdateBillingData,
+  TUpdateBillingLineItemsData,
   TDuplicateBillingData,
   TPayBillingData,
   TApplyBillingCreditData,

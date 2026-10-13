@@ -26,6 +26,7 @@ export const inventoryReportQuerySchema = z.object({
   to: dateOnly,
   supplierId: optionalUuid,
   productId: optionalUuid,
+  categoryId: optionalUuid,
   /** One client — the report then holds only their records. */
   clientId: optionalUuid,
   /** One staff member — the report then holds only their records. */
@@ -49,6 +50,7 @@ export const inventoryReportFilterSchema = z.enum([
   "dateRange",
   "supplierId",
   "productId",
+  "categoryId",
   "clientId",
   "staffId",
   "currency",

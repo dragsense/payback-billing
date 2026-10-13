@@ -246,8 +246,8 @@ function BillingRow({
 
   // How it stands on its money is worked out, not read from a column.
   const status = billingDisplayStatus(billing);
-  // Filed with FBR: final. Only a credit or debit note corrects it.
-  const locked = Boolean(billing.fbrSubmitted);
+  // A submitted invoice cannot be cancelled, deleted, or fully edited.
+  const submitted = Boolean(billing.submittedToTaxAuthority);
   const currency = billing.billingCurrency;
   const money = (value: number) => <Money value={value} currency={currency} />;
   const total = billing.totals?.grandTotal ?? Number(billing.amount);
@@ -272,8 +272,8 @@ function BillingRow({
   const typeKey = BILLING_TYPE_KEYS[billing.type as EBillingType];
 
   const canPay = pay.allowed && isBillingPayable(status);
-  const canRefund = !locked && refundBilling.allowed && isBillingRefundable(status);
-  const canCancel = !locked && cancelBilling.allowed && isBillingCancellable(status);
+  const canRefund = !submitted && refundBilling.allowed && isBillingRefundable(status);
+  const canCancel = !submitted && cancelBilling.allowed && isBillingCancellable(status);
   const canFail = markFailed.allowed && isBillingFailable(status);
   const hasStatusActions = canRefund || canCancel || canFail;
 
@@ -378,7 +378,7 @@ function BillingRow({
         ) : (
           <>
             <InvoiceMenu billingId={billing.id} variant="ghost" size="sm" />
-            {editBilling.allowed && !locked ? (
+            {editBilling.allowed && !submitted ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -479,7 +479,7 @@ function BillingRow({
                   </DropdownMenuItem>
                 ) : null}
 
-                {deleteBilling.allowed && deleteBilling.kind === "mutation" && !locked ? (
+                {deleteBilling.allowed && deleteBilling.kind === "mutation" && !submitted ? (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

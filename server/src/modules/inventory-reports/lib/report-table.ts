@@ -23,6 +23,7 @@ export type TReportParams = {
   warehouseId: string | null;
   supplierId: string | null;
   productId: string | null;
+  categoryId: string | null;
   clientId: string | null;
   staffId: string | null;
   currency: string | null;

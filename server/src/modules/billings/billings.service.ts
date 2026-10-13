@@ -17,7 +17,6 @@ import {
   EResource,
   EUserLevels,
   EIntegrationSubmissionStatus,
-  EIntegrationType,
   EPaymentStatus,
   billingDisplayStatus,
   buildInvoiceNumber,
@@ -33,6 +32,8 @@ import {
   type IBillingOutstandingSummary,
   type IBillingTotals,
   calculateBillingTotals,
+  billingPostSubmissionForbiddenKeys,
+  billingAmountCoversPaid,
   type IInvoiceNumberPreview,
   type IMessageResponse,
   type IPaginatedResponse,
@@ -44,6 +45,7 @@ import {
   type TDuplicateBillingData,
   type TPayBillingData,
   type TUpdateBillingData,
+  type TUpdateBillingLineItemsData,
 } from "@payback-billing/contracts";
 import { In, IsNull, Like, Not, type EntityManager } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
@@ -251,7 +253,7 @@ export class BillingsService implements OnModuleInit {
     const page = await this.entity.list(rest as TBillingListQuery, {
       access: this.accessFor(paymentStatus),
     });
-    const filed = await this.fbrSubmittedAmong(page.data.map((row) => row.id));
+    const filed = await this.submittedAmong(page.data.map((row) => row.id));
     return {
       ...page,
       data: page.data.map((row) => this.withPayment(row, filed.has(row.id))),
@@ -261,7 +263,7 @@ export class BillingsService implements OnModuleInit {
   /** A billing with what its money says about it: paid or not, and overdue or not. */
   private withPayment<
     T extends Pick<BillingEntity, "amount" | "paidAmount" | "dueDate" | "status">,
-  >(row: T, fbrSubmitted = false) {
+  >(row: T, submittedToTaxAuthority = false) {
     return {
       ...row,
       ...describePayment({
@@ -270,19 +272,18 @@ export class BillingsService implements OnModuleInit {
         dueDate: row.dueDate,
         stands: !DEAD_STATUSES.includes(row.status),
       }),
-      fbrSubmitted,
+      submittedToTaxAuthority,
     };
   }
 
-  /** Which of these billings have been filed with FBR. */
-  private async fbrSubmittedAmong(ids: string[]): Promise<Set<string>> {
+  /** Which of these billings have been filed with a tax authority. */
+  private async submittedAmong(ids: string[]): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
     const rows = await this.entityService
       .getRepository(BillingIntegrationStatusEntity)
       .find({
         where: {
           billingId: In(ids),
-          type: EIntegrationType.FBR,
           status: EIntegrationSubmissionStatus.SUBMITTED,
           deletedAt: IsNull(),
         },
@@ -292,16 +293,50 @@ export class BillingsService implements OnModuleInit {
   }
 
   /**
-   * An invoice filed with FBR is final. Nothing about it may change, and it
-   * cannot be cancelled or deleted: a correction is a credit note or a debit
-   * note that refers to it.
+   * An invoice filed with a tax authority cannot be cancelled or deleted: a
+   * correction is a credit note or a debit note that refers to it. Edits are
+   * narrowed separately — see `assertPostSubmissionUpdate`.
    */
-  private async assertNotFiledWithFbr(id: string, verb: string): Promise<void> {
-    if ((await this.fbrSubmittedAmong([id])).size > 0) {
+  private async assertNotSubmittedToTaxAuthority(id: string, verb: string): Promise<void> {
+    if ((await this.submittedAmong([id])).size > 0) {
       throw new BadRequestException(
-        `This invoice has been submitted to FBR and cannot be ${verb} — correct it with a credit note or a debit note against it`,
+        `This invoice has been submitted and cannot be ${verb} — correct it with a credit note or a debit note against it`,
       );
     }
+  }
+
+  /**
+   * After filing, only general information, invoice settings, notes and the
+   * other permitted non-tax fields may change. Tax rates, filing details and
+   * similar keys are refused here.
+   */
+  private async assertPostSubmissionUpdate(
+    id: string,
+    input: TUpdateBillingData,
+  ): Promise<void> {
+    if ((await this.submittedAmong([id])).size === 0) return;
+    const forbidden = billingPostSubmissionForbiddenKeys(
+      input as Record<string, unknown>,
+    );
+    if (forbidden.length === 0) return;
+    throw new BadRequestException(
+      "This invoice has been submitted to the tax authorities. Only general information, invoice settings, notes and other non-tax fields may be edited — correct tax details with a credit note or a debit note against it",
+    );
+  }
+
+  /**
+   * Paid and partly-paid invoices may still change their lines (and rates),
+   * but the new grand total cannot fall below what has already been paid.
+   */
+  private assertAmountCoversPaid(
+    paidAmount: number | string | null | undefined,
+    grandTotal: number,
+  ): void {
+    if (billingAmountCoversPaid(grandTotal, paidAmount)) return;
+    const paid = Number(paidAmount) || 0;
+    throw new BadRequestException(
+      `The invoice total (${grandTotal}) cannot be less than the amount already paid (${paid})`,
+    );
   }
 
   /**
@@ -476,7 +511,7 @@ export class BillingsService implements OnModuleInit {
   }
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
-    await this.assertNotFiledWithFbr(id, "edited");
+    await this.assertPostSubmissionUpdate(id, input);
     const { taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
       input;
 
@@ -521,6 +556,7 @@ export class BillingsService implements OnModuleInit {
             bedTax: bedTax ?? stored.bedTax } as BillingEntity,
           lineItems.data,
         ).grandTotal;
+        this.assertAmountCoversPaid(stored.paidAmount, recomputed);
       }
     }
 
@@ -550,6 +586,76 @@ export class BillingsService implements OnModuleInit {
     return { message: "Billing updated successfully" };
   }
 
+  /**
+   * Replaces a billing's line items in full. All existing lines are deleted
+   * and the new ones are created; the billing's amount is recomputed from them
+   * so the stored grand total stays in sync.
+   */
+  async updateLineItems(
+    id: string,
+    input: TUpdateBillingLineItemsData,
+  ): Promise<IMessageResponse> {
+    if ((await this.submittedAmong([id])).size > 0) {
+      throw new BadRequestException(
+        "This invoice has been submitted to the tax authorities. Line items can no longer be changed — correct them with a credit note or a debit note against it",
+      );
+    }
+    await this.assertTaxableLinesFilable(input.lineItems);
+
+    const billing = await this.entity.require(id, { access: [] });
+
+    const newAmount = this.resolveAmount({
+      lineItems: input.lineItems,
+      taxRate: billing.taxRate ?? 0,
+      bedTax: billing.bedTax,
+      fedPayable: billing.fedPayable,
+      discount: billing.discount,
+      extraTax: billing.extraTax,
+      furtherTax: billing.furtherTax,
+      stWithheldAtSource: billing.stWithheldAtSource,
+    });
+    this.assertAmountCoversPaid(billing.paidAmount, newAmount);
+
+    await this.entityService
+      .getManager(BillingLineItemEntity)
+      .transaction(async (manager) => {
+        await manager
+          .getRepository(BillingLineItemEntity)
+          .delete({ billingId: id });
+
+        for (const item of input.lineItems) {
+          await this.entityService.create(
+            BillingLineItemEntity,
+            {
+              billingId: id,
+              description: item.description.trim(),
+              quantity: Number(item.quantity ?? 1),
+              unitPrice: Number(item.unitPrice),
+              notes: item.notes?.trim() || null,
+              isTaxable: Boolean(item.isTaxable),
+              productId: item.productId ?? null,
+            },
+            undefined,
+            manager,
+          );
+        }
+
+        await manager
+          .getRepository(BillingEntity)
+          .update(id, { amount: newAmount });
+      });
+
+    await this.history.append({
+      billingId: id,
+      status: billing.status,
+      source: "update",
+      message: "Line items updated",
+    });
+    await this.emitLifecycle("updated", id);
+
+    return { message: "Line items updated successfully" };
+  }
+
   async updateNotes(id: string, notes: string | null | undefined): Promise<IMessageResponse> {
     const row = await this.entity.update(
       id,
@@ -569,7 +675,7 @@ export class BillingsService implements OnModuleInit {
 
   async remove(id: string): Promise<IMessageResponse> {
     const row = await this.entity.require(id, { access: [] });
-    await this.assertNotFiledWithFbr(id, "deleted");
+    await this.assertNotSubmittedToTaxAuthority(id, "deleted");
     await this.assertNotSettledElsewhere(row, "deleted");
     await this.releaseCredit(row);
     await this.history.append({
@@ -724,7 +830,7 @@ export class BillingsService implements OnModuleInit {
     const existing = await this.entity.require(id, { access: [] });
     this.assertNotRecipient(existing);
     if (DEAD_STATUSES.includes(status)) {
-      await this.assertNotFiledWithFbr(id, status.toLowerCase());
+      await this.assertNotSubmittedToTaxAuthority(id, status.toLowerCase());
       await this.assertNotSettledElsewhere(existing, status.toLowerCase());
       // A credit note that no longer stands gives its credit back.
       await this.releaseCredit(existing);
@@ -1246,7 +1352,7 @@ export class BillingsService implements OnModuleInit {
     const source = row.sourceBillingId
       ? await this.entity.get(row.sourceBillingId, { access: [] })
       : null;
-    const filed = await this.fbrSubmittedAmong([id]);
+    const filed = await this.submittedAmong([id]);
     return {
       ...this.withPayment(row, filed.has(id)),
       lineItems: lineItems.data,
@@ -1648,7 +1754,7 @@ export class BillingsService implements OnModuleInit {
     currency?: string,
   ): Promise<IOutstandingBilling[]> {
     const page = await this.entity.list(
-      { page: 1, limit: 100, companyId, sortBy: "issueDate", sortOrder: "ASC" },
+      { page: 1, limit: 500, companyId, sortBy: "issueDate", sortOrder: "ASC" },
       {
         access: {
           type: "custom",
@@ -1755,6 +1861,32 @@ export class BillingsService implements OnModuleInit {
     await manager
       .getRepository(BillingEntity)
       .update(billing.id, { paidAmount: paid });
+  }
+
+  /**
+   * Pays (or reverses payment on) an invoice via a receipt, and writes a
+   * billing history row in the same transaction.
+   *
+   * @param delta  positive to add payment, negative to reverse it
+   * @param receiptDocNo  the receipt's document number shown in the history
+   */
+  async recordReceiptPayment(
+    manager: EntityManager,
+    billing: BillingEntity,
+    delta: TDecimalInput,
+    receiptDocNo: string,
+  ): Promise<void> {
+    await this.addPaid(manager, billing, delta);
+    await this.history.appendInTx(manager, {
+      billingId: billing.id,
+      status: billingDisplayStatus(billing),
+      source: "receipt",
+      message: receiptDocNo,
+      metadata: {
+        paidAmount: billing.paidAmount,
+        receiptDocNo,
+      },
+    });
   }
 
   /**

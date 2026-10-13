@@ -351,6 +351,9 @@ export {
   EPaymentMethod,
   DEAD_BILLING_STATUS_VALUES,
   billingDisplayStatus,
+  BILLING_POST_SUBMISSION_UPDATE_KEYS,
+  billingPostSubmissionForbiddenKeys,
+  billingAmountCoversPaid,
   billingSchema,
   billingLineItemSchema,
   billingTotalsSchema,
@@ -376,6 +379,7 @@ export {
   createBillingLineItemSchema,
   updateBillingSchema,
   updateBillingFormSchema,
+  updateBillingLineItemsSchema,
   duplicateBillingSchema,
   payBillingSchema,
   updateBillingNotesSchema,
@@ -399,6 +403,7 @@ export type {
   TCreateBillingLineItemData,
   TCreateBillingBackupData,
   TUpdateBillingData,
+  TUpdateBillingLineItemsData,
   TDuplicateBillingData,
   TPayBillingData,
   TUpdateBillingNotesData,
@@ -412,6 +417,7 @@ export type {
   TBillingListQuery,
   TBillingHistoryListQuery,
   TCreateBillingResponse,
+  TBillingPostSubmissionUpdateKey,
 } from "./billing/index";
 export {
   EIntegrationType,

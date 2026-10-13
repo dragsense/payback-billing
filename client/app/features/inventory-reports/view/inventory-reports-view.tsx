@@ -1,8 +1,9 @@
-import { FileSpreadsheet, Printer, ShoppingCart } from "lucide-react";
+import { FileSpreadsheet, FilterX, Printer, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   EInventoryReport,
   EInventoryReportColumnType,
+  EReportGroup,
   ESubscriptionBillingCurrency,
   type IInventoryReport,
   type IInventoryReportColumn,
@@ -13,6 +14,7 @@ import { notify } from "~/components/layout-ui/toast";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { productCategoriesService, productCategoryKeys } from "~/features/product-categories";
 import { useProductOptions } from "~/features/products";
 import { useDateFormat } from "~/features/settings";
 import { useSupplierOptions } from "~/features/suppliers";
@@ -36,6 +38,7 @@ const reportQuery = (params: Record<string, unknown>) => ({
   to: text(params.to),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
+  categoryId: text(params.categoryId),
   clientId: text(params.clientId),
   staffId: text(params.staffId),
   currency: text(params.currency),
@@ -79,7 +82,23 @@ function ReportsView({
   const { products, search } = useProductOptions(store);
   const reportOp = useOp(store, "getReport");
 
-  const reports = (data as IInventoryReportInfo[] | undefined) ?? [];
+  const allReports = (data as IInventoryReportInfo[] | undefined) ?? [];
+  // Keep the most essential, high-value reports visible
+  const ESSENTIAL_REPORTS = new Set([
+    EInventoryReport.STOCK_VALUATION,
+    EInventoryReport.REORDER,
+    EInventoryReport.PURCHASE_REGISTER,
+    EInventoryReport.SUPPLIERS_SUMMARY,
+    // Sales reports
+    EInventoryReport.SALES_REGISTER,
+    EInventoryReport.SALES_BY_CUSTOMER,
+    EInventoryReport.SALES_BY_PRODUCT,
+    EInventoryReport.RECEIVABLES,
+    // Staff reports
+    EInventoryReport.STAFF_PAYROLL,
+    EInventoryReport.STAFF_DIRECTORY,
+  ]);
+  const reports = allReports.filter((item) => ESSENTIAL_REPORTS.has(item.report));
   // The clients or staff a report can be narrowed to — fetched only where a
   // report on this page offers that filter.
   const hasParties = reports.some(
@@ -92,6 +111,15 @@ function ReportsView({
     () => service.partyOptions(),
     { enabled: hasParties, staleTime: 5 * 60_000 },
   ).data;
+  const hasCategories = reports.some((item) =>
+    item.usesFilters.includes("categoryId"),
+  );
+  const categoriesData = useApiQueryKeyed(
+    productCategoryKeys.picker({ limit: 100 }),
+    () => productCategoriesService.list({ limit: 100 }),
+    { enabled: hasCategories, staleTime: 5 * 60_000 },
+  ).data;
+  const categories = categoriesData?.data ?? [];
   const params = reportOp.kind === "query" ? reportOp.params : {};
   const setParams =
     reportOp.kind === "query" ? reportOp.setParams : () => undefined;
@@ -149,6 +177,17 @@ function ReportsView({
     typeof params[key] === "string" ? (params[key] as string) : "";
   const set = (key: string, value: string) =>
     setParams({ ...params, [key]: value });
+
+  const filterKeys = ["from", "to", "days", "supplierId", "productId", "categoryId", "clientId", "staffId", "currency"] as const;
+  const hasActiveFilters = filterKeys.some((key) => !!param(key));
+  const clearFilters = () =>
+    chosen &&
+    setParams(
+      // Pass `undefined` for every filter key — the store deletes keys where
+      // the patch value is `undefined`, which is the only way to clear under
+      // its merge semantics.
+      Object.fromEntries(filterKeys.map((key) => [key, undefined])),
+    );
 
   /** A translated heading, or the server's English one for a column not listed. */
   const heading = (column: IInventoryReportColumn) => {
@@ -329,6 +368,24 @@ function ReportsView({
               />
             </div>
           ) : null}
+          {uses("categoryId") ? (
+            <div className="min-w-48 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                {t("inventoryReports.filters.category")}
+              </Label>
+              <Combobox
+                options={[
+                  { value: "", label: t("inventoryReports.filters.all") },
+                  ...categories.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  })),
+                ]}
+                value={param("categoryId")}
+                onChange={(value) => set("categoryId", value)}
+              />
+            </div>
+          ) : null}
           {uses("productId") ? (
             <div className="min-w-56 space-y-1.5">
               <Label className="text-xs text-muted-foreground">
@@ -351,6 +408,17 @@ function ReportsView({
           ) : null}
 
           <div className="ms-auto flex flex-wrap gap-2">
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+              >
+                <FilterX className="size-3.5" />
+                {t("inventoryReports.filters.clear")}
+              </Button>
+            ) : null}
             {chosen ? (
               <>
                 <Button

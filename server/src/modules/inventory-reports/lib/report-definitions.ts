@@ -63,6 +63,7 @@ const SALE_PRODUCT_LINES = `
   FROM "billing_line_items" li
   JOIN "billings" b ON b."id" = li."billingId"
   JOIN "products" p ON p."id" = li."productId"
+  LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
   WHERE ${live("b")} AND li."deletedAt" IS NULL AND ${SALE}
     AND ${between(`b."issueDate"`, 2, 3)}`;
 
@@ -187,7 +188,7 @@ const SALES_REPORTS: TReportDefinition[] = [
     report: EInventoryReport.SALES_BY_PRODUCT,
     group: EReportGroup.SALES,
     title: "Sales by product",
-    usesFilters: ["dateRange", "productId", "currency"],
+    usesFilters: ["dateRange", "categoryId", "productId", "currency"],
     needsCost: false,
     columns: [
       column.text("product", "Product"),
@@ -198,17 +199,18 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.text("currency", "Currency"),
       column.moneyIn("revenue", "Sales"),
     ],
-    query: ({ tenantId, from, to, productId, currency }) => ({
-      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+    query: ({ tenantId, from, to, productId, categoryId, currency }) => ({
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", pc."name" AS "category",
                    SUM(li."quantity") AS "quantity", p."unit",
                    b."billingCurrency"::text AS "currency",
                    ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
             ${SALE_PRODUCT_LINES}
               AND ${optional(`p."id"`, 4)}
-            AND ${optional(`b."billingCurrency"::text`, 5, "text")}
-            GROUP BY p."id", b."billingCurrency"
+              AND ${optional(`pc."id"`, 5)}
+            AND ${optional(`b."billingCurrency"::text`, 6, "text")}
+            GROUP BY p."id", b."billingCurrency", pc."name"
             ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
-      values: [tenantId, from, to, productId, currency],
+      values: [tenantId, from, to, productId, categoryId, currency],
     }),
   },
   {
@@ -225,14 +227,14 @@ const SALES_REPORTS: TReportDefinition[] = [
       column.moneyIn("revenue", "Sales"),
     ],
     query: ({ tenantId, from, to, currency }) => ({
-      sql: `SELECT COALESCE(p."category", 'Uncategorised') AS "category",
+      sql: `SELECT COALESCE(pc."name", 'Uncategorised') AS "category",
                    COUNT(DISTINCT p."id") AS "products",
                    SUM(li."quantity") AS "quantity",
                    b."billingCurrency"::text AS "currency",
                    ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue"
             ${SALE_PRODUCT_LINES}
             AND ${optional(`b."billingCurrency"::text`, 4, "text")}
-            GROUP BY p."category", b."billingCurrency"
+            GROUP BY pc."name", b."billingCurrency"
             ORDER BY SUM(li."quantity" * li."unitPrice") DESC`,
       values: [tenantId, from, to, currency],
     }),
@@ -620,17 +622,18 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.cost("value", "Value"),
     ],
     query: ({ tenantId, warehouseId, productId }) => ({
-      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", pc."name" AS "category",
                    w."name" AS "warehouse", SUM(sb."quantity") AS "quantity",
                    p."unit", p."averageCost" AS "unitCost",
                    ROUND(SUM(sb."quantity") * p."averageCost", 2) AS "value"
             FROM "stock_balances" sb
             JOIN "products" p ON p."id" = sb."productId"
+            LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
             JOIN "warehouses" w ON w."id" = sb."warehouseId"
             WHERE ${live("sb")} AND p."deletedAt" IS NULL
               AND ${optional(`sb."warehouseId"`, 2)}
               AND ${optional(`p."id"`, 3)}
-            GROUP BY p."id", w."id"
+            GROUP BY p."id", w."id", pc."name"
             HAVING SUM(sb."quantity") <> 0
             ORDER BY p."name" ASC, w."name" ASC`,
       values: [tenantId, warehouseId, productId],
@@ -660,7 +663,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
     query: ({ tenantId, supplierId }) => ({
       sql: `SELECT p."id" AS "productId", s."id" AS "supplierId",
                    s."name" AS "supplier", p."name" AS "product", p."sku",
-                   p."category",
+                   pc."name" AS "category",
                    p."quantityOnHand" AS "onHand", p."reorderLevel",
                    q."suggestedQty", p."unit",
                    COALESCE(d."lastPurchaseRate", p."lastPurchaseRate", p."costPrice") AS "lastRate",
@@ -668,6 +671,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
                      * COALESCE(d."lastPurchaseRate", p."lastPurchaseRate", p."costPrice", 0), 2)
                      AS "estimatedCost"
             FROM "products" p
+            LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
             LEFT JOIN LATERAL (
               SELECT sp."supplierId", sp."lastPurchaseRate"
               FROM "supplier_products" sp
@@ -711,7 +715,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
     ],
     query: ({ tenantId, warehouseId, productId, days }) => ({
       sql: `SELECT p."id" AS "productId", p."name" AS "product",
-                   p."category", b."batchNo",
+                   pc."name" AS "category", b."batchNo",
                    w."name" AS "warehouse", b."expiryDate",
                    (b."expiryDate" - CURRENT_DATE) AS "daysLeft",
                    SUM(sb."quantity") AS "quantity", p."unit",
@@ -719,13 +723,14 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
             FROM "stock_balances" sb
             JOIN "batches" b ON b."id" = sb."batchId"
             JOIN "products" p ON p."id" = sb."productId"
+            LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
             JOIN "warehouses" w ON w."id" = sb."warehouseId"
             WHERE ${live("sb")} AND sb."quantity" > 0
               AND b."expiryDate" IS NOT NULL
               AND b."expiryDate" <= CURRENT_DATE + $4::int
               AND ${optional(`sb."warehouseId"`, 2)}
               AND ${optional(`p."id"`, 3)}
-            GROUP BY p."id", b."id", w."id"
+            GROUP BY p."id", b."id", w."id", pc."name"
             ORDER BY b."expiryDate" ASC, p."name" ASC`,
       values: [tenantId, warehouseId, productId, days ?? DEFAULT_EXPIRY_DAYS],
     }),
@@ -749,11 +754,12 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
     // On the shelf, and not one sale in the window. Stock that only arrived
     // inside the window has not had its chance yet, so it is left out.
     query: ({ tenantId, days }) => ({
-      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", p."category",
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."sku", pc."name" AS "category",
                    p."quantityOnHand" AS "onHand", p."unit",
                    m."lastSoldOn", m."lastReceivedOn",
                    ROUND(p."quantityOnHand" * p."averageCost", 2) AS "value"
             FROM "products" p
+            LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
             LEFT JOIN LATERAL (
               SELECT MAX(im."occurredAt") FILTER (
                        WHERE im."type" = '${EInventoryMovementType.SALE_OUT}'
@@ -877,13 +883,14 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
     query: ({ tenantId, from, to, productId, supplierId, currency }) => ({
       sql: `SELECT pu."id" AS "purchaseId", pu."purchaseDate"::date AS "date",
                    pu."documentNo", s."name" AS "supplier", p."name" AS "product",
-                   p."category",
+                   pc."name" AS "category",
                    i."quantity", COALESCE(i."unit", p."unit") AS "unit",
                    pu."currency", i."unitCost", i."discountPercent",
                    ROUND(i."lineSubtotal" / NULLIF(i."quantity", 0), 4) AS "netRate"
             FROM "purchase_items" i
             JOIN "purchases" pu ON pu."id" = i."purchaseId"
             JOIN "products" p ON p."id" = i."productId"
+            LEFT JOIN "product_categories" pc ON pc."id" = p."categoryId"
             LEFT JOIN "suppliers" s ON s."id" = pu."supplierId"
             WHERE ${live("pu")} AND i."deletedAt" IS NULL
               AND pu."status" = '${EPurchaseStatus.POSTED}'
@@ -911,7 +918,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
       column.number("marginPercent", "Margin %"),
     ],
     query: ({ tenantId, from, to, productId }) => ({
-      sql: `SELECT p."id" AS "productId", p."name" AS "product", p."category",
+      sql: `SELECT p."id" AS "productId", p."name" AS "product", pc."name" AS "category",
                    SUM(li."quantity") AS "quantity",
                    ROUND(SUM(li."quantity" * li."unitPrice"), 2) AS "revenue",
                    ROUND(SUM(li."costAmount"), 2) AS "cost",
@@ -919,7 +926,7 @@ const INVENTORY_REPORTS: TReportDefinition[] = [
                    ${margin} AS "marginPercent"
             ${COSTED_SALE_LINES}
               AND ${optional(`p."id"`, 4)}
-            GROUP BY p."id"
+            GROUP BY p."id", pc."name"
             ORDER BY SUM(li."quantity" * li."unitPrice") - SUM(li."costAmount") DESC`,
       values: [tenantId, from, to, productId],
     }),

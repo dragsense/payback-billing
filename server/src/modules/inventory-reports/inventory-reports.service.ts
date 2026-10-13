@@ -224,6 +224,7 @@ export class InventoryReportsService implements OnModuleInit {
       warehouseId: null,
       supplierId: query.supplierId ?? null,
       productId: query.productId ?? null,
+      categoryId: query.categoryId ?? null,
       clientId: query.clientId ?? null,
       staffId: query.staffId ?? null,
       currency: query.currency ?? null,

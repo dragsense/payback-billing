@@ -1,6 +1,7 @@
-import { Column, Entity, OneToMany } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from "typeorm";
 import { EProductTrackingType } from "@payback-billing/contracts";
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
+import type { ProductCategoryEntity } from "./product-category.entity";
 import { ProductUnitEntity } from "./product-unit.entity";
 
 /** New for payback-billing — inventory catalog item. */
@@ -55,6 +56,17 @@ export class ProductEntity extends GeneralBaseEntity {
 
   @Column({ type: "varchar", length: 100, nullable: true })
   category!: string | null;
+
+  /** The category the product is filed under; `category` keeps its name. */
+  @Column({ type: "uuid", nullable: true })
+  categoryId!: string | null;
+
+  @ManyToOne("ProductCategoryEntity", {
+    nullable: true,
+    onDelete: "SET NULL",
+  })
+  @JoinColumn({ name: "categoryId" })
+  productCategory?: ProductCategoryEntity | null;
 
   /** Selling below this is flagged on the dashboard, not blocked. */
   @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })

@@ -19,6 +19,10 @@ export function BillingDetail({
 }: QueryOpComponentProps) {
   const { t, intlLocale } = useI18n();
   const editBilling = useOp(store, "updateBilling");
+  const editGeneralInfo = useOp(store, "updateBillingGeneralInfo");
+  const editTaxAmounts = useOp(store, "updateBillingTaxAmounts");
+  const editLineItems = useOp(store, "updateBillingLineItems");
+  const editInvoiceSettings = useOp(store, "updateBillingInvoiceSettings");
   const editNotes = useOp(store, "updateBillingNotes");
   const pay = useOp(store, "payBilling");
   const duplicate = useOp(store, "duplicateBilling");
@@ -35,6 +39,10 @@ export function BillingDetail({
 
   if (
     editBilling.kind !== "mutation" ||
+    editGeneralInfo.kind !== "mutation" ||
+    editTaxAmounts.kind !== "mutation" ||
+    editLineItems.kind !== "mutation" ||
+    editInvoiceSettings.kind !== "mutation" ||
     editNotes.kind !== "mutation" ||
     pay.kind !== "mutation" ||
     duplicate.kind !== "mutation" ||
@@ -76,6 +84,10 @@ export function BillingDetail({
       <BillingDetailSidebar
         billing={billing}
         editBilling={editBilling}
+        editGeneralInfo={editGeneralInfo}
+        editTaxAmounts={editTaxAmounts}
+        editLineItems={editLineItems}
+        editInvoiceSettings={editInvoiceSettings}
         editNotes={editNotes}
         pay={pay}
         duplicate={duplicate}

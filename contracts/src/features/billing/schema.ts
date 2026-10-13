@@ -178,8 +178,12 @@ export const billingSchema = z.object({
   paymentStatus: z.nativeEnum(EPaymentStatus).optional(),
   outstandingAmount: z.number().optional(),
   isOverdue: z.boolean().optional(),
-  /** Filed with FBR: the invoice is final, corrected only by a credit or debit note. */
-  fbrSubmitted: z.boolean().optional(),
+  /**
+   * Filed with a tax authority. Tax rates, filing details and
+   * line items are then final; general info, invoice settings and notes may
+   * still change. A tax correction is a credit note or a debit note.
+   */
+  submittedToTaxAuthority: z.boolean().optional(),
   taxRate: z.number().nullable(),
   issueDate: timestampSchema,
   dueDate: timestampSchema,
@@ -589,6 +593,11 @@ export const updateBillingSchema = updateBillingFormSchema.extend({
   ),
   additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
   invoiceSettings: billingInvoiceSettingsSchema.optional(),
+});
+
+/** PATCH /billings/:id/line-items — replaces the invoice's line items. */
+export const updateBillingLineItemsSchema = z.object({
+  lineItems: z.array(createBillingLineItemSchema).min(1),
 });
 
 /**

@@ -141,6 +141,7 @@ export class ProductsService implements OnModuleInit {
 
   async create(input: TCreateProductData): Promise<TCreateProductResponse> {
     const units = this.cleanUnits(input.units, input.unit);
+    const category = await this.categories.resolve(input);
 
     const row = await this.entity.create(
       {
@@ -159,7 +160,8 @@ export class ProductsService implements OnModuleInit {
         minStock: input.minStock ?? null,
         maxStock: input.maxStock ?? null,
         isActive: input.isActive ?? true,
-        category: input.category ?? null,
+        category: category?.category ?? null,
+        categoryId: category?.categoryId ?? null,
         minSalePrice: input.minSalePrice ?? null,
         trackInventory: input.trackInventory ?? true,
         trackingType: input.trackingType ?? EProductTrackingType.NONE,
@@ -169,8 +171,6 @@ export class ProductsService implements OnModuleInit {
           this.replaceUnits(saved.id, units, manager),
       },
     );
-    // A category typed here, or read from an imported sheet, joins the list.
-    await this.categories.ensure(input.category);
     this.logger.log(`Product created: ${row.id}`);
     return { message: "Product created successfully", id: row.id };
   }
@@ -192,6 +192,12 @@ export class ProductsService implements OnModuleInit {
       );
     }
     const patch: Record<string, unknown> = { ...fields };
+    // A category sent by id, or by name from an imported sheet (which joins
+    // the list), fills both columns; neither sent leaves them alone.
+    const category = await this.categories.resolve(fields);
+    delete patch.category;
+    delete patch.categoryId;
+    if (category) Object.assign(patch, category);
     if (fields.reorderLevel !== undefined) {
       patch.reorderLevel = fields.reorderLevel ?? null;
     }
@@ -205,7 +211,6 @@ export class ProductsService implements OnModuleInit {
         if (units) await this.replaceUnits(saved.id, units, manager);
       },
     });
-    await this.categories.ensure(fields.category);
     this.logger.log(`Product updated: ${row.id}`);
     return { message: "Product updated successfully", id: row.id };
   }

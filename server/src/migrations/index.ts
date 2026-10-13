@@ -31,6 +31,7 @@ import { CashAccounts1790100000000 } from "./1790100000000-cash-accounts";
 import { DataImports1790200000000 } from "./1790200000000-data-imports";
 import { Backups1790300000000 } from "./1790300000000-backups";
 import { ProductCategories1790400000000 } from "./1790400000000-product-categories";
+import { ProductCategoryRelation1790500000000 } from "./1790500000000-product-category-relation";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -104,4 +105,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   DataImports1790200000000,
   Backups1790300000000,
   ProductCategories1790400000000,
+  ProductCategoryRelation1790500000000,
 ];

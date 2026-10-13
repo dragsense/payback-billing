@@ -46,6 +46,7 @@ export function LineItemsInput({
   onChange,
   products,
   onProductSearch,
+  lockedCount = 0,
 }: {
   items: LineItemDraft[];
   onChange: (items: LineItemDraft[]) => void;
@@ -55,6 +56,12 @@ export function LineItemsInput({
    */
   products?: IProduct[];
   onProductSearch?: (text: string) => void;
+  /**
+   * Number of items (from the start of the list) that are locked from editing
+   * or deletion. Used when the invoice is paid or partially paid — existing
+   * items cannot be changed, but new ones can still be added.
+   */
+  lockedCount?: number;
 }) {
   const { t, intlLocale } = useI18n();
   // Amounts here are pre-currency — the form still owns the currency select,
@@ -70,6 +77,8 @@ export function LineItemsInput({
     setEditing(-1);
   };
   const openEdit = (index: number) => {
+    // Locked items cannot be edited
+    if (index < lockedCount) return;
     setDraft(items[index]);
     setEditing(index);
   };
@@ -82,8 +91,11 @@ export function LineItemsInput({
     );
     setEditing(null);
   };
-  const remove = (index: number) =>
+  const remove = (index: number) => {
+    // Locked items cannot be deleted
+    if (index < lockedCount) return;
     onChange(items.filter((_, i) => i !== index));
+  };
 
   const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);
 
@@ -91,51 +103,57 @@ export function LineItemsInput({
     <div className="space-y-3">
       {items.length ? (
         <div className="divide-y divide-border/70 rounded-xl border border-border/70">
-          {items.map((item, index) => (
-            <div key={index} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground tabular-nums">
-                {index + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {item.description}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {t("billings.fields.quantity")} {item.quantity} ·{" "}
-                  {t("billings.fields.unitPrice")} {amount(Number(item.unitPrice || 0))}
-                  {item.isTaxable ? ` · ${t("billings.fields.taxable")}` : ""}
-                  {item.notes ? ` · ${item.notes}` : ""}
-                </p>
+          {items.map((item, index) => {
+            const isLocked = index < lockedCount;
+            return (
+              <div key={index} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground tabular-nums">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {item.description}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {t("billings.fields.quantity")} {item.quantity} ·{" "}
+                    {t("billings.fields.unitPrice")} {amount(Number(item.unitPrice || 0))}
+                    {item.isTaxable ? ` · ${t("billings.fields.taxable")}` : ""}
+                    {item.notes ? ` · ${item.notes}` : ""}
+                    {isLocked ? ` · ${t("billings.lineItems.locked")}` : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">
+                  {amount(lineTotal(item))}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    aria-label={t("common.actions.edit")}
+                    title={t("common.actions.edit")}
+                    onClick={() => openEdit(index)}
+                    disabled={isLocked}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-muted-foreground hover:text-destructive"
+                    aria-label={t("common.actions.delete")}
+                    title={t("common.actions.delete")}
+                    onClick={() => remove(index)}
+                    disabled={isLocked}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
               </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums">
-                {amount(lineTotal(item))}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7"
-                  aria-label={t("common.actions.edit")}
-                  title={t("common.actions.edit")}
-                  onClick={() => openEdit(index)}
-                >
-                  <Pencil className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-muted-foreground hover:text-destructive"
-                  aria-label={t("common.actions.delete")}
-                  title={t("common.actions.delete")}
-                  onClick={() => remove(index)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-sm text-muted-foreground">
@@ -157,6 +175,12 @@ export function LineItemsInput({
           </p>
         ) : null}
       </div>
+
+      {lockedCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t("billings.lineItems.lockedHint")}
+        </p>
+      ) : null}
 
       {editing !== null ? (
         <Modal

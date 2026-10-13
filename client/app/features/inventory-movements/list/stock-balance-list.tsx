@@ -58,6 +58,21 @@ export function StockBalanceList({
         ),
       },
       {
+        id: "warehouse",
+        header: t("stockInHand.fields.warehouse"),
+        meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => (
+          <div>
+            <p>{row.original.warehouse?.name ?? t("common.status.dash")}</p>
+            {row.original.location?.code ? (
+              <p className="text-xs text-muted-foreground">
+                {row.original.location.code}
+              </p>
+            ) : null}
+          </div>
+        ),
+      },
+      {
         id: "quantity",
         header: t("stockInHand.fields.quantity"),
         meta: { align: "right", className: "tabular-nums font-medium" },

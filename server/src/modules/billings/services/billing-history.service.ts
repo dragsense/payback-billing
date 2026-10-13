@@ -56,6 +56,33 @@ export class BillingHistoryService {
   }
 
   /**
+   * Same as `append` but runs inside an existing transaction via `manager`.
+   * Use this when the history row must commit or roll back with the payment.
+   */
+  appendInTx(
+    manager: import("typeorm").EntityManager,
+    input: {
+      billingId: string;
+      status: EBillingStatus;
+      source: string;
+      message?: string;
+      metadata?: Record<string, unknown>;
+      occurredAt?: Date;
+    },
+  ): Promise<BillingHistoryEntity> {
+    return manager.getRepository(BillingHistoryEntity).save(
+      manager.getRepository(BillingHistoryEntity).create({
+        billingId: input.billingId,
+        status: input.status,
+        source: input.source,
+        message: input.message ?? null,
+        metadata: input.metadata ?? null,
+        occurredAt: input.occurredAt ?? new Date(),
+      }),
+    );
+  }
+
+  /**
    * What a staff member collected, per currency, in a date window
    * (defaults to the last 30 days — same defaulting as the old
    * `getUserCollectedAmount`).

@@ -18,6 +18,7 @@ import type {
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
   TUpdateBillingData,
+  TUpdateBillingLineItemsData,
   TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
 import { API_BASE_URL, apiRequest, BaseService } from "~/lib/api";
@@ -63,6 +64,10 @@ class BillingsService extends BaseService<IBilling> {
 
   update(id: string, body: TUpdateBillingData) {
     return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  updateLineItems(id: string, body: TUpdateBillingLineItemsData) {
+    return this.patch(body, undefined, `/${id}/line-items`) as Promise<IMessageResponse>;
   }
 
   updateNotes(id: string, body: TUpdateBillingNotesData) {

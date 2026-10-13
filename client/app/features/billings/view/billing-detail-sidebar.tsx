@@ -5,10 +5,12 @@ import {
   FileText,
   History,
   Landmark,
+  List,
   Mail,
   Pencil,
   Receipt,
   RotateCcw,
+  Settings2,
   StickyNote,
   Trash2,
   Wallet,
@@ -37,6 +39,10 @@ type MutationOp = Extract<OpView, { kind: "mutation" }>;
 export function BillingDetailSidebar({
   billing,
   editBilling,
+  editGeneralInfo,
+  editTaxAmounts,
+  editLineItems,
+  editInvoiceSettings,
   editNotes,
   pay,
   duplicate,
@@ -50,6 +56,10 @@ export function BillingDetailSidebar({
 }: {
   billing: BillingDetailRow;
   editBilling: MutationOp;
+  editGeneralInfo: MutationOp;
+  editTaxAmounts: MutationOp;
+  editLineItems: MutationOp;
+  editInvoiceSettings: MutationOp;
   editNotes: MutationOp;
   pay: MutationOp;
   duplicate: MutationOp;
@@ -69,8 +79,16 @@ export function BillingDetailSidebar({
   // How it stands on its money is worked out, not read from a column.
   const status = billingDisplayStatus(billing);
   const payable = isBillingPayable(status);
-  // Filed with FBR: final. Only a credit or debit note corrects it.
-  const locked = Boolean(billing.fbrSubmitted);
+  // A submitted invoice keeps its general information and display settings
+  // editable, but its tax details and line items are final.
+  const submitted = Boolean(billing.submittedToTaxAuthority);
+  const canEdit =
+    (editBilling.allowed && editGeneralInfo.allowed) ||
+    editInvoiceSettings.allowed ||
+    editNotes.allowed ||
+    (editBilling.allowed &&
+      !submitted &&
+      (editTaxAmounts.allowed || editLineItems.allowed));
 
   return (
     <aside className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
@@ -155,30 +173,71 @@ export function BillingDetailSidebar({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
-        {editBilling.allowed && !locked ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => editBilling.open(billing)}
-          >
-            <Pencil className="size-3.5" />
-            {t("common.actions.edit")}
-          </Button>
-        ) : null}
-        {editNotes.allowed ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => editNotes.open(billing)}
-          >
-            <StickyNote className="size-3.5" />
-            {t("billings.actions.editNotes")}
-          </Button>
-        ) : null}
-      </div>
+      {/* ── Focused edit actions ── */}
+      {canEdit ? (
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("billings.actions.editSection")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {editBilling.allowed && editGeneralInfo.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editGeneralInfo.open(billing)}
+              >
+                <Pencil className="size-3.5" />
+                {t("billings.actions.editGeneralInfo")}
+              </Button>
+            ) : null}
+            {editBilling.allowed && !submitted && editTaxAmounts.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editTaxAmounts.open(billing)}
+              >
+                <Pencil className="size-3.5" />
+                {t("billings.actions.editTaxAmounts")}
+              </Button>
+            ) : null}
+            {editBilling.allowed && !submitted && editLineItems.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editLineItems.open(billing)}
+              >
+                <List className="size-3.5" />
+                {t("billings.actions.editLineItems")}
+              </Button>
+            ) : null}
+            {editInvoiceSettings.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editInvoiceSettings.open(billing)}
+              >
+                <Settings2 className="size-3.5" />
+                {t("billings.actions.editInvoiceSettings")}
+              </Button>
+            ) : null}
+            {editNotes.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editNotes.open(billing)}
+              >
+                <StickyNote className="size-3.5" />
+                {t("billings.actions.editNotes")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="space-y-2 border-t border-border/60 pt-4">
         {pay.allowed && payable ? (
@@ -240,12 +299,12 @@ export function BillingDetailSidebar({
         <InvoiceMenu billingId={billing.id} className="w-full" />
       </div>
 
-      {(!locked &&
+      {(!submitted &&
         ((refundBilling.allowed && isBillingRefundable(status)) ||
           (cancelBilling.allowed && isBillingCancellable(status)))) ||
       (markFailed.allowed && isBillingFailable(status)) ? (
         <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
-          {!locked && refundBilling.allowed && isBillingRefundable(status) ? (
+          {!submitted && refundBilling.allowed && isBillingRefundable(status) ? (
             <Button
               type="button"
               size="sm"
@@ -256,7 +315,7 @@ export function BillingDetailSidebar({
               {t("billings.actions.refund")}
             </Button>
           ) : null}
-          {!locked && cancelBilling.allowed && isBillingCancellable(status) ? (
+          {!submitted && cancelBilling.allowed && isBillingCancellable(status) ? (
             <Button
               type="button"
               size="sm"
@@ -281,7 +340,7 @@ export function BillingDetailSidebar({
         </div>
       ) : null}
 
-      {deleteBilling.allowed && !locked ? (
+      {deleteBilling.allowed && !submitted ? (
         <div className="border-t border-border/60 pt-4">
           <Button
             type="button"

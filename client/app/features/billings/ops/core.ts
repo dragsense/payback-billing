@@ -10,6 +10,7 @@ import {
   type TPayBillingData,
   type TSendBillingIntegrationData,
   type TUpdateBillingData,
+  type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
   type TCreateBillingResponse,
 } from "@payback-billing/contracts";
@@ -34,6 +35,10 @@ import {
 } from "../form/billing-status-change-modal";
 import { DuplicateBillingModal } from "../form/duplicate-billing-modal";
 import { EditBillingNotesModal } from "../form/edit-billing-notes-modal";
+import { EditGeneralInfoModal } from "../form/edit-general-info-modal";
+import { EditTaxAmountsModal } from "../form/edit-tax-amounts-modal";
+import { EditLineItemsModal } from "../form/edit-line-items-modal";
+import { EditInvoiceSettingsModal } from "../form/edit-invoice-settings-modal";
 import { ImportBillingsModal } from "../form/import-billings-modal";
 import { PayBillingModal } from "../form/pay-billing-modal";
 import { SendBillingIntegrationModal } from "../form/send-billing-integration-modal";
@@ -325,6 +330,66 @@ export const billingsOpsCore = {
       return billingsService.update(id, body);
     },
     component: BillingFormModal,
+    auto: true,
+    onSuccess: refreshDetail,
+  },
+  /** Edit only the header fields: title, dates, currency, invoice ref, notes. */
+  updateBillingGeneralInfo: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TUpdateBillingData;
+      return billingsService.update(id, body);
+    },
+    component: EditGeneralInfoModal,
+    auto: true,
+    onSuccess: refreshDetail,
+  },
+  /** Edit only tax rates and filing details (HS code, UoM, sale type, …). */
+  updateBillingTaxAmounts: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TUpdateBillingData;
+      return billingsService.update(id, body);
+    },
+    component: EditTaxAmountsModal,
+    auto: true,
+    onSuccess: refreshDetail,
+  },
+  /** Replace the invoice's line items in full. */
+  updateBillingLineItems: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TUpdateBillingLineItemsData;
+      return billingsService.updateLineItems(id, body);
+    },
+    component: EditLineItemsModal,
+    auto: true,
+    onSuccess: refreshDetail,
+  },
+  /** Edit only the per-invoice display toggles (invoice settings). */
+  updateBillingInvoiceSettings: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TUpdateBillingData;
+      return billingsService.update(id, body);
+    },
+    component: EditInvoiceSettingsModal,
     auto: true,
     onSuccess: refreshDetail,
   },

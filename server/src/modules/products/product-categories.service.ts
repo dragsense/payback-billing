@@ -26,10 +26,9 @@ export const PRODUCT_CATEGORY_QUERY: EntityQueryConfig = {
 /**
  * The categories products are filed under.
  *
- * A product stores its category's name, so a rename here is carried onto the
- * products that had the old name, and deleting a category leaves its products
- * as they are — they simply become uncategorised in the list of categories,
- * and keep their text until someone changes it.
+ * A product points at its category by id and also keeps the name as text, so
+ * a rename here is carried onto the products in it, and deleting a category
+ * leaves its products uncategorised.
  */
 @Injectable()
 export class ProductCategoriesService {
@@ -63,7 +62,7 @@ export class ProductCategoriesService {
   ): Promise<ProductCategoryEntity | null> {
     const qb = await this.entity.query(undefined, { access: [] });
     return qb
-      .andWhere(`LOWER(${qb.alias}."name") = LOWER(:name)`, { name: name.trim() })
+      .andWhere(`LOWER("${qb.alias}"."name") = LOWER(:name)`, { name: name.trim() })
       .getOne();
   }
 
@@ -82,19 +81,46 @@ export class ProductCategoriesService {
       name: input.name,
       description: input.description ?? null,
     });
+   
     this.logger.log(`Product category created: ${row.id}`);
     return { message: "Category created successfully", ...this.view(row) };
   }
 
   /**
-   * Makes sure a category exists for a name a product was saved with — typed
-   * into the form, or read from an imported sheet — so the list of categories
-   * never falls behind the products.
+   * The category for a name a product was saved with — typed into the form, or
+   * read from an imported sheet — created if it isn't there yet, so the list
+   * of categories never falls behind the products.
    */
-  async ensure(name: string | null | undefined): Promise<void> {
+  async ensure(
+    name: string | null | undefined,
+  ): Promise<ProductCategoryEntity | null> {
     const trimmed = name?.trim();
-    if (!trimmed || (await this.findByName(trimmed))) return;
-    await this.entity.create({ name: trimmed, description: null });
+    if (!trimmed) return null;
+    return (
+      (await this.findByName(trimmed)) ??
+      this.entity.create({ name: trimmed, description: null })
+    );
+  }
+
+  /**
+   * What a product's category columns should hold for the category it was
+   * sent with: the id wins when both are sent, a name is looked up (or
+   * created), and `undefined` means the product's category is left as it is.
+   */
+  async resolve(input: {
+    categoryId?: string | null;
+    category?: string | null;
+  }): Promise<{ categoryId: string | null; category: string | null } | undefined> {
+    if (input.categoryId !== undefined) {
+      if (!input.categoryId) return { categoryId: null, category: null };
+      const row = await this.entity.require(input.categoryId, { access: [] });
+      return { categoryId: row.id, category: row.name };
+    }
+    if (input.category !== undefined) {
+      const row = await this.ensure(input.category);
+      return { categoryId: row?.id ?? null, category: row?.name ?? null };
+    }
+    return undefined;
   }
 
   async update(
@@ -120,7 +146,7 @@ export class ProductCategoriesService {
           if (!renamed) return;
           const scope = await this.products.query(undefined, { access: [] });
           const ids = (await scope.select(`${scope.alias}.id`, "id")
-            .andWhere(`${scope.alias}."category" = :old`, { old: existing.name })
+            .andWhere(`${scope.alias}."categoryId" = :id`, { id })
             .getRawMany<{ id: string }>()).map((item) => item.id);
           if (ids.length) {
             await manager
@@ -136,7 +162,19 @@ export class ProductCategoriesService {
   }
 
   async remove(id: string): Promise<IMessageResponse> {
-    await this.entity.hardDelete(id, undefined, { access: [] });
+    await this.entity.hardDelete(
+      id,
+      {
+        // The link is cleared by the database; the name goes with it, so a
+        // product never keeps a category that no longer exists.
+        beforeDelete: async (_row, manager) => {
+          await manager
+            .getRepository(ProductEntity)
+            .update({ categoryId: id }, { category: null });
+        },
+      },
+      { access: [] },
+    );
     return { message: "Category deleted successfully" };
   }
 

@@ -310,6 +310,7 @@ export class ClientReceiptsService implements OnModuleInit {
           settlementValue(row.amount, row.withholdingTaxAmount),
           allocations,
           row.currency,
+          row.documentNo,
         );
 
         row.allocatedAmount = split.allocated;
@@ -358,6 +359,7 @@ export class ClientReceiptsService implements OnModuleInit {
           row.unallocatedAmount,
           input.allocations,
           row.currency,
+          row.documentNo,
         );
         for (const allocation of input.allocations) {
           const current = existing.get(allocation.billingId);
@@ -411,10 +413,11 @@ export class ClientReceiptsService implements OnModuleInit {
         for (const allocation of allocations) {
           const invoice = invoices.get(allocation.billingId);
           if (invoice) {
-            await this.billings.addPaid(
+            await this.billings.recordReceiptPayment(
               manager,
               invoice,
               dec(allocation.amount).negated(),
+              row.documentNo,
             );
           }
         }
@@ -547,6 +550,7 @@ export class ClientReceiptsService implements OnModuleInit {
     available: Parameters<typeof allocatePayment>[0],
     allocations: { billingId: string; amount: number }[],
     currency: string,
+    receiptDocNo: string,
   ): Promise<TSplit> {
     const invoices = await this.billings.lockForPayment(
       manager,
@@ -567,10 +571,11 @@ export class ClientReceiptsService implements OnModuleInit {
       }),
     );
     for (const allocation of allocations) {
-      await this.billings.addPaid(
+      await this.billings.recordReceiptPayment(
         manager,
         invoices.get(allocation.billingId)!,
         allocation.amount,
+        receiptDocNo,
       );
     }
     return {

@@ -38,6 +38,7 @@ export const reportQuery = (
   to: text(params.to),
   supplierId: text(params.supplierId),
   productId: text(params.productId),
+  categoryId: text(params.categoryId),
   clientId: text(params.clientId),
   staffId: text(params.staffId),
   currency: text(params.currency),

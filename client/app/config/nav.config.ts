@@ -4,6 +4,7 @@ import {
   Boxes,
   Building2,
   CalendarClock,
+  ChartColumn,
   Contact,
   CreditCard,
   Files,
@@ -160,6 +161,13 @@ function buildNavItems(): NavItemGroup[] {
           url: APP_ROUTES.STOCK_HUB,
           icon: Boxes,
           hub: "stock",
+        },
+        {
+          titleKey: "nav.items.reports",
+          url: APP_ROUTES.REPORTS,
+          icon: ChartColumn,
+          levels: ROUTE_ACCESS.REPORTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.REPORTS,
         },
         {
           titleKey: "nav.items.cashAccounts",

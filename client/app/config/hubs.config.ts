@@ -162,13 +162,6 @@ export const HUBS: Record<HubId, Hub> = {
         icon: Truck,
         when: stockOn,
       },
-      // One page of purchasing and stock reports, reached from both hubs.
-      {
-        key: "REPORTS",
-        titleKey: "nav.items.purchaseReports",
-        icon: ChartColumn,
-        when: stockOn,
-      },
     ],
   },
   stock: {
@@ -205,12 +198,6 @@ export const HUBS: Record<HubId, Hub> = {
         key: "STOCK_ADJUSTMENTS",
         titleKey: "nav.items.stockAdjustments",
         icon: Diff,
-        when: stockOn,
-      },
-      {
-        key: "REPORTS",
-        titleKey: "nav.items.reports",
-        icon: ChartColumn,
         when: stockOn,
       },
       {
