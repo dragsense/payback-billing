@@ -820,6 +820,7 @@ let fbrLogoCache: string | null | undefined;
 function fbrLogoDataUrl(): string | null {
   if (fbrLogoCache !== undefined) return fbrLogoCache;
   const file = [
+    join(process.cwd(), "build", "assets", "fbr-logo.png"),
     join(process.cwd(), "dist", "assets", "fbr-logo.png"),
     join(process.cwd(), "src", "assets", "fbr-logo.png"),
     join(__dirname, "..", "..", "assets", "fbr-logo.png"),

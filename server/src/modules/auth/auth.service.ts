@@ -76,12 +76,7 @@ export class AuthService {
     const opts = { withPassword: true };
 
     if (!subdomain) {
-      // Main domain: users without a tenant first (platform owner, business
-      // owners), then the previous non-ADMIN lookup for tenant users.
-      return (
-        (await this.users.findByEmailInTenant(email, null, opts)) ??
-        this.users.findByEmailExcludingLevel(email, EUserLevels.ADMIN, opts)
-      );
+      return await this.users.findByEmailInTenant(email, null, opts);
     }
 
     // Business subdomain: the host gives the tenant; email is unique within

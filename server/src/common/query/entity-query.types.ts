@@ -85,7 +85,7 @@ export type EntityQueryConfig = {
    * Service-wide default for the row access scope. A per-call `access`
    * (even `[]`) replaces it; omitted on both → default owner scope.
    */
-  access?: AccessScope | AccessScope[];
+  access?: AccessScope | AccessScope[] | ((userLevel: number, userId?: string) => AccessScope | AccessScope[]);
   /**
    * Service-wide default: skip the `tenantId` filter for every query of this
    * entity (cross-tenant tables). A per-call `skipTenantScope` overrides it.

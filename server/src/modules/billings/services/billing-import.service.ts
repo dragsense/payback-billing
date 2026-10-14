@@ -138,9 +138,10 @@ export class BillingImportService {
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
-  /** Bundled template — `dist/assets` in a build, `src/assets` in dev. */
+  /** Bundled template in build output, with source and legacy dist fallbacks. */
   getTemplatePath(): string {
     const candidates = [
+      join(process.cwd(), "build", "assets", TEMPLATE_FILENAME),
       join(process.cwd(), "dist", "assets", TEMPLATE_FILENAME),
       join(process.cwd(), "src", "assets", TEMPLATE_FILENAME),
       join(__dirname, "..", "..", "..", "assets", TEMPLATE_FILENAME),

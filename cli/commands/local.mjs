@@ -285,7 +285,12 @@ export async function clearCacheCmd(argv) {
   const picked = await resolvePicked(argv, "Which apps to clear cache for?");
   const root = repoRoot();
   const dirs = {
-    server: ["server/dist", "server/node_modules/.cache"],
+    server: [
+      "server/build",
+      "server/dist",
+      "server/node_modules/.cache",
+      "contracts/build",
+    ],
     client: ["client/build", "client/.vite", "client/node_modules/.vite"],
     website: ["website/dist", "website/.astro"],
     mcp: ["mcp/dist"],

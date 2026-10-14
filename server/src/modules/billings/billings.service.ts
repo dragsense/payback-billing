@@ -23,6 +23,7 @@ import {
   describePayment,
   paymentStatusOf,
   resolveBillingSettings,
+  type IAuthUser,
   type TBillingSettings,
   type IBilling,
   type IBillingIntegrationOption,
@@ -93,6 +94,16 @@ export const BILLING_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "updatedAt", "issueDate", "dueDate", "amount", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(billingListQuerySchema),
+  access: (userLevel: number, userId?: string) => userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : []
 };
 
 /** One row of the receivable-aging report (raw SQL projection). */
@@ -189,69 +200,13 @@ export class BillingsService implements OnModuleInit {
     });
   }
 
-  /**
-   * Platform owner has no `tenantId` (so the generic tenant-scope filter is a
-   * no-op for them) and their own billing view is only the platform's own
-   * custom billings, never a cross-tenant aggregate of every business's
-   * billings — so force `tenantId IS NULL` explicitly for that level.
-   *
-   * A business owner (SUPER_ADMIN) has no tenant either, so the same filter
-   * would hand them every platform billing. They get only the ones raised to a
-   * company they own — their own subscription invoices.
-   */
-  private listAccess(): AccessScope | [] {
-    const level = RequestContext.get("userLevel");
-    const userId = RequestContext.get("userId") ?? null;
-    return level === EUserLevels.PLATFORM_OWNER
-      ? {
-          type: "custom",
-          apply: (qb, alias) => qb.andWhere(`${alias}.tenantId IS NULL`),
-        }
-      : level === EUserLevels.SUPER_ADMIN
-        ? {
-            type: "custom",
-            apply: (qb, alias) =>
-              qb.andWhere(
-                `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
-                { ownerUserId: userId },
-              ),
-          }
-        : [];
-  }
-
-  /**
-   * The row access, plus the payment filter when one is asked for. Payment is
-   * worked out from the money and the due date, so there is no column to
-   * filter on — it becomes a condition on those.
-   */
-  private accessFor(paymentStatus?: TPaymentFilter): AccessScope[] {
-    const base = this.listAccess();
-    const scopes = Array.isArray(base) ? base : [base];
-    if (!paymentStatus) return scopes;
-    return [
-      ...scopes,
-      {
-        type: "custom",
-        apply: (qb, alias) => {
-          const sql = billingPaymentSql(`"${alias}"`);
-          const condition = {
-            UNPAID: sql.unpaid,
-            PARTIAL: sql.partial,
-            PAID: sql.paid,
-            OVERDUE: sql.overdue,
-          }[paymentStatus];
-          qb.andWhere(condition);
-        },
-      },
-    ];
-  }
 
   async list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
     const { paymentStatus, ...rest } = query as TBillingListQuery & {
       paymentStatus?: TPaymentFilter;
     };
     const page = await this.entity.list(rest as TBillingListQuery, {
-      access: this.accessFor(paymentStatus),
+      access: [],
     });
     const filed = await this.submittedAmong(page.data.map((row) => row.id));
     return {
@@ -355,7 +310,7 @@ export class BillingsService implements OnModuleInit {
         pending: countWhere(`${sql.unpaid} OR ${sql.partial}`),
         overdue: countWhere(sql.overdue),
       },
-      { access: this.accessFor(paymentStatus) },
+      { access: [] },
     );
   }
 
@@ -707,7 +662,7 @@ export class BillingsService implements OnModuleInit {
    * `billing.paid`, so `BillingEventListenerService` sends the receipt email —
    * "only email when it's paid".
    */
-  async pay(id: string, input: TPayBillingData): Promise<IMessageResponse> {
+  async pay(id: string, input: TPayBillingData, user: IAuthUser): Promise<IMessageResponse> {
     const existing = await this.entity.require(id, { access: [] });
     this.assertNotRecipient(existing);
     const paidAmount = input.paidAmount;
@@ -738,7 +693,7 @@ export class BillingsService implements OnModuleInit {
       id,
       {
         paidAmount,
-        collectedByUserId: RequestContext.get("userId") ?? null,
+        collectedByUserId: user.id ?? null,
       },
       undefined,
       { access: [] },

@@ -64,13 +64,17 @@ export function applyTenantScope<Entity extends ObjectLiteral>(
  */
 export function resolveDefaultOwnerScope<Entity extends ObjectLiteral>(
   repo: Repository<Entity>,
+  userLevel?: number,
+  userId?: string,
 ): AccessScope | undefined {
   if (!columnNames(repo).has("createdByUserId")) return undefined;
 
-  const userId = RequestContext.get("userId");
-  if (!userId) return undefined;
+ 
+  if (!userId) {
+    return undefined;
+  }
 
-  if (skipsDefaultOwnerAccess(RequestContext.get("userLevel"))) {
+  if (skipsDefaultOwnerAccess(userLevel)) {
     return undefined;
   }
 
@@ -85,12 +89,20 @@ export function resolveDefaultOwnerScope<Entity extends ObjectLiteral>(
  */
 export function resolveAccessScopes<Entity extends ObjectLiteral>(
   repo: Repository<Entity>,
-  access: AccessScope | AccessScope[] | undefined,
+  access: AccessScope | AccessScope[] | ((userLevel: number, userId?: string) => AccessScope | AccessScope[]) | undefined,
 ): AccessScope[] | undefined {
-  if (access !== undefined) {
-    const list = Array.isArray(access) ? access : [access];
+
+  const userLevel = RequestContext.get("userLevel");
+  const userId = RequestContext.get("userId");
+
+  if (access !== undefined && userLevel !== undefined) {
+
+    const resolved =
+      typeof access === 'function' ? access(userLevel, userId) : access;
+
+    const list = Array.isArray(resolved) ? resolved : [resolved];
     return list.length ? list : undefined;
   }
-  const owner = resolveDefaultOwnerScope(repo);
+  const owner = resolveDefaultOwnerScope(repo, userLevel, userId);
   return owner ? [owner] : undefined;
 }

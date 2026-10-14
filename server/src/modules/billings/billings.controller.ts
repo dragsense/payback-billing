@@ -32,6 +32,7 @@ import {
   updateBillingNotesSchema,
   updateBillingSchema,
   updateBillingLineItemsSchema,
+  type IAuthUser,
   type IBilling,
   type IBillingIntegrationOption,
   type IBillingReturnableLine,
@@ -59,7 +60,7 @@ import {
   type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { AuthUser, RequirePermissions } from "../../common/auth";
 import { RequestContext } from "../../common/context";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
@@ -326,8 +327,9 @@ export class BillingsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(payBillingSchema))
     body: TPayBillingData,
+    @AuthUser() user: IAuthUser,
   ): Promise<IMessageResponse> {
-    return this.billings.pay(id, body);
+    return this.billings.pay(id, body, user);
   }
 
   @Patch(":id/cancel")

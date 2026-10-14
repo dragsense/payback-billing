@@ -4,7 +4,7 @@ import { DataSource, type DataSourceOptions } from "typeorm";
 import { join } from "path";
 import { migrations } from "../migrations";
 
-/** Running from TypeScript (ts-node CLI) vs. the bundled `dist/data-source.js`. */
+/** Running from TypeScript via ts-node or from the Nest-built `build/` output. */
 const fromSource = __filename.endsWith(".ts");
 
 const shared = {
