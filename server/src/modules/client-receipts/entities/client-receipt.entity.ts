@@ -1,15 +1,25 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from "typeorm";
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  JoinTable,
+  ManyToMany,
+  ManyToOne,
+  OneToMany,
+} from "typeorm";
 import {
   EClientReceiptStatus,
   EPaymentMethod,
 } from "@payback-billing/contracts";
+import { FileUploadEntity } from "../../../common/file-upload/entities/file-upload.entity";
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { CompanyEntity } from "../../companies/entities";
 import { ClientReceiptAllocationEntity } from "./client-receipt-allocation.entity";
 
 /**
- * Money received from a client. It settles `amount` plus the tax the client
- * withheld from it; what is not allocated to an invoice stays as an advance.
+ * Money received from a client. What is not allocated to an invoice stays as
+ * an advance.
  */
 @Entity("client_receipts")
 @Index(["companyId", "receiptDate"])
@@ -48,7 +58,7 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 100, nullable: true })
   reference!: string | null;
 
-  /** The cash or bank account the money moved through, when one was named. */
+  /** The cash or bank account the money moved through. */
   @Column({ type: "uuid", nullable: true })
   cashAccountId!: string | null;
 
@@ -56,14 +66,10 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   amount!: number;
 
-  /** Tax the client withheld — settles their balance like money received. */
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
-  withholdingTaxAmount!: number;
-
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   allocatedAmount!: number;
 
-  /** The advance: `amount + withholdingTaxAmount − allocatedAmount`. */
+  /** The advance: `amount − allocatedAmount`. */
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   unallocatedAmount!: number;
 
@@ -84,6 +90,10 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
   @Column({ type: "uuid", nullable: true })
   postedByUserId!: string | null;
 
+  /** Staff member who collected and posted this receipt. */
+  @Column({ type: "uuid", nullable: true })
+  collectedByUserId!: string | null;
+
   @Column({ type: "timestamptz", nullable: true })
   cancelledAt!: Date | null;
 
@@ -98,4 +108,13 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
     (allocation) => allocation.clientReceipt,
   )
   allocations?: ClientReceiptAllocationEntity[];
+
+  /** Payment proof belongs to the receipt, not to the invoices it settles. */
+  @ManyToMany(() => FileUploadEntity)
+  @JoinTable({
+    name: "client_receipt_documents",
+    joinColumn: { name: "client_receipt_id", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "document_id", referencedColumnName: "id" },
+  })
+  documents?: FileUploadEntity[];
 }

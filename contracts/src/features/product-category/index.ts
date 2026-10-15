@@ -6,11 +6,7 @@ import { field } from "../../lib/field-meta";
 const emptyToNull = (v: unknown) =>
   v === "" || v === undefined || v === null ? null : v;
 
-/**
- * A category products are filed under. A product carries its category's
- * *name* (`products.category`), so reports and imports read it as plain text;
- * renaming a category renames it on its products too.
- */
+/** A category products refer to through the product-category relation. */
 export const productCategorySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),

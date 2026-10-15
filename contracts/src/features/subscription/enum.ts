@@ -1,3 +1,5 @@
+import { EResource } from "../permission";
+
 export enum ESubscriptionStatus {
   ACTIVE = "active",
   INACTIVE = "inactive",
@@ -15,12 +17,12 @@ export enum ESubscriptionFrequency {
  * DB enum still contains legacy `chat`; we do not expose or assign it.
  */
 export enum ESubscriptionFeatures {
-  ROLES = "roles",
-  CUSTOMIZATION = "customization",
-  CLIENTSUBSCRIPTION = "clientSubscriptions",
-  STAFF = "staff",
+  ROLES = EResource.ROLES,
+  CUSTOMIZATION = EResource.CUSTOMIZATION,
+  CLIENTSUBSCRIPTION = EResource.CLIENT_SUBSCRIPTIONS,
+  STAFF = EResource.STAFF,
   /** Products, purchases and stock movements. */
-  PRODUCTS = "products",
+  PRODUCTS = EResource.PRODUCTS,
 }
 
 /** Matches DB `subscriptions_billingcurrency_enum`. */

@@ -73,14 +73,6 @@ export const APP_ROUTES = {
   BUSINESS_PERMISSIONS: "/business-permissions",
   BILLINGS: "/billings",
   BILLING_DETAIL: "/billings/:id",
-  /**
-   * The three hubs — one sidebar entry each, opening a submenu of its pages.
-   * Never a page of their own: the address sends the user on to the page the
-   * hub opens with (see `hubs.config`).
-   */
-  SALES_HUB: "/sales",
-  PURCHASING_HUB: "/purchasing",
-  STOCK_HUB: "/stock",
   /** What clients owe: the aging, and each client's ledger. */
   RECEIVABLES: "/receivables",
   CLIENT_RECEIPTS: "/client-receipts",
@@ -137,9 +129,6 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.LOOKUPS]: "routes.lookups",
   [APP_ROUTES.BUSINESS_PERMISSIONS]: "routes.businessPermissions",
   [APP_ROUTES.BILLINGS]: "routes.billings",
-  [APP_ROUTES.SALES_HUB]: "routes.salesHub",
-  [APP_ROUTES.PURCHASING_HUB]: "routes.purchasingHub",
-  [APP_ROUTES.STOCK_HUB]: "routes.stockHub",
   [APP_ROUTES.RECEIVABLES]: "routes.receivables",
   [APP_ROUTES.CLIENT_RECEIPTS]: "routes.clientReceipts",
   [APP_ROUTES.SALES_RETURNS]: "routes.salesReturns",
@@ -194,9 +183,6 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.LOOKUPS]: "Lookups",
   [APP_ROUTES.BUSINESS_PERMISSIONS]: "Business permissions",
   [APP_ROUTES.BILLINGS]: "Billings",
-  [APP_ROUTES.SALES_HUB]: "Sales",
-  [APP_ROUTES.PURCHASING_HUB]: "Purchasing",
-  [APP_ROUTES.STOCK_HUB]: "Stock",
   [APP_ROUTES.RECEIVABLES]: "Receivables",
   [APP_ROUTES.CLIENT_RECEIPTS]: "Client receipts",
   [APP_ROUTES.SALES_RETURNS]: "Sales returns",
@@ -226,7 +212,11 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   // Every tenant's for the platform owner; a business admin sees only its
   // own — the server scopes both lists by tenant.
   // Staff read these too; what they can change is decided by permission.
-  COMPANIES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+  COMPANIES: [
+    EUserLevels.PLATFORM_OWNER,
+    EUserLevels.SUPER_ADMIN,
+    EUserLevels.CLIENT,
+    EUserLevels.ADMIN, EUserLevels.STAFF],
   USERS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
   USER_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
@@ -239,6 +229,7 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
     EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
+    EUserLevels.CLIENT,
   ],
   CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
   CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
@@ -272,14 +263,12 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   STOCK_LEDGER: [EUserLevels.ADMIN, EUserLevels.STAFF],
   // The switches themselves are the admin's alone.
   INVENTORY_SETTINGS: [EUserLevels.ADMIN],
-  // The hubs and the sales sections: the business and its staff.
-  SALES_HUB: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  PURCHASING_HUB: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  STOCK_HUB: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  RECEIVABLES: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  CLIENT_RECEIPTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  SALES_RETURNS: [EUserLevels.ADMIN, EUserLevels.STAFF],
-  SALES_SETTINGS: [EUserLevels.ADMIN],
+  RECEIVABLES: [EUserLevels.PLATFORM_OWNER,
+    , EUserLevels.ADMIN, EUserLevels.STAFF],
+  CLIENT_RECEIPTS: [EUserLevels.PLATFORM_OWNER,
+    , EUserLevels.ADMIN, EUserLevels.STAFF],
+  SALES_RETURNS: [EUserLevels.PLATFORM_OWNER,EUserLevels.ADMIN, EUserLevels.STAFF],
+  SALES_SETTINGS: [EUserLevels.PLATFORM_OWNER,EUserLevels.ADMIN],
   CASH_ACCOUNTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
   LOOKUPS: [
     EUserLevels.PLATFORM_OWNER,
@@ -345,8 +334,6 @@ export const ROUTE_FEATURE_ACCESS: Partial<
   STOCK_IN_HAND: ESubscriptionFeatures.PRODUCTS,
   STOCK_LEDGER: ESubscriptionFeatures.PRODUCTS,
   INVENTORY_SETTINGS: ESubscriptionFeatures.PRODUCTS,
-  PURCHASING_HUB: ESubscriptionFeatures.PRODUCTS,
-  STOCK_HUB: ESubscriptionFeatures.PRODUCTS,
 };
 
 function routeKeyMatches(suffix: string, pattern: string): boolean {

@@ -79,9 +79,10 @@ const booleanish = (fallback: boolean) =>
   );
 
 /**
- * Invoice numbering — Payback's `BillingSettingsDto`, stored under the same
- * `billing.*` keys so settings migrated from Payback are read as they are
- * (including its spelling of `invoiceSaperatorEnabled`).
+ * Legacy invoice numbering — Payback's `BillingSettingsDto`, stored under the
+ * `billing.*` user-setting keys so existing settings are read as they are
+ * (including its spelling of `invoiceSaperatorEnabled`). New business-level
+ * numbering settings are stored under `sales.invoiceNumbering`.
  *
  * A number is `[prefix][sep][date][sep][sequence][sep][postfix]`; see
  * `buildInvoiceNumber`. The defaults reproduce the number this project
@@ -128,8 +129,7 @@ const PAYBACK_BILLING_BLANKS = {
  *    gaps are filled the way Payback read them, so a migrated business keeps
  *    numbering its invoices exactly as before.
  *
- * Used wherever stored settings are read — numbering an invoice and showing
- * the settings form — so the form always shows what will actually be applied.
+ * Used to resolve both legacy settings and the new business-level defaults.
  */
 export function resolveBillingSettings(
   stored: Record<string, unknown> | null | undefined,

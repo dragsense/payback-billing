@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import type { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
  * A client's type (B2B, B2C, …), and the table behind report exports that
@@ -7,10 +7,8 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * One defaulted column on `clients` — existing clients each have a company,
  * so they start as B2B — and one new table.
  */
-export class ClientTypeAndReportExports1789600000000
-  implements MigrationInterface
-{
-  name = "ClientTypeAndReportExports1789600000000";
+export class Reporting1789600000000 implements MigrationInterface {
+  name = "Reporting1789600000000";
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

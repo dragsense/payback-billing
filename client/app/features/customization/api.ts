@@ -1,4 +1,5 @@
 import type {
+  IBusinessPortalBrand,
   IBusinessTheme,
   IMessageResponse,
   TUpdateBusinessThemeData,
@@ -13,6 +14,12 @@ export function themeOrNull(
   data: IBusinessTheme | IMessageResponse | null | undefined,
 ): IBusinessTheme | null {
   return data && typeof data === "object" && "id" in data ? data : null;
+}
+
+function portalBrandOrNull(
+  data: IBusinessPortalBrand | IMessageResponse | null | undefined,
+): IBusinessPortalBrand | null {
+  return data && typeof data === "object" && "title" in data ? data : null;
 }
 
 /** A business's portal theme — `/business-themes`. */
@@ -41,12 +48,12 @@ class BusinessThemesService extends BaseService<IBusinessTheme> {
     return this.post<IMessageResponse>({}, undefined, `/${businessId}/reset`);
   }
 
-  /** Public — the host business's theme row (nothing on the main domain). */
+  /** Public — host business branding, including its name when no theme exists. */
   portal() {
-    return this.getSingle<IBusinessTheme | IMessageResponse>(
+    return this.getSingle<IBusinessPortalBrand | IMessageResponse>(
       undefined,
       "/portal",
-    ).then(themeOrNull);
+    ).then(portalBrandOrNull);
   }
 }
 

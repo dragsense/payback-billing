@@ -15,6 +15,7 @@ import {
   type TImportRow,
   type TImportContext,
 } from "../data-imports";
+import { ProductCategoriesService } from "./product-categories.service";
 import { ProductsService } from "./products.service";
 
 const { NUMBER, BOOLEAN } = EDataImportFieldType;
@@ -56,6 +57,7 @@ export class ProductImportService implements OnModuleInit {
   constructor(
     private readonly registry: DataImportRegistry,
     private readonly products: ProductsService,
+    private readonly categories: ProductCategoriesService,
   ) {}
 
   onModuleInit(): void {
@@ -86,6 +88,16 @@ export class ProductImportService implements OnModuleInit {
     context: TImportContext,
   ): Promise<TImportOutcome> {
     const values = filled(row.values);
+    const productValues = { ...values };
+    if (productValues.category !== undefined) {
+      const categoryName =
+        typeof productValues.category === "string"
+          ? productValues.category
+          : null;
+      const category = await this.categories.ensure(categoryName);
+      delete productValues.category;
+      productValues.categoryId = category?.id ?? null;
+    }
     const sku = typeof values.sku === "string" ? values.sku : null;
     const existing = sku ? await this.products.findBySku(sku) : null;
 
@@ -96,12 +108,12 @@ export class ProductImportService implements OnModuleInit {
       // Only what the sheet filled in changes; the rest of the product stays.
       await this.products.update(
         existing.id,
-        updateProductSchema.parse(values),
+        updateProductSchema.parse(productValues),
       );
       return "updated";
     }
 
-    await this.products.create(createProductSchema.parse(values));
+    await this.products.create(createProductSchema.parse(productValues));
     return "created";
   }
 
@@ -116,7 +128,9 @@ export class ProductImportService implements OnModuleInit {
       Object.fromEntries(
         FIELDS.map((field) => [
           field.key,
-          (product as unknown as Record<string, unknown>)[field.key] ?? null,
+          field.key === "category"
+            ? product.productCategory?.name ?? null
+            : (product as unknown as Record<string, unknown>)[field.key] ?? null,
         ]),
       ),
     );

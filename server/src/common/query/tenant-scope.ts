@@ -95,10 +95,10 @@ export function resolveAccessScopes<Entity extends ObjectLiteral>(
   const userLevel = RequestContext.get("userLevel");
   const userId = RequestContext.get("userId");
 
-  if (access !== undefined && userLevel !== undefined) {
+  if (access !== undefined) {
 
     const resolved =
-      typeof access === 'function' ? access(userLevel, userId) : access;
+      typeof access === 'function' ? access(userLevel ?? -1, userId) : access;
 
     const list = Array.isArray(resolved) ? resolved : [resolved];
     return list.length ? list : undefined;

@@ -1,6 +1,7 @@
 import { Column, Entity } from "typeorm";
 import {
   ESubscriptionBillingCurrency,
+  EIntegrationType,
   ESupplierFilerStatus,
   ESupplierStatus,
   ESupplierType,
@@ -54,8 +55,8 @@ export class SupplierEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 20, nullable: true })
   strn!: string | null;
 
-  @Column({ type: "boolean", default: false })
-  isSalesTaxRegistered!: boolean;
+  @Column({ type: "text", array: true, default: () => "'{}'" })
+  registeredWith!: EIntegrationType[];
 
   @Column({
     type: "enum",

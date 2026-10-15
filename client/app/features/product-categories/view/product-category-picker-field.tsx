@@ -21,7 +21,7 @@ const SEARCH_DEBOUNCE_MS = 250;
  * server and, like the tax-rate picker, offers "Add <typed text>" when
  * nothing matches: the category is created and selected in one step.
  *
- * The form keeps the category's *name*, which is what a product stores.
+ * The form keeps the category id; the name is shown as the option label.
  */
 export function ProductCategoryPickerField({
   data,
@@ -36,6 +36,7 @@ export function ProductCategoryPickerField({
 
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), SEARCH_DEBOUNCE_MS);
@@ -54,14 +55,17 @@ export function ProductCategoryPickerField({
   const current = field?.value == null ? "" : String(field.value);
 
   const options = useMemo<ComboboxOption[]>(() => {
-    const mapped = rows.map((row) => ({ value: row.name, label: row.name }));
-    // A product's category may sit outside the page loaded, or may never
-    // have been added to the list — show it all the same.
-    if (current && !mapped.some((option) => option.value === current)) {
+    const mapped = rows.map((row) => ({ value: row.id, label: row.name }));
+    if (
+      field?.selectedOption &&
+      !mapped.some((option) => option.value === field.selectedOption?.value)
+    ) {
+      mapped.unshift(field.selectedOption);
+    } else if (current && !mapped.some((option) => option.value === current)) {
       mapped.unshift({ value: current, label: current });
     }
     return mapped;
-  }, [rows, current]);
+  }, [rows, current, field?.selectedOption]);
 
   if (!field) return null;
 
@@ -86,13 +90,20 @@ export function ProductCategoryPickerField({
             onSelect: (typed: string) => {
               // Created first, then selected — so the form only ever holds a
               // category the server has stored.
+              setCreateError(null);
               void createOp
                 .run({ name: typed })
                 .then((created) => {
                   const row = created as IProductCategory | undefined;
-                  if (row?.name) field.onChange(row.name);
+                  if (row?.id) field.onChange(row.id);
                 })
-                .catch(() => {});
+                .catch((error: unknown) => {
+                  setCreateError(
+                    error instanceof Error
+                      ? error.message
+                      : t("productCategories.createFailed"),
+                  );
+                });
             },
           },
         ]
@@ -117,7 +128,7 @@ export function ProductCategoryPickerField({
         emptyText={t("productCategories.empty")}
         actions={actions}
       />
-      <FieldError message={field.error} />
+      <FieldError message={field.error ?? createError ?? undefined} />
     </div>
   );
 }

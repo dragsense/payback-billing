@@ -4,6 +4,7 @@ import {
   type IBusiness,
   type IPaginatedResponse,
   type ISubscription,
+  type TActivateBusinessSubscriptionData,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
@@ -27,11 +28,6 @@ const BUSINESS_LIST_OP = "listBusinesses";
  */
 const PLANS_OP = "listSubscriptionPlans";
 
-type ActivatePayload = {
-  businessId?: string;
-  /** Current plan when switching plans. */
-  subscriptionId?: string;
-};
 
 type BusinessOption = { label: string; value: string };
 
@@ -48,7 +44,7 @@ type BusinessOption = { label: string; value: string };
 export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
   const { t } = useI18n();
   const { isOpen, payload, isError, error, close, store } = props;
-  const businessId = (payload as ActivatePayload | null)?.businessId ?? "";
+  const businessId = (payload as TActivateBusinessSubscriptionData | null)?.businessId ?? "";
 
   // Plain object lookup, so an absent op is a branch rather than a throw.
   const hasBusinessList = Boolean(store.config.ops[BUSINESS_LIST_OP]);
@@ -144,7 +140,7 @@ function ActivateForm({
   businessOptions?: BusinessOption[];
 }) {
   const { t } = useI18n();
-  const currentPlanId = (payload as ActivatePayload | null)?.subscriptionId;
+  const currentPlanId = (payload as TActivateBusinessSubscriptionData | null)?.subscriptionId;
   /** Handed over by the plans op's picker; only the integration fee is read. */
   const [selectedPlan, setSelectedPlan] = useState<ISubscription | null>(null);
 

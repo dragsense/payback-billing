@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema";
 import { field } from "../../lib/field-meta";
+import { productCategorySchema } from "../product-category";
 import { EProductTrackingType } from "./enum";
 
 /**
@@ -44,8 +45,7 @@ export const productSchema = z.object({
   lastPurchaseRate: z.number().nullable(),
   /** Weighted average cost per base unit. Set by the system on every stock-in. */
   averageCost: z.number(),
-  /** The category's name, kept alongside `categoryId` for reports and imports. */
-  category: z.string().nullable().optional(),
+  productCategory: productCategorySchema.nullable().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   /** Selling below this is flagged, not blocked. */
   minSalePrice: z.number().nullable().optional(),
@@ -176,24 +176,12 @@ export const createProductSchema = z.object({
     ),
     { type: "number", label: "Maximum stock", order: 15 },
   ),
-  /**
-   * The category the product is filed under — what the form sends. When set,
-   * the server fills `category` with its name.
-   */
   categoryId: field(
     z.preprocess(
       emptyToNull,
       z.string().uuid().nullable().optional().default(null),
     ),
     { type: "hidden", label: "Category", order: 19 },
-  ),
-  /** A category by name — for imports, which carry text, not ids. `categoryId` wins when both are sent. */
-  category: field(
-    z.preprocess(
-      emptyToNull,
-      z.string().trim().max(100).nullable().optional().default(null),
-    ),
-    { type: "text", label: "Category", order: 19 },
   ),
   minSalePrice: field(
     z.preprocess(

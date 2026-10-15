@@ -29,7 +29,7 @@ export const INPUT_TAX_RECORD_QUERY: EntityQueryConfig = {
 /**
  * The input tax register. Its lines are written by posting a purchase invoice
  * (and removed by cancelling one) — here they are read, and marked as claimed
- * or matched with FBR.
+ * or matched with the tax authority.
  */
 @Injectable()
 export class InputTaxRecordsService implements OnModuleInit {
@@ -78,7 +78,9 @@ export class InputTaxRecordsService implements OnModuleInit {
         claimedTax: sum(
           `CASE WHEN "inputTaxRecord"."isClaimed" THEN "inputTaxRecord"."salesTaxAmount" ELSE 0 END`,
         ),
-        unmatched: countWhere(`"inputTaxRecord"."isFbrMatched" = false`),
+        unmatched: countWhere(
+          `"inputTaxRecord"."isMatchedWithTaxAuthority" = false`,
+        ),
       },
       { access: [] },
     );

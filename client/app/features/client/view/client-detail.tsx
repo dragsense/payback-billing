@@ -31,6 +31,7 @@ export function ClientDetail({
   const { t } = useI18n();
   const [tab, setTab] = useState<ClientTab>("company");
   const companiesOp = useOp(store, "getClientCompanies");
+  const editClient = useMaybeOp(store, "updateClient");
   const editCompany = useOp(store, "updateClientCompany");
   const editOwner = useMaybeOp(store, "updateUser");
 
@@ -97,7 +98,14 @@ export function ClientDetail({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-      <ClientDetailSidebar client={client}>
+      <ClientDetailSidebar
+        client={client}
+        onEdit={
+          editClient?.kind === "mutation" && editClient.allowed
+            ? () => editClient.open(client)
+            : undefined
+        }
+      >
         {/* Which section is open; its content sits on the right, under the
             person — the same arrangement as the business page. */}
         <ClientDetailNav

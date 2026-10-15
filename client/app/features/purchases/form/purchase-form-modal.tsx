@@ -229,7 +229,7 @@ export function PurchaseFormModal({
           const furtherTaxRate =
             given !== null && given !== undefined && String(given) !== ""
               ? Number(given)
-              : supplier && !supplier.isSalesTaxRegistered
+              : supplier && supplier.registeredWith.length === 0
                 ? settings.furtherTaxRate
                 : 0;
           const lines = items.map(previewLine);

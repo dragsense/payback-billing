@@ -13,6 +13,7 @@ import {
   EResource,
   ESubscriptionFeatures,
   updateBusinessThemeSchema,
+  type IBusinessPortalBrand,
   type IMessageResponse,
   type TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
@@ -53,7 +54,7 @@ export class BusinessThemesController {
    */
   @Get("portal")
   @Public()
-  portal(): Promise<BusinessThemeEntity | IMessageResponse> {
+  portal(): Promise<IBusinessPortalBrand | IMessageResponse> {
     const businessId = RequestContext.get("businessId") ?? null;
     return this.themes.getPortalTheme(businessId);
   }

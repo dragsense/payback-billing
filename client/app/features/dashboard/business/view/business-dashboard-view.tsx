@@ -409,7 +409,10 @@ export function BusinessDashboardView({
           />
         </CardPanel>
 
-        <CardPanel title={t("dashboard.business.sections.recentBillings")}>
+        <CardPanel
+          title={t("dashboard.business.sections.recentBillings")}
+          className="min-h-72"
+        >
           {recentBillings.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("dashboard.business.empty.billings")}

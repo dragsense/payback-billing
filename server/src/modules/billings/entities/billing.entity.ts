@@ -1,13 +1,12 @@
 import {
   Column,
   Entity,
-  JoinColumn,
   JoinTable,
+  JoinColumn,
   ManyToMany,
   ManyToOne,
   OneToMany,
 } from "typeorm";
-import { FileUploadEntity } from "../../../common/file-upload/entities/file-upload.entity";
 import {
   EBillingStatus,
   EBillingType,
@@ -17,6 +16,7 @@ import {
   type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
+import { FileUploadEntity } from "../../../common/file-upload/entities/file-upload.entity";
 import { CompanyEntity } from "../../companies/entities";
 import type { BillingIntegrationStatusEntity } from "../../business-integrations/entities/billing-integration-status.entity";
 
@@ -189,17 +189,13 @@ export class BillingEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   creditAppliedAmount!: number;
 
-  /** Staff user who recorded the payment (`pay()`) — for "collected amount" reporting. */
-  @Column({ type: "uuid", nullable: true })
-  collectedByUserId!: string | null;
-
   @OneToMany(
     "BillingIntegrationStatusEntity",
     (row: BillingIntegrationStatusEntity) => row.billing,
   )
   integrationStatuses?: BillingIntegrationStatusEntity[];
 
-  /** Payment proof / receipts uploaded when paying — Payback `billing_documents` (max 10). */
+  /** Supporting documents for this billing; payment proof belongs to receipts. */
   @ManyToMany(() => FileUploadEntity)
   @JoinTable({
     name: "billing_documents",

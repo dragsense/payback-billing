@@ -4,6 +4,7 @@ import {
   ESupplierFilerStatus,
   ESupplierStatus,
   ESupplierType,
+  EIntegrationType,
   updateSupplierSchema,
   type ISupplier,
   type TCreateSupplierData,
@@ -106,7 +107,7 @@ export function SupplierFormModal({
           ntn: row?.ntn ?? null,
           cnic: row?.cnic ?? null,
           strn: row?.strn ?? null,
-          isSalesTaxRegistered: row?.isSalesTaxRegistered ?? false,
+          registeredWith: row?.registeredWith ?? [],
           filerStatus: row?.filerStatus ?? ESupplierFilerStatus.UNKNOWN,
           lastAtlCheckDate: row?.lastAtlCheckDate
             ? new Date(row.lastAtlCheckDate)
@@ -151,8 +152,12 @@ export function SupplierFormModal({
           ntn: { label: t("suppliers.fields.ntn") },
           cnic: { label: t("suppliers.fields.cnic") },
           strn: { label: t("suppliers.fields.strn") },
-          isSalesTaxRegistered: {
-            label: t("suppliers.fields.isSalesTaxRegistered"),
+          registeredWith: {
+            label: t("suppliers.fields.registeredWith"),
+            options: Object.values(EIntegrationType).map((value) => ({
+              value,
+              label: value,
+            })),
           },
           filerStatus: {
             label: t("suppliers.fields.filerStatus"),
@@ -224,7 +229,7 @@ export function SupplierFormModal({
                 "ntn",
                 "cnic",
                 "strn",
-                "isSalesTaxRegistered",
+                "registeredWith",
                 "filerStatus",
                 "lastAtlCheckDate",
               ]}
@@ -233,7 +238,7 @@ export function SupplierFormModal({
               {fields.ntn}
               {fields.cnic}
               {fields.strn}
-              {fields.isSalesTaxRegistered}
+              {fields.registeredWith}
               {fields.filerStatus}
               {fields.lastAtlCheckDate}
             </FormSection>

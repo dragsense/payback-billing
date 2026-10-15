@@ -63,9 +63,9 @@ const PAID_DIRECTLY = `(COALESCE(b."paidAmount", 0)
 
 /**
  * What clients owe, read from the documents that create and settle it: an
- * invoice or a debit note adds to a client's balance; a receipt (with the tax
- * withheld from it), a payment recorded on the invoice or a credit note takes
- * away. Nothing is stored here — the ledger and the aging are worked out each
+ * invoice or a debit note adds to a client's balance; a receipt, a payment
+ * recorded on the invoice or a credit note takes away. Nothing is stored here
+ * — the ledger and the aging are worked out each
  * time, so they cannot drift from the documents.
  *
  * A client is the company their invoices are addressed to. Every figure is in
@@ -185,7 +185,8 @@ export class ReceivablesService implements OnModuleInit {
          SELECT r."receiptDate" AS "date", 'receipt' AS "type",
                 r."id" AS "referenceId", r."documentNo" AS "documentNo",
                 COALESCE(r."chequeNo", r."reference") AS "detail",
-                0 AS "debit", r."amount" + r."withholdingTaxAmount" AS "credit",
+                0 AS "debit",
+                GREATEST(r."amount", r."allocatedAmount") AS "credit",
                 r."createdAt" AS "createdAt"
          FROM "client_receipts" r
          WHERE ${this.scope("r")} AND r."companyId" = $2 AND r."currency" = $3

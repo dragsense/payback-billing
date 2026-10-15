@@ -81,12 +81,21 @@ export class CashAccountsService implements OnModuleInit {
     const ids = page.data.map((row) => row.id);
     if (ids.length === 0) return page;
 
-    const moved: { id: string; received: string; paid: string }[] =
+    const moved: {
+      id: string;
+      received: string;
+      billingPayments: string;
+      paid: string;
+    }[] =
       await this.entity.getRepository().query(
         `SELECT a."id",
                 COALESCE((SELECT SUM(r."amount") FROM "client_receipts" r
                   WHERE r."cashAccountId" = a."id" AND r."deletedAt" IS NULL
                     AND r."status" = ${RECEIVED}), 0) AS "received",
+                COALESCE((SELECT SUM((h."metadata"->>'paymentAmount')::numeric)
+                  FROM "billing_history" h
+                  WHERE h."source" = 'pay'
+                    AND h."metadata"->>'cashAccountId' = a."id"::text), 0) AS "billingPayments",
                 COALESCE((SELECT SUM(p."amount") FROM "supplier_payments" p
                   WHERE p."cashAccountId" = a."id" AND p."deletedAt" IS NULL
                     AND p."status" = ${PAID}), 0) AS "paid"
@@ -102,7 +111,8 @@ export class CashAccountsService implements OnModuleInit {
         balance: roundMoney(
           dec(row.openingBalance)
             .plus(num(byId.get(row.id)?.received))
-            .minus(num(byId.get(row.id)?.paid)),
+          .plus(num(byId.get(row.id)?.billingPayments))
+          .minus(num(byId.get(row.id)?.paid)),
         ).toNumber(),
       })),
     };
@@ -238,6 +248,23 @@ export class CashAccountsService implements OnModuleInit {
          WHERE r."cashAccountId" = $1 AND r."deletedAt" IS NULL
            AND r."status" = ${RECEIVED}
          UNION ALL
+         SELECT h."occurredAt" AS "date", 'billing-payment' AS "type",
+                h."id" AS "referenceId",
+                COALESCE(b."invoiceRef", b."title") AS "documentNo",
+                c."companyName" AS "party",
+                COALESCE(h."metadata"->>'chequeNo',
+                         h."metadata"->>'reference',
+                         h."metadata"->>'method') AS "detail",
+                (h."metadata"->>'paymentAmount')::numeric AS "moneyIn",
+                0 AS "moneyOut",
+                h."createdAt" AS "createdAt"
+         FROM "billing_history" h
+         JOIN "billings" b ON b."id" = h."billingId"
+         LEFT JOIN "companies" c ON c."id" = b."companyId"
+         WHERE h."source" = 'pay'
+           AND h."metadata"->>'cashAccountId' = $1::text
+           AND h."metadata" ? 'paymentAmount'
+         UNION ALL
          SELECT p."paymentDate" AS "date", 'payment' AS "type",
                 p."id" AS "referenceId", p."documentNo",
                 s."name" AS "party",
@@ -281,6 +308,9 @@ export class CashAccountsService implements OnModuleInit {
     const [row]: { used: boolean }[] = await this.entity.getRepository().query(
       `SELECT EXISTS (SELECT 1 FROM "client_receipts" r
                 WHERE r."cashAccountId" = $1 AND r."deletedAt" IS NULL)
+           OR EXISTS (SELECT 1 FROM "billing_history" h
+                WHERE h."source" = 'pay'
+                  AND h."metadata"->>'cashAccountId' = $1::text)
            OR EXISTS (SELECT 1 FROM "supplier_payments" p
                 WHERE p."cashAccountId" = $1 AND p."deletedAt" IS NULL) AS "used"`,
       [id],

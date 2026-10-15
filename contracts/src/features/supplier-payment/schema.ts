@@ -54,7 +54,7 @@ export const supplierPaymentSchema = z.object({
   reference: z.string().nullable(),
   /** What was actually paid out. */
   amount: z.number(),
-  /** The cash or bank account it came out of, when one was named. */
+  /** The cash or bank account it came out of. */
   cashAccountId: z.string().uuid().nullable().optional(),
   withholdingTaxRate: z.number(),
   withholdingTaxAmount: z.number(),
@@ -105,10 +105,10 @@ export const createSupplierPaymentSchema = z.object({
     required: true,
     order: 4,
   }),
-  /** The cash or bank account the money went into or came out of. */
+  /** The cash or bank account the money came out of. */
   cashAccountId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "combobox", label: "Cash / bank account", order: 4.5 },
+    z.string().uuid(),
+    { type: "combobox", label: "Cash / bank account", required: true, order: 4.5 },
   ),
   chequeNo: field(
     z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),

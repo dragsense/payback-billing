@@ -110,7 +110,8 @@ export function BrandLogo({ width, height, className }: BrandLogoProps) {
     return <LogoSkeleton className={className} />;
   }
 
-  const light = brand?.logoLightUrl ?? brand?.logoDarkUrl ?? app.logoMark;
+  const brandLogo = brand?.logoLightUrl ?? brand?.logoDarkUrl;
+  const light = brand ? brandLogo : app.logoMark;
   const dark = brand?.logoDarkUrl;
 
   if (!light || failed.includes(light)) {

@@ -22,8 +22,6 @@ import {
   buildInvoiceNumber,
   describePayment,
   paymentStatusOf,
-  resolveBillingSettings,
-  type IAuthUser,
   type TBillingSettings,
   type IBilling,
   type IBillingIntegrationOption,
@@ -44,11 +42,11 @@ import {
   type TCreateBillingData,
   type TCreateBillingResponse,
   type TDuplicateBillingData,
-  type TPayBillingData,
   type TUpdateBillingData,
   type TUpdateBillingLineItemsData,
+  type TUpdateBillingDocumentsData,
 } from "@payback-billing/contracts";
-import { In, IsNull, Like, Not, type EntityManager } from "typeorm";
+import { In, IsNull, Not, type EntityManager } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -68,8 +66,6 @@ import { ClientEntity } from "../clients/entities";
 import { CompaniesService } from "../companies";
 import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
 import { SalesSettingsService } from "../sales-settings";
-import { UserEntity } from "../../common/base/users/entities/user.entity";
-import { SettingEntity } from "../../common/base/settings/entities";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
 // `billing-import.service`, which imports this file back (circular → undefined).
@@ -94,7 +90,7 @@ export const BILLING_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "updatedAt", "issueDate", "dueDate", "amount", "status"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(billingListQuerySchema),
-  access: (userLevel: number, userId?: string) => userLevel === EUserLevels.SUPER_ADMIN
+  access: (userLevel: number, userId?: string) => userLevel === EUserLevels.SUPER_ADMIN || userLevel === EUserLevels.CLIENT
       ? {
           type: "custom",
           apply: (qb, alias) =>
@@ -206,7 +202,7 @@ export class BillingsService implements OnModuleInit {
       paymentStatus?: TPaymentFilter;
     };
     const page = await this.entity.list(rest as TBillingListQuery, {
-      access: [],
+      
     });
     const filed = await this.submittedAmong(page.data.map((row) => row.id));
     return {
@@ -310,7 +306,7 @@ export class BillingsService implements OnModuleInit {
         pending: countWhere(`${sql.unpaid} OR ${sql.partial}`),
         overdue: countWhere(sql.overdue),
       },
-      { access: [] },
+      { },
     );
   }
 
@@ -366,6 +362,9 @@ export class BillingsService implements OnModuleInit {
     // totals per row. It is never taken from the caller — always the line
     // items' grand total (0 with none).
     const amount = this.resolveAmount(input);
+    const invoiceSettings =
+      input.invoiceSettings ??
+      (await this.salesSettings.get()).globalInvoiceSettings;
     const creditWarnings = await this.checkCreditLimit(input, amount);
 
     this.assertValueOnlyCreditNote(input);
@@ -407,7 +406,7 @@ export class BillingsService implements OnModuleInit {
       fedPayable: input.fedPayable ?? null,
       discount: input.discount ?? null,
       additionalInformation: input.additionalInformation ?? null,
-      invoiceSettings: input.invoiceSettings ?? null,
+      invoiceSettings,
       sourceBillingId: source?.id ?? null,
     });
 
@@ -628,6 +627,48 @@ export class BillingsService implements OnModuleInit {
     return { message: "Notes updated successfully" };
   }
 
+  async updateDocuments(
+    id: string,
+    input: TUpdateBillingDocumentsData,
+  ): Promise<IMessageResponse> {
+    await this.entity.require(id, { access: [] });
+    await this.assertPostSubmissionUpdate(id, {});
+    const desired = [...new Set(input.documentIds)];
+    if (desired.length > 10) {
+      throw new BadRequestException(
+        "A billing can hold at most 10 supporting documents",
+      );
+    }
+    await this.entityService
+      .getManager(BillingEntity)
+      .transaction(async (manager) => {
+        const relation = manager
+          .getRepository(BillingEntity)
+          .createQueryBuilder()
+          .relation(BillingEntity, "documents")
+          .of(id);
+        const existing = (await relation.loadMany<{ id: string }>()).map(
+          (document) => document.id,
+        );
+        const toAdd = desired.filter(
+          (documentId) => !existing.includes(documentId),
+        );
+        const toRemove = existing.filter(
+          (documentId) => !desired.includes(documentId),
+        );
+        if (toRemove.length) await relation.remove(toRemove);
+        if (toAdd.length) await relation.add(toAdd);
+      });
+
+    const billing = await this.entity.require(id, { access: [] });
+    await this.history.append({
+      billingId: id,
+      status: billing.status,
+      source: "documents",
+    });
+    return { message: "Billing documents updated successfully" };
+  }
+
   async remove(id: string): Promise<IMessageResponse> {
     const row = await this.entity.require(id, { access: [] });
     await this.assertNotSubmittedToTaxAuthority(id, "deleted");
@@ -653,85 +694,6 @@ export class BillingsService implements OnModuleInit {
       });
     }
     return { message: "Billing deleted successfully" };
-  }
-
-  /**
-   * Sets `paidAmount` directly (the column holds the current total paid, not
-   * a running ledger). Whether the billing is then paid in full or only in part
-   * is worked out from it, not stored. Only a billing paid in full emits
-   * `billing.paid`, so `BillingEventListenerService` sends the receipt email —
-   * "only email when it's paid".
-   */
-  async pay(id: string, input: TPayBillingData, user: IAuthUser): Promise<IMessageResponse> {
-    const existing = await this.entity.require(id, { access: [] });
-    this.assertNotRecipient(existing);
-    const paidAmount = input.paidAmount;
-    if (!(paidAmount > 0)) {
-      throw new BadRequestException(
-        "Amount is required and must be greater than 0",
-      );
-    }
-    // `amount` already holds the grand total (stored at create/update), so
-    // payment is checked against it rather than re-deriving the totals here.
-    const due = Number(existing.amount) || 0;
-    if (due > 0 && paidAmount > due) {
-      throw new BadRequestException(
-        `Total payment amount (${paidAmount}) cannot exceed billing amount (${due})`,
-      );
-    }
-    // The figure is the total paid, so it includes whatever receipts and
-    // credit notes have already settled — it cannot be set below that.
-    const settled = await this.settledElsewhere(id);
-    if (paidAmount < settled) {
-      throw new BadRequestException(
-        `Receipts and credit notes have already settled ${settled} of this billing — the total paid cannot be less than that`,
-      );
-    }
-    const paidInFull = paymentStatusOf(due, paidAmount) === EPaymentStatus.PAID;
-
-    const row = await this.entity.update(
-      id,
-      {
-        paidAmount,
-        collectedByUserId: user.id ?? null,
-      },
-      undefined,
-      { access: [] },
-    );
-
-    if (input.documentIds?.length) {
-      await this.attachDocuments(id, input.documentIds);
-    }
-
-    await this.history.append({
-      billingId: row.id,
-      status: billingDisplayStatus(row),
-      source: "pay",
-      message: input.method ?? undefined,
-      metadata: {
-        paidAmount,
-        method: input.method,
-        note: input.note,
-        documentIds: input.documentIds ?? [],
-      },
-    });
-
-    if (paidInFull) {
-      // `get` loads `company.user` — the owner the receipt email goes to.
-      const withRecipient = await this.get(id);
-      if (withRecipient) {
-        this.events.emitEntity({
-          source: "billing",
-          operation: "paid",
-          entity: withRecipient,
-          entityId: id,
-          tableName: "billings",
-          data: { paidAmount },
-        });
-      }
-    }
-
-    return { message: "Payment recorded successfully" };
   }
 
   /** No further payment expected — the billing is voided. */
@@ -871,8 +833,8 @@ export class BillingsService implements OnModuleInit {
 
   /**
    * Next invoice number for the current tenant, nothing persisted.
-   * Prefix, date segment and sequence format come from the issuer's billing
-   * settings, as in Payback — see `invoiceNumberSettings`.
+   * Prefix, date segment and sequence format come from the issuer's sales
+   * settings — see `invoiceNumberSettings`.
    */
   async previewInvoiceNumber(): Promise<IInvoiceNumberPreview> {
     return { invoiceNumber: await this.nextInvoiceNumber() };
@@ -921,29 +883,11 @@ export class BillingsService implements OnModuleInit {
   }
 
   /**
-   * The invoice-numbering settings in force, as Payback resolved them: they
-   * are the `billing.*` settings of whoever issues the invoices — the
-   * business's admin inside a tenant, the platform owner outside one. How
-   * gaps are filled is `resolveBillingSettings`'s call.
+   * Invoice numbering is now business-level sales configuration. The sales
+   * settings service keeps legacy user-level values active until migrated.
    */
   private async invoiceNumberSettings(): Promise<TBillingSettings> {
-    const tenantId = RequestContext.get("tenantId");
-    const owner = await this.entityService.getRepository(UserEntity).findOne({
-      where: tenantId
-        ? { tenantId: String(tenantId), level: EUserLevels.ADMIN }
-        : { level: EUserLevels.PLATFORM_OWNER },
-      order: { createdAt: "ASC" },
-    });
-
-    const stored: Record<string, string> = {};
-    if (owner) {
-      const rows = await this.entityService
-        .getRepository(SettingEntity)
-        .find({ where: { entityId: owner.id, key: Like("billing.%") } });
-      for (const row of rows) stored[row.key.slice("billing.".length)] = row.value;
-    }
-
-    return resolveBillingSettings(stored);
+    return (await this.salesSettings.get()).invoiceNumbering;
   }
 
   /**
@@ -1099,6 +1043,7 @@ export class BillingsService implements OnModuleInit {
     if (!company) {
       throw new BadRequestException("The selected company no longer exists");
     }
+
     if (company.type !== ECompanyType.BUYER) {
       throw new BadRequestException(
         "A billing can only be addressed to a buyer company",
@@ -1207,21 +1152,6 @@ export class BillingsService implements OnModuleInit {
     return { message: "Invoice email sent successfully" };
   }
 
-  /** Adds payment proof files to a billing, keeping at most 10 (Payback cap). */
-  private async attachDocuments(billingId: string, documentIds: string[]): Promise<void> {
-    const relation = this.entity
-      .getRepository()
-      .createQueryBuilder()
-      .relation(BillingEntity, "documents")
-      .of(billingId);
-    const existing = (await relation.loadMany<{ id: string }>()).map((d) => d.id);
-    const toAdd = [...new Set(documentIds)].filter((d) => !existing.includes(d));
-    if (existing.length + toAdd.length > 10) {
-      throw new BadRequestException("A billing can hold at most 10 payment documents");
-    }
-    if (toAdd.length) await relation.add(toAdd);
-  }
-
   /**
    * Lines may only be marked taxable if the business can file at all — the
    * authority itself is chosen per billing when it is sent, not per line.
@@ -1275,7 +1205,7 @@ export class BillingsService implements OnModuleInit {
   get(id: string): Promise<BillingEntity | null> {
     return this.entity.get(id, {
       access: [],
-      _relations: ["company", "company.user", "documents"],
+      _relations: ["company", "company.user"],
     });
   }
 
@@ -1297,7 +1227,10 @@ export class BillingsService implements OnModuleInit {
       })
     | null
   > {
-    const row = await this.get(id);
+    const row = await this.entity.get(id, {
+      access: [],
+      _relations: ["company", "company.user", "documents"],
+    });
     if (!row) return null;
     const lineItems = await this.lineItemEntity.list(
       { page: 1, limit: 500, billingId: id },
@@ -1818,28 +1751,26 @@ export class BillingsService implements OnModuleInit {
       .update(billing.id, { paidAmount: paid });
   }
 
-  /**
-   * Pays (or reverses payment on) an invoice via a receipt, and writes a
-   * billing history row in the same transaction.
-   *
-   * @param delta  positive to add payment, negative to reverse it
-   * @param receiptDocNo  the receipt's document number shown in the history
-   */
-  async recordReceiptPayment(
+  /** Records one invoice payment in the same transaction as its source document. */
+  async recordPayment(
     manager: EntityManager,
     billing: BillingEntity,
     delta: TDecimalInput,
-    receiptDocNo: string,
+    input: {
+      source: "receipt";
+      reference: string;
+    },
   ): Promise<void> {
     await this.addPaid(manager, billing, delta);
     await this.history.appendInTx(manager, {
       billingId: billing.id,
       status: billingDisplayStatus(billing),
-      source: "receipt",
-      message: receiptDocNo,
+      source: input.source,
+      message: input.reference,
       metadata: {
-        paidAmount: billing.paidAmount,
-        receiptDocNo,
+        paidAmount: roundMoney(delta).toNumber(),
+        billingPaidAmount: billing.paidAmount,
+        receiptDocNo: input.reference,
       },
     });
   }

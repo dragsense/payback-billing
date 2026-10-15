@@ -75,7 +75,8 @@ const inputTaxQuery = (params: Record<string, unknown>) => ({
   search: typeof params.search === "string" ? params.search : undefined,
   ...pickDefined(params, ["taxPeriod", "supplierId"]),
   isClaimed: params.isClaimed === true || undefined,
-  isFbrMatched: params.isFbrMatched === true || undefined,
+  isMatchedWithTaxAuthority:
+    params.isMatchedWithTaxAuthority === true || undefined,
 });
 
 export const purchaseOpsCore = {
@@ -180,7 +181,7 @@ export const purchaseOpsCore = {
     component: InputTaxList,
     auto: false,
   },
-  /** Mark a register line claimed, or matched with FBR. */
+  /** Mark a register line claimed or matched with the configured tax authority. */
   updateInputTaxRecord: {
     kind: "mutation" as const,
     permission: {

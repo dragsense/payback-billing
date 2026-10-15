@@ -13,7 +13,7 @@ import {
   type IBoundEntityService,
 } from "../../common/database";
 import type { EntityQueryConfig } from "../../common/query";
-import { ProductCategoryEntity, ProductEntity } from "./entities";
+import { ProductCategoryEntity } from "./entities";
 
 export const PRODUCT_CATEGORY_QUERY: EntityQueryConfig = {
   alias: "productCategory",
@@ -26,28 +26,19 @@ export const PRODUCT_CATEGORY_QUERY: EntityQueryConfig = {
 /**
  * The categories products are filed under.
  *
- * A product points at its category by id and also keeps the name as text, so
- * a rename here is carried onto the products in it, and deleting a category
- * leaves its products uncategorised.
+ * Products refer to categories by id. Renames are reflected through the
+ * relation, and deleting a category clears that relation.
  */
 @Injectable()
 export class ProductCategoriesService {
   private readonly logger = new Logger(ProductCategoriesService.name);
   private readonly entity: IBoundEntityService<ProductCategoryEntity>;
-  private readonly products: IBoundEntityService<ProductEntity>;
 
   constructor(entityService: EntityService) {
     this.entity = entityService.bind(
       ProductCategoryEntity,
       PRODUCT_CATEGORY_QUERY,
     );
-    this.products = entityService.bind(ProductEntity, {
-      alias: "product",
-      searchable: [],
-      sortable: [],
-      defaultSort: { field: "name", order: "ASC" },
-      filters: {},
-    });
   }
 
   list(
@@ -102,23 +93,14 @@ export class ProductCategoriesService {
     );
   }
 
-  /**
-   * What a product's category columns should hold for the category it was
-   * sent with: the id wins when both are sent, a name is looked up (or
-   * created), and `undefined` means the product's category is left as it is.
-   */
+  /** Validate the selected category relation; `undefined` leaves it unchanged. */
   async resolve(input: {
     categoryId?: string | null;
-    category?: string | null;
-  }): Promise<{ categoryId: string | null; category: string | null } | undefined> {
+  }): Promise<{ categoryId: string | null } | undefined> {
     if (input.categoryId !== undefined) {
-      if (!input.categoryId) return { categoryId: null, category: null };
+      if (!input.categoryId) return { categoryId: null };
       const row = await this.entity.require(input.categoryId, { access: [] });
-      return { categoryId: row.id, category: row.name };
-    }
-    if (input.category !== undefined) {
-      const row = await this.ensure(input.category);
-      return { categoryId: row?.id ?? null, category: row?.name ?? null };
+      return { categoryId: row.id };
     }
     return undefined;
   }
@@ -139,22 +121,7 @@ export class ProductCategoriesService {
           ? { description: input.description ?? null }
           : {}),
       },
-      {
-        // The products that carried the old name carry the new one — in the
-        // same transaction, so the two never disagree.
-        afterUpdate: async (_saved, manager) => {
-          if (!renamed) return;
-          const scope = await this.products.query(undefined, { access: [] });
-          const ids = (await scope.select(`${scope.alias}.id`, "id")
-            .andWhere(`${scope.alias}."categoryId" = :id`, { id })
-            .getRawMany<{ id: string }>()).map((item) => item.id);
-          if (ids.length) {
-            await manager
-              .getRepository(ProductEntity)
-              .update(ids, { category: input.name as string });
-          }
-        },
-      },
+      {},
       { access: [] },
     );
     this.logger.log(`Product category updated: ${row.id}`);
@@ -164,15 +131,7 @@ export class ProductCategoriesService {
   async remove(id: string): Promise<IMessageResponse> {
     await this.entity.hardDelete(
       id,
-      {
-        // The link is cleared by the database; the name goes with it, so a
-        // product never keeps a category that no longer exists.
-        beforeDelete: async (_row, manager) => {
-          await manager
-            .getRepository(ProductEntity)
-            .update({ categoryId: id }, { category: null });
-        },
-      },
+      {},
       { access: [] },
     );
     return { message: "Category deleted successfully" };

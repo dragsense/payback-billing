@@ -30,6 +30,7 @@ export const INVOICE_SETTING_GROUPS = [
       "hideAutoNote",
       "hideAdditionalInformation",
       "hideDueDate",
+      "hideStatus",
     ],
   },
   {
@@ -46,6 +47,7 @@ export const INVOICE_SETTING_GROUPS = [
     key: "seller",
     keys: [
       "hideSellerAddress",
+      "hideSellerEmail",
       "hideSellerPhone",
       "hideSellerNtn",
       "hideSellerStrn",
@@ -179,9 +181,11 @@ export function AdditionalInformationInput({
 export function InvoiceSettingsInput({
   value,
   onChange,
+  disabled = false,
 }: {
   value: TBillingInvoiceSettings;
   onChange: (value: TBillingInvoiceSettings) => void;
+  disabled?: boolean;
 }) {
   const { t } = useI18n();
   const spacing = value.topSpacing ?? DEFAULT_TOP_SPACING;
@@ -220,6 +224,7 @@ export function InvoiceSettingsInput({
                   <Switch
                     id={`invoice-setting-${key}`}
                     checked={Boolean(value[key])}
+                    disabled={disabled}
                     onCheckedChange={(checked) =>
                       onChange({ ...value, [key]: checked })
                     }
@@ -252,6 +257,7 @@ export function InvoiceSettingsInput({
               type="number"
               min={0}
               max={200}
+              disabled={disabled}
               className="h-9 w-24"
               value={spacing}
               onChange={(e) => {

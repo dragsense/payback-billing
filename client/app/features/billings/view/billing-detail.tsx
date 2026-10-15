@@ -24,7 +24,11 @@ export function BillingDetail({
   const editLineItems = useOp(store, "updateBillingLineItems");
   const editInvoiceSettings = useOp(store, "updateBillingInvoiceSettings");
   const editNotes = useOp(store, "updateBillingNotes");
-  const pay = useOp(store, "payBilling");
+  const editDocuments = useOp(store, "updateBillingDocuments");
+  const pay = useOp(store, "createBillingReceipt");
+  const postReceipt = useOp(store, "postBillingReceipt");
+  const createReceipt = useOp(store, "createClientReceipt");
+  const cashAccounts = useOp(store, "listCashAccountOptions");
   const duplicate = useOp(store, "duplicateBilling");
   const sendEmail = useOp(store, "sendBillingEmail");
   const sendIntegration = useOp(store, "sendBillingIntegration");
@@ -44,7 +48,9 @@ export function BillingDetail({
     editLineItems.kind !== "mutation" ||
     editInvoiceSettings.kind !== "mutation" ||
     editNotes.kind !== "mutation" ||
+    editDocuments.kind !== "mutation" ||
     pay.kind !== "mutation" ||
+    postReceipt.kind !== "mutation" ||
     duplicate.kind !== "mutation" ||
     sendEmail.kind !== "mutation" ||
     sendIntegration.kind !== "mutation" ||
@@ -89,7 +95,11 @@ export function BillingDetail({
         editLineItems={editLineItems}
         editInvoiceSettings={editInvoiceSettings}
         editNotes={editNotes}
+        editDocuments={editDocuments}
         pay={pay}
+        createReceiptAllowed={createReceipt.allowed}
+        cashAccountReadAllowed={cashAccounts.allowed}
+        postReceipt={postReceipt}
         duplicate={duplicate}
         sendEmail={sendEmail}
         sendIntegration={sendIntegration}

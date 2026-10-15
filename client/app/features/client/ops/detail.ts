@@ -77,6 +77,7 @@ export const clientDetailOps = createOps({
   ops: [
     pickOps(clientOpsCore, [
       "getClient",
+      "updateClient",
       "updateClientCompany",
       "updateClientPortal",
     ]),

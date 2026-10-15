@@ -1,7 +1,7 @@
 import { usePortalBootstrap } from "~/features/customization";
 import type { ReactNode } from "react";
 import { Outlet } from "react-router";
-import type { IAuthUser } from "@payback-billing/contracts";
+import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
 import { AppSidebar } from "~/components/layout-ui/sidebar";
 import { LanguageToggle, ThemeToggle } from "~/components/layout-ui";
 import { Separator } from "~/components/ui/separator";
@@ -35,6 +35,8 @@ export function AppShell({ user, children, className }: AppShellProps) {
   const app = getAppConfig();
   const { t } = useI18n();
   const portal = usePortalBootstrap();
+  const footerName =
+    portal?.title?.trim() || (user.level === EUserLevels.ADMIN ? null : app.name);
 
   return (
     <>
@@ -79,9 +81,11 @@ export function AppShell({ user, children, className }: AppShellProps) {
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-auto p-4 sm:p-6">
             {children}
           </main>
-          <footer className="shrink-0 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
-            {t("app.copyright", { year, name: portal?.title ?? app.name })}
-          </footer>
+          {footerName ? (
+            <footer className="shrink-0 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
+              {t("app.copyright", { year, name: footerName })}
+            </footer>
+          ) : null}
         </SidebarInset>
       </SidebarProvider>
     </>

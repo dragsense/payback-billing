@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ChevronDown, LogOutIcon } from "lucide-react";
-import type { EUserLevels, IAuthUser } from "@payback-billing/contracts";
+import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import {
@@ -19,14 +19,17 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
-  useSidebar,
 } from "~/components/ui/sidebar";
-import { APP_ROUTES, buildLevelRoute, getAppConfig, getNavItems } from "~/config";
-import { getHubForPath, type HubId } from "~/config/hubs.config";
+import {
+  APP_ROUTES,
+  buildLevelRoute,
+  getAppConfig,
+  getNavItems,
+  type NavItem,
+} from "~/config";
 import { useLogout } from "~/features/auth/hooks";
 import { useI18n } from "~/hooks";
-import { useHubFlags } from "~/layouts/hub/use-hub-flags";
-import { cn } from "~/lib/utils";
+import { useNavigationFlags } from "~/layouts/navigation/use-navigation-flags";
 
 /** A business portal's own branding (from `portal-bootstrap`) — overrides the app's. */
 export type SidebarBranding = {
@@ -44,162 +47,177 @@ export type AppSidebarProps = {
 /** Sidebar with nav groups + account footer (name, email, logout — no level). */
 export function AppSidebar({ user, branding }: AppSidebarProps) {
   const location = useLocation();
-  const { flags } = useHubFlags();
+  const flags = useNavigationFlags();
   const navGroups = getNavItems(user, flags);
-  // The hub the open page belongs to — its submenu is open, and it is lit.
-  const currentHub = getHubForPath(location.pathname, flags);
-  const { state, isMobile } = useSidebar();
-  // Narrowed to icons there is no room for a submenu: a hub is then a link.
-  const iconsOnly = state === "collapsed" && !isMobile;
-  const [openHubs, setOpenHubs] = useState<HubId[]>(
-    currentHub ? [currentHub] : [],
-  );
-  // Arriving on a hub's page opens its submenu; the others stay as they were.
-  useEffect(() => {
-    if (!currentHub) return;
-    setOpenHubs((open) =>
-      open.includes(currentHub) ? open : [...open, currentHub],
-    );
-  }, [currentHub]);
-  const toggleHub = (hub: HubId) =>
-    setOpenHubs((open) =>
-      open.includes(hub) ? open.filter((id) => id !== hub) : [...open, hub],
-    );
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    "nav.groups.salesOperations": true,
+    "nav.groups.purchasing": true,
+    "nav.groups.inventory": true,
+  });
+  const toggleGroup = (key: string) =>
+    setOpenGroups((open) => ({ ...open, [key]: !open[key] }));
   const app = getAppConfig();
+  const isBusinessAdmin = user.level === EUserLevels.ADMIN;
+  const brandTitle =
+    branding?.title ?? (isBusinessAdmin ? "Billing" : app.name);
+  const lightLogo =
+    branding?.logoLightUrl ??
+    branding?.logoDarkUrl ??
+    (branding?.title || isBusinessAdmin ? null : app.logoMark);
+  const darkLogo = branding?.logoDarkUrl;
+  const [failedLogos, setFailedLogos] = useState<string[]>([]);
+  const availableLightLogo =
+    lightLogo && !failedLogos.includes(lightLogo) ? lightLogo : null;
+  const availableDarkLogo =
+    darkLogo && !failedLogos.includes(darkLogo) ? darkLogo : null;
+  const brandInitial = brandTitle?.trim().charAt(0).toUpperCase();
   const { logout, isLoading } = useLogout();
   const { t, sidebarSide } = useI18n();
   const fullName = `${user.firstName} ${user.lastName}`.trim();
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
 
+  const renderItem = (item: NavItem, nested = false) => {
+    const Icon = item.icon;
+    const label = t(item.titleKey);
+    const isActive =
+      !item.external &&
+      (location.pathname === item.url ||
+        location.pathname.startsWith(`${item.url}/`));
+    const link = item.external ? (
+      <a href={item.url} target="_blank" rel="noreferrer">
+        {Icon ? <Icon /> : null}
+        <span>{label}</span>
+      </a>
+    ) : (
+      <Link to={item.url}>
+        {Icon ? <Icon /> : null}
+        <span>{label}</span>
+      </Link>
+    );
+
+    if (nested) {
+      return (
+        <SidebarMenuSubItem key={`${item.titleKey}-${item.url}`}>
+          <SidebarMenuSubButton asChild isActive={isActive}>
+            {link}
+          </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+      );
+    }
+
+    return (
+      <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
+        <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
+          {link}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  };
+
   return (
     <Sidebar collapsible="icon" side={sidebarSide}>
       <SidebarHeader className="px-3 py-3">
         <Link
           to={buildLevelRoute(user.level as EUserLevels, APP_ROUTES.DASHBOARD)}
+          aria-label={brandTitle ?? t("dashboard.title")}
           className="flex items-center gap-3 rounded-lg outline-none ring-sidebar-ring focus-visible:ring-2 group-data-[collapsible=icon]:justify-center"
         >
-          <img
-            src={branding?.logoLightUrl ?? app.logoMark}
-            alt={branding?.title ?? app.name}
-            width={108}
-            height={128}
-            decoding="async"
-            className={`h-8 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-6 ${branding?.logoDarkUrl ? "dark:hidden" : ""}`}
-          />
-          {branding?.logoDarkUrl ? (
+          {availableLightLogo ? (
             <img
-              src={branding.logoDarkUrl}
-              alt={branding.title ?? app.name}
+              src={availableLightLogo}
+              alt={brandTitle ?? ""}
               width={108}
               height={128}
               decoding="async"
+              onError={() =>
+                setFailedLogos((failed) =>
+                  failed.includes(availableLightLogo)
+                    ? failed
+                    : [...failed, availableLightLogo],
+                )
+              }
+              className={`h-8 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-6 ${availableDarkLogo ? "dark:hidden" : ""}`}
+            />
+          ) : null}
+          {availableDarkLogo ? (
+            <img
+              src={availableDarkLogo}
+              alt={brandTitle ?? ""}
+              width={108}
+              height={128}
+              decoding="async"
+              onError={() =>
+                setFailedLogos((failed) =>
+                  failed.includes(availableDarkLogo)
+                    ? failed
+                    : [...failed, availableDarkLogo],
+                )
+              }
               className="hidden h-8 w-auto max-w-none shrink-0 object-contain object-center group-data-[collapsible=icon]:h-6 dark:block"
             />
           ) : null}
-          <div className="grid min-w-0 flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-semibold">{branding?.title ?? app.name}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {branding?.subtitle ?? t("app.tagline")}
+          {!availableLightLogo && !availableDarkLogo && brandInitial ? (
+            <span
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:text-xs"
+            >
+              {brandInitial}
             </span>
-          </div>
+          ) : null}
+          {brandTitle ? (
+            <div className="grid min-w-0 flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-semibold">{brandTitle}</span>
+              
+                <span className="truncate text-xs text-muted-foreground">
+                  {t("app.tagline")}
+                </span>
+              
+            </div>
+          ) : null}
         </Link>
       </SidebarHeader>
 
       <SidebarContent>
-        {navGroups.map((group) => (
-          <SidebarGroup key={group.groupTitleKey}>
-            <SidebarGroupLabel>{t(group.groupTitleKey)}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const label = t(item.titleKey);
-                  const isActive = item.hub
-                    ? item.hub === currentHub
-                    : !item.external &&
-                      (location.pathname === item.url ||
-                        location.pathname.startsWith(`${item.url}/`));
-                  // A hub: a button that opens and closes its submenu.
-                  if (item.hub && !iconsOnly) {
-                    const hub = item.hub;
-                    const isOpen = openHubs.includes(hub);
+        {navGroups.map((group) => {
+          return (
+            <SidebarGroup key={group.groupTitleKey}>
+              <SidebarGroupLabel>{t(group.groupTitleKey)}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => renderItem(item))}
+                  {group.groups?.map((nestedGroup) => {
+                    const nestedIsOpen =
+                      openGroups[nestedGroup.groupTitleKey] ?? false;
                     return (
-                      <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
+                      <SidebarMenuItem key={nestedGroup.groupTitleKey}>
                         <SidebarMenuButton
                           type="button"
-                          // Lit only while closed — open, the page's own entry is.
-                          isActive={isActive && !isOpen}
-                          aria-expanded={isOpen}
-                          onClick={() => toggleHub(hub)}
+                          aria-expanded={nestedIsOpen}
+                          onClick={() =>
+                            toggleGroup(nestedGroup.groupTitleKey)
+                          }
                         >
-                          {Icon ? <Icon /> : null}
-                          <span>{label}</span>
+                          <span>{t(nestedGroup.groupTitleKey)}</span>
                           <ChevronDown
-                            className={cn(
-                              "ms-auto transition-transform",
-                              isOpen && "rotate-180",
-                            )}
+                            className={`ms-auto transition-transform ${nestedIsOpen ? "rotate-180" : ""}`}
                           />
                         </SidebarMenuButton>
-                        {isOpen ? (
+                        {nestedIsOpen && nestedGroup.items.length > 0 ? (
                           <SidebarMenuSub>
-                            {(item.children ?? []).map((child) => {
-                              const ChildIcon = child.icon;
-                              return (
-                                <SidebarMenuSubItem key={child.url}>
-                                  <SidebarMenuSubButton
-                                    asChild
-                                    isActive={
-                                      location.pathname === child.url ||
-                                      location.pathname.startsWith(
-                                        `${child.url}/`,
-                                      )
-                                    }
-                                  >
-                                    <Link to={child.url}>
-                                      {ChildIcon ? <ChildIcon /> : null}
-                                      <span>{t(child.titleKey)}</span>
-                                    </Link>
-                                  </SidebarMenuSubButton>
-                                </SidebarMenuSubItem>
-                              );
-                            })}
+                            {nestedGroup.items.map((item) =>
+                              renderItem(item, true),
+                            )}
                           </SidebarMenuSub>
                         ) : null}
                       </SidebarMenuItem>
                     );
-                  }
-                  return (
-                    <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={isActive}
-                        tooltip={label}
-                      >
-                        {item.external ? (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {Icon ? <Icon /> : null}
-                            <span>{label}</span>
-                          </a>
-                        ) : (
-                          <Link to={item.url}>
-                            {Icon ? <Icon /> : null}
-                            <span>{label}</span>
-                          </Link>
-                        )}
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">

@@ -55,7 +55,7 @@ export class InputTaxRecordsController {
     return this.records.stats(query);
   }
 
-  /** Mark a line claimed, or matched with FBR. */
+  /** Mark a line claimed or matched with the tax authority. */
   @Patch(":id")
   @RequirePermissions({
     resource: EResource.INPUT_TAX,

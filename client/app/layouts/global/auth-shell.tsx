@@ -19,7 +19,7 @@ export type AuthShellProps = {
 /** Centered auth column — login / OTP routes. */
 export function AuthShell({ children, className }: AuthShellProps) {
   // Null for a moment on a first visit, until the host's brand is known.
-  const name = useBrandName() ?? " ";
+  const name = useBrandName();
   const year = new Date().getFullYear();
   const { t } = useI18n();
 
@@ -41,7 +41,7 @@ export function AuthShell({ children, className }: AuthShellProps) {
               className="h-14 w-auto object-contain"
             />
             <span className="font-heading text-2xl font-semibold tracking-tight">
-              {name}
+              {name ?? " "}
             </span>
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -50,11 +50,13 @@ export function AuthShell({ children, className }: AuthShellProps) {
         </div>
         <div className="w-full max-w-md">{children}</div>
       </div>
-      <AppFooter className="px-6 py-4">
-        <p className="text-center text-xs text-muted-foreground">
-          {t("app.copyright", { year, name })}
-        </p>
-      </AppFooter>
+      {name ? (
+        <AppFooter className="px-6 py-4">
+          <p className="text-center text-xs text-muted-foreground">
+            {t("app.copyright", { year, name })}
+          </p>
+        </AppFooter>
+      ) : null}
     </div>
   );
 }

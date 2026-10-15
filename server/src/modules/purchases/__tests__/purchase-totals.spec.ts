@@ -89,21 +89,29 @@ describe("stock cost of a purchased unit", () => {
   // 10 units at 100 = 1,000, with 180 of sales tax.
   const line = { quantity: 10, lineSubtotal: 1000, taxAmount: 180 };
 
-  it("excludes the sales tax when the supplier is registered", () => {
+  it("excludes the sales tax when the supplier is registered with an authority", () => {
     expect(
-      stockUnitCost(line, { salesTaxRegistered: true, furtherTaxRate: 4 }).toNumber(),
+      stockUnitCost(line, {
+        hasTaxAuthorityRegistration: true,
+        furtherTaxRate: 4,
+      }).toNumber(),
     ).toBe(100);
   });
 
   it("adds sales tax and further tax when the supplier is unregistered", () => {
     // (1,000 + 180 + 4% of 1,000) / 10
     expect(
-      stockUnitCost(line, { salesTaxRegistered: false, furtherTaxRate: 4 }).toNumber(),
+      stockUnitCost(line, {
+        hasTaxAuthorityRegistration: false,
+        furtherTaxRate: 4,
+      }).toNumber(),
     ).toBe(122);
   });
 
   it("adds only the sales tax when no further tax is charged", () => {
-    expect(stockUnitCost(line, { salesTaxRegistered: false }).toNumber()).toBe(118);
+    expect(
+      stockUnitCost(line, { hasTaxAuthorityRegistration: false }).toNumber(),
+    ).toBe(118);
   });
 });
 

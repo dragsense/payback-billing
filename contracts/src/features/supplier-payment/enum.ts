@@ -1,9 +1,18 @@
 /** How a supplier was paid. Matches DB `supplier_payments_method_enum`. */
 export enum ESupplierPaymentMethod {
   CASH = "CASH",
+  CARD = "CARD",
   CHEQUE = "CHEQUE",
   BANK_TRANSFER = "BANK_TRANSFER",
   ONLINE = "ONLINE",
+  CHECK = "CHECK",
+  EASYPAISA = "EASYPAISA",
+  JAZZCASH = "JAZZCASH",
+  SADAPAY = "SADAPAY",
+  NAYAPAY = "NAYAPAY",
+  UPAISA = "UPAISA",
+  PAYMAX = "PAYMAX",
+  OTHER = "OTHER",
 }
 
 /**

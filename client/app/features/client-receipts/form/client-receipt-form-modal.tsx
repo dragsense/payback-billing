@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
+import { XIcon } from "lucide-react";
 import {
   BASE_CURRENCY,
   EPaymentMethod,
   createClientReceiptSchema,
+  type IBilling,
   type IClientReceipt,
   type TCreateClientReceiptData,
   type TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
+import { celebrate } from "~/components/layout-ui/celebration";
+import { notify } from "~/components/layout-ui/toast";
 import { Button } from "~/components/ui/button";
 import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
-import { FormSection, SchemaForm } from "~/components/form-ui";
+import { FileUpload, FormSection, SchemaForm } from "~/components/form-ui";
 import {
   DocumentCurrencyFields,
   conversionRateFor,
@@ -21,7 +25,7 @@ import {
 } from "~/features/sales-documents/hooks/use-client-options";
 import { useCashAccountOptions } from "~/features/cash-accounts/hooks/use-cash-account-options";
 import { useI18n } from "~/hooks";
-import { useOp, type MutationOpComponentProps } from "~/ops";
+import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import {
   ReceiptAllocationsInput,
   allocatedTotal,
@@ -45,8 +49,18 @@ const EDIT_COPY = {
   failed: "clientReceipts.edit.failed",
 } as const;
 
+const BILLING_PAYMENT_COPY = {
+  title: "billings.pay.title",
+  description: "billings.pay.description",
+  submit: "billings.pay.submit",
+  submitting: "billings.pay.submitting",
+  failed: "billings.pay.failed",
+} as const;
+
 /** The header fields — the allocations are a list, kept beside the form. */
 const headerSchema = createClientReceiptSchema.omit({ allocations: true });
+const MAX_DOCUMENTS = 10;
+type UploadedDoc = { id: string; url: string; originalName?: string };
 
 export function isClientReceipt(value: unknown): value is IClientReceipt {
   return Boolean(
@@ -55,6 +69,16 @@ export function isClientReceipt(value: unknown): value is IClientReceipt {
       "id" in value &&
       "documentNo" in value &&
       "unallocatedAmount" in value,
+  );
+}
+
+function isBilling(value: unknown): value is IBilling {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      "id" in value &&
+      "billingCurrency" in value &&
+      "paidAmount" in value,
   );
 }
 
@@ -70,34 +94,77 @@ export function ClientReceiptFormModal({
   payload,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  const upload = useOp(store, "uploadFile");
   const clients = useClientOptions(store);
   const cash = useCashAccountOptions(store);
   // The list's rows carry no allocations; the edit form reads them from the detail.
-  const detail = useOp(store, "getClientReceipt");
+  const detail = useMaybeOp(store, "getClientReceipt");
   const row = isClientReceipt(payload) ? payload : null;
+  const billingTarget = !row && isBilling(payload) ? payload : null;
   // A new document starts in the Settings currency; a saved one keeps its own.
-  const money = useDocumentCurrencyDefaults(row);
+  const money = useDocumentCurrencyDefaults(
+    row ??
+      (billingTarget
+        ? {
+            currency: billingTarget.billingCurrency,
+            conversionRate: billingTarget.conversionRate ?? null,
+          }
+        : null),
+  );
   const isEdit = Boolean(row);
-  const copy = isEdit ? EDIT_COPY : CREATE_COPY;
-  const formId = isEdit ? "edit-client-receipt-form" : "create-client-receipt-form";
+  const copy = isEdit
+    ? EDIT_COPY
+    : billingTarget
+      ? BILLING_PAYMENT_COPY
+      : CREATE_COPY;
+  const formId = isEdit
+    ? "edit-client-receipt-form"
+    : billingTarget
+      ? "billing-payment-receipt-form"
+      : "create-client-receipt-form";
 
   const loaded =
-    detail.kind === "query" && isClientReceipt(detail.data) ? detail.data : null;
+    detail?.kind === "query" && isClientReceipt(detail.data)
+      ? detail.data
+      : null;
   const saved = row && loaded?.id === row.id ? loaded : null;
   const loadingAllocations = isEdit && !saved;
 
   const [drafts, setDrafts] = useState<AllocationDrafts>({});
+  const [documents, setDocuments] = useState<UploadedDoc[]>([]);
+  const [createdReceiptIds, setCreatedReceiptIds] = useState<
+    Record<string, string>
+  >({});
+  const [postError, setPostError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const createdReceiptId = billingTarget
+    ? (createdReceiptIds[billingTarget.id] ?? null)
+    : null;
+  const postReceipt = useMaybeOp(store, "postBillingReceipt");
+  const createReceipt = useMaybeOp(store, "createClientReceipt");
+  const cashAccountsOp = useMaybeOp(store, "listCashAccountOptions");
+  const lockedAfterCreate = Boolean(createdReceiptId);
 
   useEffect(() => {
     if (!isOpen) return;
-    clients.search("");
+    if (!billingTarget) clients.search("");
     cash.search("");
-    if (row && detail.kind === "query") detail.setParams({ id: row.id });
+    if (row && detail?.kind === "query") detail.setParams({ id: row.id });
+    setPostError(null);
+    setUploadError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, row?.id]);
+  }, [isOpen, row?.id, billingTarget?.id]);
 
   useEffect(() => {
     if (!isOpen) return;
+    if (billingTarget && createdReceiptId) return;
+    setDocuments(
+      (saved?.documents ?? []).map((document) => ({
+        id: document.id,
+        url: document.url,
+        originalName: document.originalName,
+      })),
+    );
     setDrafts(
       Object.fromEntries(
         (saved?.allocations ?? []).map((allocation) => [
@@ -107,43 +174,87 @@ export function ClientReceiptFormModal({
       ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, row?.id, saved?.id]);
+  }, [isOpen, row?.id, billingTarget?.id, saved?.id, createdReceiptId]);
 
   if (!isOpen) return null;
+  if (upload.kind !== "mutation") return null;
 
   // The receipt's own client stays listed even if the search has moved on.
+  const clientCompany = row?.company ?? billingTarget?.company;
+  const clientCompanyId = row?.companyId ?? billingTarget?.companyId ?? "";
   const clientOptions = [
-    ...(row?.company && !clients.options.some((c) => c.value === row.companyId)
-      ? [{ value: row.companyId, label: clientName(row.company) }]
+    ...(clientCompany &&
+    clientCompanyId &&
+    !clients.options.some((c) => c.value === clientCompanyId)
+      ? [{ value: clientCompanyId, label: clientName(clientCompany) }]
       : []),
     ...clients.options,
   ];
+  const canAddDocument =
+    documents.length < MAX_DOCUMENTS;
+  const onClose = () => {
+    if (!createdReceiptId) setDocuments([]);
+    close();
+  };
+  const onFile = async (file: File | null) => {
+    if (!file) return;
+    setUploadError(null);
+    try {
+      const result = (await upload.run({
+        file,
+        folder: "client-receipt-documents",
+      })) as UploadedDoc | null;
+      if (result) setDocuments((previous) => [...previous, result]);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : t("clientReceipts.fields.uploadFailed"),
+      );
+    }
+  };
 
   return (
     <Modal
       open={isOpen}
       title={t(copy.title)}
       description={t(copy.description)}
-      onClose={close}
+      onClose={onClose}
       className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
             ? error.message
             : t(copy.failed)
+          : postError
+            ? postError
+          : uploadError
+            ? uploadError
+          : upload.isError
+            ? (upload.error?.message ?? t("clientReceipts.fields.uploadFailed"))
           : null
       }
       footer={
         <>
-          <Button type="button" variant="outline" onClick={close}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {t("common.actions.cancel")}
           </Button>
           <Button
             type="submit"
             form={formId}
-            disabled={isPending || loadingAllocations}
+            disabled={
+              isPending ||
+              postReceipt?.kind === "mutation" && postReceipt.isPending ||
+              loadingAllocations ||
+              upload.isPending
+            }
           >
-            {isPending ? t(copy.submitting) : t(copy.submit)}
+            {isPending ||
+            (postReceipt?.kind === "mutation" && postReceipt.isPending)
+              ? t(copy.submitting)
+              : billingTarget && createdReceiptId
+                ? t("billings.pay.retry")
+                : t(copy.submit)}
           </Button>
         </>
       }
@@ -153,34 +264,51 @@ export function ClientReceiptFormModal({
         id={formId}
         schema={headerSchema}
         defaultValues={{
-          companyId: row?.companyId ?? "",
+          companyId: row?.companyId ?? clientCompanyId,
           currency: money.currency,
           conversionRate: money.conversionRate,
           receiptDate: row?.receiptDate ? new Date(row.receiptDate) : new Date(),
           method: row?.method ?? EPaymentMethod.CASH,
-          amount: row?.amount ?? 0,
-          cashAccountId: row?.cashAccountId ?? null,
+          amount:
+            row?.amount ??
+            (billingTarget
+              ? Math.max(
+                  0,
+                  Number(billingTarget.amount) -
+                    Number(billingTarget.paidAmount ?? 0),
+                )
+              : 0),
+          cashAccountId: row?.cashAccountId ?? "",
           chequeNo: row?.chequeNo ?? null,
           chequeDate: row?.chequeDate ? new Date(row.chequeDate) : null,
           reference: row?.reference ?? null,
-          withholdingTaxAmount: row?.withholdingTaxAmount ?? 0,
           notes: row?.notes ?? null,
+          documentIds: [],
         }}
         fieldConfig={{
-          currency: { label: t("common.fields.currency") },
+          currency: {
+            label: t("common.fields.currency"),
+            disabled: Boolean(billingTarget || lockedAfterCreate),
+          },
           conversionRate: {
             label: t("billings.fields.conversionRate"),
-            hidden: (values) => values.currency === BASE_CURRENCY,
+            hidden: (values) =>
+              values.currency === BASE_CURRENCY ||
+              Boolean(billingTarget || lockedAfterCreate),
+            disabled: Boolean(billingTarget || lockedAfterCreate),
           },
           companyId: {
             label: t("clientReceipts.fields.client"),
             placeholder: t("clientReceipts.fields.clientPlaceholder"),
             options: clientOptions,
             onSearch: clients.search,
+            hidden: Boolean(billingTarget),
+            disabled: lockedAfterCreate,
           },
           receiptDate: {
             label: t("clientReceipts.fields.receiptDate"),
             maxDate: new Date(),
+            disabled: lockedAfterCreate,
           },
           method: {
             label: t("clientReceipts.fields.method"),
@@ -188,6 +316,7 @@ export function ClientReceiptFormModal({
               value,
               label: t(`billings.paymentMethods.${value}`),
             })),
+            disabled: lockedAfterCreate,
           },
           // Only the accounts kept in the document's own currency.
           cashAccountId: {
@@ -195,25 +324,32 @@ export function ClientReceiptFormModal({
             placeholder: t("cashAccounts.pickerPlaceholder"),
             options: (values) => cash.forCurrency(values.currency),
             onSearch: cash.search,
+            disabled: lockedAfterCreate,
           },
-          amount: { label: t("clientReceipts.fields.amount") },
+          amount: {
+            label: t("clientReceipts.fields.amount"),
+            disabled: lockedAfterCreate,
+          },
           // A cheque is identified by its number and date; nothing else has one.
           chequeNo: {
             label: t("clientReceipts.fields.chequeNo"),
             hidden: (values) => values.method !== EPaymentMethod.CHECK,
+            disabled: lockedAfterCreate,
           },
           chequeDate: {
             label: t("clientReceipts.fields.chequeDate"),
             hidden: (values) => values.method !== EPaymentMethod.CHECK,
+            disabled: lockedAfterCreate,
           },
           reference: {
             label: t("clientReceipts.fields.reference"),
             hidden: (values) => values.method === EPaymentMethod.CASH,
+            disabled: lockedAfterCreate,
           },
-          withholdingTaxAmount: {
-            label: t("clientReceipts.fields.withholdingTaxAmount"),
+          notes: {
+            label: t("clientReceipts.fields.notes"),
+            disabled: lockedAfterCreate,
           },
-          notes: { label: t("clientReceipts.fields.notes") },
         }}
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={async (values) => {
@@ -224,8 +360,82 @@ export function ClientReceiptFormModal({
               values.currency,
               values.conversionRate,
             ),
-            allocations: toAllocationsPayload(drafts),
+            allocations: billingTarget
+              ? [{ billingId: billingTarget.id, amount: Number(values.amount) }]
+              : toAllocationsPayload(drafts),
+            documentIds: documents.map(({ id }) => id),
           };
+          if (billingTarget) {
+            if (
+              !postReceipt ||
+              postReceipt.kind !== "mutation" ||
+              !postReceipt.allowed
+            ) {
+              setPostError(t("billings.pay.postNotAllowed"));
+              return;
+            }
+
+            if (!createReceipt?.allowed) {
+              setPostError(t("billings.pay.createNotAllowed"));
+              return;
+            }
+            if (!cashAccountsOp?.allowed) {
+              setPostError(t("billings.pay.cashAccountReadNotAllowed"));
+              return;
+            }
+
+            setPostError(null);
+            let receiptId = createdReceiptId;
+            if (!receiptId) {
+              const result = await submit(body as TCreateClientReceiptData);
+              if (
+                !result ||
+                typeof result !== "object" ||
+                !("id" in result) ||
+                typeof result.id !== "string"
+              ) {
+                throw new Error(t("billings.pay.receiptCreateFailed"));
+              }
+              receiptId = result.id;
+              setCreatedReceiptIds((previous) => ({
+                ...previous,
+                [billingTarget.id]: receiptId,
+              }));
+            }
+            try {
+              await postReceipt.run({ id: receiptId });
+            } catch (err) {
+              setPostError(
+                err instanceof Error
+                  ? err.message
+                  : t("billings.pay.postFailed"),
+              );
+              return;
+            }
+
+            if (
+              Number(billingTarget.paidAmount ?? 0) + Number(values.amount) >=
+              Number(billingTarget.amount)
+            ) {
+              celebrate({
+                title: t("billings.celebrate.title"),
+                description: billingTarget.title
+                  ? t("billings.celebrate.description", {
+                      title: billingTarget.title,
+                    })
+                  : undefined,
+              });
+            } else {
+              notify.success(t("common.toast.paid"));
+            }
+            setCreatedReceiptIds((previous) => {
+              const next = { ...previous };
+              delete next[billingTarget.id];
+              return next;
+            });
+            onClose();
+            return;
+          }
           if (row) {
             await submit({ id: row.id, ...body } as TUpdateClientReceiptData & {
               id: string;
@@ -233,15 +443,12 @@ export function ClientReceiptFormModal({
           } else {
             await submit(body as TCreateClientReceiptData);
           }
-          close();
+          onClose();
         }}
       >
         {({ fields, form }) => {
           const companyId = form.watch("companyId") ?? "";
-          // What there is to allocate: the money received plus the tax withheld.
-          const available =
-            Number(form.watch("amount") || 0) +
-            Number(form.watch("withholdingTaxAmount") || 0);
+          const available = Number(form.watch("amount") || 0);
           return (
             <>
               {fields.companyId}
@@ -262,34 +469,101 @@ export function ClientReceiptFormModal({
               {fields.method}
               {fields.amount}
               {fields.cashAccountId}
-              {fields.withholdingTaxAmount}
               {fields.chequeNo}
               {fields.chequeDate}
               {fields.reference}
               <div className="sm:col-span-2">{fields.notes}</div>
 
-              <FormSection
-                title={t("clientReceipts.allocations.title")}
-                defaultOpen
-                grid={false}
-                invalid={allocatedTotal(drafts) > available + 0.005}
-              >
-                {loadingAllocations ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t("common.status.loading")}
-                  </p>
-                ) : (
-                  <ReceiptAllocationsInput
-                    store={store}
-                    companyId={companyId}
-                    currency={form.watch("currency") ?? ""}
-                    available={available}
-                    drafts={drafts}
-                    onChange={setDrafts}
-                    onClientChange={() => setDrafts({})}
-                  />
-                )}
-              </FormSection>
+              {billingTarget ? (
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-sm sm:col-span-2">
+                  {t("billings.pay.appliedToInvoice", {
+                    invoice:
+                      billingTarget.invoiceRef ?? billingTarget.title,
+                  })}
+                </div>
+              ) : null}
+
+              <div className="grid gap-2 text-sm sm:col-span-2">
+                <span className="font-medium">
+                  {t("clientReceipts.fields.paymentProof")} (
+                  {documents.length}/{MAX_DOCUMENTS})
+                </span>
+                {documents.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {documents.map((document) => (
+                      <div
+                        key={document.id}
+                        className="flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+                      >
+                        <a
+                          href={document.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline"
+                        >
+                          {document.originalName ?? document.id}
+                        </a>
+                        <button
+                          type="button"
+                          aria-label={t("clientReceipts.fields.removePaymentProof")}
+                          disabled={lockedAfterCreate}
+                          onClick={() =>
+                            setDocuments((previous) =>
+                              previous.filter((item) => item.id !== document.id),
+                            )
+                          }
+                        >
+                          <XIcon className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {canAddDocument ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {t("clientReceipts.fields.addPaymentProof")}
+                    </p>
+                    <FileUpload
+                      value={null}
+                      acceptedTypes={[
+                        "image/png",
+                        "image/jpeg",
+                        "image/webp",
+                        "application/pdf",
+                      ]}
+                      maxSizeInMB={5}
+                      disabled={upload.isPending || lockedAfterCreate}
+                      onChange={(file) => void onFile(file)}
+                    />
+                  </>
+                ) : null}
+              </div>
+
+              {billingTarget ? null : (
+                <FormSection
+                  title={t("clientReceipts.allocations.title")}
+                  defaultOpen
+                  grid={false}
+                  invalid={allocatedTotal(drafts) > available + 0.005}
+                >
+                  {loadingAllocations ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("common.status.loading")}
+                    </p>
+                  ) : (
+                    <ReceiptAllocationsInput
+                      store={store}
+                      companyId={companyId}
+                      currency={form.watch("currency") ?? ""}
+                      available={available}
+                      drafts={drafts}
+                      onChange={setDrafts}
+                      onClientChange={() => setDrafts({})}
+                    />
+                  )}
+                </FormSection>
+              )}
             </>
           );
         }}

@@ -101,8 +101,7 @@ const themeFileSchema = z
 
 /**
  * A `business_themes` row exactly as stored, with its logo files joined on.
- * Served as-is by `GET /business-themes/:businessId` and by the public
- * `GET /business-themes/portal` — null when the business has no theme yet.
+ * Served by `GET /business-themes/:businessId`.
  */
 export const businessThemeSchema = z.object({
   id: z.string().uuid(),
@@ -120,4 +119,18 @@ export const businessThemeSchema = z.object({
   logoLight: themeFileSchema,
   logoDark: themeFileSchema,
   favicon: themeFileSchema,
+});
+
+/** Public host branding, including a business-name fallback when no theme exists. */
+export const businessPortalBrandSchema = z.object({
+  title: z.string().nullable(),
+  logoLight: themeFileSchema,
+  logoDark: themeFileSchema,
+  favicon: themeFileSchema,
+  primaryColorLight: z.string().nullable(),
+  primaryColorDark: z.string().nullable(),
+  secondaryColorLight: z.string().nullable(),
+  secondaryColorDark: z.string().nullable(),
+  fontFamily: z.string().nullable(),
+  fontUrl: z.string().nullable(),
 });

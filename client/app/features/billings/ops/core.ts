@@ -5,10 +5,11 @@ import {
   EPermissionExtraAction,
   EResource,
   type TBillingStatusChangeData,
+  type TCreateClientReceiptData,
   type TCreateBillingData,
   type TDuplicateBillingData,
-  type TPayBillingData,
   type TSendBillingIntegrationData,
+  type TUpdateBillingDocumentsData,
   type TUpdateBillingData,
   type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
@@ -25,6 +26,10 @@ import { notify } from "~/components/layout-ui/toast";
 import { backupOp } from "~/features/backups/ops/core";
 import { dataImportOp } from "~/features/data-imports/ops/core";
 import { productKeys } from "~/features/products/query-keys";
+import { clientReceiptsService } from "~/features/client-receipts/api";
+import { clientReceiptKeys } from "~/features/client-receipts/query-keys";
+import { ClientReceiptFormModal } from "~/features/client-receipts/form/client-receipt-form-modal";
+import { receivableKeys } from "~/features/receivables/query-keys";
 import { pickDefined } from "~/lib/api";
 import { billingsService } from "../api";
 import { BillingFormModal } from "../form/billing-form-modal";
@@ -35,12 +40,12 @@ import {
 } from "../form/billing-status-change-modal";
 import { DuplicateBillingModal } from "../form/duplicate-billing-modal";
 import { EditBillingNotesModal } from "../form/edit-billing-notes-modal";
+import { EditBillingDocumentsModal } from "../form/edit-billing-documents-modal";
 import { EditGeneralInfoModal } from "../form/edit-general-info-modal";
 import { EditTaxAmountsModal } from "../form/edit-tax-amounts-modal";
 import { EditLineItemsModal } from "../form/edit-line-items-modal";
 import { EditInvoiceSettingsModal } from "../form/edit-invoice-settings-modal";
 import { ImportBillingsModal } from "../form/import-billings-modal";
-import { PayBillingModal } from "../form/pay-billing-modal";
 import { SendBillingIntegrationModal } from "../form/send-billing-integration-modal";
 import { CreateBillingBackupModal } from "../form/create-billing-backup-modal";
 import { BillingDetail } from "../view/billing-detail";
@@ -133,39 +138,6 @@ export const billingsOpsCore = {
       const userId = typeof params.userId === "string" ? params.userId : "";
       if (!userId) return Promise.resolve(null);
       return billingsService.collected(userId);
-    },
-    auto: false,
-  },
-  /** Billings this staff member recorded a payment for (`collectedByUserId`). */
-  listBillingsCollectedBy: {
-    kind: "query" as const,
-    permission: {
-      resource: EResource.BILLINGS,
-      action: EPermissionAction.READ,
-    },
-    initialParams: { collectedByUserId: "", page: 1, limit: 10 },
-    queryKey: billingKeys.list,
-    invalidateKey: billingKeys.lists(),
-    fetch: (params: Record<string, unknown>) => {
-      const collectedByUserId =
-        typeof params.collectedByUserId === "string"
-          ? params.collectedByUserId
-          : "";
-      if (!collectedByUserId) {
-        return Promise.resolve({
-          data: [],
-          page: 1,
-          limit: 10,
-          total: 0,
-          lastPage: 1,
-          hasNextPage: false,
-        });
-      }
-      return billingsService.list({
-        collectedByUserId,
-        page: Number(params.page ?? 1),
-        limit: Number(params.limit ?? 10),
-      });
     },
     auto: false,
   },
@@ -407,26 +379,52 @@ export const billingsOpsCore = {
     auto: true,
     onSuccess: refreshDetail,
   },
-  /**
-   * Also composed into the billings list page (`pickOps(billingsOpsCore,
-   * [..., "payBilling"])`) so a "Pay" quick action can open this same modal
-   * without opening the detail page first.
-   */
-  payBilling: {
+  updateBillingDocuments: {
     kind: "mutation" as const,
-    // The pay modal shows its own toast — a celebration when paid in full.
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as {
+        id: string;
+      } & TUpdateBillingDocumentsData;
+      return billingsService.updateDocuments(id, body);
+    },
+    component: EditBillingDocumentsModal,
+    auto: true,
+    onSuccess: refreshDetail,
+  },
+  /** A billing's Pay action creates the payment receipt before posting it. */
+  createBillingReceipt: {
+    kind: "mutation" as const,
     toast: { success: false },
     permission: {
       resource: EResource.BILLINGS,
       action: EPermissionExtraAction.PAY,
     },
-    mutate: (vars: unknown) => {
-      const { id, ...body } = vars as { id: string } & TPayBillingData;
-      return billingsService.pay(id, body);
-    },
-    component: PayBillingModal,
+    mutate: (body: unknown) =>
+      clientReceiptsService.create(body as TCreateClientReceiptData),
+    component: ClientReceiptFormModal,
     auto: true,
-    onSuccess: refreshDetail,
+    onSuccess: () => invalidateQueriesKey(clientReceiptKeys.all),
+  },
+  postBillingReceipt: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENT_RECEIPTS,
+      action: EPermissionExtraAction.POST,
+    },
+    mutate: (vars: unknown) =>
+      clientReceiptsService.postDocument((vars as { id: string }).id),
+    auto: false,
+    onSuccess: (_result: unknown, _vars: unknown, ops: OpsBag) => {
+      refetchOp(ops, "getBilling");
+      refetchOp(ops, "getBillingHistory");
+      invalidateQueriesKey(billingKeys.all);
+      invalidateQueriesKey(clientReceiptKeys.all);
+      invalidateQueriesKey(receivableKeys.all);
+    },
   },
   cancelBilling: {
     kind: "mutation" as const,

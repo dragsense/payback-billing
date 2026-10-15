@@ -27,12 +27,11 @@ import {
   createBillingSchema,
   duplicateBillingSchema,
   outstandingBillingsQuerySchema,
-  payBillingSchema,
   sendBillingIntegrationSchema,
+  updateBillingDocumentsSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
   updateBillingLineItemsSchema,
-  type IAuthUser,
   type IBilling,
   type IBillingIntegrationOption,
   type IBillingReturnableLine,
@@ -55,12 +54,12 @@ import {
   type TCreateBillingData,
   type TCreateBillingResponse,
   type TDuplicateBillingData,
-  type TPayBillingData,
   type TUpdateBillingData,
+  type TUpdateBillingDocumentsData,
   type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
-import { AuthUser, RequirePermissions } from "../../common/auth";
+import { RequirePermissions } from "../../common/auth";
 import { RequestContext } from "../../common/context";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
@@ -305,6 +304,19 @@ export class BillingsController {
     return this.billings.updateNotes(id, body.notes);
   }
 
+  @Patch(":id/documents")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.UPDATE,
+  })
+  updateDocuments(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateBillingDocumentsSchema))
+    body: TUpdateBillingDocumentsData,
+  ): Promise<IMessageResponse> {
+    return this.billings.updateDocuments(id, body);
+  }
+
   @Patch(":id/line-items")
   @RequirePermissions({
     resource: EResource.BILLINGS,
@@ -316,20 +328,6 @@ export class BillingsController {
     body: TUpdateBillingLineItemsData,
   ): Promise<IMessageResponse> {
     return this.billings.updateLineItems(id, body);
-  }
-
-  @Patch(":id/pay")
-  @RequirePermissions({
-    resource: EResource.BILLINGS,
-    action: EPermissionExtraAction.PAY,
-  })
-  pay(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(payBillingSchema))
-    body: TPayBillingData,
-    @AuthUser() user: IAuthUser,
-  ): Promise<IMessageResponse> {
-    return this.billings.pay(id, body, user);
   }
 
   @Patch(":id/cancel")

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  buildInvoiceNumber,
   ECreditLimitPolicy,
   resolveSalesSettings,
   salesSettingsSchema,
@@ -10,21 +11,39 @@ import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { InvoiceSettingsInput } from "~/features/billings/form/invoice-options-input";
 import type { FieldConfigMap } from "~/lib/form";
 import type { TranslationKey } from "~/locales";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 
-/** The switches, in the order and groups the page shows them. */
-const SECTIONS = [
-  { key: "money", names: ["clientReceipts", "linkedReturns"] },
-  { key: "credit", names: ["creditControl", "creditLimitPolicy"] },
-] as const;
+const MONEY_SCHEMA = salesSettingsSchema.pick({
+  clientReceipts: true,
+  linkedReturns: true,
+});
+const CREDIT_SCHEMA = salesSettingsSchema.pick({
+  creditControl: true,
+  creditLimitPolicy: true,
+});
+const INVOICE_SCHEMA = salesSettingsSchema.pick({
+  globalInvoiceSettings: true,
+  invoiceNumbering: true,
+});
 
-type TFieldName = (typeof SECTIONS)[number]["names"][number];
-
-const FIELD_NAMES: TFieldName[] = SECTIONS.flatMap((section) => [
-  ...section.names,
-]);
+type TMoneySettings = Pick<ISalesSettings, "clientReceipts" | "linkedReturns">;
+type TCreditSettings = Pick<
+  ISalesSettings,
+  "creditControl" | "creditLimitPolicy"
+>;
+type TInvoiceSettings = Pick<
+  ISalesSettings,
+  "globalInvoiceSettings" | "invoiceNumbering"
+>;
+type TSection = "money" | "credit" | "invoice";
+type TSaveState = {
+  section: TSection;
+  error?: string;
+  saved: boolean;
+};
 
 /** A switch with the sentence that says what turning it on does. */
 function SettingRow({ control, hint }: { control: ReactNode; hint: string }) {
@@ -33,6 +52,23 @@ function SettingRow({ control, hint }: { control: ReactNode; hint: string }) {
       {control}
       <p className="text-xs leading-snug text-muted-foreground">{hint}</p>
     </div>
+  );
+}
+
+function SaveFeedback({
+  section,
+  state,
+  t,
+}: {
+  section: TSection;
+  state: TSaveState | null;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
+  if (!state || state.section !== section) return null;
+  return state.error ? (
+    <p className="text-sm text-destructive">{state.error}</p>
+  ) : (
+    <p className="text-sm text-muted-foreground">{t("salesSettings.saved")}</p>
   );
 }
 
@@ -48,14 +84,13 @@ export function SalesSettingsForm({
   const settings = resolveSalesSettings(
     data as Record<string, unknown> | undefined,
   );
-  const [error, setError] = useState<string | null>(null);
-  const [savedFlash, setSavedFlash] = useState(false);
+  const [saveState, setSaveState] = useState<TSaveState | null>(null);
 
   useEffect(() => {
-    if (!savedFlash) return;
-    const id = window.setTimeout(() => setSavedFlash(false), 2000);
+    if (!saveState?.saved) return;
+    const id = window.setTimeout(() => setSaveState(null), 2000);
     return () => window.clearTimeout(id);
-  }, [savedFlash]);
+  }, [saveState]);
 
   if (update.kind !== "mutation") return null;
   const busy = update.isPending;
@@ -71,40 +106,90 @@ export function SalesSettingsForm({
     );
   }
 
-  const onSubmit = async (values: ISalesSettings) => {
-    setError(null);
+  const save = async (
+    section: TSection,
+    values: TUpdateSalesSettingsData,
+  ) => {
+    setSaveState(null);
     try {
-      await update.run(values as TUpdateSalesSettingsData);
-      setSavedFlash(true);
+      await update.run(values);
+      setSaveState({ section, saved: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("salesSettings.failed"));
+      setSaveState({
+        section,
+        saved: false,
+        error: err instanceof Error ? err.message : t("salesSettings.failed"),
+      });
     }
   };
 
-  const fieldConfig: FieldConfigMap<ISalesSettings> = Object.fromEntries(
-    FIELD_NAMES.map((name) => [
-      name,
-      {
-        label: t(`salesSettings.fields.${name}` as TranslationKey),
-        disabled: (values: ISalesSettings) =>
-          busy ||
-          readOnly ||
-          (name === "creditLimitPolicy" && !values.creditControl),
-        ...(name === "creditLimitPolicy"
-          ? {
-              type: "select" as const,
-              options: Object.values(ECreditLimitPolicy).map((value) => ({
-                value,
-                label: t(`salesSettings.policies.${value}` as TranslationKey),
-              })),
-            }
-          : {}),
-      },
-    ]),
-  );
+  const moneyFieldConfig: FieldConfigMap<TMoneySettings> = {
+    clientReceipts: {
+      label: t("salesSettings.fields.clientReceipts"),
+      disabled: busy || readOnly,
+    },
+    linkedReturns: {
+      label: t("salesSettings.fields.linkedReturns"),
+      disabled: busy || readOnly,
+    },
+  };
 
-  const hint = (name: TFieldName) =>
-    t(`salesSettings.hints.${name}` as TranslationKey);
+  const creditFieldConfig: FieldConfigMap<TCreditSettings> = {
+    creditControl: {
+      label: t("salesSettings.fields.creditControl"),
+      disabled: busy || readOnly,
+    },
+    creditLimitPolicy: {
+      label: t("salesSettings.fields.creditLimitPolicy"),
+      disabled: (values) => busy || readOnly || !values.creditControl,
+      type: "select",
+      options: Object.values(ECreditLimitPolicy).map((value) => ({
+        value,
+        label: t(`salesSettings.policies.${value}` as TranslationKey),
+      })),
+    },
+  };
+
+  const invoiceFieldConfig: FieldConfigMap<TInvoiceSettings> = {
+    "invoiceNumbering.invoicePrefix": {
+      label: t("settings.billing.prefix"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoicePostfix": {
+      label: t("settings.billing.postfix"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoiceDateSegment": {
+      label: t("settings.billing.dateSegment"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoiceSequenceFormat": {
+      label: t("settings.billing.sequenceFormat"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoiceSequenceLength": {
+      type: "number",
+      label: t("settings.billing.sequenceLength"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoiceSequenceStart": {
+      type: "number",
+      label: t("settings.billing.sequenceStart"),
+      disabled: busy || readOnly,
+    },
+    "invoiceNumbering.invoiceSaperatorEnabled": {
+      label: t("settings.billing.separator"),
+      disabled: busy || readOnly,
+    },
+  };
+
+  const hint = (
+    name:
+      | "clientReceipts"
+      | "linkedReturns"
+      | "creditControl"
+      | "creditLimitPolicy",
+  ) => t(`salesSettings.hints.${name}` as TranslationKey);
 
   return (
     <>
@@ -119,57 +204,179 @@ export function SalesSettingsForm({
         </p>
       ) : null}
 
-      <SchemaForm
-        // Remount on a server change so the form shows freshly saved values.
-        key={JSON.stringify(settings)}
-        schema={salesSettingsSchema}
-        defaultValues={settings}
-        fieldConfig={fieldConfig}
-        onSubmit={onSubmit}
-        className="grid gap-6"
-        footer={({ form }) =>
-          readOnly ? null : (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="submit"
-                disabled={!form.formState.isDirty || busy}
-                className="w-fit"
-              >
-                {busy ? t("salesSettings.saving") : t("salesSettings.save")}
-              </Button>
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              {savedFlash ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("salesSettings.saved")}
-                </p>
-              ) : null}
-            </div>
-          )
-        }
-      >
-        {({ fields }) => (
-          <div className="grid gap-6 lg:grid-cols-2">
-            {SECTIONS.map((section) => (
-              <CardPanel
-                key={section.key}
-                title={t(
-                  `salesSettings.sections.${section.key}` as TranslationKey,
-                )}
-              >
-                <div className="grid gap-4">
-                  {section.names.map((name) => (
-                    <SettingRow
-                      key={name}
-                      control={fields[name]}
-                      hint={hint(name)}
-                    />
-                  ))}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SchemaForm
+          className="h-full"
+          key={JSON.stringify({
+            clientReceipts: settings.clientReceipts,
+            linkedReturns: settings.linkedReturns,
+          })}
+          schema={MONEY_SCHEMA}
+          defaultValues={{
+            clientReceipts: settings.clientReceipts,
+            linkedReturns: settings.linkedReturns,
+          }}
+          fieldConfig={moneyFieldConfig}
+          onSubmit={(values) => save("money", values)}
+        >
+          {({ fields, form }) => (
+            <CardPanel title={t("salesSettings.sections.money")}>
+              <div className="grid gap-4">
+                <SettingRow
+                  control={fields.clientReceipts}
+                  hint={hint("clientReceipts")}
+                />
+                <SettingRow
+                  control={fields.linkedReturns}
+                  hint={hint("linkedReturns")}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  {readOnly ? null : (
+                    <Button
+                      type="submit"
+                      disabled={!form.formState.isDirty || busy}
+                      className="w-fit"
+                    >
+                      {busy
+                        ? t("salesSettings.saving")
+                        : t("salesSettings.save")}
+                    </Button>
+                  )}
+                  <SaveFeedback section="money" state={saveState} t={t} />
                 </div>
-              </CardPanel>
-            ))}
-          </div>
-        )}
-      </SchemaForm>
+              </div>
+            </CardPanel>
+          )}
+        </SchemaForm>
+
+        <SchemaForm
+          className="h-full"
+          key={JSON.stringify({
+            creditControl: settings.creditControl,
+            creditLimitPolicy: settings.creditLimitPolicy,
+          })}
+          schema={CREDIT_SCHEMA}
+          defaultValues={{
+            creditControl: settings.creditControl,
+            creditLimitPolicy: settings.creditLimitPolicy,
+          }}
+          fieldConfig={creditFieldConfig}
+          onSubmit={(values) => save("credit", values)}
+        >
+          {({ fields, form }) => (
+            <CardPanel title={t("salesSettings.sections.credit")}>
+              <div className="grid gap-4">
+                <SettingRow
+                  control={fields.creditControl}
+                  hint={hint("creditControl")}
+                />
+                <SettingRow
+                  control={fields.creditLimitPolicy}
+                  hint={hint("creditLimitPolicy")}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  {readOnly ? null : (
+                    <Button
+                      type="submit"
+                      disabled={!form.formState.isDirty || busy}
+                      className="w-fit"
+                    >
+                      {busy
+                        ? t("salesSettings.saving")
+                        : t("salesSettings.save")}
+                    </Button>
+                  )}
+                  <SaveFeedback section="credit" state={saveState} t={t} />
+                </div>
+              </div>
+            </CardPanel>
+          )}
+        </SchemaForm>
+
+        <SchemaForm
+          className="lg:col-span-2"
+          key={JSON.stringify({
+            globalInvoiceSettings: settings.globalInvoiceSettings,
+            invoiceNumbering: settings.invoiceNumbering,
+          })}
+          schema={INVOICE_SCHEMA}
+          depth={1}
+          defaultValues={{
+            globalInvoiceSettings: settings.globalInvoiceSettings,
+            invoiceNumbering: settings.invoiceNumbering,
+          }}
+          fieldConfig={invoiceFieldConfig}
+          onSubmit={(values) => save("invoice", values)}
+        >
+          {({ fields, form }) => (
+            <CardPanel title={t("salesSettings.sections.invoice")}>
+              <div className="space-y-4">
+                <div className="space-y-3">
+                  <p className="text-xs leading-snug text-muted-foreground">
+                    {t("salesSettings.hints.globalInvoiceSettings")}
+                  </p>
+                  <InvoiceSettingsInput
+                    value={form.watch("globalInvoiceSettings") ?? {}}
+                    disabled={busy || readOnly}
+                    onChange={(value) =>
+                      form.setValue("globalInvoiceSettings", value, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-medium">
+                      {t("settings.billing.title")}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.billing.description")}
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {fields["invoiceNumbering.invoicePrefix"]}
+                    {fields["invoiceNumbering.invoicePostfix"]}
+                    {fields["invoiceNumbering.invoiceDateSegment"]}
+                    {fields["invoiceNumbering.invoiceSequenceFormat"]}
+                    {fields["invoiceNumbering.invoiceSequenceLength"]}
+                    {fields["invoiceNumbering.invoiceSequenceStart"]}
+                    <div className="sm:col-span-2">
+                      {fields["invoiceNumbering.invoiceSaperatorEnabled"]}
+                    </div>
+                    <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm sm:col-span-2">
+                      <span className="text-muted-foreground">
+                        {t("settings.billing.preview")}{" "}
+                      </span>
+                      <span className="font-mono font-medium">
+                        {buildInvoiceNumber(
+                          form.watch("invoiceNumbering"),
+                          0,
+                        ) || t("settings.billing.previewEmpty")}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {readOnly ? null : (
+                    <Button
+                      type="submit"
+                      disabled={!form.formState.isDirty || busy}
+                      className="w-fit"
+                    >
+                      {busy
+                        ? t("salesSettings.saving")
+                        : t("salesSettings.save")}
+                    </Button>
+                  )}
+                  <SaveFeedback section="invoice" state={saveState} t={t} />
+                </div>
+              </div>
+            </CardPanel>
+          )}
+        </SchemaForm>
+      </div>
     </>
   );
 }

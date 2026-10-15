@@ -8,7 +8,6 @@ import { field } from "../../lib/field-meta";
 import { EPaymentStatus, PAYMENT_FILTERS } from "../../lib/payment-status";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import { companySchema } from "../company/schema";
-import { fileUploadSchema } from "../file-upload/schema";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
@@ -17,9 +16,9 @@ import {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
-  EPaymentMethod,
   ETaxAuthority,
 } from "./enum";
+import { fileUploadSchema } from "../file-upload/schema";
 
 const emptyToNull = (v: unknown) =>
   v === "" || v === undefined || v === null ? null : v;
@@ -132,6 +131,7 @@ export const billingInvoiceSettingsSchema = z.object({
   hideAutoNote: z.boolean().optional(),
   hideAdditionalInformation: z.boolean().optional(),
   hideDueDate: z.boolean().optional(),
+  hideStatus: z.boolean().optional(),
 
   // Buyer fields
   hideClientEmail: z.boolean().optional(),
@@ -141,6 +141,7 @@ export const billingInvoiceSettingsSchema = z.object({
   hideClientStrn: z.boolean().optional(),
 
   // Seller fields
+  hideSellerEmail: z.boolean().optional(),
   hideSellerAddress: z.boolean().optional(),
   hideSellerPhone: z.boolean().optional(),
   hideSellerNtn: z.boolean().optional(),
@@ -172,7 +173,7 @@ export const billingSchema = z.object({
   description: z.string().nullable(),
   status: z.nativeEnum(EBillingStatus),
   amount: z.number(),
-  /** Settled so far: receipts, payments and credit applied to it. */
+  /** Settled so far by receipt allocations and credit applied to it. */
   paidAmount: z.number().nullable(),
   /** Worked out from `amount`, `paidAmount` and `dueDate` — never stored. */
   paymentStatus: z.nativeEnum(EPaymentStatus).optional(),
@@ -190,7 +191,6 @@ export const billingSchema = z.object({
   type: z.nativeEnum(EBillingType),
   billingCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
   companyId: z.string().uuid().nullable(),
-  collectedByUserId: z.string().uuid().nullable().optional(),
   /** Percentages (0–100), not flat amounts. */
   extraTax: z.number().nullable().optional(),
   furtherTax: z.number().nullable().optional(),
@@ -213,6 +213,8 @@ export const billingSchema = z.object({
   additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
   invoiceSettings: billingInvoiceSettingsSchema.nullable().optional(),
   lineItems: z.array(billingLineItemSchema).optional(),
+  /** Supporting documents attached to the billing, not payment proof. */
+  documents: z.array(fileUploadSchema).optional(),
   totals: billingTotalsSchema.optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
@@ -235,8 +237,6 @@ export const billingSchema = z.object({
   creditAppliedAmount: z.number().optional(),
   /** The company billed. Its `user` is the portal account that receives it. */
   company: companySchema.nullable().optional(),
-  /** Payment proof / receipts uploaded when paying (Payback `billing_documents`). */
-  documents: z.array(fileUploadSchema).optional(),
 });
 
 /**
@@ -320,10 +320,6 @@ export const billingListQuerySchema = querySchema.extend({
     type: "hidden",
     filter: "eq",
     filterColumn: "company.userId",
-  }),
-  collectedByUserId: field(z.string().uuid().optional(), {
-    type: "hidden",
-    filter: "eq",
   }),
   /** The credit notes raised against one invoice. */
   sourceBillingId: field(z.string().uuid().optional(), {
@@ -621,37 +617,6 @@ export const duplicateBillingSchema = z.object({
   ),
 });
 
-/** PATCH /billings/:id/pay body. */
-export const payBillingSchema = z.object({
-  paidAmount: field(z.coerce.number().nonnegative(), {
-    type: "number",
-    label: "Paid amount",
-    required: true,
-    order: 1,
-  }),
-  method: field(
-    z.nativeEnum(EPaymentMethod).optional().default(EPaymentMethod.CASH),
-    {
-      type: "select",
-      label: "Payment method",
-      order: 2,
-    },
-  ),
-  /** Payment proof / receipts (uploaded file ids) — attached to the billing, max 10. */
-  documentIds: field(z.array(z.string().uuid()).max(10).optional().default([]), {
-    type: "hidden",
-    order: 4,
-  }),
-  note: field(
-    z.preprocess(emptyToNull, z.string().max(1000).nullable().optional()),
-    {
-      type: "textarea",
-      label: "Note",
-      order: 3,
-    },
-  ),
-});
-
 /** PATCH /billings/:id/apply-credit body — the invoice a credit note's credit is set against. */
 export const applyBillingCreditSchema = z.object({
   billingId: z.string().uuid(),
@@ -684,6 +649,11 @@ export const updateBillingNotesSchema = z.object({
   ),
 });
 
+/** PATCH /billings/:id/documents body — supporting files, not payment proof. */
+export const updateBillingDocumentsSchema = z.object({
+  documentIds: z.array(z.string().uuid()).max(10),
+});
+
 /** Append-only per-billing event log (status changes, payments, emails, …). */
 export const billingHistorySchema = z.object({
   id: z.string().uuid(),
@@ -703,8 +673,7 @@ export const billingHistoryListQuerySchema = querySchema.extend({
 
 /**
  * Body for the non-payment status transitions (`cancel` / `refund` / `fail`).
- * The old system's single `updateBillingStatus` also took `amount`; that path
- * is `payBillingSchema` here, so only the audit fields remain.
+ * Payment recording is handled by client receipts, so only audit fields remain.
  */
 export const billingStatusChangeSchema = z.object({
   message: field(

@@ -20,7 +20,7 @@ import {
 } from "../data-imports";
 import { SuppliersService } from "./suppliers.service";
 
-const { NUMBER, BOOLEAN } = EDataImportFieldType;
+const { NUMBER } = EDataImportFieldType;
 const oneOf = (values: object) => Object.values(values).join(" / ");
 
 const FIELDS: TImportFieldDef[] = [
@@ -38,7 +38,6 @@ const FIELDS: TImportFieldDef[] = [
   { key: "ntn", label: "NTN" },
   { key: "cnic", label: "CNIC" },
   { key: "strn", label: "STRN" },
-  { key: "isSalesTaxRegistered", label: "Sales tax registered", type: BOOLEAN, hint: "yes / no" },
   { key: "filerStatus", label: "Filer (ATL) status", hint: oneOf(ESupplierFilerStatus) },
   { key: "paymentTermsDays", label: "Payment terms (days)", type: NUMBER, example: "30", aliases: ["payment terms", "credit days"] },
   { key: "creditLimit", label: "Credit limit", type: NUMBER },

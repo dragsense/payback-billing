@@ -35,7 +35,7 @@ import { countWhere, type EntityQueryConfig } from "../../common/query";
 import { BillingsService } from "../billings";
 import { CompaniesService } from "../companies";
 import { CashAccountsService } from "../cash-accounts";
-import { dec, roundMoney } from "../inventory-movements";
+import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
 import {
   DocumentPrintService,
   partyOf,
@@ -48,7 +48,7 @@ import {
   mergeDocumentCurrency,
 } from "../purchases/lib/document-currency";
 import { SalesSettingsService } from "../sales-settings";
-import { allocatePayment, settlementValue } from "../supplier-payments";
+import { allocatePayment } from "../supplier-payments";
 import {
   ClientReceiptAllocationEntity,
   ClientReceiptEntity,
@@ -136,7 +136,7 @@ export class ClientReceiptsService implements OnModuleInit {
   get(id: string): Promise<IClientReceipt> {
     return this.entity.require(id, {
       access: [],
-      _relations: ["company", "allocations", "allocations.billing"],
+      _relations: ["company", "allocations", "allocations.billing", "documents"],
     }) as Promise<IClientReceipt>;
   }
 
@@ -147,12 +147,10 @@ export class ClientReceiptsService implements OnModuleInit {
     await this.salesSettings.requireEnabled("clientReceipts");
     await this.assertClientCompany(input.companyId);
     this.assertMethodDetails(input.method, input.chequeNo);
-    const total = settlementValue(input.amount, input.withholdingTaxAmount ?? 0);
+    const total = roundMoney(input.amount).toNumber();
     this.assertSomethingReceived(total);
     const money = documentCurrency(input);
-    if (input.cashAccountId) {
-      await this.cashAccounts.requireFor(input.cashAccountId, money.currency);
-    }
+    await this.cashAccounts.requireFor(input.cashAccountId, money.currency);
     const split = await this.checkAllocations(
       input.companyId,
       total,
@@ -177,10 +175,7 @@ export class ClientReceiptsService implements OnModuleInit {
             chequeDate: toDateOnly(input.chequeDate),
             reference: input.reference ?? null,
             amount: roundMoney(input.amount).toNumber(),
-            cashAccountId: input.cashAccountId ?? null,
-            withholdingTaxAmount: roundMoney(
-              input.withholdingTaxAmount ?? 0,
-            ).toNumber(),
+            cashAccountId: input.cashAccountId,
             allocatedAmount: split.allocated,
             unallocatedAmount: split.unallocated,
             status: EClientReceiptStatus.DRAFT,
@@ -190,6 +185,7 @@ export class ClientReceiptsService implements OnModuleInit {
           manager,
         );
         await this.saveAllocations(created.id, input.allocations ?? [], manager);
+        await this.attachDocuments(created.id, input.documentIds ?? [], manager);
         return created;
       });
 
@@ -228,15 +224,17 @@ export class ClientReceiptsService implements OnModuleInit {
       input.chequeNo === undefined ? existing.chequeNo : input.chequeNo,
     );
     const amount = input.amount ?? existing.amount;
-    const withheld = input.withholdingTaxAmount ?? existing.withholdingTaxAmount;
     const cashAccountId =
       input.cashAccountId === undefined
         ? existing.cashAccountId
-        : (input.cashAccountId ?? null);
-    if (cashAccountId) {
-      await this.cashAccounts.requireFor(cashAccountId, money.currency);
+        : input.cashAccountId;
+    if (!cashAccountId) {
+      throw new BadRequestException(
+        "Select a cash or bank account before saving the receipt",
+      );
     }
-    const total = settlementValue(amount, withheld);
+    await this.cashAccounts.requireFor(cashAccountId, money.currency);
+    const total = roundMoney(amount).toNumber();
     this.assertSomethingReceived(total);
 
     await this.entityService
@@ -263,7 +261,6 @@ export class ClientReceiptsService implements OnModuleInit {
         row.method = method;
         row.amount = roundMoney(amount).toNumber();
         row.cashAccountId = cashAccountId;
-        row.withholdingTaxAmount = roundMoney(withheld).toNumber();
         if (input.receiptDate !== undefined) row.receiptDate = input.receiptDate;
         if (input.chequeNo !== undefined) row.chequeNo = input.chequeNo ?? null;
         if (input.chequeDate !== undefined) {
@@ -279,6 +276,9 @@ export class ClientReceiptsService implements OnModuleInit {
             .getRepository(ClientReceiptAllocationEntity)
             .delete({ clientReceiptId: id });
           await this.saveAllocations(id, input.allocations, manager);
+        }
+        if (input.documentIds !== undefined) {
+          await this.attachDocuments(id, input.documentIds, manager);
         }
         this.stampUpdate(row);
         await manager.save(row);
@@ -302,12 +302,19 @@ export class ClientReceiptsService implements OnModuleInit {
       .transaction(async (manager) => {
         const row = await this.lock(id, manager);
         this.assertDraft(row, "posted");
+        if (!row.cashAccountId) {
+          throw new BadRequestException(
+            "Select a cash or bank account before posting the receipt",
+          );
+        }
+        await this.cashAccounts.requireFor(row.cashAccountId, row.currency);
 
         const allocations = await this.allocationsOf(id, manager);
+        const collectedByUserId = RequestContext.get("userId") ?? null;
         const split = await this.settle(
           manager,
           row.companyId,
-          settlementValue(row.amount, row.withholdingTaxAmount),
+          roundMoney(row.amount).toNumber(),
           allocations,
           row.currency,
           row.documentNo,
@@ -317,7 +324,8 @@ export class ClientReceiptsService implements OnModuleInit {
         row.unallocatedAmount = split.unallocated;
         row.status = EClientReceiptStatus.POSTED;
         row.postedAt = new Date();
-        row.postedByUserId = RequestContext.get("userId") ?? null;
+        row.postedByUserId = collectedByUserId;
+        row.collectedByUserId = collectedByUserId;
         this.stampUpdate(row);
         await manager.save(row);
         return allocations.map((allocation) => allocation.billingId);
@@ -413,11 +421,14 @@ export class ClientReceiptsService implements OnModuleInit {
         for (const allocation of allocations) {
           const invoice = invoices.get(allocation.billingId);
           if (invoice) {
-            await this.billings.recordReceiptPayment(
+            await this.billings.recordPayment(
               manager,
               invoice,
               dec(allocation.amount).negated(),
-              row.documentNo,
+              {
+                source: "receipt",
+                reference: row.documentNo,
+              },
             );
           }
         }
@@ -493,7 +504,6 @@ export class ClientReceiptsService implements OnModuleInit {
           amount: allocation.amount,
         })),
         totals: [
-          ["Tax withheld", row.withholdingTaxAmount],
           ["Kept as advance", row.unallocatedAmount],
           ["Amount received", row.amount],
         ],
@@ -510,7 +520,7 @@ export class ClientReceiptsService implements OnModuleInit {
    */
   private async checkAllocations(
     companyId: string,
-    available: ReturnType<typeof settlementValue>,
+    available: TDecimalInput,
     allocations: TClientReceiptAllocationInput[],
     currency: string,
   ): Promise<TSplit> {
@@ -571,11 +581,14 @@ export class ClientReceiptsService implements OnModuleInit {
       }),
     );
     for (const allocation of allocations) {
-      await this.billings.recordReceiptPayment(
+      await this.billings.recordPayment(
         manager,
         invoices.get(allocation.billingId)!,
         allocation.amount,
-        receiptDocNo,
+        {
+          source: "receipt",
+          reference: receiptDocNo,
+        },
       );
     }
     return {
@@ -592,10 +605,8 @@ export class ClientReceiptsService implements OnModuleInit {
     }
   }
 
-  private assertSomethingReceived(
-    total: ReturnType<typeof settlementValue>,
-  ): void {
-    if (total.lte(0)) {
+  private assertSomethingReceived(total: number): void {
+    if (!Number.isFinite(total) || total <= 0) {
       throw new BadRequestException("A receipt needs an amount above zero");
     }
   }
@@ -658,5 +669,32 @@ export class ClientReceiptsService implements OnModuleInit {
         manager,
       );
     }
+  }
+
+  private async attachDocuments(
+    receiptId: string,
+    documentIds: string[],
+    manager: EntityManager,
+  ): Promise<void> {
+    const relation = manager
+      .getRepository(ClientReceiptEntity)
+      .createQueryBuilder()
+      .relation(ClientReceiptEntity, "documents")
+      .of(receiptId);
+    const existing = (await relation.loadMany<{ id: string }>()).map(
+      (document) => document.id,
+    );
+    const toAdd = [...new Set(documentIds)].filter(
+      (documentId) => !existing.includes(documentId),
+    );
+    const desired = [...new Set(documentIds)];
+    if (desired.length > 10) {
+      throw new BadRequestException(
+        "A receipt can hold at most 10 payment documents",
+      );
+    }
+    const toRemove = existing.filter((documentId) => !desired.includes(documentId));
+    if (toRemove.length) await relation.remove(toRemove);
+    if (toAdd.length) await relation.add(toAdd);
   }
 }

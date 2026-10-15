@@ -105,7 +105,7 @@ export class ProductsService implements OnModuleInit {
   list(query: TProductListQuery): Promise<IPaginatedResponse<IProduct>> {
     const { lowStock, ...rest } = query;
     return this.entity.list(
-      { ...rest, _relations: rest._relations ?? ["units"] },
+      { ...rest, _relations: rest._relations ?? ["units", "productCategory"] },
       { access: this.listAccess(lowStock) },
     );
   }
@@ -130,7 +130,7 @@ export class ProductsService implements OnModuleInit {
     return this.entity.require(id, {
       access: [],
       ...query,
-      _relations: query._relations ?? ["units"],
+      _relations: query._relations ?? ["units", "productCategory"],
     });
   }
 
@@ -160,7 +160,6 @@ export class ProductsService implements OnModuleInit {
         minStock: input.minStock ?? null,
         maxStock: input.maxStock ?? null,
         isActive: input.isActive ?? true,
-        category: category?.category ?? null,
         categoryId: category?.categoryId ?? null,
         minSalePrice: input.minSalePrice ?? null,
         trackInventory: input.trackInventory ?? true,
@@ -192,10 +191,8 @@ export class ProductsService implements OnModuleInit {
       );
     }
     const patch: Record<string, unknown> = { ...fields };
-    // A category sent by id, or by name from an imported sheet (which joins
-    // the list), fills both columns; neither sent leaves them alone.
+    // A selected category id is validated; an omitted id leaves it unchanged.
     const category = await this.categories.resolve(fields);
-    delete patch.category;
     delete patch.categoryId;
     if (category) Object.assign(patch, category);
     if (fields.reorderLevel !== undefined) {

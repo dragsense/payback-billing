@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  buildInvoiceNumber,
   canSetCurrencySettings,
   EDateFormat,
   ELanguage,
@@ -42,8 +41,15 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
-      const { currency, billing, ...rest } = values;
-      await update.run(showCurrency ? { ...rest, currency, billing } : rest);
+      const rest = {
+        language: values.language,
+        theme: values.theme,
+        time: values.time,
+        notifications: values.notifications,
+      };
+      await update.run(
+        showCurrency ? { ...rest, currency: values.currency } : rest,
+      );
       setTheme(values.theme.theme as Theme);
       setLanguage(values.language);
       setSavedFlash(true);
@@ -110,36 +116,6 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
       label: t("settings.currency.currencySymbol"),
       disabled: busy,
     },
-    "billing.invoicePrefix": {
-      label: t("settings.billing.prefix"),
-      disabled: busy,
-    },
-    "billing.invoicePostfix": {
-      label: t("settings.billing.postfix"),
-      disabled: busy,
-    },
-    "billing.invoiceDateSegment": {
-      label: t("settings.billing.dateSegment"),
-      disabled: busy,
-    },
-    "billing.invoiceSequenceFormat": {
-      label: t("settings.billing.sequenceFormat"),
-      disabled: busy,
-    },
-    "billing.invoiceSequenceLength": {
-      type: "number",
-      label: t("settings.billing.sequenceLength"),
-      disabled: busy,
-    },
-    "billing.invoiceSequenceStart": {
-      type: "number",
-      label: t("settings.billing.sequenceStart"),
-      disabled: busy,
-    },
-    "billing.invoiceSaperatorEnabled": {
-      label: t("settings.billing.separator"),
-      disabled: busy,
-    },
     "notifications.pushEnabled": {
       label: t("settings.notifications.push"),
       placeholder: t("settings.notifications.pushHint"),
@@ -180,7 +156,7 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
           </div>
         )}
       >
-        {({ fields, form }) => (
+        {({ fields }) => (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="grid gap-6">
               <CardPanel
@@ -214,35 +190,6 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
                   <div className="grid gap-4">
                     {fields["currency.defaultCurrency"]}
                     {fields["currency.currencySymbol"]}
-                  </div>
-                </CardPanel>
-              ) : null}
-
-              {showCurrency ? (
-                <CardPanel
-                  title={t("settings.billing.title")}
-                  description={t("settings.billing.description")}
-                >
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {fields["billing.invoicePrefix"]}
-                    {fields["billing.invoicePostfix"]}
-                    {fields["billing.invoiceDateSegment"]}
-                    {fields["billing.invoiceSequenceFormat"]}
-                    {fields["billing.invoiceSequenceLength"]}
-                    {fields["billing.invoiceSequenceStart"]}
-                    <div className="sm:col-span-2">
-                      {fields["billing.invoiceSaperatorEnabled"]}
-                    </div>
-                    {/* What the first invoice would be numbered with these settings. */}
-                    <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm sm:col-span-2">
-                      <span className="text-muted-foreground">
-                        {t("settings.billing.preview")}{" "}
-                      </span>
-                      <span className="font-mono font-medium">
-                        {buildInvoiceNumber(form.watch("billing") ?? {}, 0) ||
-                          t("settings.billing.previewEmpty")}
-                      </span>
-                    </p>
                   </div>
                 </CardPanel>
               ) : null}

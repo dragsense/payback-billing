@@ -97,7 +97,7 @@ export class SuppliersService implements OnModuleInit {
         blocked: countWhere(
           `"supplier"."status" = '${ESupplierStatus.BLOCKED}'`,
         ),
-        registered: countWhere(`"supplier"."isSalesTaxRegistered" = true`),
+        registered: countWhere(`cardinality("supplier"."registeredWith") > 0`),
       },
       { access: [] },
     );

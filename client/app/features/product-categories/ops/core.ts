@@ -82,7 +82,7 @@ export const productCategoryOpsCore = {
     auto: false,
     onSuccess: (result: unknown, vars: unknown, ops: OpsBag) => {
       refresh(result, vars, ops);
-      // A rename is carried onto the products that had the old name.
+      // Product rows include this relation, so refresh their displayed labels.
       refetchOp(ops, "listProducts");
       invalidateQueriesKey(productKeys.all);
     },

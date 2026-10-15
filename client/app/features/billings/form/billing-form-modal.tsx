@@ -25,7 +25,8 @@ import {
   AdditionalInformationInput,
   InvoiceSettingsInput,
   toAdditionalInformation,
-  type AdditionalInformationDraft,  INVOICE_SETTING_KEYS,
+  type AdditionalInformationDraft,
+  INVOICE_SETTING_KEYS,
 } from "./invoice-options-input";
 import { useInventorySettings } from "~/features/inventory-settings";
 import { useSalesSettings } from "~/features/sales-settings";
@@ -85,7 +86,7 @@ export function BillingFormModal({
   // Absent on business / client detail stores, where the recipient is fixed.
   const companiesOp = useMaybeOp(store, COMPANIES_OP);
   const { inventoryEnabled } = useInventorySettings();
-  const { creditControl } = useSalesSettings();
+  const { creditControl, globalInvoiceSettings } = useSalesSettings();
   const productOptions = useProductOptions(store);
   const [lineItems, setLineItems] = useState<LineItemDraft[]>([
     emptyLineItem(),
@@ -132,10 +133,12 @@ export function BillingFormModal({
     if (!isOpen) return;
     setLineItems([emptyLineItem()]);
     setAdditionalInformation(row.additionalInformation ?? []);
-    setInvoiceSettings(row.invoiceSettings ?? {});
+    setInvoiceSettings(
+      isEdit ? (row.invoiceSettings ?? {}) : globalInvoiceSettings,
+    );
     setIntegrationTypes([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, row.id]);
+  }, [isOpen, row.id, globalInvoiceSettings]);
 
   const recipientOptions = useMemo(
     () =>

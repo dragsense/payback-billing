@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
 import { ECreditLimitPolicy } from "./enum";
+import { billingInvoiceSettingsSchema } from "../billing/schema";
+import {
+  billingSettingsSchema,
+  resolveBillingSettings,
+} from "../settings/schema";
 
 /** Stored booleans arrive as `"true"` / `"false"` when read straight from rows. */
 const booleanish = (fallback: boolean) =>
@@ -33,6 +38,16 @@ export const salesSettingsSchema = z.object({
     z.nativeEnum(ECreditLimitPolicy).default(ECreditLimitPolicy.WARN),
     { type: "select", label: "Selling past the credit limit", order: 4 },
   ),
+  /** Defaults for new billings; individual invoices can still override them. */
+  globalInvoiceSettings: field(billingInvoiceSettingsSchema.default({}), {
+    type: "hidden",
+    order: 5,
+  }),
+  /** Invoice numbering belongs to the business, not an individual user. */
+  invoiceNumbering: field(
+    billingSettingsSchema.default(resolveBillingSettings(null)),
+    { type: "hidden", order: 6 },
+  ),
 });
 
 /**
@@ -45,6 +60,8 @@ export const updateSalesSettingsSchema = z
     linkedReturns: z.boolean(),
     creditControl: z.boolean(),
     creditLimitPolicy: z.nativeEnum(ECreditLimitPolicy),
+    globalInvoiceSettings: billingInvoiceSettingsSchema,
+    invoiceNumbering: billingSettingsSchema,
   })
   .partial()
   .strict();

@@ -2,28 +2,40 @@ import {
   Activity,
   Bell,
   Boxes,
+  BookOpenText,
   Building2,
   CalendarClock,
   ChartColumn,
   Contact,
   CreditCard,
+  Diff,
+  FileSpreadsheet,
   Files,
+  HandCoins,
   KeyRound,
   Landmark,
   Layers,
   LayoutDashboard,
   Library,
   LifeBuoy,
+  Package,
+  PackageCheck,
   Receipt,
+  ReceiptText,
   Settings,
+  Scale,
   ShieldCheck,
-  ShoppingBag,
+  SlidersHorizontal,
+  Truck,
+  Undo2,
   UserCog,
   UserRound,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import {
+  EResource,
   ESubscriptionFeatures,
   EUserLevels,
   resolveInventorySettings,
@@ -31,19 +43,19 @@ import {
   type IAuthUser,
 } from "@payback-billing/contracts";
 import type { TranslationKey } from "~/locales";
+import { canReadResource } from "~/lib/permissions";
 import { getAppConfig } from "./app.config";
-import {
-  getHubSections,
-  usesHubs,
-  type HubFlags,
-  type HubId,
-} from "./hubs.config";
 import {
   APP_ROUTES,
   ROUTE_ACCESS,
   ROUTE_FEATURE_ACCESS,
   buildLevelRoute,
 } from "./routes.config";
+
+export type NavFlags = {
+  inventory: ReturnType<typeof resolveInventorySettings>;
+  sales: ReturnType<typeof resolveSalesSettings>;
+};
 
 export type NavItem = {
   titleKey: TranslationKey;
@@ -52,26 +64,19 @@ export type NavItem = {
   levels?: EUserLevels[];
   /** Business-plan feature required beyond level access (ignored for platform owner). */
   requiredFeature?: ESubscriptionFeatures;
+  /** API resource a staff member must be able to read to see this link. */
+  requiredResource?: EResource;
   /** Open in a new tab (e.g. Bull Board). */
   external?: boolean;
-  /**
-   * A hub: shown to a business's admin and staff when it has a section for
-   * them. Its sections are its `children` — a submenu that opens under it.
-   */
-  hub?: HubId;
-  /**
-   * A page that is a hub section for a business — left out of its sidebar,
-   * where the hub's own link stands for it. Everyone else still gets it here.
-   */
-  inHub?: boolean;
   /** The switches this link needs on. Left out, it is always offered. */
-  when?: (flags: HubFlags) => boolean;
-  children?: NavItem[];
+  when?: (flags: NavFlags) => boolean;
 };
 
 export type NavItemGroup = {
   groupTitleKey: TranslationKey;
   items: NavItem[];
+  groups?: NavItemGroup[];
+  when?: (flags: NavFlags) => boolean;
 };
 
 /**
@@ -79,11 +84,8 @@ export type NavItemGroup = {
  *
  *  - overview — the dashboard
  *  - business — the businesses and the plans sold
- *  - sales    — invoices and companies, for whoever has no hubs (the
- *               platform, a business owner, a client)
- *  - operations — a business's three hubs: sales, purchasing and stock. Each
- *                 is one entry that opens a submenu of its pages, offered by
- *                 what the business has switched on (see `hubs.config`)
+ *  - sales, purchasing and inventory — direct links, filtered by the
+ *    business's settings and each route's access rules
  *  - reports  — the report pages, which stay pages of their own
  *  - people   — every login: users, staff and their roles
  *  - system   — reference data, background work, logs, files and support
@@ -101,6 +103,7 @@ function buildNavItems(): NavItemGroup[] {
           titleKey: "nav.items.dashboard",
           url: APP_ROUTES.DASHBOARD,
           icon: LayoutDashboard,
+          requiredResource: EResource.DASHBOARDS,
         },
       ],
     },
@@ -119,6 +122,7 @@ function buildNavItems(): NavItemGroup[] {
           icon: CreditCard,
           levels: ROUTE_ACCESS.SUBSCRIPTIONS,
           requiredFeature: ROUTE_FEATURE_ACCESS.SUBSCRIPTIONS,
+          requiredResource: EResource.CLIENT_SUBSCRIPTION_PLANS,
         },
       ],
     },
@@ -130,50 +134,203 @@ function buildNavItems(): NavItemGroup[] {
           url: APP_ROUTES.BILLINGS,
           icon: Receipt,
           levels: ROUTE_ACCESS.BILLINGS,
-          inHub: true,
+          requiredResource: EResource.BILLINGS,
         },
         {
-          titleKey: "nav.items.companies",
-          url: APP_ROUTES.COMPANIES,
-          icon: Landmark,
-          levels: ROUTE_ACCESS.COMPANIES,
-          inHub: true,
+          titleKey: "nav.items.clients",
+          url: APP_ROUTES.CLIENTS,
+          icon: Users,
+          levels: ROUTE_ACCESS.CLIENTS,
+          requiredResource: EResource.CLIENTS,
+        },
+      ],
+      groups: [
+        {
+          groupTitleKey: "nav.groups.salesOperations",
+          items: [
+            {
+              titleKey: "nav.items.companies",
+              url: APP_ROUTES.COMPANIES,
+              icon: Landmark,
+              levels: ROUTE_ACCESS.COMPANIES,
+              requiredResource: EResource.COMPANY,
+            },
+            {
+              titleKey: "nav.items.salesReturns",
+              url: APP_ROUTES.SALES_RETURNS,
+              icon: Undo2,
+              levels: ROUTE_ACCESS.SALES_RETURNS,
+              requiredResource: EResource.BILLINGS,
+              when: ({ sales }) => sales.linkedReturns,
+            },
+            {
+              titleKey: "nav.items.salesReports",
+              url: APP_ROUTES.SALES_REPORTS,
+              icon: ChartColumn,
+              levels: ROUTE_ACCESS.SALES_REPORTS,
+              requiredResource: EResource.BILLINGS,
+            },
+            {
+              titleKey: "nav.items.salesSettings",
+              url: APP_ROUTES.SALES_SETTINGS,
+              icon: SlidersHorizontal,
+              levels: ROUTE_ACCESS.SALES_SETTINGS,
+            },
+          ],
+        },
+      ],
+    },
+
+    {
+      groupTitleKey: "nav.groups.stockAndPurchases",
+      items: [
+          {
+              titleKey: "nav.items.products",
+              url: APP_ROUTES.PRODUCTS,
+              icon: Package,
+              levels: ROUTE_ACCESS.PRODUCTS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.PRODUCTS,
+              requiredResource: EResource.PRODUCTS,
+            },
+        {
+          titleKey: "nav.items.inventorySettings",
+          url: APP_ROUTES.INVENTORY_SETTINGS,
+          icon: SlidersHorizontal,
+          levels: ROUTE_ACCESS.INVENTORY_SETTINGS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.INVENTORY_SETTINGS,
+          requiredResource: EResource.INVENTORY_SETTINGS,
+        },
+      ],
+      groups: [
+        {
+          groupTitleKey: "nav.groups.purchasing",
+          when: ({ inventory }) => inventory.inventoryEnabled,
+          items: [
+            {
+              titleKey: "nav.items.purchases",
+              url: APP_ROUTES.PURCHASES,
+              icon: ReceiptText,
+              levels: ROUTE_ACCESS.PURCHASES,
+              requiredFeature: ROUTE_FEATURE_ACCESS.PURCHASES,
+              requiredResource: EResource.PURCHASES,
+            },
+            {
+              titleKey: "nav.items.purchaseReturns",
+              url: APP_ROUTES.PURCHASE_RETURNS,
+              icon: Undo2,
+              levels: ROUTE_ACCESS.PURCHASE_RETURNS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.PURCHASE_RETURNS,
+              requiredResource: EResource.PURCHASE_RETURNS,
+            },
+            {
+              titleKey: "nav.items.suppliers",
+              url: APP_ROUTES.SUPPLIERS,
+              icon: Truck,
+              levels: ROUTE_ACCESS.SUPPLIERS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.SUPPLIERS,
+              requiredResource: EResource.SUPPLIERS,
+            },
+          ],
+        },
+        {
+          groupTitleKey: "nav.groups.inventory",
+          when: ({ inventory }) => inventory.inventoryEnabled,
+          items: [
+            {
+              titleKey: "nav.items.reports",
+              url: APP_ROUTES.REPORTS,
+              icon: ChartColumn,
+              levels: ROUTE_ACCESS.REPORTS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.REPORTS,
+              requiredResource: EResource.INVENTORY_REPORTS,
+            },
+            {
+              titleKey: "nav.items.stockInHand",
+              url: APP_ROUTES.STOCK_IN_HAND,
+              icon: PackageCheck,
+              levels: ROUTE_ACCESS.STOCK_IN_HAND,
+              requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_IN_HAND,
+              requiredResource: EResource.INVENTORY_REPORTS,
+            },
+            {
+              titleKey: "nav.items.stockLedger",
+              url: APP_ROUTES.STOCK_LEDGER,
+              icon: BookOpenText,
+              levels: ROUTE_ACCESS.STOCK_LEDGER,
+              requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_LEDGER,
+              requiredResource: EResource.INVENTORY_REPORTS,
+            },
+            {
+              titleKey: "nav.items.openingStocks",
+              url: APP_ROUTES.OPENING_STOCKS,
+              icon: Boxes,
+              levels: ROUTE_ACCESS.OPENING_STOCKS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.OPENING_STOCKS,
+              requiredResource: EResource.OPENING_STOCKS,
+            },
+            {
+              titleKey: "nav.items.stockAdjustments",
+              url: APP_ROUTES.STOCK_ADJUSTMENTS,
+              icon: Diff,
+              levels: ROUTE_ACCESS.STOCK_ADJUSTMENTS,
+              requiredFeature: ROUTE_FEATURE_ACCESS.STOCK_ADJUSTMENTS,
+              requiredResource: EResource.STOCK_ADJUSTMENTS,
+            },
+          ],
         },
       ],
     },
     {
-      groupTitleKey: "nav.groups.operations",
+      groupTitleKey: "nav.groups.finance",
       items: [
-        {
-          titleKey: "nav.items.salesHub",
-          url: APP_ROUTES.SALES_HUB,
-          icon: Receipt,
-          hub: "sales",
-        },
-        {
-          titleKey: "nav.items.purchasingHub",
-          url: APP_ROUTES.PURCHASING_HUB,
-          icon: ShoppingBag,
-          hub: "purchasing",
-        },
-        {
-          titleKey: "nav.items.stockHub",
-          url: APP_ROUTES.STOCK_HUB,
-          icon: Boxes,
-          hub: "stock",
-        },
-        {
-          titleKey: "nav.items.reports",
-          url: APP_ROUTES.REPORTS,
-          icon: ChartColumn,
-          levels: ROUTE_ACCESS.REPORTS,
-          requiredFeature: ROUTE_FEATURE_ACCESS.REPORTS,
-        },
         {
           titleKey: "nav.items.cashAccounts",
           url: APP_ROUTES.CASH_ACCOUNTS,
           icon: Wallet,
           levels: ROUTE_ACCESS.CASH_ACCOUNTS,
+          requiredResource: EResource.CASH_ACCOUNTS,
+        },
+        {
+          titleKey: "nav.items.receivables",
+          url: APP_ROUTES.RECEIVABLES,
+          icon: Scale,
+          levels: ROUTE_ACCESS.RECEIVABLES,
+          requiredResource: EResource.RECEIVABLES,
+        },
+        {
+          titleKey: "nav.items.payables",
+          url: APP_ROUTES.PAYABLES,
+          icon: Scale,
+          levels: ROUTE_ACCESS.PAYABLES,
+          requiredFeature: ROUTE_FEATURE_ACCESS.PAYABLES,
+          requiredResource: EResource.PAYABLES,
+          when: ({ inventory }) => inventory.inventoryEnabled,
+        },
+        {
+          titleKey: "nav.items.clientReceipts",
+          url: APP_ROUTES.CLIENT_RECEIPTS,
+          icon: Wallet,
+          levels: ROUTE_ACCESS.CLIENT_RECEIPTS,
+          requiredResource: EResource.CLIENT_RECEIPTS,
+          when: ({ sales }) => sales.clientReceipts,
+        },
+        {
+          titleKey: "nav.items.supplierPayments",
+          url: APP_ROUTES.SUPPLIER_PAYMENTS,
+          icon: HandCoins,
+          levels: ROUTE_ACCESS.SUPPLIER_PAYMENTS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.SUPPLIER_PAYMENTS,
+          requiredResource: EResource.SUPPLIER_PAYMENTS,
+          when: ({ inventory }) => inventory.inventoryEnabled,
+        },
+        {
+          titleKey: "nav.items.inputTaxRegister",
+          url: APP_ROUTES.INPUT_TAX_REGISTER,
+          icon: FileSpreadsheet,
+          levels: ROUTE_ACCESS.INPUT_TAX_REGISTER,
+          requiredFeature: ROUTE_FEATURE_ACCESS.INPUT_TAX_REGISTER,
+          requiredResource: EResource.INPUT_TAX,
+          when: ({ inventory }) => inventory.inventoryEnabled,
         },
       ],
     },
@@ -185,6 +342,7 @@ function buildNavItems(): NavItemGroup[] {
           url: APP_ROUTES.USERS,
           icon: UserCog,
           levels: ROUTE_ACCESS.USERS,
+          requiredResource: EResource.USERS,
         },
         {
           titleKey: "nav.items.staff",
@@ -274,7 +432,7 @@ function buildNavItems(): NavItemGroup[] {
 }
 
 /** Every switch off — what the sidebar is built with until the answer arrives. */
-const NO_FLAGS: HubFlags = {
+const NO_FLAGS: NavFlags = {
   inventory: resolveInventorySettings(null),
   sales: resolveSalesSettings(null),
 };
@@ -282,12 +440,8 @@ const NO_FLAGS: HubFlags = {
 function allowedForUser(
   item: NavItem,
   user: IAuthUser,
-  flags: HubFlags,
+  flags: NavFlags,
 ): boolean {
-  if (item.hub) {
-    return usesHubs(user) && getHubSections(item.hub, user, flags).length > 0;
-  }
-  if (item.inHub && usesHubs(user)) return false;
   if (item.when && !item.when(flags)) return false;
   if (item.levels?.length && !item.levels.includes(user.level as EUserLevels)) {
     return false;
@@ -301,6 +455,15 @@ function allowedForUser(
   ) {
     return false;
   }
+
+  if (
+    user.level === EUserLevels.STAFF &&
+    item.requiredResource &&
+    !canReadResource(user, item.requiredResource)
+  ) {
+    return false;
+  }
+
   return true;
 }
 
@@ -309,42 +472,37 @@ function withLevelUrl(item: NavItem, level: EUserLevels): NavItem {
   return {
     ...item,
     url: item.external ? item.url : buildLevelRoute(level, item.url),
-    children: item.children?.map((child) => withLevelUrl(child, level)),
   };
 }
 
-/**
- * Sidebar nav filtered for the signed-in user. `flags` are the business's
- * switches, which decide whether a hub has anything to offer.
- */
+/** Sidebar nav filtered for the signed-in user and the business's switches. */
 export function getNavItems(
   user: IAuthUser,
-  flags: HubFlags = NO_FLAGS,
+  flags: NavFlags = NO_FLAGS,
 ): NavItemGroup[] {
   const level = user.level as EUserLevels;
-  return buildNavItems()
-    .map((group) => ({
+  const filterGroup = (group: NavItemGroup): NavItemGroup | undefined => {
+    if (group.when && !group.when(flags)) return undefined;
+
+    const filteredGroup = {
       ...group,
       items: group.items
         .filter((item) => allowedForUser(item, user, flags))
-        .map((item) => withLevelUrl(item, level))
-        // A hub's submenu: its sections, already at this user's addresses.
-        .map((item) =>
-          item.hub
-            ? {
-                ...item,
-                children: getHubSections(item.hub, user, flags).map(
-                  (section) => ({
-                    titleKey: section.titleKey,
-                    url: section.url,
-                    icon: section.icon,
-                  }),
-                ),
-              }
-            : item,
+        .map((item) => withLevelUrl(item, level)),
+      groups: group.groups
+        ?.map(filterGroup)
+        .filter((nested): nested is NavItemGroup => nested !== undefined)
+        .filter(
+          (nested) =>
+            nested.items.length > 0 || (nested.groups?.length ?? 0) > 0,
         ),
-    }))
-    .filter((group) => group.items.length > 0);
+    };
+    return filteredGroup;
+  };
+  return buildNavItems()
+    .map(filterGroup)
+    .filter((group): group is NavItemGroup => group !== undefined)
+    .filter((group) => group.items.length > 0 || (group.groups?.length ?? 0) > 0);
 }
 
 /** Header UserMenu account links. */

@@ -101,6 +101,26 @@ export function ClientReceiptView({
         {doc.notes ? (
           <DetailField label={t("clientReceipts.fields.notes")} value={doc.notes} />
         ) : null}
+        {loaded?.id === doc.id && loaded.documents?.length ? (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("clientReceipts.fields.paymentProof")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {loaded.documents.map((document) => (
+                <a
+                  key={document.id}
+                  href={document.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-md border px-3 py-2 text-xs underline"
+                >
+                  {document.originalName}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {doc.cancelReason ? (
           <DetailField
             label={t("salesDocuments.reason")}
@@ -149,14 +169,6 @@ export function ClientReceiptView({
             </dt>
             <dd className="tabular-nums">{amount(doc.amount)}</dd>
           </div>
-          {doc.withholdingTaxAmount > 0 ? (
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted-foreground">
-                {t("clientReceipts.fields.withholdingTaxAmount")}
-              </dt>
-              <dd className="tabular-nums">{amount(doc.withholdingTaxAmount)}</dd>
-            </div>
-          ) : null}
           <div className="flex items-center justify-between gap-4 border-t pt-1">
             <dt className="text-muted-foreground">
               {t("clientReceipts.allocations.allocated")}

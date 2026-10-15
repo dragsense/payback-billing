@@ -292,7 +292,6 @@ export class ScheduleService implements OnModuleInit {
       countWhere(`"schedule"."status" = '${value}'`);
     return this.entity.stats(query, {
       active: status(EScheduleStatus.ACTIVE),
-      completed: status(EScheduleStatus.COMPLETED),
       failed: status(EScheduleStatus.FAILED),
       cancelled: status(EScheduleStatus.CANCELLED),
     });

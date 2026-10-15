@@ -59,7 +59,6 @@ export function ProductFormModal({
   const { symbol } = useCurrencyFormat();
   const settings = useInventorySettings();
   const row = isProduct(payload) ? payload : null;
-  // Only a pack that carries the picker gets it; any other keeps the text box.
   const categoryPicker = useMaybeOp(store, "pickProductCategory");
   const isEdit = Boolean(row);
   const copy = isEdit ? EDIT_COPY : CREATE_COPY;
@@ -105,7 +104,7 @@ export function ProductFormModal({
           unitPrice: row?.unitPrice ?? 0,
           reorderLevel: row?.reorderLevel ?? null,
           isActive: row?.isActive ?? true,
-          category: row?.category ?? null,
+          categoryId: row?.categoryId ?? null,
           minSalePrice: row?.minSalePrice ?? null,
           trackInventory: row?.trackInventory ?? true,
           reorderQty: row?.reorderQty ?? null,
@@ -121,7 +120,7 @@ export function ProductFormModal({
           costPrice: { label: t("products.fields.costPrice") },
           unitPrice: { label: t("products.fields.unitPrice") },
           isActive: { label: t("products.fields.isActive") },
-          category: { label: t("products.fields.category") },
+          categoryId: { label: t("products.fields.category") },
           minSalePrice: { label: t("products.fields.minSalePrice") },
           trackInventory: { label: t("products.fields.trackInventory") },
           reorderQty: { label: t("products.fields.reorderQty") },
@@ -150,22 +149,29 @@ export function ProductFormModal({
                   store={store}
                   name="pickProductCategory"
                   field={{
-                    name: "category",
+                    name: "categoryId",
                     label: t("products.fields.category"),
-                    value: form.watch("category") ?? null,
+                    value: form.watch("categoryId") ?? null,
+                    selectedOption:
+                      row?.productCategory && row.categoryId
+                        ? {
+                            value: row.categoryId,
+                            label: row.productCategory.name,
+                          }
+                        : undefined,
                     onChange: (value) =>
                       form.setValue(
-                        "category",
+                        "categoryId",
                         (typeof value === "string" && value ? value : null) as never,
                         { shouldDirty: true },
                       ),
-                    error: form.formState.errors.category?.message as
+                    error: form.formState.errors.categoryId?.message as
                       | string
                       | undefined,
                   }}
                 />
               ) : (
-                fields.category
+                fields.categoryId
               )}
             </div>
             <div className="sm:col-span-2">{fields.description}</div>

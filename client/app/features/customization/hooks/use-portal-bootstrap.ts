@@ -1,4 +1,4 @@
-import type { IBusinessTheme } from "@payback-billing/contracts";
+import type { IBusinessPortalBrand } from "@payback-billing/contracts";
 import { useApiQueryKeyed } from "~/hooks";
 import { businessThemesService } from "../api";
 import { customizationKeys } from "../query-keys";
@@ -13,9 +13,9 @@ export function usePortalBootstrapQuery() {
 }
 
 /**
- * The host business's theme row, as the server stores it. Null when the host
- * is not a business or it has no theme (the server then sends a message).
+ * The host business's public branding, including its business name if no
+ * theme has been configured. Null when the host is not a business.
  */
-export function usePortalBootstrap(): IBusinessTheme | null {
+export function usePortalBootstrap(): IBusinessPortalBrand | null {
   return usePortalBootstrapQuery().data || null;
 }

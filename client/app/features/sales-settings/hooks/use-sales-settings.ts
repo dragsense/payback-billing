@@ -3,6 +3,7 @@ import {
   resolveSalesSettings,
   type ISalesSettings,
 } from "@payback-billing/contracts";
+import { useMemo } from "react";
 import { useSession } from "~/features/auth";
 import { useApiQueryKeyed } from "~/hooks";
 import { fetchSalesSettings } from "../ops/core";
@@ -45,10 +46,16 @@ export function useSalesSettingsState(): {
     },
   );
 
+  const settings = useMemo(
+    () =>
+      resolveSalesSettings(
+        query.data as Record<string, unknown> | undefined,
+      ),
+    [query.data],
+  );
+
   return {
-    settings: resolveSalesSettings(
-      query.data as Record<string, unknown> | undefined,
-    ),
+    settings,
     isLoading: inBusiness && query.isPending,
   };
 }

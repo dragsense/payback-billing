@@ -159,7 +159,7 @@ export function SupplierPaymentFormModal({
           paymentDate: row?.paymentDate ? new Date(row.paymentDate) : new Date(),
           method: row?.method ?? ESupplierPaymentMethod.CASH,
           amount: row?.amount ?? 0,
-          cashAccountId: row?.cashAccountId ?? null,
+          cashAccountId: row?.cashAccountId ?? "",
           chequeNo: row?.chequeNo ?? null,
           chequeDate: row?.chequeDate ? new Date(row.chequeDate) : null,
           reference: row?.reference ?? null,
@@ -205,11 +205,15 @@ export function SupplierPaymentFormModal({
           // A cheque is identified by its number and date; nothing else has one.
           chequeNo: {
             label: t("supplierPayments.fields.chequeNo"),
-            hidden: (values) => values.method !== ESupplierPaymentMethod.CHEQUE,
+            hidden: (values) =>
+              values.method !== ESupplierPaymentMethod.CHEQUE &&
+              values.method !== ESupplierPaymentMethod.CHECK,
           },
           chequeDate: {
             label: t("supplierPayments.fields.chequeDate"),
-            hidden: (values) => values.method !== ESupplierPaymentMethod.CHEQUE,
+            hidden: (values) =>
+              values.method !== ESupplierPaymentMethod.CHEQUE &&
+              values.method !== ESupplierPaymentMethod.CHECK,
           },
           reference: {
             label: t("supplierPayments.fields.reference"),

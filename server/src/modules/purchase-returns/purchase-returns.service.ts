@@ -346,7 +346,7 @@ export class PurchaseReturnsService implements OnModuleInit {
             furtherTaxAmount: 0,
             taxPeriod: row.returnDate.toISOString().slice(0, 7),
             isClaimed: false,
-            isFbrMatched: false,
+            isMatchedWithTaxAuthority: false,
           },
           undefined,
           manager,

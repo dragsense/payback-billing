@@ -109,9 +109,13 @@ export const cashAccountListQuerySchema = querySchema.extend({
 });
 
 /** What kind of document a cash book line comes from. */
-export const cashBookEntryTypeSchema = z.enum(["receipt", "payment"]);
+export const cashBookEntryTypeSchema = z.enum([
+  "receipt",
+  "billing-payment",
+  "payment",
+]);
 
-/** One line of an account's book: money in from a client, or out to a supplier. */
+/** One line of an account's book: money in from a client or out to a supplier. */
 export const cashBookEntrySchema = z.object({
   date: timestampSchema,
   type: cashBookEntryTypeSchema,

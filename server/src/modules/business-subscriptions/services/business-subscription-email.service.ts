@@ -1,12 +1,11 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import type { AppConfig } from "../../../config";
-import type { BusinessEntity, UserEntity } from "../../../common/base";
+import { Injectable, Logger } from '@nestjs/common';
+import type { BusinessEntity, UserEntity } from '../../../common/base';
 import {
+  BusinessEmailBrandingService,
   EmailService,
   EmailTemplateService,
-} from "../../../common/email";
-import type { SubscriptionEntity } from "../../subscriptions/entities";
+} from '../../../common/email';
+import type { SubscriptionEntity } from '../../subscriptions/entities';
 
 @Injectable()
 export class BusinessSubscriptionEmailService {
@@ -15,7 +14,7 @@ export class BusinessSubscriptionEmailService {
   constructor(
     private readonly email: EmailService,
     private readonly templates: EmailTemplateService,
-    private readonly config: ConfigService,
+    private readonly businessBranding: BusinessEmailBrandingService,
   ) {}
 
   async sendActivated(input: {
@@ -24,11 +23,12 @@ export class BusinessSubscriptionEmailService {
     subscription: SubscriptionEntity;
   }): Promise<void> {
     const { business, owner, subscription } = input;
-    const app = this.config.getOrThrow<AppConfig>("app");
-    const loginUrl = `${app.appUrl.replace(/\/$/, "")}/login`;
-    const name = owner.firstName || "there";
+    const branding = this.businessBranding.forBusiness(business);
+    const loginUrl = `${branding.appUrl}/login`;
+    const name = owner.firstName || 'there';
 
     const html = this.templates.generateHTML({
+      ...branding,
       title: `${business.name} subscription activated`,
       greeting: `Hi ${escapeHtml(name)}`,
       content: `
@@ -36,9 +36,10 @@ export class BusinessSubscriptionEmailService {
         <strong>${escapeHtml(subscription.title)}</strong> is now active.</p>
         <p>You can sign in anytime to manage your account.</p>
       `,
-      actionButton: { text: "Open app", url: loginUrl },
+      actionButton: { text: 'Open app', url: loginUrl },
     });
     const text = this.templates.generateText({
+      ...branding,
       title: `${business.name} subscription activated`,
       greeting: `Hi ${name}`,
       content: `Your business "${business.name}" subscription "${subscription.title}" is now active.\nSign in at ${loginUrl}`,
@@ -63,12 +64,13 @@ export class BusinessSubscriptionEmailService {
     subscription?: SubscriptionEntity | null;
   }): Promise<void> {
     const { business, owner, subscription } = input;
-    const app = this.config.getOrThrow<AppConfig>("app");
-    const loginUrl = `${app.appUrl.replace(/\/$/, "")}/login`;
-    const name = owner.firstName || "there";
-    const plan = subscription?.title ? ` (${subscription.title})` : "";
+    const branding = this.businessBranding.forBusiness(business);
+    const loginUrl = `${branding.appUrl}/login`;
+    const name = owner.firstName || 'there';
+    const plan = subscription?.title ? ` (${subscription.title})` : '';
 
     const html = this.templates.generateHTML({
+      ...branding,
       title: `${business.name} subscription cancelled`,
       greeting: `Hi ${escapeHtml(name)}`,
       content: `
@@ -76,9 +78,10 @@ export class BusinessSubscriptionEmailService {
         has been cancelled.</p>
         <p>If this was unexpected, contact support or sign in to review your account.</p>
       `,
-      actionButton: { text: "Open app", url: loginUrl },
+      actionButton: { text: 'Open app', url: loginUrl },
     });
     const text = this.templates.generateText({
+      ...branding,
       title: `${business.name} subscription cancelled`,
       greeting: `Hi ${name}`,
       content: `Your business "${business.name}" subscription${plan} has been cancelled.\nSign in at ${loginUrl}`,
@@ -100,8 +103,8 @@ export class BusinessSubscriptionEmailService {
 
 function escapeHtml(value: string): string {
   return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { UserRound } from "lucide-react";
+import { EClientType, type IClient } from "@payback-billing/contracts";
+import { Pencil, UserRound } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
-import type { IClient } from "@payback-billing/contracts";
 
 /**
  * The client's identity and login status, and the summary panels (owner,
@@ -12,9 +13,11 @@ import type { IClient } from "@payback-billing/contracts";
  */
 export function ClientDetailSidebar({
   client,
+  onEdit,
   children,
 }: {
   client: IClient;
+  onEdit?: () => void;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -44,6 +47,21 @@ export function ClientDetailSidebar({
         >
           {t(isActive ? "clients.detail.statusActive" : "clients.detail.statusInactive")}
         </Badge>
+      </div>
+
+      <div className="space-y-2 border-t border-border/60 pt-4 text-sm">
+        <p>
+          <span className="text-muted-foreground">
+            {t("clients.fields.clientType")}:{" "}
+          </span>
+          {t(`clients.types.${client.clientType ?? EClientType.B2B}`)}
+        </p>
+        {onEdit ? (
+          <Button type="button" size="sm" variant="outline" onClick={onEdit}>
+            <Pencil className="size-3.5" />
+            {t("common.actions.edit")}
+          </Button>
+        ) : null}
       </div>
 
       {children ? (

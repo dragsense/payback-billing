@@ -39,6 +39,13 @@ export const COMPANY_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "updatedAt", "companyName"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(companyListQuerySchema),
+  access: (userLevel: number, userId?: string) => userLevel === EUserLevels.SUPER_ADMIN || userLevel === EUserLevels.CLIENT
+    ? {
+      type: "eq",
+      column: "userId",
+      value: userId
+    }
+    : []
 };
 
 /** Where a company's NTN uniqueness is judged from. */
@@ -75,7 +82,7 @@ export class CompaniesService implements OnModuleInit {
   list(query: TCompanyListQuery): Promise<IPaginatedResponse<ICompany>> {
     return this.entity.list(
       { ...query, _relations: query._relations ?? ["user"] },
-      { access: [] },
+      {},
     ) as unknown as Promise<IPaginatedResponse<ICompany>>;
   }
 
@@ -88,19 +95,19 @@ export class CompaniesService implements OnModuleInit {
         buyers: countWhere(`"company"."type" = '${ECompanyType.BUYER}'`),
         registered: countWhere(`"company"."isRegistered" = true`),
       },
-      { access: [] },
+      {},
     );
   }
 
   get(id: string, query: Partial<TQuery> = {}): Promise<ICompany> {
     return this.entity.require(id, {
-      access: [],
       _relations: query._relations ?? ["user"],
     }) as unknown as Promise<ICompany>;
   }
 
   findById(id: string, skipTenantScope: boolean = false): Promise<CompanyEntity | null> {
-    return this.entity.get(id, { access: [], _relations: ["user"], skipTenantScope }) as Promise<CompanyEntity | null>;
+    console.log("Finding company by ID:", id, "skipTenantScope:", skipTenantScope);
+    return this.entity.get(id, { _relations: ["user"], skipTenantScope }) as Promise<CompanyEntity | null>;
   }
 
   /** Every company one user owns — a person may be a client of several businesses. */
@@ -179,7 +186,7 @@ export class CompaniesService implements OnModuleInit {
    * company update skipped it. Now the check lives with the column.
    */
   private async scopeForCompany(id: string): Promise<CompanyNtnScope> {
-    const company = await this.entity.require(id, { access: [] });
+    const company = await this.entity.require(id, {});
 
     const linkedToBusiness = await this.entity
       .getRepository()
@@ -224,7 +231,7 @@ export class CompaniesService implements OnModuleInit {
 
   /** Inverse of {@link remove}. */
   async restore(id: string): Promise<ICompany> {
-    return (await this.entity.restore(id, { access: [] })) as unknown as ICompany;
+    return (await this.entity.restore(id, {})) as unknown as ICompany;
   }
 
   // ── Links ────────────────────────────────────────────────────────────────
@@ -252,7 +259,10 @@ export class CompaniesService implements OnModuleInit {
   async findForBusiness(businessId: string): Promise<CompanyEntity | null> {
     const link = await this.entityService
       .getRepository(BusinessCompanyEntity)
-      .findOne({ where: { businessId, deletedAt: IsNull() } });
+      .findOne({
+        where: { businessId, deletedAt: IsNull() },
+        relations: ["company.user"],
+      });
     return link?.company ?? null;
   }
 

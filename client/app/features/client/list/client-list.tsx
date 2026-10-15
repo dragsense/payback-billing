@@ -4,10 +4,10 @@ import {
   type IClient,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
+import { Pencil } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import {
-  Combobox,
   DataTable,
   ListPagination,
   RestoreRowButton,
@@ -40,9 +40,9 @@ export function ClientList({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const toRoute = useLevelRoute();
+  const editOp = useOp(store, "updateClient");
   const remove = useOp(store, "deleteClient");
   const restore = useOp(store, "restoreClient");
-  const typeOp = useOp(store, "updateClientType");
   const accountOp = useOp(store, "updateClientAccount");
   const typeOptions = useMemo(
     () =>
@@ -85,28 +85,8 @@ export function ClientList({
       {
         id: "clientType",
         header: t("clients.fields.clientType"),
-        cell: ({ row }) => {
-          const current = row.original.clientType ?? EClientType.B2B;
-          // Changed in place by whoever may edit clients; read-only otherwise.
-          if (showDeleted || !typeOp.allowed || typeOp.kind !== "mutation") {
-            return t(`clients.types.${current}`);
-          }
-          return (
-            <div className="w-40">
-              <Combobox
-                options={typeOptions}
-                value={current}
-                onChange={(clientType) => {
-                  if (clientType && clientType !== current) {
-                    void typeOp
-                      .run({ id: row.original.id, clientType })
-                      .catch(() => {});
-                  }
-                }}
-              />
-            </div>
-          );
-        },
+        cell: ({ row }) =>
+          t(`clients.types.${row.original.clientType ?? EClientType.B2B}`),
       },
       {
         id: "actions",
@@ -127,6 +107,17 @@ export function ClientList({
                 {t("common.actions.open")}
               </Link>
             </Button>
+            {editOp.allowed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => editOp.open(row.original)}
+              >
+                <Pencil className="size-3.5" />
+                {t("common.actions.edit")}
+              </Button>
+            ) : null}
             {accountOp.allowed ? (
               <Button
                 type="button"
@@ -156,7 +147,7 @@ export function ClientList({
           ),
       },
     ],
-    [t, toRoute, remove, restore, accountOp, showDeleted],
+    [t, toRoute, editOp, remove, restore, accountOp, showDeleted],
   );
 
   return (

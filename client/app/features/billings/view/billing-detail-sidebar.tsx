@@ -2,11 +2,11 @@ import { Money } from "~/components/layout-ui";
 import {
   Ban,
   Copy,
-  FileText,
   History,
   Landmark,
   List,
   Mail,
+  Paperclip,
   Pencil,
   Receipt,
   RotateCcw,
@@ -21,6 +21,7 @@ import { billingDisplayStatus } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
+import { useSalesSettings } from "~/features/sales-settings";
 import { InvoiceMenu } from "./invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import type { OpView } from "~/ops";
@@ -44,7 +45,11 @@ export function BillingDetailSidebar({
   editLineItems,
   editInvoiceSettings,
   editNotes,
+  editDocuments,
   pay,
+  createReceiptAllowed,
+  cashAccountReadAllowed,
+  postReceipt,
   duplicate,
   sendEmail,
   sendIntegration,
@@ -61,7 +66,11 @@ export function BillingDetailSidebar({
   editLineItems: MutationOp;
   editInvoiceSettings: MutationOp;
   editNotes: MutationOp;
+  editDocuments: MutationOp;
   pay: MutationOp;
+  createReceiptAllowed: boolean;
+  cashAccountReadAllowed: boolean;
+  postReceipt: MutationOp;
   duplicate: MutationOp;
   sendEmail: MutationOp;
   sendIntegration: MutationOp;
@@ -75,6 +84,7 @@ export function BillingDetailSidebar({
   const { t, intlLocale } = useI18n();
   const navigate = useNavigate();
   const toRoute = useLevelRoute();
+  const { clientReceipts } = useSalesSettings();
 
   // How it stands on its money is worked out, not read from a column.
   const status = billingDisplayStatus(billing);
@@ -86,6 +96,7 @@ export function BillingDetailSidebar({
     (editBilling.allowed && editGeneralInfo.allowed) ||
     editInvoiceSettings.allowed ||
     editNotes.allowed ||
+    editDocuments.allowed ||
     (editBilling.allowed &&
       !submitted &&
       (editTaxAmounts.allowed || editLineItems.allowed));
@@ -149,29 +160,6 @@ export function BillingDetailSidebar({
         </div>
       </div>
 
-      {billing.documents?.length ? (
-        <div className="space-y-2 border-t border-border/60 pt-3">
-          <p className="text-xs text-muted-foreground">{t("billings.pay.documents")}</p>
-          <div className="flex flex-wrap gap-2">
-            {billing.documents.map((doc) => (
-              <a
-                key={doc.id}
-                href={doc.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block size-14 overflow-hidden rounded-md border"
-                title={doc.originalName}
-              >
-                {doc.mimeType.startsWith("image/") ? (
-                  <img src={doc.url} alt={doc.originalName} className="size-full object-cover" />
-                ) : (
-                  <FileText className="m-auto mt-4 size-6 text-muted-foreground" />
-                )}
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {/* ── Focused edit actions ── */}
       {canEdit ? (
@@ -235,12 +223,29 @@ export function BillingDetailSidebar({
                 {t("billings.actions.editNotes")}
               </Button>
             ) : null}
+            {editDocuments.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => editDocuments.open(billing)}
+              >
+                <Paperclip className="size-3.5" />
+                {t("billings.documents.edit")}
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
 
       <div className="space-y-2 border-t border-border/60 pt-4">
-        {pay.allowed && payable ? (
+        {clientReceipts &&
+        pay.allowed &&
+        createReceiptAllowed &&
+        cashAccountReadAllowed &&
+        postReceipt.allowed &&
+        billing.companyId &&
+        payable ? (
           <Button type="button" className="w-full" onClick={() => pay.open(billing)}>
             <Wallet className="size-4" />
             {t("billings.actions.pay")}
@@ -298,6 +303,28 @@ export function BillingDetailSidebar({
         ) : null}
         <InvoiceMenu billingId={billing.id} className="w-full" />
       </div>
+
+      {billing.documents?.length ? (
+        <section className="space-y-2 border-t border-border/60 pt-3">
+          <h2 className="text-xs font-medium text-muted-foreground">
+            {t("billings.documents.title")}
+          </h2>
+          <ul className="space-y-1">
+            {billing.documents.map((document) => (
+              <li key={document.id}>
+                <a
+                  href={document.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all text-sm underline underline-offset-2"
+                >
+                  {document.originalName ?? document.id}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {(!submitted &&
         ((refundBilling.allowed && isBillingRefundable(status)) ||

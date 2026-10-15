@@ -2,6 +2,7 @@ import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema";
 import { documentCurrencyField } from "../../lib/document-currency";
 import { field } from "../../lib/field-meta";
+import { EIntegrationType } from "../integration/enum";
 import { productSchema } from "../product/schema";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import {
@@ -32,7 +33,7 @@ export const supplierSchema = z.object({
   ntn: z.string().nullable(),
   cnic: z.string().nullable(),
   strn: z.string().nullable(),
-  isSalesTaxRegistered: z.boolean(),
+  registeredWith: z.array(z.nativeEnum(EIntegrationType)),
   filerStatus: z.nativeEnum(ESupplierFilerStatus),
   lastAtlCheckDate: z.string().nullable(),
   paymentTermsDays: z.number().int(),
@@ -103,11 +104,18 @@ export const createSupplierSchema = z.object({
   ntn: field(optionalText(20), { type: "text", label: "NTN", order: 12 }),
   cnic: field(optionalText(20), { type: "text", label: "CNIC", order: 13 }),
   strn: field(optionalText(20), { type: "text", label: "STRN", order: 14 }),
-  isSalesTaxRegistered: field(z.boolean().optional().default(false), {
-    type: "switch",
-    label: "Sales tax registered",
-    order: 15,
-  }),
+  registeredWith: field(
+    z.array(z.nativeEnum(EIntegrationType)).optional().default([]),
+    {
+      type: "multiSelect",
+      label: "Registered with",
+      order: 15,
+      options: Object.values(EIntegrationType).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
   filerStatus: field(
     z
       .nativeEnum(ESupplierFilerStatus)

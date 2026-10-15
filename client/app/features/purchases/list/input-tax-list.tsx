@@ -21,8 +21,8 @@ import { useOp, type QueryOpComponentProps } from "~/ops";
 
 /**
  * The input tax register — one line per posted purchase invoice. The lines
- * themselves come from the invoices; here each is marked as claimed, and as
- * matched with FBR.
+ * themselves come from the invoices; here each is marked as claimed and
+ * matched with the configured tax authority.
  */
 export function InputTaxList({
   data,
@@ -50,7 +50,7 @@ export function InputTaxList({
   const columns = useMemo<TableColumnDef<IInputTaxRecord>[]>(() => {
     const mark = (
       row: IInputTaxRecord,
-      key: "isClaimed" | "isFbrMatched",
+      key: "isClaimed" | "isMatchedWithTaxAuthority",
       label: string,
     ) => (
       <Switch
@@ -136,9 +136,13 @@ export function InputTaxList({
       },
       {
         id: "matched",
-        header: t("inputTax.fields.fbrMatched"),
+        header: t("inputTax.fields.matchedWithTaxAuthority"),
         cell: ({ row }) =>
-          mark(row.original, "isFbrMatched", t("inputTax.fields.fbrMatched")),
+          mark(
+            row.original,
+            "isMatchedWithTaxAuthority",
+            t("inputTax.fields.matchedWithTaxAuthority"),
+          ),
       },
     ];
   }, [t, formatDate, update]);
@@ -149,7 +153,13 @@ export function InputTaxList({
         schema={inputTaxRecordListQuerySchema}
         params={params}
         setParams={setParams}
-        names={["search", "taxPeriod", "supplierId", "isClaimed", "isFbrMatched"]}
+        names={[
+          "search",
+          "taxPeriod",
+          "supplierId",
+          "isClaimed",
+          "isMatchedWithTaxAuthority",
+        ]}
         fieldConfig={{
           search: {
             label: t("common.actions.search"),
@@ -166,7 +176,9 @@ export function InputTaxList({
             })),
           },
           isClaimed: { label: t("inputTax.filters.claimedOnly") },
-          isFbrMatched: { label: t("inputTax.filters.matchedOnly") },
+          isMatchedWithTaxAuthority: {
+            label: t("inputTax.filters.matchedOnly"),
+          },
         }}
       />
       <ListStats store={store} name="listInputTaxRecords" />

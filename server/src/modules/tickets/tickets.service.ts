@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from "@nestjs/common";
 import {
   ETicketStatus,
   EUserLevels,
@@ -14,19 +20,15 @@ import {
   type TTicketListQuery,
   type TTicketReplyListQuery,
   type TUpdateTicketData,
-  ENotificationPriority,
-  ENotificationType,
-  ETicketPriority,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { RequestContext } from "../../common/context";
 import {
   EntityService,
   type IBoundEntityService,
-  type IEntityMutationOptions,
 } from "../../common/database";
 import { countWhere, type EntityQueryConfig } from "../../common/query";
-import { NotificationDispatcher } from "../../common/base";
+import { DomainEventRegistry, EventService } from "../../common/events";
 import { FileUploadService } from "../../common/file-upload";
 import { TicketEntity, TicketReplyEntity } from "./entities";
 import { sanitizeTicketHtml } from "./sanitize-ticket-html";
@@ -67,7 +69,7 @@ const RELATIONS = ["createdBy", "assignedTo"];
  * (`refUserId`). Internal replies are platform-only.
  */
 @Injectable()
-export class TicketsService {
+export class TicketsService implements OnModuleInit {
   private readonly logger = new Logger(TicketsService.name);
   private readonly tickets: IBoundEntityService<TicketEntity>;
   private readonly replies: IBoundEntityService<TicketReplyEntity>;
@@ -75,7 +77,7 @@ export class TicketsService {
   constructor(
     entityService: EntityService,
     private readonly files: FileUploadService,
-    private readonly notifications: NotificationDispatcher,
+    private readonly events: EventService,
   ) {
     this.tickets = entityService.bind(TicketEntity, TICKET_QUERY);
     this.replies = entityService.bind(TicketReplyEntity, TICKET_REPLY_QUERY);
@@ -86,10 +88,20 @@ export class TicketsService {
     });
   }
 
+  onModuleInit(): void {
+    DomainEventRegistry.register({
+      module: "tickets",
+      events: {
+        endpoint: ["/api/tickets", "/api/ticket-replies"],
+        source: "ticket",
+        operations: ["created", "replied"],
+      },
+    });
+  }
+
   list(query: TTicketListQuery): Promise<IPaginatedResponse<ITicket>> {
     return this.tickets.list(
       { ...query, _relations: query._relations ?? RELATIONS },
-      this.scope(),
     );
   }
 
@@ -101,17 +113,13 @@ export class TicketsService {
       query,
       {
         open: status(ETicketStatus.OPEN),
-        inProgress: status(ETicketStatus.IN_PROGRESS),
-        pending: status(ETicketStatus.PENDING),
-        resolved: status(ETicketStatus.RESOLVED),
         closed: status(ETicketStatus.CLOSED),
       },
-      this.scope(),
     );
   }
 
   async get(id: string): Promise<ITicket> {
-    const row = await this.tickets.get(id, { ...this.scope(), _relations: RELATIONS });
+    const row = await this.tickets.get(id, { _relations: RELATIONS });
     if (!row) throw new NotFoundException("Ticket not found");
     return row;
   }
@@ -125,19 +133,10 @@ export class TicketsService {
       status: ETicketStatus.OPEN,
     });
     this.logger.log(`Ticket created: ${row.id}`);
-    // A new ticket is a request for help — it goes to whoever answers them.
-    await this.notifications.notify({
-      recipients: await this.notifications.platformOwners(),
-      title: "New support ticket",
-      message: `"${row.title}" was opened (${row.priority} priority).`,
-      type: ENotificationType.INFO,
-      priority:
-        row.priority === ETicketPriority.URGENT ||
-        row.priority === ETicketPriority.HIGH
-          ? ENotificationPriority.HIGH
-          : ENotificationPriority.NORMAL,
-      entityType: "ticket",
-      metadata: { ticketId: row.id, event: "created" },
+    this.events.emitEntity({
+      source: "ticket",
+      operation: "created",
+      entity: row,
     });
     return { message: "Ticket created successfully", id: row.id };
   }
@@ -164,7 +163,7 @@ export class TicketsService {
           existing.status !== ETicketStatus.CLOSED && { closedAt: new Date() }),
       },
       undefined,
-      { access: [] },
+      { },
     );
     return { message: "Ticket updated successfully" };
   }
@@ -182,12 +181,12 @@ export class TicketsService {
 
   async remove(id: string): Promise<IMessageResponse> {
     await this.get(id);
-    await this.tickets.softDelete(id, undefined, { access: [] });
+    await this.tickets.softDelete(id, undefined, {});
     return { message: "Ticket deleted successfully" };
   }
 
   async restore(id: string): Promise<IMessageResponse> {
-    await this.tickets.restore(id, { access: [] });
+    await this.tickets.restore(id, {});
     return { message: "Ticket restored successfully" };
   }
 
@@ -217,20 +216,15 @@ export class TicketsService {
       // Only the platform can leave internal notes.
       isInternal: this.isPlatformOwner() ? input.isInternal : false,
     });
-    // A reply goes to the other side of the conversation: support's answer to
-    // whoever opened the ticket, the customer's reply to support. An internal
-    // note stays with support and is never announced to the customer.
-    await this.notifications.notify({
-      recipients: [
-        ...(row.isInternal ? [] : [ticket.createdByUserId]),
-        ...(await this.notifications.platformOwners()),
-      ],
-      title: row.isInternal ? "Internal note on a ticket" : "New reply on a ticket",
-      message: `"${ticket.title}": ${this.excerpt(input.message)}`,
-      type: ENotificationType.INFO,
-      priority: ENotificationPriority.NORMAL,
-      entityType: "ticket",
-      metadata: { ticketId: ticket.id, replyId: row.id, event: "reply" },
+    this.events.emitEntity({
+      source: "ticket",
+      operation: "replied",
+      entity: row,
+      entityId: ticket.id,
+      data: {
+        ticketTitle: ticket.title,
+        ticketOwnerId: ticket.createdByUserId,
+      },
     });
     return { message: "Reply added", id: row.id };
   }
@@ -242,35 +236,12 @@ export class TicketsService {
     if (!this.isPlatformOwner() && row.createdByUserId !== RequestContext.get("userId")) {
       throw new ForbiddenException("You can only delete your own replies");
     }
-    await this.replies.softDelete(id, undefined, { access: [] });
+    await this.replies.softDelete(id, undefined, { });
     return { message: "Reply deleted" };
-  }
-
-  /** First line of a reply, short enough for a notification. */
-  private excerpt(message: string): string {
-    const text = message.replace(/\s+/g, " ").trim();
-    return text.length > 140 ? `${text.slice(0, 137)}…` : text;
   }
 
   private isPlatformOwner(): boolean {
     return RequestContext.get("userLevel") === EUserLevels.PLATFORM_OWNER;
   }
 
-  /** Business owners only see their own (and their paired admin's) tickets. */
-  private scope(): IEntityMutationOptions {
-    if (this.isPlatformOwner()) return { access: [] };
-    const me = RequestContext.get("userId");
-    return {
-      access: {
-        type: "custom",
-        apply: (qb, alias) =>
-          qb
-            .leftJoin(`${alias}.createdBy`, "_ticketOwner")
-            .andWhere(
-              "(_ticketOwner.id = :ticketOwnerId OR _ticketOwner.refUserId = :ticketOwnerId)",
-              { ticketOwnerId: me },
-            ),
-      },
-    };
-  }
 }

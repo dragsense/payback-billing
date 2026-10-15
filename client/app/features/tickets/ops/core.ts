@@ -5,11 +5,8 @@ import type {
 } from "@payback-billing/contracts";
 import {
   Archive,
-  CircleCheck,
-  Clock,
   Inbox,
   LifeBuoy,
-  LoaderCircle,
 } from "lucide-react";
 import { pickDefined } from "~/lib/api";
 import {
@@ -64,9 +61,6 @@ export const ticketsOpsCore = {
       cards: [
         { key: "total", label: "listStats.tickets", icon: LifeBuoy },
         { key: "open", label: "listStats.open", icon: Inbox },
-        { key: "inProgress", label: "listStats.inProgress", icon: LoaderCircle },
-        { key: "pending", label: "listStats.pending", icon: Clock },
-        { key: "resolved", label: "listStats.resolved", icon: CircleCheck },
         { key: "closed", label: "listStats.closed", icon: Archive },
       ],
     },

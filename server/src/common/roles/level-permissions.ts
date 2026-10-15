@@ -46,6 +46,8 @@ const CLIENT_PERMS = [
   `${EResource.FILES}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
+  `${EResource.COMPANY}:${EPermissionAction.READ}`,
+  `${EResource.COMPANY}:${EPermissionAction.UPDATE}`,
   // Their own plans only — the service narrows every read and every cancel to
   // the signed-in client (see `ownClientScope`). `cancel` only lets them
   // reach the endpoint: the service still refuses unless the business has

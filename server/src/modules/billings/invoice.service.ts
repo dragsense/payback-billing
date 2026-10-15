@@ -104,6 +104,11 @@ export class InvoiceService {
         : null;
     const type = options?.integrationType ?? null;
     const tax = type ? await this.taxIdentity(details.id, type) : null;
+    const fbrIdentity =
+      type === EIntegrationType.FBR
+        ? tax
+        : await this.taxIdentity(details.id, EIntegrationType.FBR);
+    const fbrInvoiceNo = this.fbrInvoiceNumber(fbrIdentity?.invoices ?? []);
 
     // No tenant → the platform itself issued this billing (e.g. a business's
     // subscription invoice): the seller is the platform company from env.
@@ -125,6 +130,7 @@ export class InvoiceService {
           branding: { accent: DEFAULT_ACCENT, accent2: DEFAULT_ACCENT_2 },
           tax,
           taxType: type,
+          fbrInvoiceNo,
         });
       }
     }
@@ -164,7 +170,10 @@ export class InvoiceService {
         strn: sellerCompany?.strn ?? null,
         address: sellerCompany?.companyAddress ?? null,
         phone: sellerCompany?.companyPhoneNumber ?? null,
-        email: null,
+        email: this.getSellerEmail(
+          sellerCompany?.user?.email,
+          sellerCompany?.user?.tenantId,
+        ),
       },
       // The company's own logo, else the one the business set for its portal.
       logoUrl:
@@ -178,7 +187,29 @@ export class InvoiceService {
       },
       tax,
       taxType: type,
+      fbrInvoiceNo,
     });
+  }
+
+  private fbrInvoiceNumber(invoices: string[]): string | null {
+    const numbers = [
+      ...new Set(
+        invoices
+          .filter(Boolean)
+          .map((invoice) => String(invoice).replace(/-\d{1,3}$/, "")),
+      ),
+    ];
+    return numbers.length ? numbers.join(", ") : null;
+  }
+
+  private getSellerEmail(
+    email: string | null | undefined,
+    tenantId: string | null | undefined,
+  ): string | null {
+    const tenantSuffix = tenantId ? `_${tenantId}` : "";
+    return email && tenantSuffix && email.endsWith(tenantSuffix)
+      ? email.slice(0, -tenantSuffix.length)
+      : email ?? null;
   }
 
   /**
@@ -243,6 +274,7 @@ export class InvoiceService {
       branding: Branding;
       tax: TaxIdentity | null;
       taxType: EIntegrationType | null;
+      fbrInvoiceNo: string | null;
     },
   ): string {
     // Buyer: the company the invoice names, and its owning portal user for the
@@ -267,6 +299,7 @@ export class InvoiceService {
       branding: opts.branding,
       tax: opts.tax,
       taxType: opts.taxType,
+      fbrInvoiceNo: opts.fbrInvoiceNo,
     });
   }
 
@@ -300,9 +333,19 @@ export class InvoiceService {
       branding: Branding;
       tax: TaxIdentity | null;
       taxType: EIntegrationType | null;
+      fbrInvoiceNo: string | null;
     },
   ): string {
-    const { seller, buyer, logoUrl, bankNotes, branding, tax, taxType } = context;
+    const {
+      seller,
+      buyer,
+      logoUrl,
+      bankNotes,
+      branding,
+      tax,
+      taxType,
+      fbrInvoiceNo,
+    } = context;
     const currency = billing.billingCurrency;
     const fmt = (value: number | string) => money(value, currency);
     const settings: TBillingInvoiceSettings = billing.invoiceSettings ?? {};
@@ -320,6 +363,15 @@ export class InvoiceService {
     const statusColor = STATUS_COLOR[displayStatus] ?? "#6b7280";
     const statusLabel = displayStatus.replaceAll("_", " ");
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
+    const hasSellerCnic = /^\d{13}$/.test(seller.ntn ?? "");
+    const hasBuyerCnic = /^\d{13}$/.test(buyer.ntn ?? "");
+    const hasSellerInfo = Boolean(
+      (seller.address && !settings.hideSellerAddress) ||
+        (seller.email && !settings.hideSellerEmail) ||
+        (seller.phone && !settings.hideSellerPhone) ||
+        (seller.ntn && !settings.hideSellerNtn) ||
+        (seller.strn && !settings.hideSellerStrn),
+    );
     // The copy that was asked for decides the heading — filed yet or not.
     const invoiceTitle = taxType ? "Sales Tax Invoice" : "Commercial Invoice";
     const invoiceNo = billing.invoiceRef || billing.id.slice(0, 8).toUpperCase();
@@ -419,8 +471,11 @@ export class InvoiceService {
     // ── Invoice meta rows (right-hand panel) ────────────────────────────────
     const metaRows: [string, string][] = [
       ["Invoice No", invoiceNo],
+      ...(fbrInvoiceNo
+        ? [["FBR Invoice No", fbrInvoiceNo] as [string, string]]
+        : []),
       // The numbers the tax authority issued, on its copy of the invoice.
-      ...(tax
+      ...(tax && tax.type !== EIntegrationType.FBR
         ? tax.invoices.map(
             (number, index) =>
               [
@@ -555,8 +610,6 @@ export class InvoiceService {
       font-size: 21px; font-weight: 700; color: var(--accent); text-transform: uppercase;
       letter-spacing: 0.12em; line-height: 1.2;
     }
-    .doc-ref { font-size: 14px; color: var(--ink); margin-top: 6px; }
-    .doc-ref strong { color: var(--ink); font-weight: 700; }
     .status {
       display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 999px;
       font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
@@ -579,6 +632,7 @@ export class InvoiceService {
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
       color: var(--accent); margin-bottom: 8px;
     }
+    .seller-label { margin-bottom: 6px; }
     .party-name { font-size: 16px; font-weight: 700; color: var(--ink); }
     .party-line { font-size: 13.5px; color: var(--muted); margin-top: 1px; }
     .party-company { font-size: 14.5px; font-weight: 600; color: var(--ink); margin-top: 6px; }
@@ -707,17 +761,18 @@ export class InvoiceService {
       <div class="company">
         ${logoUrl ? `<img class="company-logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" crossorigin="anonymous" onerror="this.style.display='none'" />` : ""}
         <div>
+          ${hasSellerInfo ? '<div class="label seller-label">Seller Information</div>' : ""}
           <div class="company-name">${esc(seller.name)}</div>
           ${seller.address && !settings.hideSellerAddress ? `<div class="company-line">${esc(seller.address)}</div>` : ""}
-          ${seller.phone && !settings.hideSellerPhone ? `<div class="company-line"><b>Ph:</b> ${esc(seller.phone)}</div>` : ""}
-          ${seller.ntn && !settings.hideSellerNtn ? `<div class="company-line"><b>NTN:</b> ${esc(seller.ntn)}</div>` : ""}
+          ${seller.email && !settings.hideSellerEmail ? `<div class="company-line"><b>Email:</b> ${esc(seller.email)}</div>` : ""}
+          ${seller.phone && !settings.hideSellerPhone ? `<div class="company-line"><b>Contact No:</b> ${esc(seller.phone)}</div>` : ""}
+          ${seller.ntn && !settings.hideSellerNtn ? `<div class="company-line"><b>${hasSellerCnic ? "CNIC:" : "NTN:"}</b> ${esc(seller.ntn)}</div>` : ""}
           ${seller.strn && !settings.hideSellerStrn ? `<div class="company-line"><b>STRN:</b> ${esc(seller.strn)}</div>` : ""}
         </div>
       </div>
       <div class="doc-title">
         <h1>${invoiceTitle}</h1>
-        <div class="doc-ref">No. <strong>#${esc(invoiceNo)}</strong></div>
-        <span class="status" style="background:${statusColor}1a;color:${statusColor};border:1px solid ${statusColor}40;">${esc(statusLabel)}</span>
+        ${settings.hideStatus ? "" : `<span class="status" style="background:${statusColor}1a;color:${statusColor};border:1px solid ${statusColor}40;">${esc(statusLabel)}</span>`}
         ${tax ? `
         <div class="tax-id">
           ${tax.logoDataUrl ? `<img src="${tax.logoDataUrl}" alt="${tax.type}" />` : `<span class="tax-name">${tax.type}</span>`}
@@ -729,13 +784,13 @@ export class InvoiceService {
     <!-- Bill To + Invoice details -->
     <div class="parties">
       <div class="card bill-to">
-        <div class="label">Bill To</div>
+        <div class="label">Buyer Information</div>
         <div class="party-name">${esc(buyer.name) || "-"}</div>
-        ${settings.hideClientEmail ? "" : partyLine(null, buyer.email)}
+        ${settings.hideClientEmail ? "" : partyLine("Email", buyer.email)}
         ${buyer.companyName ? `<div class="party-company">${esc(buyer.companyName)}</div>` : ""}
         ${settings.hideClientAddress ? "" : partyLine(null, buyer.address)}
-        ${settings.hideClientPhone ? "" : partyLine("Ph", buyer.phone)}
-        ${settings.hideClientNtn ? "" : partyLine("NTN", buyer.ntn)}
+        ${settings.hideClientPhone ? "" : partyLine("Contact No", buyer.phone)}
+        ${settings.hideClientNtn ? "" : partyLine(hasBuyerCnic ? "CNIC" : "NTN", buyer.ntn)}
         ${settings.hideClientStrn ? "" : partyLine("STRN", buyer.strn)}
       </div>
       <div class="card meta">
@@ -764,7 +819,7 @@ export class InvoiceService {
         <table>
           <thead>
             <tr>
-              <th class="c-num">#</th>
+              <th class="c-num">S.No</th>
               <th>Description</th>
               <th class="c-center">Qty</th>
               <th class="c-right">Unit Price</th>

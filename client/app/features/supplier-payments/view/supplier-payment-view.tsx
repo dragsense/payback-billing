@@ -72,7 +72,8 @@ export function SupplierPaymentView({
             label={t("supplierPayments.fields.status")}
             value={<SupplierPaymentStatusBadge status={doc.status} />}
           />
-          {doc.method === ESupplierPaymentMethod.CHEQUE ? (
+          {doc.method === ESupplierPaymentMethod.CHEQUE ||
+          doc.method === ESupplierPaymentMethod.CHECK ? (
             <DetailField
               label={t("supplierPayments.fields.chequeNo")}
               value={[

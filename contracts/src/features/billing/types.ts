@@ -15,9 +15,9 @@ import type {
   createBillingLineItemSchema,
   createBillingSchema,
   duplicateBillingSchema,
-  payBillingSchema,
   applyBillingCreditSchema,
   sendBillingIntegrationSchema,
+  updateBillingDocumentsSchema,
   updateBillingNotesSchema,
   updateBillingSchema,
   updateBillingLineItemsSchema,
@@ -44,9 +44,11 @@ export type TCreateBillingLineItemData = z.input<
 export type TUpdateBillingData = z.infer<typeof updateBillingSchema>;
 export type TUpdateBillingLineItemsData = z.infer<typeof updateBillingLineItemsSchema>;
 export type TDuplicateBillingData = z.infer<typeof duplicateBillingSchema>;
-export type TPayBillingData = z.infer<typeof payBillingSchema>;
 export type TApplyBillingCreditData = z.infer<typeof applyBillingCreditSchema>;
 export type TUpdateBillingNotesData = z.infer<typeof updateBillingNotesSchema>;
+export type TUpdateBillingDocumentsData = z.infer<
+  typeof updateBillingDocumentsSchema
+>;
 export type TBillingListQuery = z.infer<typeof billingListQuerySchema>;
 export type TBillingHistoryListQuery = z.infer<
   typeof billingHistoryListQuerySchema

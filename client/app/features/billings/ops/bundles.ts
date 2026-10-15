@@ -1,11 +1,13 @@
 import { pickOps, type OpConfig } from "~/ops";
+import { cashAccountPickerOps } from "~/features/cash-accounts/ops/bundles";
+import { filesOpsCore } from "~/features/files/ops/core";
 // Direct core imports — cores are pure, so reaching one through its deep path
 // keeps feature barrels from importing each other (billings. forms need
 // company ops for the recipient picker).
 import { companyOpsCore } from "~/features/company/ops/core";
-import { filesOpsCore } from "~/features/files/ops/core";
 import { taxLookupPickerOps } from "~/features/lookups/ops/bundles";
 import { productPickerOps } from "~/features/products/ops/bundles";
+import { clientReceiptOpsCore } from "~/features/client-receipts/ops/core";
 import { billingsOpsCore } from "./core";
 
 type BillingFormOptions = {
@@ -17,8 +19,8 @@ type BillingFormOptions = {
 };
 
 /**
- * Everything the shared billing form and its modals read, wherever they are
- * mounted: tax selects, company-profile options and payment-proof uploads.
+ * Everything the shared billing and receipt forms read, wherever they are
+ * mounted: tax selects, company-profile options and document uploads.
  *
  * Hosts pick this bundle instead of reaching into lookups / files / company
  * themselves — those ops are dependencies of billings' own UI, not of the page.
@@ -30,7 +32,10 @@ export const billingFormOps = (
   ...taxLookupPickerOps(),
   // Billing form: the product a line item sells.
   ...productPickerOps(),
-  // Pay modal: payment proof images.
+  // Receipt and billing-document forms.
+  ...cashAccountPickerOps(),
+  // The billing Pay flow also requires permission to create a client receipt.
+  ...pickOps(clientReceiptOpsCore, ["createClientReceipt"]),
   ...pickOps(filesOpsCore, ["uploadFile"]),
   ...(opts.recipientPicker
     ? pickOps(companyOpsCore, ["listCompanies"])
@@ -62,7 +67,9 @@ export const billingsSectionOps = (
     "updateBillingLineItems",
     "updateBillingInvoiceSettings",
     "updateBillingNotes",
-    "payBilling",
+    "createBillingReceipt",
+    "postBillingReceipt",
+    "updateBillingDocuments",
     "cancelBilling",
     "refundBilling",
     "markBillingFailed",
@@ -98,7 +105,9 @@ export const billingDetailSectionOps = (): Record<string, OpConfig> => ({
     "updateBillingLineItems",
     "updateBillingInvoiceSettings",
     "updateBillingNotes",
-    "payBilling",
+    "createBillingReceipt",
+    "postBillingReceipt",
+    "updateBillingDocuments",
     "cancelBilling",
     "refundBilling",
     "markBillingFailed",

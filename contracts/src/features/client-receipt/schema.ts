@@ -10,6 +10,7 @@ import {
 } from "../../lib/document-currency";
 import { field } from "../../lib/field-meta";
 import { EPaymentMethod } from "../billing/enum";
+import { fileUploadSchema } from "../file-upload/schema";
 import { EClientReceiptStatus } from "./enum";
 
 const emptyToNull = (v: unknown) =>
@@ -33,10 +34,8 @@ export const clientReceiptAllocationSchema = z.object({
 });
 
 /**
- * Money received from a client. What it settles is `amount` plus any tax the
- * client withheld from it (`withholdingTaxAmount`) — the client owes that much
- * less, though only `amount` reached the bank. Whatever is not set against an
- * invoice stays on the receipt as an advance (`unallocatedAmount`).
+ * Money received from a client. What it settles is `amount`. Whatever is not
+ * set against an invoice stays on the receipt as an advance (`unallocatedAmount`).
  */
 export const clientReceiptSchema = z.object({
   id: z.string().uuid(),
@@ -55,9 +54,10 @@ export const clientReceiptSchema = z.object({
   reference: z.string().nullable(),
   /** What was actually received. */
   amount: z.number(),
-  /** The cash or bank account it went into, when one was named. */
+  /** Staff member who posted and collected the receipt. */
+  collectedByUserId: z.string().uuid().nullable().optional(),
+  /** The cash or bank account it went into. */
   cashAccountId: z.string().uuid().nullable().optional(),
-  withholdingTaxAmount: z.number(),
   allocatedAmount: z.number(),
   unallocatedAmount: z.number(),
   status: z.nativeEnum(EClientReceiptStatus),
@@ -67,6 +67,8 @@ export const clientReceiptSchema = z.object({
   cancelReason: z.string().nullable(),
   createdByUserId: z.string().uuid().nullable(),
   allocations: z.array(clientReceiptAllocationSchema).optional(),
+  /** Proof attached to this receipt, not to the invoices it settles. */
+  documents: z.array(fileUploadSchema).optional(),
   company: z
     .object({
       id: z.string().uuid(),
@@ -107,10 +109,10 @@ export const createClientReceiptSchema = z.object({
     required: true,
     order: 4,
   }),
-  /** The cash or bank account the money went into or came out of. */
+  /** The cash or bank account the money went into. */
   cashAccountId: field(
-    z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
-    { type: "combobox", label: "Cash / bank account", order: 4.5 },
+    z.string().uuid(),
+    { type: "combobox", label: "Cash / bank account", required: true, order: 4.5 },
   ),
   chequeNo: field(
     z.preprocess(emptyToNull, z.string().max(50).nullable().optional()),
@@ -124,20 +126,19 @@ export const createClientReceiptSchema = z.object({
     z.preprocess(emptyToNull, z.string().max(100).nullable().optional()),
     { type: "text", label: "Reference", order: 7 },
   ),
-  /** Tax the client withheld from the payment, as an amount. */
-  withholdingTaxAmount: field(z.coerce.number().min(0).optional().default(0), {
-    type: "number",
-    label: "Tax withheld by the client",
-    order: 8,
-  }),
   notes: field(
     z.preprocess(emptyToNull, z.string().max(2000).nullable().optional()),
-    { type: "textarea", label: "Notes", order: 9 },
+    { type: "textarea", label: "Notes", order: 8 },
   ),
+  /** Payment proof files — attached to the receipt, max 10. */
+  documentIds: field(z.array(z.string().uuid()).max(10).optional().default([]), {
+    type: "hidden",
+    order: 8.5,
+  }),
   /** Which invoices it settles. None at all makes the whole receipt an advance. */
   allocations: field(
     z.array(clientReceiptAllocationInputSchema).max(200).optional().default([]),
-    { type: "hidden", label: "Allocations", order: 10 },
+    { type: "hidden", label: "Allocations", order: 9 },
   ),
 });
 
@@ -183,10 +184,15 @@ export const clientReceiptListQuerySchema = querySchema.extend({
     filter: "eq",
     order: 4,
   }),
+  collectedByUserId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    filter: "eq",
+    order: 5,
+  }),
   receiptDate: field(queryDateRangeSchema, {
     type: "dateRange",
     label: "Date",
     filter: "between",
-    order: 5,
+    order: 6,
   }),
 });

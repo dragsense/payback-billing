@@ -142,19 +142,21 @@ type TCostLine = {
 
 /**
  * What one unit of a purchased line costs the business, in the bill's
- * currency. From a sales-tax registered supplier the sales tax is claimed
- * back as input tax, so the cost is the price excluding tax. From an
- * unregistered supplier it cannot be claimed: the sales tax, and the further
- * tax (a percentage of the line's value), are part of what the goods cost.
+ * currency. If the supplier is registered with a tax authority, sales tax is
+ * claimed back as input tax, so the cost is the price excluding tax. Otherwise
+ * sales tax and further tax are part of what the goods cost.
  */
 export function stockUnitCost(
   line: TCostLine,
-  supplier: { salesTaxRegistered: boolean; furtherTaxRate?: TDecimalInput | null },
+  supplier: {
+    hasTaxAuthorityRegistration: boolean;
+    furtherTaxRate?: TDecimalInput | null;
+  },
 ): Decimal {
   const quantity = dec(line.quantity);
   if (quantity.lte(0)) return roundCost(0);
   const subtotal = dec(line.lineSubtotal);
-  const unclaimable = supplier.salesTaxRegistered
+  const unclaimable = supplier.hasTaxAuthorityRegistration
     ? dec(0)
     : dec(line.taxAmount).plus(
         subtotal.times(dec(supplier.furtherTaxRate)).div(100),

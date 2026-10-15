@@ -411,7 +411,7 @@ export class PurchasesService implements OnModuleInit {
               row.supplierInvoiceDate ?? row.purchaseDate.toISOString()
             ).slice(0, 7),
             isClaimed: false,
-            isFbrMatched: false,
+            isMatchedWithTaxAuthority: false,
           },
           undefined,
           manager,
@@ -594,7 +594,7 @@ export class PurchasesService implements OnModuleInit {
         // In the base currency, whatever the invoice is in.
         unitCost: toBaseUnitCost(
           stockUnitCost(item, {
-            salesTaxRegistered: supplier.isSalesTaxRegistered,
+            hasTaxAuthorityRegistration: supplier.registeredWith.length > 0,
             furtherTaxRate: row.furtherTaxRate,
           }),
           item.unitFactor,
@@ -658,7 +658,7 @@ export class PurchasesService implements OnModuleInit {
   }
 
   /**
-   * Further tax applies to a supplier who is not sales-tax registered; the
+   * Further tax applies to a supplier registered with no tax authority; the
    * rate is the business's own setting unless the invoice gives one.
    */
   private furtherTaxRateFor(
@@ -667,7 +667,7 @@ export class PurchasesService implements OnModuleInit {
     settings: IInventorySettings,
   ): number {
     if (given !== null && given !== undefined) return given;
-    return supplier.isSalesTaxRegistered ? 0 : settings.furtherTaxRate;
+    return supplier.registeredWith.length > 0 ? 0 : settings.furtherTaxRate;
   }
 
   private assertDraft(row: PurchaseEntity, verb: string): void {

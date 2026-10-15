@@ -9,6 +9,7 @@ import {
   EResource,
   ESubscriptionFeatures,
   EUserLevels,
+  type IBusinessPortalBrand,
   type IMessageResponse,
   type TUpdateBusinessThemeData,
 } from "@payback-billing/contracts";
@@ -48,7 +49,7 @@ const NO_THEME: IMessageResponse = {
 /** The columns that point at an uploaded file. */
 const LOGO_COLUMNS = ["logoLightId", "logoDarkId", "faviconId"] as const;
 
-/** Every column back to "not set" — the portal falls back to the app's own look. */
+/** Every theme column back to "not set". */
 const EMPTY_THEME = {
   title: null,
   logoLightId: null,
@@ -153,17 +154,39 @@ export class BusinessThemesService implements OnModuleInit {
   }
 
   /**
-   * Public, unauthenticated — the theme row of the business the request's
-   * host resolved to (via `TenantGuard`), or a message when there is no
-   * business or no theme. A lookup failure answers the same way: a broken
-   * theme must never stop the portal from loading.
+   * Public, unauthenticated — branding for the business the request's host
+   * resolved to, using its name when no theme title or theme row is saved.
+   * A lookup failure answers with a message so a broken theme cannot stop the
+   * portal from loading.
    */
   async getPortalTheme(
     businessId: string | null,
-  ): Promise<BusinessThemeEntity | IMessageResponse> {
+  ): Promise<IBusinessPortalBrand | IMessageResponse> {
     if (!businessId) return NO_THEME;
     try {
-      return (await this.findRow(businessId)) ?? NO_THEME;
+      const [business, theme] = await Promise.all([
+        this.businesses.findById(businessId),
+        this.findRow(businessId),
+      ]);
+      if (!business) return NO_THEME;
+      return {
+        title: theme?.title?.trim() || business.name,
+        logoLight: theme?.logoLight
+          ? { id: theme.logoLight.id, url: theme.logoLight.url }
+          : null,
+        logoDark: theme?.logoDark
+          ? { id: theme.logoDark.id, url: theme.logoDark.url }
+          : null,
+        favicon: theme?.favicon
+          ? { id: theme.favicon.id, url: theme.favicon.url }
+          : null,
+        primaryColorLight: theme?.primaryColorLight ?? null,
+        primaryColorDark: theme?.primaryColorDark ?? null,
+        secondaryColorLight: theme?.secondaryColorLight ?? null,
+        secondaryColorDark: theme?.secondaryColorDark ?? null,
+        fontFamily: theme?.fontFamily ?? null,
+        fontUrl: theme?.fontUrl ?? null,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(

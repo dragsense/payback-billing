@@ -54,10 +54,7 @@ export class ProductEntity extends GeneralBaseEntity {
   @Column({ type: "boolean", default: true })
   isActive!: boolean;
 
-  @Column({ type: "varchar", length: 100, nullable: true })
-  category!: string | null;
-
-  /** The category the product is filed under; `category` keeps its name. */
+  /** The category the product is filed under. */
   @Column({ type: "uuid", nullable: true })
   categoryId!: string | null;
 

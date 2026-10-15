@@ -381,8 +381,8 @@ export {
   updateBillingFormSchema,
   updateBillingLineItemsSchema,
   duplicateBillingSchema,
-  payBillingSchema,
   updateBillingNotesSchema,
+  updateBillingDocumentsSchema,
   sendBillingIntegrationSchema,
   billingIntegrationOptionSchema,
 } from "./billing/index";
@@ -405,8 +405,8 @@ export type {
   TUpdateBillingData,
   TUpdateBillingLineItemsData,
   TDuplicateBillingData,
-  TPayBillingData,
   TUpdateBillingNotesData,
+  TUpdateBillingDocumentsData,
   TBillingStatusChangeData,
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
@@ -509,10 +509,12 @@ export {
   portalCustomizationSchema,
   presentationCustomizationSchema,
   businessThemeSchema,
+  businessPortalBrandSchema,
   updateBusinessThemeSchema,
 } from "./customization/index";
 export type {
   IBusinessTheme,
+  IBusinessPortalBrand,
   TUpdateBusinessThemeData,
 } from "./customization/index";
 

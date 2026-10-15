@@ -45,7 +45,12 @@ const listQuery = (params: Record<string, unknown>) => ({
   page: Number(params.page ?? 1),
   limit: Number(params.limit ?? 20),
   search: typeof params.search === "string" ? params.search : undefined,
-  ...pickDefined(params, ["status", "companyId", "method"]),
+  ...pickDefined(params, [
+    "status",
+    "companyId",
+    "method",
+    "collectedByUserId",
+  ]),
   receiptDate: params.receiptDate as never,
 });
 
@@ -72,6 +77,38 @@ export const clientReceiptOpsCore = {
       ],
     },
     component: ClientReceiptList,
+    auto: false,
+  },
+  listClientReceiptsCollectedBy: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.CLIENT_RECEIPTS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { collectedByUserId: "", page: 1, limit: 10 },
+    queryKey: (params: Record<string, unknown>) =>
+      clientReceiptKeys.list(params),
+    invalidateKey: clientReceiptKeys.lists(),
+    fetch: (params: Record<string, unknown>) => {
+      const collectedByUserId =
+        typeof params.collectedByUserId === "string"
+          ? params.collectedByUserId
+          : "";
+      if (!collectedByUserId) {
+        return Promise.resolve({
+          data: [],
+          page: 1,
+          limit: 10,
+          total: 0,
+          lastPage: 1,
+          hasNextPage: false,
+        });
+      }
+      return clientReceiptsService.list({
+        ...listQuery(params),
+        collectedByUserId,
+      });
+    },
     auto: false,
   },
   /**

@@ -48,11 +48,16 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import { useSalesSettings } from "~/features/sales-settings";
 import type { TranslationKey } from "~/locales";
 import { InvoiceMenu } from "../view/invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import { cn } from "~/lib/utils";
-import { useOp, type OpsStore, type QueryOpComponentProps } from "~/ops";
+import {
+  useOp,
+  type OpsStore,
+  type QueryOpComponentProps,
+} from "~/ops";
 import {
   BILLING_STATUS_KEYS,
   BILLING_STATUS_VARIANTS,
@@ -97,7 +102,7 @@ export function BillingsList({
   return (
     // Its own screen-high panel: filters pinned on top, pagination pinned at
     // the bottom, and only the rows in between scroll.
-    <div className="flex h-[calc(100dvh-12rem)] min-h-[28rem] flex-col gap-3 overflow-hidden">
+    <div className="flex  flex-col gap-3 overflow-hidden">
       <div className="shrink-0">
       <ListFilters
         schema={billingListQuerySchema}
@@ -152,7 +157,7 @@ export function BillingsList({
       <ListStats store={store} name="listBillings" className="mb-0" />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+      <div className="flex-1  pr-1">
       {errorMessage ? (
         <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
           {errorMessage}
@@ -233,7 +238,10 @@ function BillingRow({
 
   const editBilling = useOp(store, "updateBilling");
   const editNotes = useOp(store, "updateBillingNotes");
-  const pay = useOp(store, "payBilling");
+  const pay = useOp(store, "createBillingReceipt");
+  const postReceipt = useOp(store, "postBillingReceipt");
+  const createReceipt = useOp(store, "createClientReceipt");
+  const cashAccounts = useOp(store, "listCashAccountOptions");
   const cancelBilling = useOp(store, "cancelBilling");
   const refundBilling = useOp(store, "refundBilling");
   const markFailed = useOp(store, "markBillingFailed");
@@ -271,7 +279,15 @@ function BillingRow({
     null;
   const typeKey = BILLING_TYPE_KEYS[billing.type as EBillingType];
 
-  const canPay = pay.allowed && isBillingPayable(status);
+  const { clientReceipts } = useSalesSettings();
+  const canPay =
+    clientReceipts &&
+    pay.allowed &&
+    createReceipt.allowed &&
+    postReceipt.allowed &&
+    cashAccounts.allowed &&
+    Boolean(billing.companyId) &&
+    isBillingPayable(status);
   const canRefund = !submitted && refundBilling.allowed && isBillingRefundable(status);
   const canCancel = !submitted && cancelBilling.allowed && isBillingCancellable(status);
   const canFail = markFailed.allowed && isBillingFailable(status);

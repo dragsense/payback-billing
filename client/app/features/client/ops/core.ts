@@ -20,6 +20,7 @@ import { opT } from "~/locales";
 import { clientsService } from "../api";
 import { clientKeys } from "../query-keys";
 import { CreateClientModal } from "../form/create-client-modal";
+import { ClientEditModal } from "../form/client-edit-modal";
 import { ClientAccountModal } from "../form/client-account-modal";
 import { EditClientCompanyModal } from "../form/edit-client-modal";
 import { ClientList } from "../list/client-list";
@@ -40,6 +41,12 @@ const refreshDetail = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "getClient");
   refetchOp(ops, "getClientCompanies");
   invalidateQueriesKey(clientKeys.all);
+};
+
+const onClientUpdateSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "listClients");
+  refreshDetail(_r, _v, ops);
+  invalidateQueriesKey(clientKeys.lists());
 };
 
 /** Op params → the list query — shared by the list and its stats. */
@@ -145,7 +152,22 @@ export const clientOpsCore = {
     auto: false,
     onSuccess,
   },
-  /** `PATCH /clients/:id` — currently only the company profile tabs. */
+  /** `PATCH /clients/:id` — the client's editable profile. */
+  updateClient: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENTS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (body: unknown) => {
+      const { id, ...rest } = body as { id: string } & TUpdateClientData;
+      return clientsService.update(id, rest);
+    },
+    component: ClientEditModal,
+    auto: true,
+    onSuccess: onClientUpdateSuccess,
+  },
+  /** `PATCH /clients/:id` — the client's company profile. */
   updateClientCompany: {
     kind: "mutation" as const,
     permission: {
@@ -187,26 +209,6 @@ export const clientOpsCore = {
       invalidateQueriesKey(clientKeys.lists());
       // The ledger starts from the opening balance.
       invalidateQueriesKey(["receivables"]);
-    },
-  },
-  /** `PATCH /clients/:id` — the client's type, changed from its row in the list. */
-  updateClientType: {
-    kind: "mutation" as const,
-    permission: {
-      resource: EResource.CLIENTS,
-      action: EPermissionAction.UPDATE,
-    },
-    mutate: (body: unknown) => {
-      const { id, ...rest } = body as { id: string } & Pick<
-        TUpdateClientData,
-        "clientType"
-      >;
-      return clientsService.update(id, rest);
-    },
-    auto: false,
-    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
-      refetchOp(ops, "listClients");
-      invalidateQueriesKey(clientKeys.lists());
     },
   },
   /**

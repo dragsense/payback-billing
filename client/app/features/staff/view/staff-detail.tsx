@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import {
   ESubscriptionFeatures,
   EUserLevels,
-  type IBilling,
   type IBillingCollectedSummary,
+  type IClientReceipt,
   type IPaginatedResponse,
   type IStaff,
 } from "@payback-billing/contracts";
@@ -11,7 +11,7 @@ import { useSession } from "~/features/auth";
 import { UserSummarySection } from "~/features/user";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type QueryOpComponentProps } from "~/ops";
-import { BillingsSection } from "./sections/billings-section";
+import { ReceiptsSection } from "./sections/receipts-section";
 import { CollectedSection } from "./sections/collected-section";
 import { PaySection } from "./sections/pay-section";
 import { PaymentsSection } from "./sections/payments-section";
@@ -28,7 +28,7 @@ export function StaffDetail({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<StaffTab>("salary");
-  const billingsOp = useOp(store, "listBillingsCollectedBy");
+  const receiptsOp = useOp(store, "listClientReceiptsCollectedBy");
   const collectedOp = useOp(store, "getBillingsCollected");
   const editStaff = useMaybeOp(store, "updateStaff");
   const editUser = useMaybeOp(store, "updateUser");
@@ -45,8 +45,12 @@ export function StaffDetail({
   const staff = data as IStaff | null | undefined;
 
   useEffect(() => {
-    if (staff?.userId && billingsOp.kind === "query") {
-      billingsOp.setParams({ collectedByUserId: staff.userId, page: 1, limit: 10 });
+    if (staff?.userId && receiptsOp.kind === "query") {
+      receiptsOp.setParams({
+        collectedByUserId: staff.userId,
+        page: 1,
+        limit: 10,
+      });
     }
     if (staff?.userId && collectedOp.kind === "query") {
       collectedOp.setParams({ userId: staff.userId });
@@ -77,11 +81,11 @@ export function StaffDetail({
     );
   }
 
-  const billingsPage =
-    billingsOp.kind === "query"
-      ? (billingsOp.data as IPaginatedResponse<IBilling> | undefined)
+  const receiptsPage =
+    receiptsOp.kind === "query"
+      ? (receiptsOp.data as IPaginatedResponse<IClientReceipt> | undefined)
       : undefined;
-  const billings = billingsPage?.data ?? [];
+  const receipts = receiptsPage?.data ?? [];
 
   const collectedSummary =
     collectedOp.kind === "query"
@@ -155,7 +159,9 @@ export function StaffDetail({
                 collectedOp.kind === "query" ? collectedOp.isPending : false
               }
             />
-            <BillingsSection billings={billings} />
+            {receiptsOp.allowed ? (
+              <ReceiptsSection receipts={receipts} />
+            ) : null}
           </>
         ) : null}
       </div>

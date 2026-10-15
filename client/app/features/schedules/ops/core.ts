@@ -2,7 +2,6 @@ import { opT } from "~/locales";
 import {
   Ban,
   CalendarClock,
-  CircleCheck,
   CirclePlay,
   CircleX,
 } from "lucide-react";
@@ -57,7 +56,6 @@ export const schedulesOpsCore = {
       cards: [
         { key: "total", label: "listStats.schedules", icon: CalendarClock },
         { key: "active", label: "listStats.active", icon: CirclePlay },
-        { key: "completed", label: "listStats.completed", icon: CircleCheck },
         { key: "failed", label: "listStats.failed", icon: CircleX },
         { key: "cancelled", label: "listStats.cancelled", icon: Ban },
       ],

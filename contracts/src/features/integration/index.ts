@@ -1,7 +1,4 @@
-export {
-  EIntegrationType,
-  EIntegrationSubmissionStatus,
-} from "./enum";
+export { EIntegrationType, EIntegrationSubmissionStatus } from "./enum";
 export {
   businessIntegrationSchema,
   createBusinessIntegrationSchema,

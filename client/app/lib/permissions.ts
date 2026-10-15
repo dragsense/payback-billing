@@ -1,4 +1,4 @@
-import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
+import { EUserLevels, type IAuthUser, type EResource, EPermissionAction } from "@payback-billing/contracts";
 
 /** Fine-grained gate for a single op (UX only — server enforces too). */
 export type OpPermission = {
@@ -70,6 +70,18 @@ export function canRunOp(
   if (!permission) return true;
   return hasPermission(user, permission.resource, [permission.action]);
 }
+
+
+/**
+ * Check if user has read permission for a resource (most common check for navigation)
+ */
+export function canReadResource(
+  user: IAuthUser | null | undefined,
+  resource: EResource
+): boolean {
+  return hasPermission(user, resource, [EPermissionAction.READ, EPermissionAction.MANAGE]);
+}
+
 
 /**
  * The server's `@RequireUserLevels` for an op: the user's level must be one

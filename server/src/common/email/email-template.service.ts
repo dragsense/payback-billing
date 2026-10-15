@@ -1,7 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import type { AppConfig } from "../../config";
-import type { EmailTemplateOptions } from "./types";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../config';
+import type { EmailTemplateOptions } from './types';
 
 /** Shared layout for every outbound email — bodies inject `content` only. */
 @Injectable()
@@ -9,10 +9,10 @@ export class EmailTemplateService {
   constructor(private readonly config: ConfigService) {}
 
   generateHTML(options: EmailTemplateOptions): string {
-    const app = this.config.getOrThrow<AppConfig>("app");
+    const app = this.config.getOrThrow<AppConfig>('app');
     const appName = options.appName || app.name;
     const appUrl = options.appUrl || app.appUrl;
-    const greeting = options.greeting || "Hello";
+    const greeting = options.greeting || 'Hello';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -101,12 +101,12 @@ export class EmailTemplateService {
         ? `<div class="action-button-container">
       <a href="${escapeAttr(options.actionButton.url)}" class="action-button">${escapeHtml(options.actionButton.text)}</a>
     </div>`
-        : ""
+        : ''
     }
     ${
       options.footerNote
         ? `<div class="footer-note">${options.footerNote}</div>`
-        : ""
+        : ''
     }
     <div class="footer">
       <p>&copy; ${new Date().getFullYear()} ${escapeHtml(appName)}. All rights reserved.</p>
@@ -120,9 +120,10 @@ export class EmailTemplateService {
   }
 
   generateText(options: EmailTemplateOptions): string {
-    const app = this.config.getOrThrow<AppConfig>("app");
+    const app = this.config.getOrThrow<AppConfig>('app');
     const appName = options.appName || app.name;
-    const greeting = options.greeting || "Hello";
+    const appUrl = options.appUrl || app.appUrl;
+    const greeting = options.greeting || 'Hello';
 
     let text = `${options.title}\n\n`;
     text += `${greeting},\n\n`;
@@ -135,22 +136,23 @@ export class EmailTemplateService {
     }
     text += `\n---\n`;
     text += `© ${new Date().getFullYear()} ${appName}. All rights reserved.\n`;
+    text += `Visit our website: ${appUrl}\n`;
     return text;
   }
 }
 
 function stripTags(value: string): string {
-  return value.replace(/<[^>]*>/g, "");
+  return value.replace(/<[^>]*>/g, '');
 }
 
 function escapeHtml(value: string): string {
   return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }
 
 function escapeAttr(value: string): string {
-  return escapeHtml(value).replaceAll("'", "&#39;");
+  return escapeHtml(value).replaceAll("'", '&#39;');
 }

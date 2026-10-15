@@ -14,9 +14,9 @@ import type {
   TCreateBillingData,
   TCreateBillingResponse,
   TDuplicateBillingData,
-  TPayBillingData,
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
+  TUpdateBillingDocumentsData,
   TUpdateBillingData,
   TUpdateBillingLineItemsData,
   TUpdateBillingNotesData,
@@ -74,8 +74,8 @@ class BillingsService extends BaseService<IBilling> {
     return this.patch(body, undefined, `/${id}/notes`) as Promise<IMessageResponse>;
   }
 
-  pay(id: string, body: TPayBillingData) {
-    return this.patch(body, undefined, `/${id}/pay`) as Promise<IMessageResponse>;
+  updateDocuments(id: string, body: TUpdateBillingDocumentsData) {
+    return this.patch(body, undefined, `/${id}/documents`) as Promise<IMessageResponse>;
   }
 
   duplicate(id: string, body: TDuplicateBillingData) {

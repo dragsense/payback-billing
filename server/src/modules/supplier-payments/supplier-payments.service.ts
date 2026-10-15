@@ -132,9 +132,7 @@ export class SupplierPaymentsService implements OnModuleInit {
     const total = settlementValue(input.amount, input.withholdingTaxAmount ?? 0);
     this.assertSomethingPaid(total);
     const money = documentCurrency(input);
-    if (input.cashAccountId) {
-      await this.cashAccounts.requireFor(input.cashAccountId, money.currency);
-    }
+    await this.cashAccounts.requireFor(input.cashAccountId, money.currency);
     const split = await this.checkAllocations(
       supplier.id,
       total,
@@ -215,10 +213,13 @@ export class SupplierPaymentsService implements OnModuleInit {
     const cashAccountId =
       input.cashAccountId === undefined
         ? existing.cashAccountId
-        : (input.cashAccountId ?? null);
-    if (cashAccountId) {
-      await this.cashAccounts.requireFor(cashAccountId, money.currency);
+        : input.cashAccountId;
+    if (!cashAccountId) {
+      throw new BadRequestException(
+        "Select a cash or bank account before saving the payment",
+      );
     }
+    await this.cashAccounts.requireFor(cashAccountId, money.currency);
     const total = settlementValue(amount, withheld);
     this.assertSomethingPaid(total);
 
@@ -287,6 +288,12 @@ export class SupplierPaymentsService implements OnModuleInit {
       .transaction(async (manager) => {
         const row = await this.lock(id, manager);
         this.assertDraft(row, "posted");
+        if (!row.cashAccountId) {
+          throw new BadRequestException(
+            "Select a cash or bank account before posting the payment",
+          );
+        }
+        await this.cashAccounts.requireFor(row.cashAccountId, row.currency);
 
         const allocations = await this.allocationsOf(id, manager);
         const split = await this.settle(
@@ -508,7 +515,11 @@ export class SupplierPaymentsService implements OnModuleInit {
     method: ESupplierPaymentMethod | undefined,
     chequeNo: string | null | undefined,
   ): void {
-    if (method === ESupplierPaymentMethod.CHEQUE && !chequeNo?.trim()) {
+    if (
+      (method === ESupplierPaymentMethod.CHEQUE ||
+        method === ESupplierPaymentMethod.CHECK) &&
+      !chequeNo?.trim()
+    ) {
       throw new BadRequestException("Give the cheque number for a cheque payment");
     }
   }

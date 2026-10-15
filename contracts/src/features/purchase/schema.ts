@@ -237,7 +237,7 @@ export const purchaseListQuerySchema = querySchema.extend({
 
 /**
  * One line of the input tax register — written when a purchase invoice is
- * posted, so the tax on it can be claimed and matched with FBR.
+ * posted, so the tax on it can be claimed and matched with the tax authority.
  */
 export const inputTaxRecordSchema = z.object({
   id: z.string().uuid(),
@@ -261,7 +261,7 @@ export const inputTaxRecordSchema = z.object({
   /** The tax month the invoice falls in, `YYYY-MM`. */
   taxPeriod: z.string(),
   isClaimed: z.boolean(),
-  isFbrMatched: z.boolean(),
+  isMatchedWithTaxAuthority: z.boolean(),
   supplier: supplierSchema.nullish(),
   createdAt: timestampSchema,
 });
@@ -293,9 +293,9 @@ export const inputTaxRecordListQuerySchema = querySchema.extend({
     filter: "bool",
     order: 4,
   }),
-  isFbrMatched: field(z.coerce.boolean().optional(), {
+  isMatchedWithTaxAuthority: field(z.coerce.boolean().optional(), {
     type: "switch",
-    label: "Matched with FBR only",
+    label: "Matched with tax authority only",
     filter: "bool",
     order: 5,
   }),
@@ -305,7 +305,7 @@ export const inputTaxRecordListQuerySchema = querySchema.extend({
 export const updateInputTaxRecordSchema = z
   .object({
     isClaimed: z.boolean(),
-    isFbrMatched: z.boolean(),
+    isMatchedWithTaxAuthority: z.boolean(),
   })
   .partial()
   .strict();

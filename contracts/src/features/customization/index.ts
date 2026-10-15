@@ -10,7 +10,8 @@ export {
   portalCustomizationSchema,
   presentationCustomizationSchema,
   businessThemeSchema,
+  businessPortalBrandSchema,
   updateBusinessThemeSchema,
 } from "./schema";
-export type { IBusinessTheme } from "./interface";
+export type { IBusinessTheme, IBusinessPortalBrand } from "./interface";
 export type { TUpdateBusinessThemeData } from "./types";

@@ -5,7 +5,7 @@ import { SupplierEntity } from "../../suppliers/entities";
 /**
  * One line of the input tax register — written when a purchase invoice is
  * posted (and removed if it is cancelled), so the tax on it can be claimed
- * and matched with FBR. A posted purchase return writes a negative line.
+ * and matched with the tax authority. A posted purchase return writes a negative line.
  */
 @Entity("input_tax_records")
 @Index(["purchaseId"])
@@ -67,5 +67,5 @@ export class InputTaxRecordEntity extends GeneralBaseEntity {
   isClaimed!: boolean;
 
   @Column({ type: "boolean", default: false })
-  isFbrMatched!: boolean;
+  isMatchedWithTaxAuthority!: boolean;
 }
