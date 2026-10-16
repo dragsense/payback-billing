@@ -33,6 +33,9 @@ export class BusinessEmailBrandingService {
     if (!business) {
       throw new Error(`No business found for email tenant ${tenantId}`);
     }
+    if (await this.businesses.isPlatform(business)) {
+      return { appName: this.app.name, appUrl: this.app.appUrl };
+    }
     return this.forBusiness(business);
   }
 

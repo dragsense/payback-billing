@@ -101,13 +101,13 @@ export class CompaniesService implements OnModuleInit {
 
   get(id: string, query: Partial<TQuery> = {}): Promise<ICompany> {
     return this.entity.require(id, {
-      _relations: query._relations ?? ["user"],
+      _relations: query._relations ?? ["user", "companyLogo"],
     }) as unknown as Promise<ICompany>;
   }
 
   findById(id: string, skipTenantScope: boolean = false): Promise<CompanyEntity | null> {
     console.log("Finding company by ID:", id, "skipTenantScope:", skipTenantScope);
-    return this.entity.get(id, { _relations: ["user"], skipTenantScope }) as Promise<CompanyEntity | null>;
+    return this.entity.get(id, { _relations: ["user", "companyLogo"], skipTenantScope }) as Promise<CompanyEntity | null>;
   }
 
   /** Every company one user owns — a person may be a client of several businesses. */

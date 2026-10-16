@@ -47,7 +47,7 @@ import {
   documentCurrency,
   mergeDocumentCurrency,
 } from "../purchases/lib/document-currency";
-import { SalesSettingsService } from "../sales-settings";
+import { SalesSettingsService } from "../settings";
 import { allocatePayment } from "../supplier-payments";
 import {
   ClientReceiptAllocationEntity,
@@ -525,7 +525,14 @@ export class ClientReceiptsService implements OnModuleInit {
     currency: string,
   ): Promise<TSplit> {
     const outstanding = new Map(
-      (await this.billings.outstanding(companyId, currency)).map((row) => [
+      // Only the named invoices — a client may owe more than one fetch holds.
+      (
+        await this.billings.outstanding(
+          companyId,
+          currency,
+          allocations.map((allocation) => allocation.billingId),
+        )
+      ).map((row) => [
         row.id,
         row,
       ]),

@@ -9,6 +9,7 @@ import {
 import {
   EFileType,
   EResource,
+  EUserLevels,
   fileListQuerySchema,
   filtersFromListSchema,
   isSystemFileFolder,
@@ -45,6 +46,14 @@ export const FILE_UPLOAD_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "name", "size", "folder"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(fileListQuerySchema),
+  // Platform owner, admin and staff see the tenant's files (staff are held
+  // back by permission); everyone else only what they uploaded.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.PLATFORM_OWNER ||
+    userLevel === EUserLevels.ADMIN ||
+    userLevel === EUserLevels.STAFF
+      ? []
+      : { type: "owner", userId: String(userId) },
 };
 
 @Injectable()

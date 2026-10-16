@@ -137,7 +137,7 @@ export const createClientReceiptSchema = z.object({
   }),
   /** Which invoices it settles. None at all makes the whole receipt an advance. */
   allocations: field(
-    z.array(clientReceiptAllocationInputSchema).max(200).optional().default([]),
+    z.array(clientReceiptAllocationInputSchema).max(500).optional().default([]),
     { type: "hidden", label: "Allocations", order: 9 },
   ),
 });
@@ -146,7 +146,7 @@ export const updateClientReceiptSchema = createClientReceiptSchema.partial();
 
 /** Setting more of a posted receipt's advance against invoices. */
 export const allocateClientReceiptSchema = z.object({
-  allocations: z.array(clientReceiptAllocationInputSchema).min(1).max(200),
+  allocations: z.array(clientReceiptAllocationInputSchema).min(1).max(500),
 });
 
 /** The reversal carries this reason, so it is not optional. */

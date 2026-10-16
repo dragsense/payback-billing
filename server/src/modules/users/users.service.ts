@@ -122,7 +122,10 @@ export class UsersService implements OnModuleInit {
     input: TCreateUserData & { password: string },
   ): Promise<UserEntity> {
 
-    const existing = await this.baseUsers.findByLevel(EUserLevels.PLATFORM_OWNER);
+    const existing = await this.baseUsers.findByLevel(
+      EUserLevels.PLATFORM_OWNER,
+      true,
+    );
     if (existing) {
       this.logger.log(
         `Platform owner already exists: ${existing.email}`,

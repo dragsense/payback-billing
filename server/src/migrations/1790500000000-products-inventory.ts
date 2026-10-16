@@ -835,22 +835,6 @@ export class OrdersReturnsTransfersCounts1789300000000
        "places" jsonb`,
     );
 
-    // A return writes a negative line in the input tax register, with or
-    // without an invoice behind it.
-    await queryRunner.query(`
-      ALTER TABLE "input_tax_records" ALTER COLUMN "purchaseId" DROP NOT NULL
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "input_tax_records"
-        ADD COLUMN IF NOT EXISTS "purchaseReturnId" uuid
-    `);
-    await foreignKey(
-      "input_tax_records",
-      "purchaseReturnId",
-      "purchase_returns",
-      "CASCADE",
-    );
-
     // ── Stock adjustments ─────────────────────────────────────────────────
     await createEnum("stock_adjustments_reason_enum", [
       "DAMAGE",
@@ -894,12 +878,6 @@ export class OrdersReturnsTransfersCounts1789300000000
   public async down(queryRunner: QueryRunner): Promise<void> {
     // The movement type stays: Postgres cannot drop an enum value, and an
     // unused one is harmless.
-    await queryRunner.query(`
-      DELETE FROM "input_tax_records" WHERE "purchaseReturnId" IS NOT NULL
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "input_tax_records" DROP COLUMN IF EXISTS "purchaseReturnId"
-    `);
     for (const table of [
       "stock_adjustment_items",
       "stock_adjustments",

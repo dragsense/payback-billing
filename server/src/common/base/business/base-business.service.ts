@@ -176,6 +176,27 @@ export class BaseBusinessService {
     });
   }
 
+  /** The platform business — `isPlatform`, set by the seed. */
+  findPlatform(): Promise<BusinessEntity | null> {
+    return this.entity.getRepository().findOne({
+      where: { isPlatform: true, deletedAt: IsNull() },
+      order: { createdAt: "ASC" },
+    });
+  }
+
+  /** Whether `business` is the platform's own. */
+  async isPlatform(
+    business: Pick<BusinessEntity, "isPlatform"> | null | undefined,
+  ): Promise<boolean> {
+    return Boolean(business?.isPlatform);
+  }
+
+  /** Whether `tenantId` is the platform business's tenant. */
+  async isPlatformTenant(tenantId: string | null | undefined): Promise<boolean> {
+    if (!tenantId) return false;
+    return this.isPlatform(await this.findByTenantId(tenantId));
+  }
+
   /** By stored `domain` — a bare label or a whole custom domain. */
   findByDomain(
     domain: string,

@@ -16,6 +16,8 @@ export type AppConfig = {
   apiUrl: string;
   /** Bull Board UI (gateway `/server/api/queues`). */
   queuesUrl: string;
+  /** The platform's own domain — any other host is a business's. */
+  platformDomain: string;
 };
 
 export function getAppConfig(): AppConfig {
@@ -34,5 +36,8 @@ export function getAppConfig(): AppConfig {
     logo: withAppBasename("/logo.png"),
     apiUrl,
     queuesUrl,
+    platformDomain: (import.meta.env.VITE_PLATFORM_DOMAIN ?? "localhost")
+      .trim()
+      .toLowerCase(),
   };
 }

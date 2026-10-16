@@ -88,9 +88,8 @@ export class FeatureAccessGuard implements CanActivate {
     user: { id: string; level: number; tenantId?: string | null },
     routeBusinessId: string | undefined,
   ): Promise<string | null> {
-    const fromHost = RequestContext.get("businessId");
-    if (typeof fromHost === "string" && fromHost) return fromHost;
-
+    // Before the host: a business owner sits in the platform's tenant, so
+    // the host's business is the platform's, not theirs.
     if (user.level === EUserLevels.SUPER_ADMIN) {
       if (routeBusinessId) {
         const named = await this.businesses.findById(routeBusinessId);
@@ -98,6 +97,9 @@ export class FeatureAccessGuard implements CanActivate {
       }
       return (await this.businesses.findByUserId(user.id))?.id ?? null;
     }
+
+    const fromHost = RequestContext.get("businessId");
+    if (typeof fromHost === "string" && fromHost) return fromHost;
 
     if (!user.tenantId) return null;
     return (await this.businesses.findByTenantId(user.tenantId))?.id ?? null;

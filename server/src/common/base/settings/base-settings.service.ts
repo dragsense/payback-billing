@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   ESettingType,
+  EUserLevels,
   type TSettingWriteData,
 } from "@payback-billing/contracts";
 import type { EntityManager } from "typeorm";
@@ -9,7 +10,8 @@ import {
   EntityService,
   type IBoundEntityService,
 } from "../../database";
-import type { EntityQueryConfig } from "../../query";
+import { RequestContext } from "../../context";
+import type { AccessScope, EntityQueryConfig } from "../../query";
 import { SettingEntity } from "./entities";
 
 export const SETTING_QUERY: EntityQueryConfig = {
@@ -24,6 +26,44 @@ export const SETTING_QUERY: EntityQueryConfig = {
   searchable: ["key", "description"],
 };
 
+/** Internal callers that read or write another user's settings on purpose. */
+export type TSettingsAccessOptions = { unscoped?: boolean };
+
+/**
+ * Whose settings the caller may reach, besides the entity being asked for:
+ * the platform owner any; admin and staff their tenant's and their own; a
+ * super admin or client only their own.
+ */
+function settingsAccessScopes(): AccessScope[] {
+  const level = RequestContext.get("userLevel");
+  const userId = RequestContext.get("userId");
+  if (level === undefined || level === EUserLevels.PLATFORM_OWNER) return [];
+  const own: AccessScope = {
+    type: "eq",
+    column: "entityId",
+    value: String(userId),
+    param: "__settingsOwnId",
+  };
+  const tenantId = RequestContext.get("tenantId");
+  if ((level === EUserLevels.ADMIN || level === EUserLevels.STAFF) && tenantId) {
+    return [
+      {
+        type: "or",
+        scopes: [
+          own,
+          {
+            type: "eq",
+            column: "tenantId",
+            value: String(tenantId),
+            param: "__settingsTenantId",
+          },
+        ],
+      },
+    ];
+  }
+  return [own];
+}
+
 @Injectable()
 export class BaseSettingsService {
   private readonly entity: IBoundEntityService<SettingEntity>;
@@ -32,13 +72,26 @@ export class BaseSettingsService {
     this.entity = this.entityService.bind(SettingEntity, SETTING_QUERY);
   }
 
-  async getEntitySettings(entityId: string): Promise<Record<string, unknown>> {
+  /** The entity's own rows, narrowed to what the caller may reach. */
+  private access(
+    entityId: string,
+    options?: TSettingsAccessOptions,
+  ): AccessScope[] {
+    const entity: AccessScope = {
+      type: "eq",
+      column: "entityId",
+      value: entityId,
+    };
+    return options?.unscoped ? [entity] : [entity, ...settingsAccessScopes()];
+  }
+
+  async getEntitySettings(
+    entityId: string,
+    options?: TSettingsAccessOptions,
+  ): Promise<Record<string, unknown>> {
     const page = await this.entity.list(
       { page: 1, limit: 1 },
-      {
-        access: { type: "eq", column: "entityId", value: entityId },
-        skipPagination: true,
-      },
+      { access: this.access(entityId, options), skipPagination: true },
     );
     const result: Record<string, unknown> = {};
     for (const row of page.data) {
@@ -50,8 +103,9 @@ export class BaseSettingsService {
   async getSettings(
     entityId: string,
     prefix?: string,
+    options?: TSettingsAccessOptions,
   ): Promise<Record<string, unknown>> {
-    const flat = await this.getEntitySettings(entityId);
+    const flat = await this.getEntitySettings(entityId, options);
     const result: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(flat)) {
@@ -66,7 +120,7 @@ export class BaseSettingsService {
   async getSetting(entityId: string, key: string): Promise<unknown> {
     const row = await this.entity.get(
       { entityId, key },
-      { access: { type: "eq", column: "entityId", value: entityId } },
+      { access: this.access(entityId) },
     );
     if (!row) return null;
     return this.parseValue(row.value, row.type);
@@ -119,7 +173,7 @@ export class BaseSettingsService {
     const stringValue = this.stringifyValue(value, type);
     const existing = await this.entity.get(
       { entityId, key },
-      { access: { type: "eq", column: "entityId", value: entityId } },
+      { access: this.access(entityId) },
       manager,
     );
 
@@ -147,7 +201,7 @@ export class BaseSettingsService {
           ...(fixTenant ? { tenantId } : {}),
         },
         undefined,
-        { access: { type: "eq", column: "entityId", value: entityId } },
+        { access: this.access(entityId) },
       );
     }
 
@@ -217,7 +271,7 @@ export class BaseSettingsService {
   ): Promise<boolean> {
     const row = await this.entity.get(
       { entityId, key },
-      { access: { type: "eq", column: "entityId", value: entityId } },
+      { access: this.access(entityId) },
       manager,
     );
     if (!row) return false;
@@ -225,7 +279,7 @@ export class BaseSettingsService {
       await manager.delete(SettingEntity, row.id);
     } else {
       await this.entity.hardDelete(row.id, undefined, {
-        access: { type: "eq", column: "entityId", value: entityId },
+        access: this.access(entityId),
       });
     }
     return true;

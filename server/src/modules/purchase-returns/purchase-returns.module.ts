@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { NumberSeriesModule } from "../number-series";
 import { ProductsModule } from "../products";
 import { PurchasesModule } from "../purchases";
@@ -16,7 +16,7 @@ import { PurchaseReturnEntity, PurchaseReturnItemEntity } from "./entities";
   imports: [
     TypeOrmModule.forFeature([PurchaseReturnEntity, PurchaseReturnItemEntity]),
     RolesModule,
-    InventorySettingsModule,
+    SettingsModule,
     WarehousesModule,
     SuppliersModule,
     ProductsModule,

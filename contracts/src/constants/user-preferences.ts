@@ -53,9 +53,9 @@ export function canSetCurrencySettings(level: EUserLevels): boolean {
 export function getDefaultUserPreferences(
   level: EUserLevels,
 ): Partial<IUserPreferences> {
-  const { currency, billing, ...rest } = DEFAULT_USER_PREFERENCES;
-
-  return canSetCurrencySettings(level)
-    ? { ...rest, currency: { ...currency }, billing: { ...billing } }
-    : rest;
+  void level;
+  // Currency and invoice numbering belong to the business, not the user.
+  const { currency: _currency, billing: _billing, ...rest } =
+    DEFAULT_USER_PREFERENCES;
+  return rest;
 }

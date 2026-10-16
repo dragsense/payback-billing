@@ -5,6 +5,7 @@ import {
   businessIntegrationListQuerySchema,
   createBusinessIntegrationFormSchema,
   createBusinessIntegrationSchema,
+  updateBusinessIntegrationFormSchema,
   updateBusinessIntegrationSchema,
 } from "./schema";
 
@@ -24,6 +25,9 @@ export type TUpdateBusinessIntegrationData = z.input<
 >;
 export type TCreateBusinessIntegrationFormData = z.infer<
   typeof createBusinessIntegrationFormSchema
+>;
+export type TUpdateBusinessIntegrationFormData = z.infer<
+  typeof updateBusinessIntegrationFormSchema
 >;
 export type TBusinessIntegrationListQuery = z.infer<
   typeof businessIntegrationListQuerySchema

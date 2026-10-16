@@ -157,7 +157,11 @@ export function BusinessFormModal({
             defaultValues={defaultValues}
             fieldConfig={{
               name: { label: t("businesses.fields.businessName") },
-              domain: { label: t("businesses.fields.domain") },
+              domain: {
+                label: t("businesses.fields.domain"),
+                // The platform's own business keeps its domain.
+                disabled: Boolean(row?.isPlatform),
+              },
               "user.firstName": {
                 label: t("businesses.fields.ownerFirstName"),
               },

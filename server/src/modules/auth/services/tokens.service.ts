@@ -63,7 +63,12 @@ export class TokenService {
     // From the user, never the request host: a business owner carries no
     // tenant, so their business is the one they own; everyone inside a
     // business (admin, staff, client) is found by their tenant.
-    const business = user.tenantId
+    // A business owner sits in the platform's tenant; their business is the
+    // one they own.
+    const business =
+      user.level === EUserLevels.SUPER_ADMIN
+        ? null
+        : user.tenantId
           ? await this.businesses.findByTenantId(user.tenantId)
           : null;
     const businessId = business?.id ?? null;

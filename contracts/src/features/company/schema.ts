@@ -68,6 +68,8 @@ export const companySchema = z.object({
   companyProvince: z.string().nullable(),
   companyCountry: z.string().nullable(),
   companyLogoId: z.string().uuid().nullable(),
+  /** The saved logo, when loaded with the company. */
+  companyLogo: z.object({ id: z.string().uuid(), url: z.string() }).nullish(),
   isRegistered: z.boolean(),
   bankNotes: z.string().nullable(),
   tenantId: z.string().uuid().nullable(),

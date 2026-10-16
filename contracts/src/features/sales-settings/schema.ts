@@ -51,7 +51,7 @@ export const salesSettingsSchema = z.object({
 });
 
 /**
- * PUT /sales-settings — any subset. No defaults here: an omitted key must
+ * PUT /settings/sales — any subset. No defaults here: an omitted key must
  * stay untouched, not be reset.
  */
 export const updateSalesSettingsSchema = z
@@ -60,8 +60,6 @@ export const updateSalesSettingsSchema = z
     linkedReturns: z.boolean(),
     creditControl: z.boolean(),
     creditLimitPolicy: z.nativeEnum(ECreditLimitPolicy),
-    globalInvoiceSettings: billingInvoiceSettingsSchema,
-    invoiceNumbering: billingSettingsSchema,
   })
   .partial()
   .strict();
@@ -73,3 +71,18 @@ export function resolveSalesSettings(
   const parsed = salesSettingsSchema.safeParse(stored ?? {});
   return parsed.success ? parsed.data : salesSettingsSchema.parse({});
 }
+
+/** The invoice half of the sales settings, served on its own at /settings/invoice. */
+export const invoiceSettingsSchema = z.object({
+  globalInvoiceSettings: billingInvoiceSettingsSchema.default({}),
+  invoiceNumbering: billingSettingsSchema.default(resolveBillingSettings(null)),
+});
+
+/** PUT /settings/invoice — either block, or both. */
+export const updateInvoiceSettingsSchema = z
+  .object({
+    globalInvoiceSettings: billingInvoiceSettingsSchema,
+    invoiceNumbering: billingSettingsSchema,
+  })
+  .partial()
+  .strict();

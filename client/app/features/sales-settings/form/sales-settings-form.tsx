@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   buildInvoiceNumber,
   ECreditLimitPolicy,
+  invoiceSettingsSchema,
   resolveSalesSettings,
   salesSettingsSchema,
   type ISalesSettings,
+  type TUpdateInvoiceSettingsData,
   type TUpdateSalesSettingsData,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
@@ -24,10 +26,9 @@ const CREDIT_SCHEMA = salesSettingsSchema.pick({
   creditControl: true,
   creditLimitPolicy: true,
 });
-const INVOICE_SCHEMA = salesSettingsSchema.pick({
-  globalInvoiceSettings: true,
-  invoiceNumbering: true,
-});
+// Not picked from `salesSettingsSchema`: there these blocks are marked hidden,
+// which would hide every numbering input.
+const INVOICE_SCHEMA = invoiceSettingsSchema;
 
 type TMoneySettings = Pick<ISalesSettings, "clientReceipts" | "linkedReturns">;
 type TCreditSettings = Pick<
@@ -81,6 +82,7 @@ export function SalesSettingsForm({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const update = useOp(store, "updateSalesSettings");
+  const updateInvoice = useOp(store, "updateInvoiceSettings");
   const settings = resolveSalesSettings(
     data as Record<string, unknown> | undefined,
   );
@@ -92,8 +94,10 @@ export function SalesSettingsForm({
     return () => window.clearTimeout(id);
   }, [saveState]);
 
-  if (update.kind !== "mutation") return null;
-  const busy = update.isPending;
+  if (update.kind !== "mutation" || updateInvoice.kind !== "mutation") {
+    return null;
+  }
+  const busy = update.isPending || updateInvoice.isPending;
   const readOnly = !update.allowed;
 
   if (isError) {
@@ -108,11 +112,11 @@ export function SalesSettingsForm({
 
   const save = async (
     section: TSection,
-    values: TUpdateSalesSettingsData,
+    values: TUpdateSalesSettingsData | TUpdateInvoiceSettingsData,
   ) => {
     setSaveState(null);
     try {
-      await update.run(values);
+      await (section === "invoice" ? updateInvoice : update).run(values);
       setSaveState({ section, saved: true });
     } catch (err) {
       setSaveState({
@@ -311,6 +315,7 @@ export function SalesSettingsForm({
           {({ fields, form }) => (
             <CardPanel title={t("salesSettings.sections.invoice")}>
               <div className="space-y-4">
+                <div className="grid gap-6 lg:grid-cols-2">
                 <div className="space-y-3">
                   <p className="text-xs leading-snug text-muted-foreground">
                     {t("salesSettings.hints.globalInvoiceSettings")}
@@ -357,6 +362,7 @@ export function SalesSettingsForm({
                       </span>
                     </p>
                   </div>
+                </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   {readOnly ? null : (

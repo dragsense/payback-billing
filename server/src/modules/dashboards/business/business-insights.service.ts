@@ -7,7 +7,7 @@ import {
 } from "@payback-billing/contracts";
 import { EntityService } from "../../../common/database";
 import { BillingEntity } from "../../billings/entities/billing.entity";
-import { InventorySettingsService } from "../../inventory-settings";
+import { InventorySettingsService } from "../../settings";
 
 type TInsights = NonNullable<IBusinessDashboardStats["insights"]>;
 

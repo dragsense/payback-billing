@@ -25,9 +25,8 @@ import {
   createDataImportController,
 } from "../data-imports";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { ProductsModule } from "../products";
-import { SalesSettingsModule } from "../sales-settings";
 import { WarehousesModule } from "../warehouses";
 import {
   BillingEntity,
@@ -67,8 +66,7 @@ import { BillingNotificationService } from "./services/billing-notification.serv
     RolesModule,
     ProductsModule,
     InventoryMovementsModule,
-    InventorySettingsModule,
-    SalesSettingsModule,
+    SettingsModule,
     WarehousesModule,
     BaseBusinessModule,
     CompaniesModule,

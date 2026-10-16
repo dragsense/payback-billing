@@ -15,7 +15,7 @@ import {
   roundQty,
   stockValue,
 } from "../../inventory-movements";
-import { InventorySettingsService } from "../../inventory-settings";
+import { InventorySettingsService } from "../../settings";
 import { ProductsService } from "../../products";
 import { WarehousesService } from "../../warehouses";
 import { BillingEntity, BillingLineItemEntity } from "../entities";

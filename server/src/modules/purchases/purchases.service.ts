@@ -45,7 +45,7 @@ import {
   roundQty,
   type TDecimalInput,
 } from "../inventory-movements";
-import { InventorySettingsService } from "../inventory-settings";
+import { InventorySettingsService } from "../settings";
 import { NUMBER_SERIES, NumberSeriesService } from "../number-series";
 import {
   ProductEntity,

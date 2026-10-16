@@ -24,6 +24,8 @@ export const businessSchema = z.object({
   userId: z.string().uuid().nullable(),
   /** Whether the business may be used at all. */
   status: z.nativeEnum(EBusinessStatus),
+  /** The platform's own business. */
+  isPlatform: z.boolean().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   user: userSchema.nullish(),

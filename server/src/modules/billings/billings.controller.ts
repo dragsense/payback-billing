@@ -27,6 +27,7 @@ import {
   createBillingSchema,
   duplicateBillingSchema,
   outstandingBillingsQuerySchema,
+  outstandingBillingsPageQuerySchema,
   sendBillingIntegrationSchema,
   updateBillingDocumentsSchema,
   updateBillingNotesSchema,
@@ -38,6 +39,7 @@ import {
   type IOutstandingBilling,
   type TApplyBillingCreditData,
   type TOutstandingBillingsQuery,
+  type TOutstandingBillingsPageQuery,
   type TSendBillingIntegrationData,
   type TSendBillingIntegrationResponse,
   type IBillingCollectedSummary,
@@ -227,6 +229,19 @@ export class BillingsController {
     query: TOutstandingBillingsQuery,
   ): Promise<IOutstandingBilling[]> {
     return this.billings.outstanding(query.companyId, query.currency);
+  }
+
+  /** The same, ten at a time, with a search box — for picking among many. */
+  @Get("outstanding/page")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionAction.READ,
+  })
+  outstandingPage(
+    @Query(new ZodValidationPipe(outstandingBillingsPageQuerySchema))
+    query: TOutstandingBillingsPageQuery,
+  ): Promise<IPaginatedResponse<IOutstandingBilling>> {
+    return this.billings.outstandingPage(query);
   }
 
   /** An invoice's lines as a credit note may return them. */

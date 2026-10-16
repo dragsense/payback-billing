@@ -134,16 +134,23 @@ export class BusinessService implements OnModuleInit {
       throw new BadRequestException("This business has no owner");
     }
     await this.companies.assertNtnAvailable(input.ntn, { kind: "business" });
-    const company = await this.companies.createFor(input, business.userId, null);
-    await this.companies.linkToBusiness(id, company.id, null);
-    return this.companies.get(company.id);
+    // The business's tenant, not the caller's (the platform owner creates it).
+    const company = await this.companies.createFor(
+      input,
+      business.userId,
+      business.tenantId,
+    );
+    await this.companies.linkToBusiness(id, company.id, business.tenantId);
+    return (await this.companies.findById(company.id, true)) as unknown as ICompany;
   }
 
   async getCompany(id: string): Promise<ICompany | null> {
     await this.get(id);
     const company = await this.companies.findForBusiness(id);
+    // Found through the business's own link, so not scoped by the caller's
+    // tenant — the platform owner reads every business's company.
     return company
-      ? ((await this.companies.get(company.id)) as ICompany)
+      ? ((await this.companies.findById(company.id, true)) as unknown as ICompany)
       : null;
   }
 
@@ -372,11 +379,16 @@ export class BusinessService implements OnModuleInit {
           const company = await this.companies.createFor(
             input.company,
             owner.id,
-            null,
+            saved.tenantId,
             undefined,
             manager,
           );
-          await this.companies.linkToBusiness(saved.id, company.id, null, manager);
+          await this.companies.linkToBusiness(
+            saved.id,
+            company.id,
+            saved.tenantId,
+            manager,
+          );
         },
       },
     );
@@ -420,8 +432,19 @@ export class BusinessService implements OnModuleInit {
     id: string,
     input: TUpdateBusinessData,
   ): Promise<IMessageResponse> {
-    await this.assertDomainAllowed(input.domain, id);
     const existing = await this.businesses.get(id);
+    // The platform's own site is resolved by the flag, not its domain — but
+    // the domain stays as seeded.
+    if (
+      existing.isPlatform &&
+      input.domain !== undefined &&
+      input.domain !== existing.domain
+    ) {
+      throw new BadRequestException(
+        "The platform's own business keeps its domain",
+      );
+    }
+    await this.assertDomainAllowed(input.domain, id);
 
     // The owner and the company are edited through their own endpoints.
     await this.businesses.update(id, input);

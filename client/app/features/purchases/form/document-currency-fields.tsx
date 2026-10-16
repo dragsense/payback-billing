@@ -3,7 +3,9 @@ import {
   BASE_CURRENCY,
   type ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
-import { ConversionRateHint } from "~/features/billings";
+// Deep path, not the barrel — the barrel pulls in billings' ops, which import
+// the client-receipt ops that reach this file (an import cycle).
+import { ConversionRateHint } from "~/features/billings/form/conversion-rate-input";
 import { useCurrencyFormat } from "~/features/settings";
 
 /**

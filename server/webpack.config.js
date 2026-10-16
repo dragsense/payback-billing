@@ -1,6 +1,12 @@
 const webpack = require("webpack");
 const nodeExternals = require("webpack-node-externals");
 
+// Nest's default webpack config spawns fork-ts-checker — a second full TS
+// program (~0.5–1 GB, --max-old-space-size=2048). Only run it for `pnpm build`
+// (NODE_ENV=production) or TYPECHECK=true; dev watch relies on the editor.
+const typecheck =
+  process.env.NODE_ENV === "production"
+
 /**
  * Nest passes its default webpack options; we merge so
  * `@payback-billing/contracts` (source-only) is bundled and rebuilds on edit.
@@ -42,7 +48,9 @@ module.exports = (options) => {
       rules,
     },
     plugins: [
-      ...(options.plugins ?? []),
+      ...(options.plugins ?? []).filter(
+        (p) => typecheck || p?.constructor?.name !== "ForkTsCheckerWebpackPlugin",
+      ),
       new webpack.IgnorePlugin({
         checkResource(resource) {
           return resource === "@fastify/static";

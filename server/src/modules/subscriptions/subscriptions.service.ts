@@ -29,6 +29,8 @@ import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/b
 
 export const SUBSCRIPTION_QUERY: EntityQueryConfig = {
   alias: "subscription",
+  // The platform's plans, offered to every business.
+  skipTenantScope: true,
   searchable: ["title", "description"],
   sortable: ["createdAt", "updatedAt", "title", "price", "sortOrder", "status"],
   defaultSort: { field: "sortOrder", order: "ASC" },

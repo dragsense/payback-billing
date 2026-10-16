@@ -19,7 +19,7 @@ import {
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
-import { InventorySettingsService } from "../inventory-settings";
+import { InventorySettingsService } from "../settings";
 import { ProductEntity } from "../products";
 import { REPORTS, REPORT_BY_KEY } from "./lib/report-definitions";
 import {

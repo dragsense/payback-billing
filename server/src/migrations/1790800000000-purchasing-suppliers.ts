@@ -190,6 +190,21 @@ export class GoodsReceiptsAndPurchaseInvoices1788900000000
     `);
     await foreignKey("input_tax_records", "purchaseId", "purchases", "CASCADE");
     await foreignKey("input_tax_records", "supplierId", "suppliers", "SET NULL");
+    // A purchase return writes a negative line in the register, with or
+    // without an invoice behind it.
+    await queryRunner.query(`
+      ALTER TABLE "input_tax_records" ALTER COLUMN "purchaseId" DROP NOT NULL
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "input_tax_records"
+        ADD COLUMN IF NOT EXISTS "purchaseReturnId" uuid
+    `);
+    await foreignKey(
+      "input_tax_records",
+      "purchaseReturnId",
+      "purchase_returns",
+      "CASCADE",
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { getAppConfig } from "~/config";
-import { usePortalBrand } from "~/lib/portal-brand";
+import { useHostBrand } from "~/lib/host-brand";
 import { cn } from "~/lib/utils";
 
 export type BrandLogoProps = {
@@ -101,23 +100,19 @@ function LogoMonogram({
  * No context hooks: safe before the providers mount.
  */
 export function BrandLogo({ width, height, className }: BrandLogoProps) {
-  const app = getAppConfig();
-  const { resolved, brand } = usePortalBrand();
+  const host = useHostBrand();
   // URLs that failed to load, so a broken image is replaced, not left broken.
   const [failed, setFailed] = useState<string[]>([]);
 
-  if (!resolved) {
+  if (!host.resolved) {
     return <LogoSkeleton className={className} />;
   }
 
-  const brandLogo = brand?.logoLightUrl ?? brand?.logoDarkUrl;
-  const light = brand ? brandLogo : app.logoMark;
-  const dark = brand?.logoDarkUrl;
+  const light = host.logoLightUrl;
+  const dark = host.logoDarkUrl;
 
   if (!light || failed.includes(light)) {
-    return (
-      <LogoMonogram name={brand?.title ?? app.name} className={className} />
-    );
+    return <LogoMonogram name={host.title} className={className} />;
   }
 
   const showDark = Boolean(dark && dark !== light && !failed.includes(dark));
@@ -155,7 +150,6 @@ export function BrandLogo({ width, height, className }: BrandLogoProps) {
  * Null while it is not yet known which.
  */
 export function useBrandName(): string | null {
-  const { resolved, brand } = usePortalBrand();
-  if (!resolved) return null;
-  return brand?.title ?? getAppConfig().name;
+  const host = useHostBrand();
+  return host.resolved ? host.title : null;
 }

@@ -35,16 +35,13 @@ export class TenantGuard implements CanActivate {
       request.subdomain ?? RequestContext.get("subdomain");
     const tenantId = request.tenantId ?? RequestContext.get("tenantId");
 
-    if (!tenantId && !subdomain) {
-      return true;
-    }
-
+    // Neither — the platform's own site: the platform business.
     const business =
       typeof tenantId === "string" && tenantId
         ? await this.businesses.findByTenantId(tenantId)
         : typeof subdomain === "string" && subdomain
           ? await this.businesses.findByDomain(subdomain)
-          : null;
+          : await this.businesses.findPlatform();
 
     if (!business || !business.tenantId) {
       throw new BadRequestException(

@@ -29,13 +29,13 @@ import {
   type TUpdateStaffPaymentData,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
-import { IsNull } from "typeorm";
 import {
   BaseSettingsService,
   PermissionsService,
   UserEntity,
 } from "../../common/base";
 import { RequestContext } from "../../common/context";
+import { businessSettingsEntityId } from "../settings/settings.scope";
 import { permissionNamesAllow } from "../../common/roles";
 import {
   EntityService,
@@ -247,18 +247,13 @@ export class StaffService implements OnModuleInit {
   }
 
   /**
-   * The default currency in the business admin's settings — what a staff
+   * The business's default currency — what a staff
    * member is paid in until they are given a currency of their own.
    */
   private async businessCurrency(): Promise<StaffCurrency> {
-    const tenantId = RequestContext.get("tenantId");
-    if (!tenantId) return DEFAULT_CURRENCY;
-    const admin = await this.entityService.getRepository(UserEntity).findOne({
-      where: { tenantId, level: EUserLevels.ADMIN, deletedAt: IsNull() },
-      order: { createdAt: "ASC" },
-    });
-    if (!admin) return DEFAULT_CURRENCY;
-    const currency = await this.settings.getSettings(admin.id, "currency");
+    const entityId = businessSettingsEntityId();
+    if (!entityId) return DEFAULT_CURRENCY;
+    const currency = await this.settings.getSettings(entityId, "currency");
     const code = currency.defaultCurrency;
     const symbol = currency.currencySymbol;
     return {

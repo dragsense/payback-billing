@@ -20,11 +20,12 @@ import {
   type TUpdateBusinessIntegrationInput,
   ESubscriptionAssignmentStatus,
 } from "@payback-billing/contracts";
-import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
-import type { PlatformOwnerConfig } from "../../config";
 import { ActivityLogRegistry } from "../../common/activity-logs";
-import { BaseBusinessService, PermissionsService } from "../../common/base";
+import {
+  BaseBusinessService,
+  PermissionsService,
+} from "../../common/base";
 import {
   EntityService,
   type IBoundEntityService,
@@ -35,7 +36,6 @@ import { BusinessSubscriptionEntity } from "../business-subscriptions/entities/b
 import {
   CompaniesService,
   type CompanyEntity,
-  PlatformCompanyService,
 } from "../companies";
 import { BusinessIntegrationEntity } from "./entities";
 
@@ -77,18 +77,11 @@ export class BusinessIntegrationsService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
-    private readonly platformCompany: PlatformCompanyService,
-    private readonly config: ConfigService,
   ) {
     this.entity = this.entityService.bind(
       BusinessIntegrationEntity,
       BUSINESS_INTEGRATION_QUERY,
     );
-  }
-
-  /** The platform's own integrations, from env (`PLATFORM_*`). */
-  private get platform(): PlatformOwnerConfig {
-    return this.config.getOrThrow<PlatformOwnerConfig>("platformOwner");
   }
 
   async onModuleInit() {
@@ -126,8 +119,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
   async listEnabledTypesForTenant(
     tenantId: string | null,
   ): Promise<EIntegrationType[]> {
-    // No tenant is the platform itself — its integrations come from env.
-    if (!tenantId) return this.platform.integrationTypes;
+    if (!tenantId) return [];
     const business = await this.businesses.findByTenantId(tenantId);
     if (!business) return [];
 
@@ -170,23 +162,11 @@ export class BusinessIntegrationsService implements OnModuleInit {
 
   /**
    * The tax authorities the seller can file a new billing with, each with the
-   * seller profile it files under. No tenant is the platform itself, whose
-   * integrations and company come from env.
+   * seller profile it files under.
    */
   async listEnabledOptions(
     tenantId: string | null,
   ): Promise<IBillingIntegrationOption[]> {
-    if (!tenantId) {
-      const company = this.platformCompany.get();
-      return this.platform.integrationTypes.map((type) => ({
-        type,
-        companyName: company?.companyName ?? null,
-        ntn: company?.ntn ?? null,
-        status: null,
-        submittedAt: null,
-        invoices: null,
-      }));
-    }
     const integrations = await this.listEnabledForTenant(tenantId);
 
     return Promise.all(
@@ -210,8 +190,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
    * What a billing is filed with for one authority: the seller's token, POS and
    * tax profile. Null when the seller has no enabled integration of that type.
    *
-   * No tenant is the platform itself, read from env. Otherwise it is the
-   * business's row, read directly by type — `(businessId, type)` is unique.
+   * The business's row, read directly by type — `(businessId, type)` is unique.
    * Token is `select: false` on the entity, so it is selected here and nowhere
    * else.
    */
@@ -219,14 +198,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     tenantId: string | null,
     type: EIntegrationType,
   ): Promise<IntegrationFiling | null> {
-    if (!tenantId) {
-      const { integrationTypes, integrations } = this.platform;
-      if (!integrationTypes.includes(type)) return null;
-      return {
-        ...integrations[type],
-        company: this.platformCompany.get(),
-      };
-    }
+    if (!tenantId) return null;
 
     const business = await this.businesses.findByTenantId(tenantId);
     if (!business) return null;
@@ -295,6 +267,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
   async create(
     input: TCreateBusinessIntegrationInput,
   ): Promise<TCreateBusinessIntegrationResponse> {
+    const business = await this.businesses.findById(input.businessId);
     // Entity-only read (no module import) — business-subscriptions already
     // depends on this module through billings.
     const active = await this.entityService
@@ -307,7 +280,11 @@ export class BusinessIntegrationsService implements OnModuleInit {
         relations: ["subscription"],
       });
     const type = input.type as EIntegrationType;
-    if (!active?.subscription?.integrationTypes?.includes(type)) {
+    // The platform business has no plan of its own.
+    if (
+      !(await this.businesses.isPlatform(business)) &&
+      !active?.subscription?.integrationTypes?.includes(type)
+    ) {
       throw new BadRequestException(
         `The business's active subscription does not allow ${type} integration`,
       );
@@ -332,7 +309,6 @@ export class BusinessIntegrationsService implements OnModuleInit {
     // it files under. Its NTN is deliberately unconstrained: a business may file
     // the same number with FBR and PRA both. Omit `company` to fall back to the
     // business's own company at submission time.
-    const business = await this.businesses.findById(input.businessId);
     /**
      * A seller company's authority is not a choice — it is the integration it
      * belongs to. So it is set from `type` here rather than asked for on the
@@ -348,6 +324,9 @@ export class BusinessIntegrationsService implements OnModuleInit {
       : null;
 
     const row = await this.entity.create({
+      // The business's tenant — not the caller's (the platform owner adds
+      // integrations to other businesses).
+      ...(business?.tenantId ? { tenantId: business.tenantId } : {}),
       businessId: input.businessId,
       type: input.type as EIntegrationType,
       // New integrations start on; only the platform owner turns one off.

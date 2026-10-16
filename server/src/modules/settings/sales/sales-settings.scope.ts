@@ -2,20 +2,14 @@ import {
   resolveSalesSettings,
   type ISalesSettings,
 } from "@payback-billing/contracts";
-import type { BaseSettingsService } from "../../common/base";
-import { RequestContext } from "../../common/context";
+import type { BaseSettingsService } from "../../../common/base";
+import { businessSettingsEntityId } from "../settings.scope";
 
 /** Sales settings live under `sales.*` in the settings table. */
 export const SALES_SETTINGS_PREFIX = "sales";
 
-/**
- * Whose settings these are: the business, not the user — every admin and staff
- * member of a business sees the same switches. `undefined` outside a business
- * (the platform owner), where there is nothing to switch on.
- */
-export function salesSettingsEntityId(): string | undefined {
-  return RequestContext.get("businessId") ?? RequestContext.get("tenantId");
-}
+/** Whose sales settings these are — see {@link businessSettingsEntityId}. */
+export const salesSettingsEntityId = businessSettingsEntityId;
 
 /**
  * The current business's sales settings, with defaults for whatever was never

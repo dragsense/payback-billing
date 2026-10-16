@@ -11,7 +11,7 @@ import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
 import { ClientSubscriptionBillingEntity } from "../client-subscriptions/entities";
 import { ProductEntity } from "../products/entities";
 import { StaffEntity } from "../staff/entities";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { StaffModule } from "../staff";
 import {
   PlatformOwnerDashboardController,
@@ -29,7 +29,7 @@ import { OwnerDashboardController, OwnerDashboardService } from "./owner";
 @Module({
   imports: [
     RolesModule,
-    InventorySettingsModule,
+    SettingsModule,
     StaffModule,
     TypeOrmModule.forFeature([
       BusinessEntity,

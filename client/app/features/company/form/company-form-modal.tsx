@@ -8,6 +8,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
 import type { MutationOpComponentProps } from "~/ops";
+import { canUploadCompanyLogo, CompanyLogoField } from "./company-logo-field";
 
 /**
  * The payload: the company being edited — or, to create one, the business it
@@ -95,6 +96,7 @@ export function CompanyFormModal({
           bankNotes: company?.bankNotes ?? null,
           isRegistered: company?.isRegistered ?? false,
           integrationType: company?.integrationType ?? null,
+          companyLogoId: company?.companyLogoId ?? null,
         }}
         fieldConfig={{
           companyName: { label: t("companyInformation.fields.companyName") },
@@ -151,6 +153,17 @@ export function CompanyFormModal({
               </ProvinceScope>
             </div>
             {fields.companyAddress}
+            {canUploadCompanyLogo(store) ? (
+              <CompanyLogoField
+                store={store}
+                label={t("businesses.integrate.fields.companyLogo")}
+                initialUrl={company?.companyLogo?.url ?? null}
+                value={form.watch("companyLogoId") ?? null}
+                onChange={(id) =>
+                  form.setValue("companyLogoId", id, { shouldDirty: true })
+                }
+              />
+            ) : null}
             {fields.bankNotes}
             {fields.isRegistered}
           </>

@@ -3,6 +3,7 @@ import {
   EResource,
   EUserLevels,
   type ISalesSettings,
+  type TUpdateInvoiceSettingsData,
   type TUpdateSalesSettingsData,
 } from "@payback-billing/contracts";
 import {
@@ -11,7 +12,7 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
-import { salesSettingsService } from "../api";
+import { invoiceSettingsService, salesSettingsService } from "../api";
 import { SalesSettingsForm } from "../form/sales-settings-form";
 import { salesSettingsKeys } from "../query-keys";
 
@@ -46,6 +47,25 @@ export const salesSettingsOpsCore = {
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "getSalesSettings");
       // `useSalesSettings()` reads this same key across the sales screens.
+      invalidateQueriesKey(salesSettingsKeys.all);
+    },
+  },
+  /** Saved on its own endpoint, read back with the sales settings. */
+  updateInvoiceSettings: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.SALES_SETTINGS,
+      action: EPermissionAction.UPDATE,
+    },
+    allowedUserLevels: [
+      EUserLevels.PLATFORM_OWNER,
+      EUserLevels.SUPER_ADMIN,
+      EUserLevels.ADMIN,
+    ],
+    mutate: (vars: unknown) =>
+      invoiceSettingsService.update(vars as TUpdateInvoiceSettingsData),
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "getSalesSettings");
       invalidateQueriesKey(salesSettingsKeys.all);
     },
   },

@@ -104,7 +104,9 @@ export class NotificationSenderService {
   /** `notifications.pushEnabled` in the user's settings — off unless set. */
   private async pushEnabled(recipientId: string): Promise<boolean> {
     try {
-      const settings = await this.settings.getSettings(recipientId);
+      const settings = await this.settings.getSettings(recipientId, undefined, {
+        unscoped: true,
+      });
       const notifications = (settings.notifications ?? {}) as {
         pushEnabled?: unknown;
       };

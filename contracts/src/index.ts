@@ -60,6 +60,8 @@ export type {
   TDeleteEntitySettingResponse,
   TSaveEntitySettingsData,
   TSaveEntitySettingsResponse,
+  TUpdateCurrencySettingsData,
+  TCurrencySettings,
   IFileUpload,
   IFileFolderSummary,
   IPaginatedFileUploads,
@@ -178,6 +180,7 @@ export type {
   TUpdateBusinessIntegrationInput,
   TUpdateBusinessIntegrationData,
   TCreateBusinessIntegrationFormData,
+  TUpdateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
   IBillingIntegrationStatus,
@@ -441,6 +444,8 @@ export {
   settingWriteSchema,
   settingRowSchema,
   userPreferencesSchema,
+  updateCurrencySettingsSchema,
+  currencySettingsSchema,
   createFileUploadSchema,
   updateFileUploadSchema,
   fileListQuerySchema,
@@ -551,6 +556,7 @@ export {
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
   createBusinessIntegrationFormSchema,
+  updateBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
   billingIntegrationStatusSchema,
   billingIntegrationStatusListQuerySchema,
@@ -777,15 +783,20 @@ export {
   salesSettingsSchema,
   updateSalesSettingsSchema,
   resolveSalesSettings,
+  invoiceSettingsSchema,
+  updateInvoiceSettingsSchema,
 } from "./features/index";
 export type {
   ISalesSettings,
   TUpdateSalesSettingsData,
+  IInvoiceSettings,
+  TUpdateInvoiceSettingsData,
 } from "./features/index";
 
 export {
   outstandingBillingSchema,
   outstandingBillingsQuerySchema,
+  outstandingBillingsPageQuerySchema,
   clientLedgerEntryTypeSchema,
   clientLedgerEntrySchema,
   clientLedgerSchema,
@@ -801,6 +812,7 @@ export type {
   IReceivablesAgingRow,
   IReceivablesAging,
   TOutstandingBillingsQuery,
+  TOutstandingBillingsPageQuery,
   TClientLedgerQuery,
   TReceivablesAgingQuery,
 } from "./features/index";

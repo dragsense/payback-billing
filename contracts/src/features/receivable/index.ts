@@ -1,6 +1,7 @@
 export {
   outstandingBillingSchema,
   outstandingBillingsQuerySchema,
+  outstandingBillingsPageQuerySchema,
   clientLedgerEntryTypeSchema,
   clientLedgerEntrySchema,
   clientLedgerSchema,
@@ -18,6 +19,7 @@ export type {
 } from "./interface";
 export type {
   TOutstandingBillingsQuery,
+  TOutstandingBillingsPageQuery,
   TClientLedgerQuery,
   TReceivablesAgingQuery,
 } from "./types";

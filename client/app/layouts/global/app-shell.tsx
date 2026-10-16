@@ -1,7 +1,7 @@
 import { usePortalBootstrap } from "~/features/customization";
 import type { ReactNode } from "react";
 import { Outlet } from "react-router";
-import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
+import type { IAuthUser } from "@payback-billing/contracts";
 import { AppSidebar } from "~/components/layout-ui/sidebar";
 import { LanguageToggle, ThemeToggle } from "~/components/layout-ui";
 import { Separator } from "~/components/ui/separator";
@@ -10,7 +10,6 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "~/components/ui/sidebar";
-import { getAppConfig } from "~/config";
 import { useSession } from "~/features/auth";
 import { globalSearchOps } from "~/features/global-search";
 import {
@@ -23,6 +22,7 @@ import { GlobalHeader, UserMenu } from "~/layouts/global/header";
 import { GlobalSearch } from "~/layouts/global/global-search";
 import { OpsProvider } from "~/ops";
 import { cn } from "~/lib/utils";
+import { useHostBrand } from "~/lib/host-brand";
 
 export type AppShellProps = {
   user: IAuthUser;
@@ -32,11 +32,10 @@ export type AppShellProps = {
 
 export function AppShell({ user, children, className }: AppShellProps) {
   const year = new Date().getFullYear();
-  const app = getAppConfig();
   const { t } = useI18n();
   const portal = usePortalBootstrap();
-  const footerName =
-    portal?.title?.trim() || (user.level === EUserLevels.ADMIN ? null : app.name);
+  const host = useHostBrand();
+  const footerName = portal?.title?.trim() || host.title;
 
   return (
     <>

@@ -8,13 +8,13 @@ import {
   type ISalesSettings,
   type TUpdateSalesSettingsData,
 } from "@payback-billing/contracts";
-import { MaxUserLevel, RequirePermissions } from "../../common/auth";
-import { ZodValidationPipe } from "../../common/validation";
+import { RequireUserLevels, RequirePermissions } from "../../../common/auth";
+import { ZodValidationPipe } from "../../../common/validation";
 import { SalesSettingsService } from "./sales-settings.service";
 
 @ApiTags("Sales settings")
 @ApiBearerAuth("access-token")
-@Controller("sales-settings")
+@Controller("settings/sales")
 export class SalesSettingsController {
   constructor(private readonly salesSettings: SalesSettingsService) {}
 
@@ -27,9 +27,9 @@ export class SalesSettingsController {
     return this.salesSettings.get();
   }
 
-  /** The business admin (or above) only — never staff, whatever their role. */
+  /** Admin and platform owner only. */
   @Put()
-  @MaxUserLevel(EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   @RequirePermissions({
     resource: EResource.SALES_SETTINGS,
     action: EPermissionAction.UPDATE,

@@ -23,12 +23,15 @@ import { useMaybeOp, useOp, type OpsStore } from "~/ops";
 export function IntegrationsSection({
   store,
   businessId,
+  isPlatform = false,
   title,
   emptyText,
 }: {
   store: OpsStore;
   /** Required for the add button — the create payload is `{ businessId }`. */
   businessId?: string;
+  /** The platform business — every provider, no plan to check. */
+  isPlatform?: boolean;
   title: string;
   /** Host-provided copy — the panel is shared across detail pages. */
   emptyText: string;
@@ -145,7 +148,7 @@ export function IntegrationsSection({
           <Button
             type="button"
             size="sm"
-            onClick={() => create?.open({ businessId })}
+            onClick={() => create?.open({ businessId, isPlatform })}
           >
             <Plus className="size-3.5" />
             {t("businesses.integrate.add")}

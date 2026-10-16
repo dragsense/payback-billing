@@ -41,7 +41,7 @@ import {
   roundMoney,
   roundQty,
 } from "../inventory-movements";
-import { InventorySettingsService } from "../inventory-settings";
+import { InventorySettingsService } from "../settings";
 import { NUMBER_SERIES, NumberSeriesService } from "../number-series";
 import { ProductEntity, ProductsService } from "../products";
 import { WarehousesService } from "../warehouses";

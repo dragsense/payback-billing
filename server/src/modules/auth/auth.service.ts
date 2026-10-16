@@ -75,13 +75,12 @@ export class AuthService {
     const subdomain = RequestContext.get("subdomain");
     const opts = { withPassword: true };
 
-    if (!subdomain) {
-      return await this.users.findByEmailInTenant(email, null, opts);
-    }
-
-    // Business subdomain: the host gives the tenant; email is unique within
-    // it (see `UserEntity`), so (email, tenantId) is exactly one user.
-    const business = await this.businesses.findByDomain(subdomain);
+    // The host gives the tenant — no subdomain is the platform's own site —
+    // and email is unique within it (see `UserEntity`), so (email, tenantId)
+    // is exactly one user.
+    const business = subdomain
+      ? await this.businesses.findByDomain(subdomain)
+      : await this.businesses.findPlatform();
     if (!business?.tenantId) return null;
     return this.users.findByEmailInTenant(email, business.tenantId, opts);
   }

@@ -2,6 +2,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   type IUserPreferences,
   type TSaveEntitySettingsData,
+  type TUpdateCurrencySettingsData,
 } from "@payback-billing/contracts";
 import {
   invalidateQueriesKey,
@@ -9,7 +10,7 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
-import { settingsService } from "../api";
+import { currencySettingsService, settingsService } from "../api";
 import { SettingsForm } from "../form/settings-form";
 import { parsePreferences } from "../lib/preferences";
 import { settingsKeys } from "../query-keys";
@@ -40,6 +41,15 @@ export const settingsOpsCore = {
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
       refetchOp(ops, "settings");
       // `useSettings()` (currency, date format, …) reads this same key app-wide.
+      invalidateQueriesKey(settingsKeys.all);
+    },
+  },
+  updateCurrencySettings: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      currencySettingsService.update(vars as TUpdateCurrencySettingsData),
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "settings");
       invalidateQueriesKey(settingsKeys.all);
     },
   },

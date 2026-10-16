@@ -33,7 +33,9 @@ export function useSalesSettingsState(): {
   const user = session?.user;
   const inBusiness =
     !!user &&
-    (user.level === EUserLevels.ADMIN || user.level === EUserLevels.STAFF);
+    (user.level === EUserLevels.PLATFORM_OWNER ||
+      user.level === EUserLevels.ADMIN ||
+      user.level === EUserLevels.STAFF);
 
   const query = useApiQueryKeyed(
     salesSettingsKeys.current(),

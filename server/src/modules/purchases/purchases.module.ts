@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { NumberSeriesModule } from "../number-series";
 import { ProductsModule } from "../products";
 import { SuppliersModule } from "../suppliers";
@@ -25,7 +25,7 @@ import {
       InputTaxRecordEntity,
     ]),
     RolesModule,
-    InventorySettingsModule,
+    SettingsModule,
     WarehousesModule,
     SuppliersModule,
     ProductsModule,

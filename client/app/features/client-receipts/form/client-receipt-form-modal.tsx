@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { XIcon } from "lucide-react";
 import {
   BASE_CURRENCY,
@@ -31,6 +31,7 @@ import {
   allocatedTotal,
   toAllocationsPayload,
   type AllocationDrafts,
+  type InvoiceInfo,
 } from "./receipt-allocations-input";
 
 const CREATE_COPY = {
@@ -129,6 +130,22 @@ export function ClientReceiptFormModal({
       : null;
   const saved = row && loaded?.id === row.id ? loaded : null;
   const loadingAllocations = isEdit && !saved;
+  // Names the invoices already on the receipt in the picker's selected column.
+  const seed = useMemo<InvoiceInfo[]>(
+    () =>
+      (saved?.allocations ?? []).flatMap((allocation) =>
+        allocation.billing
+          ? [
+              {
+                id: allocation.billingId,
+                invoiceRef: allocation.billing.invoiceRef ?? null,
+                title: allocation.billing.title,
+              },
+            ]
+          : [],
+      ),
+    [saved],
+  );
 
   const [drafts, setDrafts] = useState<AllocationDrafts>({});
   const [documents, setDocuments] = useState<UploadedDoc[]>([]);
@@ -558,8 +575,16 @@ export function ClientReceiptFormModal({
                       currency={form.watch("currency") ?? ""}
                       available={available}
                       drafts={drafts}
+                      seed={seed}
                       onChange={setDrafts}
                       onClientChange={() => setDrafts({})}
+                      // The amount received becomes what is allocated.
+                      onRemoveAdvance={(allocated) =>
+                        form.setValue("amount", allocated, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
                     />
                   )}
                 </FormSection>

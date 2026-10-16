@@ -1,4 +1,6 @@
 import type {
+  IInvoiceSettings,
+  TUpdateInvoiceSettingsData,
   ISalesSettings,
   TUpdateSalesSettingsData,
 } from "@payback-billing/contracts";
@@ -10,7 +12,7 @@ class SalesSettingsService extends BaseService<
   TUpdateSalesSettingsData
 > {
   constructor() {
-    super("/sales-settings");
+    super("/settings/sales");
   }
 
   getCurrent() {
@@ -23,3 +25,20 @@ class SalesSettingsService extends BaseService<
 }
 
 export const salesSettingsService = new SalesSettingsService();
+
+/** Global invoice defaults and numbering — their own endpoint, read back through the sales settings. */
+class InvoiceSettingsService extends BaseService<
+  IInvoiceSettings,
+  TUpdateInvoiceSettingsData,
+  TUpdateInvoiceSettingsData
+> {
+  constructor() {
+    super("/settings/invoice");
+  }
+
+  update(body: TUpdateInvoiceSettingsData) {
+    return this.put<IInvoiceSettings>(body);
+  }
+}
+
+export const invoiceSettingsService = new InvoiceSettingsService();

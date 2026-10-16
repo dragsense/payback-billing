@@ -34,7 +34,7 @@ export const settingWriteSchema = z.object({
   clear: z.boolean().optional(),
 });
 
-/** PUT /entity-settings/:entityId — nested object saved as dot-keys. */
+/** PUT /settings/user/:entityId — nested object saved as dot-keys. */
 export const saveEntitySettingsSchema = z.record(z.string(), z.unknown());
 
 export const entitySettingsParamsSchema = z.object({
@@ -70,6 +70,15 @@ export const currencySettingsSchema = z.object({
     .default(ESubscriptionBillingCurrency.USD),
   currencySymbol: z.string().max(10).default("$"),
 });
+
+/** PUT /settings/currency — any subset; who may write it is checked server-side. */
+export const updateCurrencySettingsSchema = z
+  .object({
+    defaultCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
+    currencySymbol: z.string().trim().min(1).max(10),
+  })
+  .partial()
+  .strict();
 
 /** Stored booleans arrive as `"true"` / `"false"` when read straight from rows. */
 const booleanish = (fallback: boolean) =>
@@ -144,9 +153,9 @@ export function resolveBillingSettings(
 }
 
 /**
- * PUT /entity-settings/me — any subset of the preferences, nothing else.
+ * PUT /settings/user/me — any subset of the preferences, nothing else.
  * No defaults here: an omitted key must stay untouched, not be reset.
- * Whether `currency` is allowed depends on the user's level, checked server-side.
+ * Currency and invoice numbering have their own endpoints and are refused here.
  */
 export const saveUserPreferencesSchema = z
   .object({
@@ -160,25 +169,6 @@ export const saveUserPreferencesSchema = z
       })
       .partial()
       .strict(),
-    currency: z
-      .object({
-        defaultCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-        currencySymbol: z.string().trim().min(1).max(10),
-      })
-      .partial()
-      .strict(),
-    billing: z
-      .object({
-        invoicePrefix: z.string().trim().max(20),
-        invoicePostfix: z.string().trim().max(20),
-        invoiceDateSegment: z.nativeEnum(EInvoiceDateSegment),
-        invoiceSequenceFormat: z.nativeEnum(EInvoiceSequenceFormat),
-        invoiceSequenceLength: z.coerce.number().int().min(0).max(12),
-        invoiceSequenceStart: z.coerce.number().int().min(0),
-        invoiceSaperatorEnabled: z.boolean(),
-      })
-      .partial()
-      .strict(),
     notifications: z
       .object({ pushEnabled: z.boolean() })
       .partial()
@@ -187,7 +177,7 @@ export const saveUserPreferencesSchema = z
   .partial()
   .strict();
 
-/** User preferences persisted via entity-settings/me. */
+/** User preferences persisted via settings/user/me. */
 export const userPreferencesSchema = z.object({
   language: z.preprocess(
     (value) => (value === "ar" ? ELanguage.UR : value),

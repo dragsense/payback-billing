@@ -4,6 +4,7 @@ export {
   BaseBusinessModule,
   BaseBusinessService,
   BusinessEntity,
+  PLATFORM_BUSINESS_DOMAIN,
 } from "./business";
 export {
   BaseSettingsModule,

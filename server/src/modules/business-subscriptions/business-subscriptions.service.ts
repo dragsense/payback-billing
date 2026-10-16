@@ -149,6 +149,12 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     /** From the `X-Timezone` header (`@Timezone()`), not the form. */
     timezone = "UTC",
   ): Promise<TActivateBusinessSubscriptionResponse> {
+    const business = await this.businesses.findById(input.businessId);
+    if (await this.businesses.isPlatform(business)) {
+      throw new BadRequestException(
+        "The platform's own business does not take a subscription",
+      );
+    }
     const plan = await this.requireActivePlan(input.subscriptionId);
     const existing = await this.entity.get(
       { businessId: input.businessId },
@@ -316,6 +322,16 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     // their own access to it switched off.
     if (!(await this.hasPersonalPortalAccess(user))) {
       return blocked(EPortalAccessReason.PORTAL_ACCESS_DISABLED, business.name);
+    }
+
+    if (await this.businesses.isPlatform(business)) {
+      return {
+        hasAccess: true,
+        reason: null,
+        businessName: business.name,
+        isTrialActive: false,
+        accessUntil: null,
+      };
     }
 
     const access = await this.getPortalAccess(business.id);

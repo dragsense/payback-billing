@@ -10,17 +10,17 @@ import {
   type TUpdateInventorySettingsData,
 } from "@payback-billing/contracts";
 import {
-  MaxUserLevel,
+  RequireUserLevels,
   RequireFeatures,
   RequirePermissions,
-} from "../../common/auth";
-import { ZodValidationPipe } from "../../common/validation";
+} from "../../../common/auth";
+import { ZodValidationPipe } from "../../../common/validation";
 import { InventorySettingsService } from "./inventory-settings.service";
 
 @ApiTags("Inventory settings")
 @ApiBearerAuth("access-token")
 @RequireFeatures(ESubscriptionFeatures.PRODUCTS)
-@Controller("inventory-settings")
+@Controller("settings/inventory")
 export class InventorySettingsController {
   constructor(private readonly inventorySettings: InventorySettingsService) {}
 
@@ -33,9 +33,9 @@ export class InventorySettingsController {
     return this.inventorySettings.get();
   }
 
-  /** The business admin (or above) only — never staff, whatever their role. */
+  /** Admin and platform owner only. */
   @Put()
-  @MaxUserLevel(EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   @RequirePermissions({
     resource: EResource.INVENTORY_SETTINGS,
     action: EPermissionAction.UPDATE,

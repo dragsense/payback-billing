@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { RolesModule } from "../../common/base";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { NumberSeriesModule } from "../number-series";
 import { ProductsModule } from "../products";
 import { WarehousesModule } from "../warehouses";
@@ -14,7 +14,7 @@ import { OpeningStockEntity, OpeningStockItemEntity } from "./entities";
   imports: [
     TypeOrmModule.forFeature([OpeningStockEntity, OpeningStockItemEntity]),
     RolesModule,
-    InventorySettingsModule,
+    SettingsModule,
     WarehousesModule,
     ProductsModule,
     NumberSeriesModule,

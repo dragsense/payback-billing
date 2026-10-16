@@ -16,6 +16,10 @@ const shared = {
   // source of truth for what exists and the order it runs in.
   migrations,
   migrationsTableName: "migrations",
+  // One transaction per migration: a failing one rolls back alone, and the
+  // ones before it stay applied — `PlatformBusiness` waits for the seed this
+  // way (migrate → start the server → migrate again).
+  migrationsTransactionMode: "each" as const,
   synchronize: false,
   logging: false,
 };

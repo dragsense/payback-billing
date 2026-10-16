@@ -56,11 +56,10 @@ export const updateBusinessIntegrationSchema = z.object({
 });
 
 /**
- * Integrate / edit-integration form — provider, token and, for PRA, the POS
- * ID. On edit, a blank token keeps the stored one. The company profile is
- * edited through the company form.
+ * Edit-integration form — provider, token, for PRA the POS ID, and the seller
+ * company it files under. A blank token keeps the stored one.
  */
-export const createBusinessIntegrationFormSchema = z.object({
+export const updateBusinessIntegrationFormSchema = z.object({
   businessId: field(z.string().uuid(), { type: "hidden", order: 1 }),
   type: field(z.nativeEnum(EIntegrationType), {
     type: "select",
@@ -85,7 +84,19 @@ export const createBusinessIntegrationFormSchema = z.object({
       .nullish(),
     { type: "text", label: "POS ID", order: 4 },
   ),
+  company: companyFieldsSchema,
 });
+
+/** Integrate form — as the edit form, but a new integration needs a token. */
+export const createBusinessIntegrationFormSchema =
+  updateBusinessIntegrationFormSchema.extend({
+    token: field(z.string().min(1).max(512), {
+      type: "password",
+      label: "Token",
+      required: true,
+      order: 3,
+    }),
+  });
 
 export const businessIntegrationListQuerySchema = querySchema.extend({
   businessId: z.string().uuid().optional(),

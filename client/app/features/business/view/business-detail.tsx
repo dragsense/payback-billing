@@ -158,6 +158,8 @@ export function BusinessDetail({
           <IntegrationsSection
             store={store}
             businessId={business.id}
+            // The platform's own business has no plan to gate providers by.
+            isPlatform={Boolean(business.isPlatform)}
             title={t("businesses.detail.integrations")}
             emptyText={t("businesses.detail.noIntegrations")}
           />
@@ -168,7 +170,13 @@ export function BusinessDetail({
           and history modal, so nothing about subscriptions is built here.
         */}
         {tab === "subscription" ? (
-          <ActiveSubscriptionCard store={store} businessId={business.id} />
+          business.isPlatform ? (
+            <p className="text-sm text-muted-foreground">
+              {t("businesses.detail.platformNoSubscription")}
+            </p>
+          ) : (
+            <ActiveSubscriptionCard store={store} businessId={business.id} />
+          )
         ) : null}
 
       </div>

@@ -44,4 +44,12 @@ export class BusinessEntity extends GeneralBaseEntity {
   })
   @Index("idx_business_status")
   status!: EBusinessStatus;
+
+  /**
+   * The platform's own business — set by the seed, never by a form. At most
+   * one (`uq_businesses_is_platform`), like the platform owner.
+   */
+  @Index("uq_businesses_is_platform", { unique: true, where: '"isPlatform" = true' })
+  @Column({ type: "boolean", default: false })
+  isPlatform!: boolean;
 }

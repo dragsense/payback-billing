@@ -34,7 +34,7 @@ import {
   type EntityQueryConfig,
 } from "../../common/query";
 import { StockLedgerService } from "../inventory-movements";
-import { InventorySettingsService } from "../inventory-settings";
+import { InventorySettingsService } from "../settings";
 import { WarehousesService } from "../warehouses";
 import { ProductEntity, ProductUnitEntity } from "./entities";
 import { ProductCategoriesService } from "./product-categories.service";

@@ -1,52 +1,34 @@
-import { useState } from "react";
-import { z } from "zod";
 import {
-  companyFieldsSchema,
   createBusinessIntegrationFormSchema,
+  updateBusinessIntegrationFormSchema,
   ESubscriptionAssignmentStatus,
   EIntegrationType,
   type IBusinessIntegration,
   type IBusinessSubscription,
   type ICompany,
-  field,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
-import { FileUpload, SchemaForm } from "~/components/form-ui";
+import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
-import { useOp, type MutationOpComponentProps, type OpsStore } from "~/ops";
+import { useOp, type MutationOpComponentProps } from "~/ops";
+import {
+  canUploadCompanyLogo,
+  CompanyLogoField,
+} from "~/features/company/form/company-logo-field";
 
 /** The business's active plan decides which integrations it may add. */
 const ACTIVE_SUBSCRIPTION_OP = "getBusinessSubscription";
-/** Company logo upload — files' `uploadFile`, picked into the page store. */
-const UPLOAD_OP = "uploadFile";
-
-/**
- * The integrate form: the provider and token, plus the seller company it files
- * under.
- *
- * The company carries no tax-authority field — a seller profile's authority is
- * the integration it belongs to, so the server sets it from `type`.
- */
-const FORM_SCHEMA = createBusinessIntegrationFormSchema.extend({
-  company: companyFieldsSchema,
-});
-
-/** Create needs a token; edit keeps the stored one when left blank. */
-const CREATE_SCHEMA = FORM_SCHEMA.extend({
-  token: field(z.string().min(1).max(512), {
-    type: "password",
-    label: "Token",
-    required: true,
-    order: 3,
-  }),
-});
 
 /** Create: `{ businessId }`. Edit: the integration row (has `id`). */
 /** Create: `{ businessId }`. Edit: the integration row, whose `company` is
  * the seller profile the panel already loaded. */
-type IntegratePayload = { businessId: string } & Partial<IBusinessIntegration>;
+type IntegratePayload = {
+  businessId: string;
+  /** The platform business — no plan, so every provider is offered. */
+  isPlatform?: boolean;
+} & Partial<IBusinessIntegration>;
 
 type IntegrationFieldKey =
   | "ntn"
@@ -99,10 +81,18 @@ export function IntegrateModal(props: MutationOpComponentProps) {
         </>
       }
     >
-      {!isEdit && hasActiveSubscription ? (
+      {!isEdit && hasActiveSubscription && !row.isPlatform ? (
         <IntegrateFormForPlan {...props} row={row} />
       ) : (
-        <IntegrateForm {...props} row={row} />
+        <IntegrateForm
+          {...props}
+          row={row}
+          allowedTypes={
+            !isEdit && row.isPlatform
+              ? Object.values(EIntegrationType)
+              : undefined
+          }
+        />
       )}
     </Modal>
   );
@@ -150,13 +140,17 @@ function IntegrateForm({
 }) {
   const { t } = useI18n();
   const isEdit = Boolean(row.id);
-  const canUpload = Boolean(store.config.ops[UPLOAD_OP]);
+  const canUpload = canUploadCompanyLogo(store);
   const f = (key: IntegrationFieldKey) => t(`businesses.integrate.fields.${key}`);
 
   return (
     <SchemaForm
       id="integrate-form"
-      schema={isEdit ? FORM_SCHEMA : CREATE_SCHEMA}
+      schema={
+        isEdit
+          ? updateBusinessIntegrationFormSchema
+          : createBusinessIntegrationFormSchema
+      }
       depth={1}
       defaultValues={{
         businessId: row.businessId,
@@ -260,10 +254,11 @@ function IntegrateForm({
           </div>
           {fields["company.companyAddress"]}
           {canUpload ? (
-            <LogoField
+            <CompanyLogoField
               store={store}
               label={f("companyLogo")}
-              initialUrl={null}
+              folder="integrations"
+              initialUrl={row.company?.companyLogo?.url ?? null}
               value={form.watch("company.companyLogoId") ?? null}
               onChange={(id) =>
                 form.setValue("company.companyLogoId", id, {
@@ -277,52 +272,5 @@ function IntegrateForm({
         </>
       )}
     </SchemaForm>
-  );
-}
-
-/** Mounted only when the store carries `uploadFile`, so the lookup is safe. */
-function LogoField({
-  store,
-  label,
-  initialUrl,
-  value,
-  onChange,
-}: {
-  store: OpsStore;
-  label: string;
-  initialUrl: string | null;
-  value: string | null;
-  onChange: (id: string | null) => void;
-}) {
-  const upload = useOp(store, UPLOAD_OP);
-  const [url, setUrl] = useState(initialUrl);
-
-  if (upload.kind !== "mutation") return null;
-
-  return (
-    <div className="grid gap-1.5 text-sm">
-      <span className="font-medium">{label}</span>
-      <FileUpload
-        value={value && url ? ({ url, name: label, mimeType: "image/*" } as never) : null}
-        acceptedTypes={["image/png", "image/jpeg", "image/webp", "image/svg+xml"]}
-        maxSizeInMB={2}
-        disabled={upload.isPending}
-        onChange={(file) => {
-          if (!file) {
-            onChange(null);
-            setUrl(null);
-            return;
-          }
-          void upload
-            .run({ file, folder: "integrations" })
-            .then((result) => {
-              const { id, url: next } = result as { id: string; url: string };
-              onChange(id);
-              setUrl(next);
-            })
-            .catch(() => {});
-        }}
-      />
-    </div>
   );
 }

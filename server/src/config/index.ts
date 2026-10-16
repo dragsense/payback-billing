@@ -22,8 +22,6 @@ export type { AppConfig } from "./app.config";
 export type { MailerConfig } from "./mailer.config";
 export type { ScalarConfig } from "./scalar.config";
 export type {
-  PlatformCompanyConfig,
-  PlatformIntegrationConfig,
   PlatformOwnerConfig,
 } from "./platform-owner.config";
 export type { SecuritySkipConfig } from "./security-skip.config";

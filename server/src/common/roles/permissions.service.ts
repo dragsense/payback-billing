@@ -37,6 +37,8 @@ const ALL_ACTIONS = Object.values(EPermissionAction);
 
 export const RESOURCE_QUERY: EntityQueryConfig = {
   alias: "resource",
+  // One catalog for every business.
+  skipTenantScope: true,
   sortable: ["createdAt", "name"],
   defaultSort: { field: "name", order: "ASC" },
   searchable: ["name", "displayName"],
@@ -44,6 +46,8 @@ export const RESOURCE_QUERY: EntityQueryConfig = {
 
 export const PERMISSION_QUERY: EntityQueryConfig = {
   alias: "permission",
+  // One catalog for every business.
+  skipTenantScope: true,
   sortable: ["createdAt", "name"],
   defaultSort: { field: "name", order: "ASC" },
   searchable: ["name", "displayName"],

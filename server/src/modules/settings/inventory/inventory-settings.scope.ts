@@ -2,8 +2,8 @@ import {
   resolveInventorySettings,
   type IInventorySettings,
 } from "@payback-billing/contracts";
-import type { BaseSettingsService } from "../../common/base";
-import { RequestContext } from "../../common/context";
+import type { BaseSettingsService } from "../../../common/base";
+import { RequestContext } from "../../../common/context";
 
 /** Inventory settings live under `inventory.*` in the settings table. */
 export const INVENTORY_SETTINGS_PREFIX = "inventory";

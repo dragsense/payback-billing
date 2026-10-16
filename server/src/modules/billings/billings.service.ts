@@ -37,6 +37,7 @@ import {
   type IMessageResponse,
   type IPaginatedResponse,
   type TBillingListQuery,
+  type TOutstandingBillingsPageQuery,
   type TPaymentFilter,
   type TBillingStatusChangeData,
   type TCreateBillingData,
@@ -65,7 +66,7 @@ import { BillingIntegrationStatusEntity } from "../business-integrations/entitie
 import { ClientEntity } from "../clients/entities";
 import { CompaniesService } from "../companies";
 import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
-import { SalesSettingsService } from "../sales-settings";
+import { SalesSettingsService } from "../settings";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
 // `billing-import.service`, which imports this file back (circular → undefined).
@@ -1640,9 +1641,45 @@ export class BillingsService implements OnModuleInit {
     companyId: string,
     /** Only invoices in this currency — a receipt settles its own. */
     currency?: string,
+    /** Only these invoices — a receipt checks just the ones it names. */
+    ids?: string[],
   ): Promise<IOutstandingBilling[]> {
+    if (ids && ids.length === 0) return [];
+    const page = await this.outstandingRows(
+      { companyId, currency, ids, page: 1, limit: 500 },
+      true,
+    );
+    return page.data;
+  }
+
+  /** The same invoices, a page at a time and narrowed by a search box. */
+  outstandingPage(
+    query: TOutstandingBillingsPageQuery,
+  ): Promise<IPaginatedResponse<IOutstandingBilling>> {
+    return this.outstandingRows(query, false);
+  }
+
+  private async outstandingRows(
+    query: {
+      companyId: string;
+      currency?: string;
+      ids?: string[];
+      page: number;
+      limit: number;
+      search?: string;
+    },
+    all: boolean,
+  ): Promise<IPaginatedResponse<IOutstandingBilling>> {
+    const { currency, ids } = query;
     const page = await this.entity.list(
-      { page: 1, limit: 500, companyId, sortBy: "issueDate", sortOrder: "ASC" },
+      {
+        page: query.page,
+        limit: query.limit,
+        companyId: query.companyId,
+        search: query.search || undefined,
+        sortBy: "issueDate",
+        sortOrder: "ASC",
+      },
       {
         access: {
           type: "custom",
@@ -1659,25 +1696,33 @@ export class BillingsService implements OnModuleInit {
                 settleCurrency: currency,
               });
             }
+            if (ids) {
+              qb.andWhere(`${alias}.id IN (:...outstandingIds)`, {
+                outstandingIds: ids,
+              });
+            }
             return qb;
           },
         },
-        skipPagination: true,
+        skipPagination: all,
       },
     );
-    return page.data.map((row) => ({
-      id: row.id,
-      invoiceRef: row.invoiceRef,
-      title: row.title,
-      issueDate: row.issueDate,
-      dueDate: row.dueDate,
-      amount: row.amount,
-      paidAmount: Number(row.paidAmount) || 0,
-      outstandingAmount: roundMoney(
-        dec(row.amount).minus(row.paidAmount ?? 0),
-      ).toNumber(),
-      currency: row.billingCurrency,
-    }));
+    return {
+      ...page,
+      data: page.data.map((row) => ({
+        id: row.id,
+        invoiceRef: row.invoiceRef,
+        title: row.title,
+        issueDate: row.issueDate,
+        dueDate: row.dueDate,
+        amount: row.amount,
+        paidAmount: Number(row.paidAmount) || 0,
+        outstandingAmount: roundMoney(
+          dec(row.amount).minus(row.paidAmount ?? 0),
+        ).toNumber(),
+        currency: row.billingCurrency,
+      })),
+    } as IPaginatedResponse<IOutstandingBilling>;
   }
 
   /** One billing, held until the transaction ends. */

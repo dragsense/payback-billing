@@ -11,11 +11,11 @@ import {
   type IInventorySettings,
   type TUpdateInventorySettingsData,
 } from "@payback-billing/contracts";
-import { ActivityLogRegistry } from "../../common/activity-logs";
-import { BaseSettingsService, PermissionsService } from "../../common/base";
-import { RequestContext } from "../../common/context";
-import { permissionNamesAllow } from "../../common/roles";
-import { WarehousesService } from "../warehouses";
+import { ActivityLogRegistry } from "../../../common/activity-logs";
+import { BaseSettingsService, PermissionsService } from "../../../common/base";
+import { RequestContext } from "../../../common/context";
+import { permissionNamesAllow } from "../../../common/roles";
+import { WarehousesService } from "../../warehouses";
 import {
   INVENTORY_SETTINGS_PREFIX,
   inventorySettingsEntityId,
@@ -45,7 +45,7 @@ export class InventorySettingsService implements OnModuleInit {
     });
     ActivityLogRegistry.register({
       module: "inventory-settings",
-      endpoints: ["/api/inventory-settings"],
+      endpoints: ["/api/settings/inventory"],
       methods: ["PUT"],
     });
   }

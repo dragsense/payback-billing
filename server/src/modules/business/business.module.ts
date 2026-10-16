@@ -15,6 +15,7 @@ import { BusinessController } from "./business.controller";
 import { BusinessService } from "./business.service";
 import { BusinessEmailService } from "./services/business-email.service";
 import { BusinessEventListener } from "./services/business-event-listener.service";
+import { PlatformBusinessSeed } from "./seeder/platform-business.seed";
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { BusinessEventListener } from "./services/business-event-listener.servic
     BusinessService,
     BusinessEmailService,
     BusinessEventListener,
+    PlatformBusinessSeed,
   ],
   exports: [BusinessService],
 })

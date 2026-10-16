@@ -10,6 +10,8 @@ import { Backups1790300000000 } from "./1790300000000-backups";
 import { ProductsInventory1790500000000 } from "./1790500000000-products-inventory";
 import { PurchasingSuppliers1790800000000 } from "./1790800000000-purchasing-suppliers";
 import { SalesPayments1790900000000 } from "./1790900000000-sales-payments";
+import { PlatformBusiness1791000000000 } from "./1791000000000-platform-business";
+import { BusinessSettings1791100000000 } from "./1791100000000-business-settings";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -32,4 +34,6 @@ export const migrations: (new () => MigrationInterface)[] = [
   ProductsInventory1790500000000,
   PurchasingSuppliers1790800000000,
   SalesPayments1790900000000,
+  PlatformBusiness1791000000000,
+  BusinessSettings1791100000000,
 ];

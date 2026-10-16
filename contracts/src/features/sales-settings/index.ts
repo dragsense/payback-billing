@@ -3,6 +3,11 @@ export {
   salesSettingsSchema,
   updateSalesSettingsSchema,
   resolveSalesSettings,
+  invoiceSettingsSchema,
+  updateInvoiceSettingsSchema,
 } from "./schema";
-export type { ISalesSettings } from "./interface";
-export type { TUpdateSalesSettingsData } from "./types";
+export type { IInvoiceSettings, ISalesSettings } from "./interface";
+export type {
+  TUpdateInvoiceSettingsData,
+  TUpdateSalesSettingsData,
+} from "./types";

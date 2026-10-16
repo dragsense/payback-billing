@@ -33,7 +33,7 @@ import { StaffModule } from "./modules/staff";
 import { ProductsModule } from "./modules/products";
 import { PurchasesModule } from "./modules/purchases";
 import { InventoryMovementsModule } from "./modules/inventory-movements";
-import { InventorySettingsModule } from "./modules/inventory-settings";
+import { SettingsModule } from "./modules/settings";
 import { NumberSeriesModule } from "./modules/number-series";
 import { InventoryReportsModule } from "./modules/inventory-reports";
 import { DataImportsModule } from "./modules/data-imports";
@@ -41,7 +41,6 @@ import { BackupsModule } from "./modules/backups";
 import { OpeningStocksModule } from "./modules/opening-stocks";
 import { PayablesModule } from "./modules/payables";
 import { ReceivablesModule } from "./modules/receivables";
-import { SalesSettingsModule } from "./modules/sales-settings";
 import { ClientReceiptsModule } from "./modules/client-receipts";
 import { CashAccountsModule } from "./modules/cash-accounts";
 import { PurchaseReturnsModule } from "./modules/purchase-returns";
@@ -57,7 +56,6 @@ import { ClientSubscriptionsModule } from "./modules/client-subscriptions";
 import { BusinessThemesModule } from "./modules/business-themes";
 import { ContactModule } from "./modules/contact";
 import { TicketsModule } from "./modules/tickets";
-import { EntitySettingsModule } from "./modules/entity-settings/entity-settings.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { LookupsModule } from "./modules/lookups";
 import { ExchangeRatesModule } from "./modules/exchange-rates";
@@ -104,7 +102,7 @@ import { HealthController } from "./health.controller";
     InventoryMovementsModule,
     NumberSeriesModule,
     WarehousesModule,
-    InventorySettingsModule,
+    SettingsModule,
     ProductsModule,
     SuppliersModule,
     OpeningStocksModule,
@@ -112,7 +110,6 @@ import { HealthController } from "./health.controller";
     SupplierPaymentsModule,
     PayablesModule,
     ReceivablesModule,
-    SalesSettingsModule,
     CashAccountsModule,
     ClientReceiptsModule,
     PurchaseReturnsModule,
@@ -131,7 +128,6 @@ import { HealthController } from "./health.controller";
     LookupsModule,
     ExchangeRatesModule,
     AuthModule,
-    EntitySettingsModule,
     NotificationsModule,
     DashboardsModule,
     SearchModule,

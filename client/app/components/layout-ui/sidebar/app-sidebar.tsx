@@ -23,11 +23,11 @@ import {
 import {
   APP_ROUTES,
   buildLevelRoute,
-  getAppConfig,
   getNavItems,
   type NavItem,
 } from "~/config";
 import { useLogout } from "~/features/auth/hooks";
+import { useHostBrand } from "~/lib/host-brand";
 import { useI18n } from "~/hooks";
 import { useNavigationFlags } from "~/layouts/navigation/use-navigation-flags";
 
@@ -56,21 +56,18 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
   });
   const toggleGroup = (key: string) =>
     setOpenGroups((open) => ({ ...open, [key]: !open[key] }));
-  const app = getAppConfig();
-  const isBusinessAdmin = user.level === EUserLevels.ADMIN;
-  const brandTitle =
-    branding?.title ?? (isBusinessAdmin ? "Billing" : app.name);
+  // The host decides: a business host never shows the app's own brand.
+  const host = useHostBrand();
+  const brandTitle = branding?.title?.trim() || host.title;
   const lightLogo =
-    branding?.logoLightUrl ??
-    branding?.logoDarkUrl ??
-    (branding?.title || isBusinessAdmin ? null : app.logoMark);
-  const darkLogo = branding?.logoDarkUrl;
+    branding?.logoLightUrl ?? branding?.logoDarkUrl ?? host.logoLightUrl;
+  const darkLogo = branding?.logoDarkUrl ?? host.logoDarkUrl;
   const [failedLogos, setFailedLogos] = useState<string[]>([]);
   const availableLightLogo =
     lightLogo && !failedLogos.includes(lightLogo) ? lightLogo : null;
   const availableDarkLogo =
     darkLogo && !failedLogos.includes(darkLogo) ? darkLogo : null;
-  const brandInitial = brandTitle?.trim().charAt(0).toUpperCase();
+  const brandInitial = brandTitle.trim().charAt(0).toUpperCase() || host.initial;
   const { logout, isLoading } = useLogout();
   const { t, sidebarSide } = useI18n();
   const fullName = `${user.firstName} ${user.lastName}`.trim();

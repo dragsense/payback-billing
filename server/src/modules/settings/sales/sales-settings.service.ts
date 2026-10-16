@@ -7,18 +7,13 @@ import {
 import {
   EPermissionAction,
   EResource,
-  EUserLevels,
-  resolveBillingSettings,
   resolveSalesSettings,
   type ISalesSettings,
   type TUpdateSalesSettingsData,
 } from "@payback-billing/contracts";
-import { InjectRepository } from "@nestjs/typeorm";
-import type { Repository } from "typeorm";
-import { ActivityLogRegistry } from "../../common/activity-logs";
-import { BaseSettingsService, PermissionsService } from "../../common/base";
-import { RequestContext } from "../../common/context";
-import { UserEntity } from "../../common/base/users/entities/user.entity";
+import { ActivityLogRegistry } from "../../../common/activity-logs";
+import { BaseSettingsService, PermissionsService } from "../../../common/base";
+import { RequestContext } from "../../../common/context";
 import {
   SALES_SETTINGS_PREFIX,
   salesSettingsEntityId,
@@ -45,8 +40,6 @@ export class SalesSettingsService implements OnModuleInit {
   constructor(
     private readonly settings: BaseSettingsService,
     private readonly permissions: PermissionsService,
-    @InjectRepository(UserEntity)
-    private readonly users: Repository<UserEntity>,
   ) {}
 
   async onModuleInit() {
@@ -57,7 +50,7 @@ export class SalesSettingsService implements OnModuleInit {
     });
     ActivityLogRegistry.register({
       module: "sales-settings",
-      endpoints: ["/api/sales-settings"],
+      endpoints: ["/api/settings/sales"],
       methods: ["PUT"],
     });
   }
@@ -65,32 +58,10 @@ export class SalesSettingsService implements OnModuleInit {
   /** Every switch, with "off" for whatever was never set. */
   async get(): Promise<ISalesSettings> {
     const entityId = salesSettingsEntityId();
-    const storedSalesSettings = entityId
-      ? await this.settings.getSettings(entityId, SALES_SETTINGS_PREFIX)
-      : {};
-    const hasNumberingSettings =
-      storedSalesSettings.invoiceNumbering != null;
-    const salesSettings = resolveSalesSettings(storedSalesSettings);
-
-    if (hasNumberingSettings) return salesSettings;
-
-    // Preserve the invoice numbering previously stored against the issuer's
-    // user account until the business saves its sales settings.
-    const tenantId = RequestContext.get("tenantId");
-    const owner = await this.users.findOne({
-      where: tenantId
-        ? { tenantId: String(tenantId), level: EUserLevels.ADMIN }
-        : { level: EUserLevels.PLATFORM_OWNER },
-      order: { createdAt: "ASC" },
-    });
-    if (!owner) return salesSettings;
-
-    return {
-      ...salesSettings,
-      invoiceNumbering: resolveBillingSettings(
-        await this.settings.getSettings(owner.id, "billing"),
-      ),
-    };
+    if (!entityId) return resolveSalesSettings(null);
+    return resolveSalesSettings(
+      await this.settings.getSettings(entityId, SALES_SETTINGS_PREFIX),
+    );
   }
 
   /**
@@ -111,7 +82,7 @@ export class SalesSettingsService implements OnModuleInit {
     const entityId = salesSettingsEntityId();
     if (!entityId) {
       throw new BadRequestException(
-        "Sales settings belong to a business — sign in to one to change them",
+        "Sales settings belong to a business or the platform owner — sign in to one to change them",
       );
     }
 

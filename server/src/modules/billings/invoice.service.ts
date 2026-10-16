@@ -20,7 +20,7 @@ import { FileUploadEntity } from "../../common/file-upload/entities/file-upload.
 import { BillingIntegrationStatusEntity } from "../business-integrations/entities/billing-integration-status.entity";
 import { BusinessIntegrationEntity } from "../business-integrations/entities/business-integration.entity";
 import { BusinessThemeEntity } from "../business-themes/entities";
-import { CompaniesService, PlatformCompanyService } from "../companies";
+import { CompaniesService } from "../companies";
 import { BillingsService } from "./billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "./entities";
 import { praVerifyLink } from "./services/integrations/pra-invoice";
@@ -75,7 +75,6 @@ export class InvoiceService {
     private readonly billings: BillingsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
-    private readonly platformCompany: PlatformCompanyService,
     private readonly entityService: EntityService,
     private readonly config: ConfigService,
   ) {}
@@ -109,31 +108,6 @@ export class InvoiceService {
         ? tax
         : await this.taxIdentity(details.id, EIntegrationType.FBR);
     const fbrInvoiceNo = this.fbrInvoiceNumber(fbrIdentity?.invoices ?? []);
-
-    // No tenant → the platform itself issued this billing (e.g. a business's
-    // subscription invoice): the seller is the platform company from env.
-    if (!details.tenantId) {
-      const platform = this.platformCompany.get();
-      if (platform) {
-        return this.renderParties(details, {
-          seller: {
-            name: platform.companyName ?? "Company",
-            companyName: platform.companyName,
-            ntn: platform.ntn,
-            strn: platform.strn,
-            address: platform.companyAddress,
-            phone: platform.companyPhoneNumber,
-            email: platform.email,
-          },
-          logoUrl: platform.logoUrl,
-          bankNotes: platform.bankNotes,
-          branding: { accent: DEFAULT_ACCENT, accent2: DEFAULT_ACCENT_2 },
-          tax,
-          taxType: type,
-          fbrInvoiceNo,
-        });
-      }
-    }
 
     // Seller: the business's own company — or, on a tax-authority copy, the
     // seller identity the business files under with that authority.

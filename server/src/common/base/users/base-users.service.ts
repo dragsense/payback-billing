@@ -213,17 +213,19 @@ export class BaseUsersService {
   }
 
   /**
-   * Inside a business the tenant scope already isolates the rows and the
-   * route's permission decides who may list them — the default "only rows I
-   * created" rule would hand permitted staff an empty list. With no tenant
-   * (platform level) that default stays, so one business owner never lists
-   * another.
+   * The tenant scope already isolates the rows and the route's permission
+   * decides who may list them — the default "only rows I created" rule would
+   * hand permitted staff an empty list. Business owners keep that default:
+   * they all sit in the platform's tenant, and one never lists another.
    */
   list(query: ListQueryInput) {
-    return this.entity.list(
-      query,
-      RequestContext.get("tenantId") ? { access: [] } : undefined,
-    );
+    return this.entity.list(query, this.listAccess());
+  }
+
+  private listAccess() {
+    return RequestContext.get("userLevel") === EUserLevels.SUPER_ADMIN
+      ? undefined
+      : { access: [] };
   }
 
   /** The list page's figures, over the users its filters match — scoped like `list`. */
@@ -235,7 +237,7 @@ export class BaseUsersService {
         inactive: countWhere(`"user"."isActive" = false`),
         verified: countWhere(`"user"."isVerified" = true`),
       },
-      RequestContext.get("tenantId") ? { access: [] } : undefined,
+      this.listAccess(),
     );
   }
 
@@ -248,8 +250,11 @@ export class BaseUsersService {
     return this.entity.restore(id, { access: [] });
   }
 
-  findByLevel(level: number): Promise<UserEntity | null> {
-    return this.entity.get({ level }, { access: [] });
+  findByLevel(
+    level: number,
+    skipTenantScope: boolean = false,
+  ): Promise<UserEntity | null> {
+    return this.entity.get({ level }, { access: [], skipTenantScope });
   }
 
 
@@ -352,9 +357,10 @@ export class BaseUsersService {
     const email = input.email.toLowerCase().trim();
     // Unique per tenant — a business's paired ADMIN (tenant) may reuse its
     // owner's email (no tenant); a duplicate inside one tenant may not.
+    // Left unset, the row takes the request's tenant — check that one.
     const existingEmail = await this.findByEmailInTenant(
       email,
-      input.tenantId ?? null,
+      input.tenantId ?? RequestContext.get("tenantId") ?? null,
     );
     if (existingEmail) {
       throw new ConflictException("Email already registered");

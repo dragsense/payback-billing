@@ -4,7 +4,6 @@ import { RolesModule } from "../../common/base";
 import { UsersModule } from "../users/users.module";
 import { CompaniesController } from "./companies.controller";
 import { CompaniesService } from "./companies.service";
-import { PlatformCompanyService } from "./platform-company.service";
 import { BusinessCompanyEntity, CompanyEntity } from "./entities";
 
 @Module({
@@ -14,7 +13,7 @@ import { BusinessCompanyEntity, CompanyEntity } from "./entities";
     UsersModule,
   ],
   controllers: [CompaniesController],
-  providers: [CompaniesService, PlatformCompanyService],
-  exports: [CompaniesService, PlatformCompanyService, TypeOrmModule],
+  providers: [CompaniesService],
+  exports: [CompaniesService, TypeOrmModule],
 })
 export class CompaniesModule {}

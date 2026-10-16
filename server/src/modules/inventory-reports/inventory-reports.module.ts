@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { RolesModule } from "../../common/base";
 import { BackupsModule } from "../backups";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { InventoryReportExportService } from "./inventory-report-export.service";
 import { InventoryReportsController } from "./inventory-reports.controller";
 import { InventoryReportsService } from "./inventory-reports.service";
@@ -13,7 +13,7 @@ import { StaffReportsController } from "./staff-reports.controller";
   imports: [
     RolesModule,
     BackupsModule,
-    InventorySettingsModule,
+    SettingsModule,
   ],
   controllers: [
     InventoryReportsController,

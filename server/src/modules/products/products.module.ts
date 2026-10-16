@@ -13,7 +13,7 @@ import {
 } from "../data-imports";
 import { createBackupController } from "../backups";
 import { InventoryMovementsModule } from "../inventory-movements";
-import { InventorySettingsModule } from "../inventory-settings";
+import { SettingsModule } from "../settings";
 import { WarehousesModule } from "../warehouses";
 import { ProductsController } from "./products.controller";
 import { ProductCategoriesController } from "./product-categories.controller";
@@ -36,7 +36,7 @@ import {
     ]),
     RolesModule,
     InventoryMovementsModule,
-    InventorySettingsModule,
+    SettingsModule,
     WarehousesModule,
     DataImportsModule,
   ],

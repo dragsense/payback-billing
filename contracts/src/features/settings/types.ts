@@ -9,6 +9,7 @@ import {
   settingWriteSchema,
   themeSettingsSchema,
   timeSettingsSchema,
+  updateCurrencySettingsSchema,
   userPreferencesSchema,
 } from "./schema";
 
@@ -20,6 +21,9 @@ export type TSaveUserPreferencesData = z.infer<
 export type TThemeSettings = z.infer<typeof themeSettingsSchema>;
 export type TTimeSettings = z.infer<typeof timeSettingsSchema>;
 export type TCurrencySettings = z.infer<typeof currencySettingsSchema>;
+export type TUpdateCurrencySettingsData = z.infer<
+  typeof updateCurrencySettingsSchema
+>;
 export type TBillingSettings = z.infer<typeof billingSettingsSchema>;
 export type TNotificationSettings = z.infer<typeof notificationSettingsSchema>;
 export type TUserPreferences = z.infer<typeof userPreferencesSchema>;

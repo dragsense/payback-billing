@@ -432,6 +432,16 @@ export class BusinessDomain1787800000000 implements MigrationInterface {
       CREATE UNIQUE INDEX IF NOT EXISTS "idx_business_domain"
         ON "businesses" ("domain")
     `);
+    // The platform's own business — set by the seed, never by a form.
+    await queryRunner.query(`
+      ALTER TABLE "businesses"
+      ADD COLUMN IF NOT EXISTS "isPlatform" boolean NOT NULL DEFAULT false
+    `);
+    // At most one — like the platform owner.
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "uq_businesses_is_platform"
+        ON "businesses" ("isPlatform") WHERE "isPlatform" = true
+    `);
 
     await queryRunner.query(`
       ALTER TABLE "subscriptions"
@@ -442,6 +452,10 @@ export class BusinessDomain1787800000000 implements MigrationInterface {
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       ALTER TABLE "subscriptions" DROP COLUMN IF EXISTS "supportsCustomDomain"
+    `);
+    await queryRunner.query(`DROP INDEX IF EXISTS "uq_businesses_is_platform"`);
+    await queryRunner.query(`
+      ALTER TABLE "businesses" DROP COLUMN IF EXISTS "isPlatform"
     `);
 
     // Anything longer than a label cannot go back into the old column, and

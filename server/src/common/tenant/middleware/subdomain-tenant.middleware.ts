@@ -12,7 +12,8 @@ import type { TenantConfig } from "../../../config";
  * domain, or a whole domain it owns. Three cases, decided by `resolveHost`:
  *
  *  - `paybackbilling.com`, a reserved label under it, `localhost` or an IP →
- *    the platform's own site. No tenant, so platform-owner screens work.
+ *    the platform's own site. No subdomain; the tenant guard resolves the
+ *    platform business (the one the platform owner owns).
  *  - `apex.paybackbilling.com` → the first label *is* the stored domain (`apex`).
  *  - `abc.com`, `abc.xyz.com` → not ours, so the business stored the whole host;
  *    it is matched in full.
@@ -37,13 +38,12 @@ export class SubdomainTenantMiddleware implements NestMiddleware {
     if (!host) return next();
 
     const resolved = resolveHost(host, tenant.platformDomain);
-    if (resolved.kind === "platform") return next();
-
     // A reserved label is the platform's own, never a business — checked here as
     // well as in `resolveHost`, since the list is configurable per deployment.
     if (
-      resolved.kind === "subdomain" &&
-      tenant.reservedSubdomains.includes(resolved.domain)
+      resolved.kind === "platform" ||
+      (resolved.kind === "subdomain" &&
+        tenant.reservedSubdomains.includes(resolved.domain))
     ) {
       return next();
     }

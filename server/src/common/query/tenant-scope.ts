@@ -46,10 +46,12 @@ export function applyTenantScope<Entity extends ObjectLiteral>(
 ): void {
   if (!columnNames(repo).has("tenantId")) return;
   const tenantId = RequestContext.get("tenantId");
-  // No tenant (platform owner) → only the platform's own rows.
+  // Every request carries a tenant; code that reads across tenants (seeds,
+  // jobs) says so with `skipTenantScope`.
   if (!tenantId) {
-    qb.andWhere(`${alias}.tenantId IS NULL`);
-    return;
+    throw new Error(
+      `No tenant in context for a tenant-scoped query on "${alias}" — pass skipTenantScope for cross-tenant reads`,
+    );
   }
   qb.andWhere(`${alias}.tenantId = :__tenantScopeId`, {
     __tenantScopeId: String(tenantId),

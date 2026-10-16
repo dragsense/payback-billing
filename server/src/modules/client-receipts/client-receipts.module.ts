@@ -6,7 +6,7 @@ import { CompaniesModule } from "../companies";
 import { DocumentPrintModule } from "../document-print";
 import { CashAccountsModule } from "../cash-accounts";
 import { NumberSeriesModule } from "../number-series";
-import { SalesSettingsModule } from "../sales-settings";
+import { SettingsModule } from "../settings";
 import { ClientReceiptsController } from "./client-receipts.controller";
 import { ClientReceiptsService } from "./client-receipts.service";
 import {
@@ -26,7 +26,7 @@ import {
     NumberSeriesModule,
     CashAccountsModule,
     DocumentPrintModule,
-    SalesSettingsModule,
+    SettingsModule,
   ],
   controllers: [ClientReceiptsController],
   providers: [ClientReceiptsService],

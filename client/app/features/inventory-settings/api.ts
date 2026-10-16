@@ -10,7 +10,7 @@ class InventorySettingsService extends BaseService<
   TUpdateInventorySettingsData
 > {
   constructor() {
-    super("/inventory-settings");
+    super("/settings/inventory");
   }
 
   getCurrent() {
