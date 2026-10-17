@@ -31,3 +31,4 @@ export {
 export { LogoutAllCard } from "./view/logout-all-card";
 export { TwoFactorSettingsCard } from "./view/two-factor-settings-card";
 export { TwoFactorStatusBadges } from "./view/two-factor-status-badges";
+export { OperatorTwoFactorControls } from "./view/operator-two-factor-controls";

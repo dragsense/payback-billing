@@ -1,6 +1,8 @@
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
+  type TOperatorTwoFactorData,
   type TSetUserPasswordData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
@@ -110,8 +112,10 @@ export const userOpsCore = {
    * Edit the person behind a record. Its own endpoint, so a business or client
    * form never rewrites the users table as a side effect of saving itself.
    */
+  // Operators only, as on the server; everyone else edits themselves via `/users/me`.
   updateUser: {
     kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
     permission: {
       resource: EResource.USERS,
       action: EPermissionAction.UPDATE,
@@ -135,6 +139,11 @@ export const userOpsCore = {
    */
   setUserPassword: {
     kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.UPDATE,
+    },
     toast: false as const,
     mutate: (vars: unknown) => {
       const { userId, ...body } = vars as TSetUserPasswordData & {
@@ -194,5 +203,42 @@ export const userOpsCore = {
     },
     component: UserDetail,
     auto: false,
+  },
+  /** One user's two-step methods — operators only, as on the server. */
+  getUserTwoFactor: {
+    kind: "query" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { id: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      userKeys.twoFactor(String(params.id ?? "")),
+    invalidateKey: userKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const id = typeof params.id === "string" ? params.id : "";
+      if (!id) return Promise.resolve(null);
+      return usersService.getTwoFactor(id);
+    },
+    auto: false,
+  },
+  /** Email on/off, app off — confirmed with the operator's own password. */
+  setUserTwoFactor: {
+    kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+    permission: {
+      resource: EResource.USERS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TOperatorTwoFactorData;
+      return usersService.setTwoFactor(id, body);
+    },
+    toast: false as const,
+    auto: false,
+    onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
+      refetchOp(ops, "getUserTwoFactor");
+    },
   },
 } satisfies Record<string, OpConfig>;

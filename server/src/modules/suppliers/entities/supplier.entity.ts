@@ -69,12 +69,6 @@ export class SupplierEntity extends GeneralBaseEntity {
   @Column({ type: "date", nullable: true })
   lastAtlCheckDate!: string | null;
 
-  @Column({ type: "int", default: 0 })
-  paymentTermsDays!: number;
-
-  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
-  creditLimit!: number | null;
-
   @Column({ type: "varchar", length: 3, default: ESubscriptionBillingCurrency.PKR })
   currency!: ESubscriptionBillingCurrency;
 

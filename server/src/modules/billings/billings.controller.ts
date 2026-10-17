@@ -61,7 +61,12 @@ import {
   type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
-import { AllowApiKey, RequirePermissions, RequireUserLevels } from "../../common/auth";
+import {
+  AllowApiKey,
+  MaxUserLevel,
+  RequirePermissions,
+  RequireUserLevels,
+} from "../../common/auth";
 import { RequestContext } from "../../common/context";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
@@ -158,6 +163,8 @@ export class BillingsController {
   /** Receivable-aging report for one recipient, streamed as `.xlsx`. */
   @Get("user/:userId/export/receivable-aging")
   @SkipEncryption()
+  // Any recipient's sheet, by user id — never a client's to pull.
+  @MaxUserLevel(EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -179,19 +186,6 @@ export class BillingsController {
     );
     await workbook.xlsx.write(res);
     res.end();
-  }
-
-  /** The days a client is given to pay — the invoice form sets the due date from it. */
-  @Get("payment-terms")
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
-  @RequirePermissions({
-    resource: EResource.BILLINGS,
-    action: EPermissionAction.READ,
-  })
-  async paymentTerms(
-    @Query("companyId", ParseUUIDPipe) companyId: string,
-  ): Promise<{ paymentTermsDays: number }> {
-    return { paymentTermsDays: await this.billings.paymentTermsDays(companyId) };
   }
 
   /** A client's invoices that are not fully paid — what a receipt or a credit settles. */

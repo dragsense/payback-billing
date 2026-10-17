@@ -61,3 +61,4 @@ export {
   conversionRateField,
   documentCurrencyField,
 } from "./document-currency";
+export { amountInWords, integerToWords } from "./amount-in-words";

@@ -6,6 +6,7 @@ import {
   billingDisplayStatus,
   EIntegrationSubmissionStatus,
   EIntegrationType,
+  amountInWords,
   type IBillingTotals,
   type TBillingInvoiceSettings,
 } from "@payback-billing/contracts";
@@ -701,6 +702,8 @@ export class InvoiceService {
     .t-total span:last-child { color: var(--accent); font-size: 19px; font-weight: 700; }
     .t-subtotal { background: var(--band-blue); }
     .t-subtotal span:first-child { color: var(--ink); font-weight: 600; }
+    .t-words { padding: 8px 14px; font-size: 11px; color: var(--muted); }
+    .t-words strong { display: block; color: var(--ink); font-weight: 600; margin-top: 2px; }
 
     /* Closing */
     .auto-note {
@@ -733,7 +736,7 @@ export class InvoiceService {
     <!-- Letterhead -->
     <div class="letterhead">
       <div class="company">
-        ${logoUrl ? `<img class="company-logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" crossorigin="anonymous" onerror="this.style.display='none'" />` : ""}
+        ${logoUrl ? `<img class="company-logo" src="${esc(logoUrl)}" alt="${esc(seller.name)}" onerror="this.style.display='none'" />` : ""}
         <div>
           ${hasSellerInfo ? '<div class="label seller-label">Seller Information</div>' : ""}
           <div class="company-name">${esc(seller.name)}</div>
@@ -820,6 +823,7 @@ export class InvoiceService {
         ${paid > 0 ? `<div class="t-row t-paid"><span>Paid Amount</span><span>${fmt(paid)}</span></div>` : ""}
         ${remaining > 0 && paid > 0 ? `<div class="t-row t-remaining"><span>Remaining</span><span>${fmt(remaining)}</span></div>` : ""}
         <div class="t-row t-total"><span>Grand Total</span><span>${fmt(totals.grandTotal)}</span></div>
+        ${settings.hideAmountInWords ? "" : `<div class="t-words"><span>Amount (In Words)</span><strong>${esc(amountInWords(totals.grandTotal, currency))}</strong></div>`}
       </div>
     </div>
 

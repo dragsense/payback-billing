@@ -1,6 +1,6 @@
 import { EClientType } from "@payback-billing/contracts";
 import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
-import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
+import { GeneralBaseEntity } from "../../../common/entities";
 import { UserEntity } from "../../../common/base/users/entities/user.entity";
 import type { CompanyEntity } from "../../companies/entities/company.entity";
 
@@ -48,25 +48,4 @@ export class ClientEntity extends GeneralBaseEntity {
    */
   @Column({ type: "boolean", default: false })
   canCancelSubscription!: boolean;
-
-  /**
-   * What the client already owed on the day they were added — where their
-   * ledger starts — in `openingBalanceCurrency`.
-   */
-  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
-  openingBalance!: number;
-
-  @Column({ type: "varchar", length: 3, default: "PKR" })
-  openingBalanceCurrency!: string;
-
-  /**
-   * The most the client may owe, in that same currency; `null` is no limit.
-   * Only checked once the business has turned credit control on.
-   */
-  @Column({ type: "decimal", precision: 20, scale: 2, nullable: true, transformer: numericTransformer })
-  creditLimit!: number | null;
-
-  /** Days an invoice is given before it is due. */
-  @Column({ type: "int", default: 0 })
-  paymentTermsDays!: number;
 }

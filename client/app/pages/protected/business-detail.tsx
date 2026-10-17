@@ -37,6 +37,8 @@ export default function BusinessDetailPage() {
             page: 1,
             limit: 50,
           },
+          // Empty until the section knows the owner — never the caller's keys.
+          listApiKeys: { userId: "", page: 1, limit: 50 },
         }}
       >
         {({ components }) => components.getBusiness}

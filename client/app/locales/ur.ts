@@ -15,6 +15,12 @@ export const ur: EnDict = {
   },
 
   common: {
+    validation: {
+      required: "یہ خانہ ضروری ہے",
+      invalidDate: "درست تاریخ درج کریں",
+      invalidNumber: "درست نمبر درج کریں",
+      invalidValue: "درست قدر درج کریں",
+    },
     fileUpload: {
       drop: "فائل یہاں چھوڑیں یا منتخب کرنے کے لیے کلک کریں",
       maxSize: "زیادہ سے زیادہ {{size}}MB",
@@ -1262,21 +1268,6 @@ export const ur: EnDict = {
         "کلائنٹ واپس آ جائے گا لیکن اس کا لاگ اِن بند رہے گا جب تک آپ اسے فعال نہ کریں۔ منسوخ شدہ شیڈولز منسوخ ہی رہیں گے۔",
       restoreConfirmLabel: "بحال کریں",
     },
-    account: {
-      action: "اکاؤنٹ",
-      title: "کلائنٹ کا اکاؤنٹ",
-      description: "اس کلائنٹ پر شروع میں کتنا واجب تھا، اور وہ کن شرائط پر خریدتا ہے",
-      failed: "کلائنٹ کا اکاؤنٹ محفوظ نہیں ہو سکا",
-      submit: "اکاؤنٹ محفوظ کریں",
-      submitting: "محفوظ ہو رہا ہے…",
-      openingBalance: "ابتدائی بیلنس",
-      currency: "کرنسی",
-      paymentTermsDays: "ادائیگی کی مدت (دن)",
-      creditLimit: "ادھار کی حد",
-      creditLimitPlaceholder: "خالی کا مطلب کوئی حد نہیں",
-      hint: "ابتدائی بیلنس وہ جگہ ہے جہاں سے کلائنٹ کا لیجر شروع ہوتا ہے۔ ادائیگی کی مدت اور ادھار کی حد یہاں تب آتی ہیں جب فروخت کی ترتیبات میں ادھار کا کنٹرول آن ہو۔",
-      hintCredit: "ابتدائی بیلنس وہ جگہ ہے جہاں سے کلائنٹ کا لیجر شروع ہوتا ہے۔ ادھار کی حد اسی کرنسی میں ہے، اور انوائس بناتے وقت چیک ہوتی ہے۔",
-    },
   },
 
   invoiceTax: {
@@ -1922,8 +1913,6 @@ export const ur: EnDict = {
       registeredWith: "رجسٹرڈ اتھارٹیز",
       filerStatus: "فائلر (ATL) حیثیت",
       lastAtlCheckDate: "آخری ATL جانچ",
-      paymentTermsDays: "ادائیگی کی مدت (دن)",
-      creditLimit: "کریڈٹ حد",
       currency: "کرنسی",
       bankName: "بینک کا نام",
       accountTitle: "اکاؤنٹ ٹائٹل",
@@ -3188,6 +3177,7 @@ export const ur: EnDict = {
       discount: "رعایت",
       subTotal: "ذیلی میزان",
       grandTotal: "کل میزان",
+      amountInWords: "رقم (الفاظ میں)",
       payable: "قابل ادائیگی",
       taxableSubtotal: "ذیلی مجموعہ (قابل ٹیکس اشیاء)",
       nonTaxableSubtotal: "ذیلی مجموعہ (غیر ٹیکس اشیاء)",
@@ -3330,6 +3320,7 @@ export const ur: EnDict = {
         hideExtraTax: "اضافی ٹیکس کی سطر چھپائیں",
         hideFurtherTax: "مزید ٹیکس کی سطر چھپائیں",
         hideStWithheld: "ST روکے گئے کی سطر چھپائیں",
+        hideAmountInWords: "رقم الفاظ میں چھپائیں",
         topSpacing: "انوائس کے اوپر جگہ (px)",
       },
     },
@@ -3949,25 +3940,16 @@ export const ur: EnDict = {
     readOnly: "صرف کاروبار کا ایڈمن یہ ترتیبات بدل سکتا ہے۔",
     sections: {
       money: "ادائیگیاں اور واپسیاں",
-      credit: "ادھار",
       invoice: "عالمی انوائس ترتیبات",
     },
     fields: {
       clientReceipts: "کلائنٹ کی وصولیاں",
       linkedReturns: "انوائس کے مقابل فروخت کی واپسی",
-      creditControl: "ادھار کا کنٹرول",
-      creditLimitPolicy: "ادھار کی حد سے زیادہ فروخت",
     },
     hints: {
       clientReceipts: "انوائس کی ادائیگیاں وصولیوں کے ذریعے درج ہوتی ہیں۔ انوائس پر Pay، وصولی درج کرنے اور پیشگی رقم لگانے کے لیے اسے آن کریں۔",
       globalInvoiceSettings: "یہ ترتیبات نئی انوائسز کے لیے ڈیفالٹ ہوں گی۔ انفرادی انوائس کی ترتیبات پھر بھی بدلی جا سکتی ہیں۔",
       linkedReturns: "کریڈٹ نوٹ اس انوائس کا نام لیتا ہے جس سے مال آیا تھا، فروخت سے زیادہ واپس نہیں ہو سکتا، اور اس کا کریڈٹ کسی غیر ادا شدہ انوائس کے مقابل لگایا جا سکتا ہے۔",
-      creditControl: "ہر کلائنٹ کو ادائیگی کی مدت اور ادھار کی حد دیں، اور انوائس بناتے وقت حد چیک کریں۔",
-      creditLimitPolicy: "جب کوئی انوائس کلائنٹ کو اس کی حد سے آگے لے جائے تو کیا ہو۔",
-    },
-    policies: {
-      warn: "خبردار کریں اور انوائس بننے دیں",
-      block: "انوائس روک دیں",
     },
   },
 

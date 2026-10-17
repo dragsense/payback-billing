@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Pencil, Send, Trash2 } from "lucide-react";
 import {
   ETicketStatus,
   EUserLevels,
+  type INotification,
   type IPaginatedResponse,
   type ITicket,
   type ITicketReply,
@@ -16,9 +17,15 @@ import { APP_ROUTES } from "~/config/routes.config";
 import { useSession } from "~/features/auth";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import { useNotificationSocket } from "~/hooks/use-notification-socket";
+import { ticketKeys } from "../query-keys";
 import { useLevelRoute } from "~/lib/level-route";
 import { cn } from "~/lib/utils";
-import { useOp, type QueryOpComponentProps } from "~/ops";
+import {
+  invalidateQueriesKey,
+  useOp,
+  type QueryOpComponentProps,
+} from "~/ops";
 import {
   TICKET_CATEGORY_KEYS,
   TICKET_PRIORITY_KEYS,
@@ -59,6 +66,22 @@ export function TicketDetail({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket?.id]);
+
+  // Live: a reply from the other side arrives as a notification on this ticket.
+  const ticketId = ticket?.id;
+  const onNotification = useCallback(
+    (notification: INotification) => {
+      if (
+        ticketId &&
+        notification.entityType === "ticket" &&
+        notification.metadata?.ticketId === ticketId
+      ) {
+        invalidateQueriesKey(ticketKeys.all);
+      }
+    },
+    [ticketId],
+  );
+  useNotificationSocket({ onNotification });
 
   if (
     update.kind !== "mutation" ||

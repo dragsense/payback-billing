@@ -98,10 +98,12 @@ export {
   createApiKeyResponseSchema,
   apiKeyListResponseSchema,
   apiKeyListQuerySchema,
+  apiKeyAvailabilitySchema,
   revokeApiKeyResponseSchema,
 } from "./api-key/index";
 export type {
   IApiKey,
+  IApiKeyAvailability,
   ICreateApiKeyResponse,
   IApiKeyListResponse,
   TCreateApiKeyData,
@@ -929,7 +931,6 @@ export type {
 
 
 export {
-  ECreditLimitPolicy,
   salesSettingsSchema,
   updateSalesSettingsSchema,
   resolveSalesSettings,

@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { useI18n } from "~/hooks";
 import type { TBillingWithDetails } from "../../api";
+import { SectionHeading } from "./section-heading";
 
 /**
  * The filing fields carried on the billing itself — HS code, UoM, sale type,
@@ -7,7 +9,13 @@ import type { TBillingWithDetails } from "../../api";
  * invoice, so the detail page shows them even when empty (a blank HS code is
  * itself worth seeing before submitting).
  */
-export function TaxSection({ billing }: { billing: TBillingWithDetails }) {
+export function TaxSection({
+  billing,
+  action,
+}: {
+  billing: TBillingWithDetails;
+  action?: ReactNode;
+}) {
   const { t } = useI18n();
 
   const fields: { label: string; value: string | null | undefined }[] = [
@@ -43,9 +51,7 @@ export function TaxSection({ billing }: { billing: TBillingWithDetails }) {
 
   return (
     <section id="tax" className="scroll-mt-20 space-y-3">
-      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-        {t("invoiceTax.title")}
-      </h2>
+      <SectionHeading title={t("invoiceTax.title")} action={action} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {fields.map((field) => (
           <div

@@ -2,6 +2,8 @@ import type {
   IAuthUser,
   IMessageResponse,
   IPaginatedResponse,
+  ITwoFactorStatus,
+  TOperatorTwoFactorData,
   TSetUserPasswordData,
   TUpdateUserData,
   TUserListQuery,
@@ -46,6 +48,16 @@ class UsersService extends BaseService<IAuthUser> {
   /** `PATCH /users/:id/restore` — undo a delete and re-enable login. */
   restore(id: string) {
     return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+  }
+
+  /** `GET /users/:id/two-factor` — one user's two-step methods. */
+  getTwoFactor(id: string) {
+    return this.getSingle<ITwoFactorStatus>(undefined, `/${id}/two-factor`);
+  }
+
+  /** `POST /users/:id/two-factor` — an operator switches one method. */
+  setTwoFactor(id: string, body: TOperatorTwoFactorData) {
+    return this.post<ITwoFactorStatus>(body, undefined, `/${id}/two-factor`);
   }
 
   /** `POST /users/:id/reset-password` — an operator sets one account's login password. */

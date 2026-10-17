@@ -15,6 +15,15 @@ export function createHelmetMiddleware(
   options: HelmetSetupOptions,
 ): RequestHandler {
   const connectSrc = ["'self'", ...options.corsOrigins];
+  // Uploaded images (business logos) are served from the app's origins and
+  // their business subdomains; in dev, from any localhost port.
+  const imgOrigins = options.corsOrigins.flatMap((origin) => {
+    const match = /^(https?:\/\/)(.+)$/.exec(origin);
+    return match ? [origin, `${match[1]}*.${match[2]}`] : [origin];
+  });
+  if (!options.isProduction) {
+    imgOrigins.push("http://localhost:*", "http://*.localhost:*");
+  }
 
   return helmet({
     contentSecurityPolicy: {
@@ -28,6 +37,9 @@ export function createHelmetMiddleware(
           "'unsafe-eval'",
           "https://cdn.jsdelivr.net",
         ],
+        // Printable documents (invoice, slips, reports) use inline handlers:
+        // the Print button and the logo's onerror fallback.
+        scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: [
           "'self'",
           "'unsafe-inline'",
@@ -35,7 +47,7 @@ export function createHelmetMiddleware(
           "https://cdn.jsdelivr.net",
         ],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        imgSrc: ["'self'", "data:", "blob:", "https://cdn.jsdelivr.net"],
+        imgSrc: ["'self'", "data:", "blob:", ...imgOrigins, "https://cdn.jsdelivr.net"],
         connectSrc: [...connectSrc, "https://cdn.jsdelivr.net"],
         frameSrc: ["'self'"],
         frameAncestors: ["'none'"],

@@ -8,7 +8,6 @@ import { field } from "../../lib/field-meta";
 import { clientSubscriptionSchema } from "../client-subscription/schema";
 import { companyFieldsSchema } from "../company/schema";
 import { ownerRefSchema, updateUserSchema, userSchema } from "../index";
-import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import { EClientType } from "./enum";
 
 export const clientSchema = z.object({
@@ -23,13 +22,6 @@ export const clientSchema = z.object({
   portalAccess: z.boolean().optional(),
   /** Whether the client may cancel their own subscription from the portal. */
   canCancelSubscription: z.boolean().optional(),
-  /** What the client already owed on the day they were added, and in what currency. */
-  openingBalance: z.number().optional(),
-  openingBalanceCurrency: z.string().optional(),
-  /** The most the client may owe, in that same currency. `null` is no limit. */
-  creditLimit: z.number().nullable().optional(),
-  /** Days an invoice is given before it is due. `0` is due on the day. */
-  paymentTermsDays: z.number().optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   user: userSchema.nullish(),
@@ -45,25 +37,6 @@ export const clientSchema = z.object({
 const clientPortalFields = {
   portalAccess: z.boolean().optional(),
   canCancelSubscription: z.boolean().optional(),
-};
-
-const emptyToNull = (v: unknown) =>
-  v === "" || v === undefined || v === null ? null : v;
-
-/**
- * The client's account with the business: what they owed to begin with, how
- * long they are given to pay and how much they may owe. The ledger starts from
- * the opening balance; the limit and the terms only act once the business has
- * turned credit control on.
- */
-const clientAccountFields = {
-  openingBalance: z.coerce.number().optional(),
-  openingBalanceCurrency: z.nativeEnum(ESubscriptionBillingCurrency).optional(),
-  creditLimit: z.preprocess(
-    emptyToNull,
-    z.coerce.number().min(0).nullable().optional(),
-  ),
-  paymentTermsDays: z.coerce.number().int().min(0).max(365).optional(),
 };
 
 /**
@@ -84,7 +57,6 @@ export const createClientSchema = z.object({
   /** The client's company — exactly one, and the buyer on its invoices. */
   company: companyFieldsSchema.optional(),
   ...clientPortalFields,
-  ...clientAccountFields,
 });
 
 /** PATCH /clients/:id — the portal user, its company and/or its portal rights. */
@@ -93,7 +65,6 @@ export const updateClientSchema = z.object({
   clientType: z.nativeEnum(EClientType).optional(),
   company: companyFieldsSchema.optional(),
   ...clientPortalFields,
-  ...clientAccountFields,
 });
 
 

@@ -29,8 +29,7 @@ export default function UserDetailPage() {
         initialParams={{
           getUser: { id },
           getUserProfile: { userId: id },
-          listApiKeys: { userId: id, page: 1, limit: 50 },
-        }}
+          getUserTwoFactor: { id },        }}
       >
         {({ components }) => components.getUser}
       </OpsProvider>

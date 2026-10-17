@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   buildInvoiceNumber,
-  ECreditLimitPolicy,
   invoiceSettingsSchema,
   resolveSalesSettings,
   salesSettingsSchema,
@@ -22,24 +21,16 @@ const MONEY_SCHEMA = salesSettingsSchema.pick({
   clientReceipts: true,
   linkedReturns: true,
 });
-const CREDIT_SCHEMA = salesSettingsSchema.pick({
-  creditControl: true,
-  creditLimitPolicy: true,
-});
 // Not picked from `salesSettingsSchema`: there these blocks are marked hidden,
 // which would hide every numbering input.
 const INVOICE_SCHEMA = invoiceSettingsSchema;
 
 type TMoneySettings = Pick<ISalesSettings, "clientReceipts" | "linkedReturns">;
-type TCreditSettings = Pick<
-  ISalesSettings,
-  "creditControl" | "creditLimitPolicy"
->;
 type TInvoiceSettings = Pick<
   ISalesSettings,
   "globalInvoiceSettings" | "invoiceNumbering"
 >;
-type TSection = "money" | "credit" | "invoice";
+type TSection = "money" | "invoice";
 type TSaveState = {
   section: TSection;
   error?: string;
@@ -138,22 +129,6 @@ export function SalesSettingsForm({
     },
   };
 
-  const creditFieldConfig: FieldConfigMap<TCreditSettings> = {
-    creditControl: {
-      label: t("salesSettings.fields.creditControl"),
-      disabled: busy || readOnly,
-    },
-    creditLimitPolicy: {
-      label: t("salesSettings.fields.creditLimitPolicy"),
-      disabled: (values) => busy || readOnly || !values.creditControl,
-      type: "select",
-      options: Object.values(ECreditLimitPolicy).map((value) => ({
-        value,
-        label: t(`salesSettings.policies.${value}` as TranslationKey),
-      })),
-    },
-  };
-
   const invoiceFieldConfig: FieldConfigMap<TInvoiceSettings> = {
     "invoiceNumbering.invoicePrefix": {
       label: t("settings.billing.prefix"),
@@ -190,9 +165,7 @@ export function SalesSettingsForm({
   const hint = (
     name:
       | "clientReceipts"
-      | "linkedReturns"
-      | "creditControl"
-      | "creditLimitPolicy",
+      | "linkedReturns",
   ) => t(`salesSettings.hints.${name}` as TranslationKey);
 
   return (
@@ -247,50 +220,6 @@ export function SalesSettingsForm({
                     </Button>
                   )}
                   <SaveFeedback section="money" state={saveState} t={t} />
-                </div>
-              </div>
-            </CardPanel>
-          )}
-        </SchemaForm>
-
-        <SchemaForm
-          className="h-full"
-          key={JSON.stringify({
-            creditControl: settings.creditControl,
-            creditLimitPolicy: settings.creditLimitPolicy,
-          })}
-          schema={CREDIT_SCHEMA}
-          defaultValues={{
-            creditControl: settings.creditControl,
-            creditLimitPolicy: settings.creditLimitPolicy,
-          }}
-          fieldConfig={creditFieldConfig}
-          onSubmit={(values) => save("credit", values)}
-        >
-          {({ fields, form }) => (
-            <CardPanel title={t("salesSettings.sections.credit")}>
-              <div className="grid gap-4">
-                <SettingRow
-                  control={fields.creditControl}
-                  hint={hint("creditControl")}
-                />
-                <SettingRow
-                  control={fields.creditLimitPolicy}
-                  hint={hint("creditLimitPolicy")}
-                />
-                <div className="flex flex-wrap items-center gap-3">
-                  {readOnly ? null : (
-                    <Button
-                      type="submit"
-                      disabled={!form.formState.isDirty || busy}
-                      className="w-fit"
-                    >
-                      {busy
-                        ? t("salesSettings.saving")
-                        : t("salesSettings.save")}
-                    </Button>
-                  )}
-                  <SaveFeedback section="credit" state={saveState} t={t} />
                 </div>
               </div>
             </CardPanel>

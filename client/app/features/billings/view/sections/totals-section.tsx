@@ -1,5 +1,5 @@
 import { Money } from "~/components/layout-ui";
-import type { IBillingTotals } from "@payback-billing/contracts";
+import { amountInWords, type IBillingTotals } from "@payback-billing/contracts";
 import type { ReactNode } from "react";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
@@ -23,6 +23,7 @@ export function TotalsSection({
   hasLineItems,
   currency,
   locale,
+  hideAmountInWords,
 }: {
   totals: IBillingTotals | null | undefined;
   amount: number;
@@ -35,6 +36,8 @@ export function TotalsSection({
   hasLineItems: boolean;
   currency: string | null | undefined;
   locale: string;
+  /** The invoice setting that drops the spelled-out total. */
+  hideAmountInWords?: boolean;
 }) {
   const { t } = useI18n();
   /** `prefix` is "-" for a deduction, which is stored as a positive figure. */
@@ -58,6 +61,15 @@ export function TotalsSection({
           <TotalsRows totals={totals} money={money} rate={rate} />
         ) : (
           <Row label={t("billings.totals.total")} value={money(amount)} final />
+        )}
+
+        {hideAmountInWords ? null : (
+          <div className="mt-2 space-y-0.5 text-xs">
+            <p className="text-muted-foreground">
+              {t("billings.totals.amountInWords")}
+            </p>
+            <p className="font-medium">{amountInWords(payable, currency)}</p>
+          </div>
         )}
 
         {isCredit ? (

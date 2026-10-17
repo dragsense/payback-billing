@@ -172,7 +172,7 @@ export class BusinessThemesService implements OnModuleInit {
     try {
       const [business, theme] = await Promise.all([
         this.businesses.findById(businessId),
-        this.findRow(businessId),
+        this.findRow(businessId ,true, true),
       ]);
       if (!business) return NO_THEME;
       return {
@@ -230,11 +230,13 @@ export class BusinessThemesService implements OnModuleInit {
   private findRow(
     businessId: string,
     scoped = false,
+    skipTenantScope = false,
   ): Promise<BusinessThemeEntity | null> {
     return this.entity.get(
       { businessId },
       {
         ...(scoped ? null : { access: [] as [] }),
+        skipTenantScope,
         _relations: ["logoLight", "logoDark", "favicon"],
       },
     );

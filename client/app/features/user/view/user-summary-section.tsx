@@ -2,7 +2,8 @@ import type { IAuthUser, IUser } from "@payback-billing/contracts";
 import { ArrowUpRight, Pencil } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { APP_ROUTES } from "~/config/routes.config";
+import { APP_ROUTES, ROUTE_ACCESS } from "~/config/routes.config";
+import { useSession } from "~/features/auth";
 import { useLevelRoute } from "~/lib/level-route";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -60,7 +61,8 @@ export function UserSummarySection({
         {/* Only once the full row is loaded — the fallback is the trimmed
             session shape and has nothing to fill the form with. */}
         <div className="flex items-center gap-2">
-          {userId ? (
+          {/* Only for those who may read users — the user page is theirs. */}
+          {userId && userOp?.allowed ? (
             <Button asChild variant="ghost" size="sm">
               <Link
                 to={toRoute(APP_ROUTES.USER_DETAIL).replace(":id", userId)}

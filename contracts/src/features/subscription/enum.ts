@@ -19,6 +19,8 @@ export enum ESubscriptionFrequency {
 export enum ESubscriptionFeatures {
   ROLES = EResource.ROLES,
   CUSTOMIZATION = EResource.CUSTOMIZATION,
+  /** Matches DB `subscriptions_features_enum` value 'clientSubscriptions'. */
+  CLIENT_SUBSCRIPTIONS = EResource.CLIENT_SUBSCRIPTION_PLANS,
   STAFF = EResource.STAFF,
   /** Products, purchases and stock movements. */
   PRODUCTS = EResource.PRODUCTS,

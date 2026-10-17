@@ -18,6 +18,8 @@ export const clientDashboardInvoiceSchema = z.object({
   id: z.string(),
   title: z.string(),
   amount: z.number(),
+  /** The invoice's own currency; the amount is in it. */
+  billingCurrency: z.string().nullable(),
   status: z.string(),
   issueDate: z.string(),
   dueDate: z.string(),

@@ -6,6 +6,7 @@ import {
   type IBusiness,
   type ICompany,
 } from "@payback-billing/contracts";
+import { ApiKeysSection } from "~/features/api-key";
 import { useSession } from "~/features/auth";
 import { IntegrationsSection } from "~/features/business-integration";
 import { CompanySection } from "~/features/company";
@@ -188,7 +189,17 @@ export function BusinessDetail({
 
         {/* The business's ADMIN login — profile, password, two-step methods. */}
         {tab === "admin" ? (
-          <BusinessAdminSection store={store} businessId={business.id} />
+          <>
+            <BusinessAdminSection store={store} businessId={business.id} />
+            {/* Keys sign in as this admin; the owner's id stands for it. */}
+            {business.userId ? (
+              <ApiKeysSection
+                store={store}
+                userId={business.userId}
+                title={t("businesses.detail.apiKeys")}
+              />
+            ) : null}
+          </>
         ) : null}
 
         {/*

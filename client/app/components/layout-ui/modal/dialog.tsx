@@ -62,7 +62,8 @@ export function ModalDialog({
       }}
     >
       <DialogContent
-        className={cn("gap-4 sm:max-w-lg", className)}
+        // Capped to the viewport: header and footer stay put, the body scrolls.
+        className={cn("flex max-h-[90vh] flex-col gap-4 sm:max-w-lg", className)}
         onInteractOutside={(event) => {
           if (!closeOnOverlay) event.preventDefault();
         }}
@@ -91,11 +92,19 @@ export function ModalDialog({
         ) : (
           <DialogTitle className="sr-only">{title}</DialogTitle>
         )}
-        <div className={cn(contentClassName)}>
+        <div className={cn("-mx-1 min-h-0 flex-1 overflow-y-auto px-1", contentClassName)}>
           {children}
-          {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
         </div>
-        {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
+        {/* Outside the scrolling body, so a failed save is seen however far down the form was. */}
+        {error ? (
+          <p
+            role="alert"
+            className="shrink-0 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        ) : null}
+        {footer ? <div className="flex shrink-0 flex-wrap justify-end gap-2">{footer}</div> : null}
       </DialogContent>
     </Dialog>
   );
@@ -140,10 +149,15 @@ export function ModalSheet({
             <SheetDescription>{description}</SheetDescription>
           ) : null}
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto py-4">
-          {children}
-          {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
-        </div>
+        <div className="flex-1 overflow-y-auto py-4">{children}</div>
+        {error ? (
+          <p
+            role="alert"
+            className="mx-4 mb-4 shrink-0 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

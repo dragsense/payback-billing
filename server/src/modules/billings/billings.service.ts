@@ -10,7 +10,6 @@ import {
   ECompanyType,
   EBillingStatus,
   EBillingType,
-  ECreditLimitPolicy,
   billingListQuerySchema,
   filtersFromListSchema,
   EPermissionExtraAction,
@@ -68,7 +67,6 @@ import {
 } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
 import { BillingIntegrationStatusEntity } from "../business-integrations/entities";
-import { ClientEntity } from "../clients/entities";
 import { CompaniesService } from "../companies";
 import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
 import { SalesSettingsService } from "../settings";
@@ -372,7 +370,6 @@ export class BillingsService implements OnModuleInit {
     const invoiceSettings =
       input.invoiceSettings ??
       (await this.salesSettings.get()).globalInvoiceSettings;
-    const creditWarnings = await this.checkCreditLimit(input, amount);
 
     this.assertValueOnlyCreditNote(input);
 
@@ -466,7 +463,7 @@ export class BillingsService implements OnModuleInit {
       },
     });
 
-    const warnings = [...stock.warnings, ...creditWarnings];
+    const warnings = [...stock.warnings];
     return {
       message: "Billing created successfully",
       id: row.id,
@@ -1436,103 +1433,6 @@ export class BillingsService implements OnModuleInit {
       }
     }
     return source;
-  }
-
-  /**
-   * The days a client is given to pay — what the invoice form sets the due
-   * date from. Zero where the business does not use credit control, so the
-   * form leaves the date alone.
-   */
-  async paymentTermsDays(companyId: string): Promise<number> {
-    const settings = await this.salesSettings.get();
-    if (!settings.creditControl) return 0;
-    const client = await this.entityService
-      .getRepository(ClientEntity)
-      .findOne({ where: { companyId, ...this.tenantWhere() } });
-    return client?.paymentTermsDays ?? 0;
-  }
-
-  /**
-   * When an invoice raised today for this client is due: the date given, or —
-   * where the business uses credit control — today plus the client's payment
-   * terms. Without either it is due on the day.
-   */
-  async dueDateFor(companyId: string, given?: Date | null): Promise<Date> {
-    if (given) return given;
-    const due = new Date();
-    const settings = await this.salesSettings.get();
-    if (!settings.creditControl) return due;
-    const client = await this.entityService
-      .getRepository(ClientEntity)
-      .findOne({ where: { companyId, ...this.tenantWhere() } });
-    const days = client?.paymentTermsDays ?? 0;
-    if (days > 0) due.setDate(due.getDate() + days);
-    return due;
-  }
-
-  /**
-   * With credit control on, an invoice that would take the client past their
-   * limit is refused — or let through with a warning, as the business chose.
-   * The limit is in the client's own currency; an invoice in another one is
-   * not measured against it.
-   */
-  private async checkCreditLimit(
-    input: TCreateBillingData,
-    amount: number,
-  ): Promise<string[]> {
-    const type = input.type ?? EBillingType.SALE_INVOICE;
-    if (!CHARGE_TYPES.includes(type) || !(amount > 0)) return [];
-    const settings = await this.salesSettings.get();
-    if (!settings.creditControl) return [];
-
-    const client = await this.entityService
-      .getRepository(ClientEntity)
-      .findOne({ where: { companyId: input.companyId, ...this.tenantWhere() } });
-    if (!client || client.creditLimit === null) return [];
-    if (client.openingBalanceCurrency !== input.billingCurrency) return [];
-
-    const owed = await this.owedBy(input.companyId, input.billingCurrency);
-    const after = roundMoney(dec(owed).plus(amount));
-    if (after.lte(client.creditLimit)) return [];
-
-    const message = `This invoice takes the client to ${after.toFixed(2)} ${input.billingCurrency} owed — their credit limit is ${roundMoney(client.creditLimit).toFixed(2)}`;
-    if (settings.creditLimitPolicy === ECreditLimitPolicy.BLOCK) {
-      throw new BadRequestException(message);
-    }
-    return [message];
-  }
-
-  /**
-   * What a client owes in one currency, all told: their opening balance and
-   * unpaid charges, less the credit notes and advances they still hold.
-   */
-  private async owedBy(companyId: string, currency: string): Promise<number> {
-    const tenantId = RequestContext.get("tenantId") ?? null;
-    const [row]: { owed: string }[] = await this.entity.getRepository().query(
-      `SELECT
-         (SELECT COALESCE(SUM(cl."openingBalance"), 0) FROM "clients" cl
-           WHERE cl."companyId" = $2 AND cl."deletedAt" IS NULL
-             AND cl."tenantId" IS NOT DISTINCT FROM $1
-             AND cl."openingBalanceCurrency" = $3)
-         + (SELECT COALESCE(SUM(b."amount" - COALESCE(b."paidAmount", 0)), 0)
-             FROM "billings" b
-             WHERE b."tenantId" IS NOT DISTINCT FROM $1 AND b."deletedAt" IS NULL
-               AND b."companyId" = $2 AND b."billingCurrency"::text = $3
-               AND b."type" IN ('${CHARGE_TYPES.join("', '")}')
-               AND b."status" NOT IN ('${DEAD_STATUSES.join("', '")}'))
-         - (SELECT COALESCE(SUM(b."amount" - COALESCE(b."paidAmount", 0) - b."creditAppliedAmount"), 0)
-             FROM "billings" b
-             WHERE b."tenantId" IS NOT DISTINCT FROM $1 AND b."deletedAt" IS NULL
-               AND b."companyId" = $2 AND b."billingCurrency"::text = $3
-               AND b."type" = '${EBillingType.CREDIT_NOTE}'
-               AND b."status" <> '${EBillingStatus.CANCELLED}')
-         - (SELECT COALESCE(SUM(r."unallocatedAmount"), 0) FROM "client_receipts" r
-             WHERE r."tenantId" IS NOT DISTINCT FROM $1 AND r."deletedAt" IS NULL
-               AND r."companyId" = $2 AND r."currency" = $3
-               AND r."status" = 'POSTED') AS "owed"`,
-      [tenantId, companyId, currency],
-    );
-    return Number(row?.owed) || 0;
   }
 
   /**

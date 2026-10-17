@@ -1,7 +1,6 @@
-import { useEffect } from "react";
 import { Ban, CheckCircle2, KeyRound, Pencil, UserRound } from "lucide-react";
-import type { IUser } from "@payback-billing/contracts";
-import { ApiKeysSection } from "~/features/api-key";
+import type { ITwoFactorStatus, IUser } from "@payback-billing/contracts";
+import { OperatorTwoFactorControls } from "~/features/auth";
 import { ProfileDetailsSection } from "~/features/profile";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -10,8 +9,8 @@ import { useI18n } from "~/hooks";
 import { useMaybeOp, type QueryOpComponentProps } from "~/ops";
 
 /**
- * Everything that belongs to a person: their details, their profile, their API
- * keys, and the three actions that act on the user row — edit, set a password,
+ * Everything that belongs to a person: their details, their profile, and the
+ * three actions that act on the user row — edit, set a password,
  * and block or restore the login.
  *
  * All of it keys on `userId`. Nothing here is business-scoped, which is why the
@@ -27,17 +26,10 @@ export function UserDetail({
   const { t } = useI18n();
   const editUser = useMaybeOp(store, "updateUser");
   const setPassword = useMaybeOp(store, "setUserPassword");
+  const twoFactorOp = useMaybeOp(store, "getUserTwoFactor");
+  const setTwoFactor = useMaybeOp(store, "setUserTwoFactor");
 
   const user = data as IUser | null | undefined;
-
-  const apiKeysOp = useMaybeOp(store, "listApiKeys");
-  const createApiKey = useMaybeOp(store, "createApiKey");
-  useEffect(() => {
-    if (user?.id && apiKeysOp?.kind === "query" && apiKeysOp.allowed) {
-      apiKeysOp.setParams({ userId: user.id, page: 1, limit: 50 });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
 
   if (isPending && !user) {
     return (
@@ -145,39 +137,32 @@ export function UserDetail({
       </aside>
 
       <div className="min-w-0 space-y-6">
+        {/* Operators only (platform owner, a business's admin for its users). */}
+        {twoFactorOp?.kind === "query" &&
+        twoFactorOp.allowed &&
+        twoFactorOp.data ? (
+          <section className="rounded-xl border border-border/70 p-4">
+            <OperatorTwoFactorControls
+              status={twoFactorOp.data as ITwoFactorStatus}
+              canEdit={
+                setTwoFactor?.kind === "mutation" && setTwoFactor.allowed
+              }
+              pending={
+                setTwoFactor?.kind === "mutation" && setTwoFactor.isPending
+              }
+              onChange={(change) =>
+                setTwoFactor?.kind === "mutation"
+                  ? setTwoFactor.run({ id: user.id, ...change })
+                  : Promise.resolve()
+              }
+            />
+          </section>
+        ) : null}
         <ProfileDetailsSection
           store={store}
           userId={user.id}
           title={t("profile.title")}
         />
-        {/* API keys are keyed on `userId`, so they live here rather than on the
-            business page they used to sit on — and so does creating one.
-
-            Shown only where the viewer may read them: a client's portal account
-            is administered by roles without `API_KEYS`, so the section simply
-            does not appear there. That is the permission doing the work — no
-            level check of its own. */}
-        {apiKeysOp?.kind === "query" && apiKeysOp.allowed ? (
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                {t("businesses.detail.apiKeys")}
-              </h2>
-              {createApiKey?.kind === "mutation" && createApiKey.allowed ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => createApiKey.open({ userId: user.id })}
-                >
-                  <KeyRound className="size-3.5" />
-                  {t("businesses.detail.createApiKey")}
-                </Button>
-              ) : null}
-            </div>
-            <ApiKeysSection store={store} title="" />
-          </section>
-        ) : null}
       </div>
     </div>
   );

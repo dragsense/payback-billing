@@ -1,5 +1,6 @@
 import {
   EPermissionAction,
+  EUserLevels,
   type EBackupType,
   type EResource,
 } from "@payback-billing/contracts";
@@ -41,6 +42,14 @@ export function backupOp(config: {
 
   return {
     kind: "mutation" as const,
+    // Matches the server's `MaxUserLevel(STAFF)`: a backup is the whole
+    // business's records, so a client never gets the button.
+    allowedUserLevels: [
+      EUserLevels.PLATFORM_OWNER,
+      EUserLevels.SUPER_ADMIN,
+      EUserLevels.ADMIN,
+      EUserLevels.STAFF,
+    ],
     permission: {
       resource: config.resource,
       action: EPermissionAction.READ,

@@ -280,7 +280,11 @@ export function ClientDashboardView({
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-sm font-medium tabular-nums">
-                      {<Money value={invoice.amount} symbol={symbol} />}
+                      {<Money
+                        value={invoice.amount}
+                        currency={invoice.billingCurrency}
+                        symbol={symbol}
+                      />}
                     </span>
                     <Badge
                       variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}

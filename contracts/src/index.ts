@@ -94,6 +94,7 @@ export type {
   TScheduleListQuery,
   TUpdateScheduleData,
   IApiKey,
+  IApiKeyAvailability,
   ICreateApiKeyResponse,
   IApiKeyListResponse,
   TCreateApiKeyData,
@@ -783,6 +784,8 @@ export {
   getFilterFormFields,
   LIST_QUERY_INTERNAL_KEYS,
   calculateBillingTotals,
+  amountInWords,
+  integerToWords,
   EPaymentStatus,
   PAYMENT_FILTERS,
   describePayment,
@@ -830,7 +833,6 @@ export type {
 } from "./features/index";
 
 export {
-  ECreditLimitPolicy,
   salesSettingsSchema,
   updateSalesSettingsSchema,
   resolveSalesSettings,

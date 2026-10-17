@@ -5,8 +5,7 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
  * set against.
  *
  * New tables, plus defaulted or nullable columns on what is already there —
- * a client's account (opening balance, credit limit, payment terms) and the
- * links from a credit note back to the invoice it returns against. No existing column
+ * the links from a credit note back to the invoice it returns against. No existing column
  * changes and no existing row is touched.
  */
 export class SalesDocuments1789700000000 implements MigrationInterface {
@@ -68,15 +67,6 @@ export class SalesDocuments1789700000000 implements MigrationInterface {
       );
       await foreignKey(table, "companyId", "companies", "NO ACTION");
     };
-
-    // ── A client's account ────────────────────────────────────────────────
-    await queryRunner.query(`
-      ALTER TABLE "clients"
-        ADD COLUMN IF NOT EXISTS "openingBalance" numeric(20,2) NOT NULL DEFAULT '0',
-        ADD COLUMN IF NOT EXISTS "openingBalanceCurrency" character varying(3) NOT NULL DEFAULT 'PKR',
-        ADD COLUMN IF NOT EXISTS "creditLimit" numeric(20,2),
-        ADD COLUMN IF NOT EXISTS "paymentTermsDays" integer NOT NULL DEFAULT 0
-    `);
 
     // ── What an invoice was made from, and what a credit note returns ─────
     await queryRunner.query(`
@@ -195,13 +185,6 @@ export class SalesDocuments1789700000000 implements MigrationInterface {
         DROP COLUMN IF EXISTS "creditAppliedAmount",
         DROP COLUMN IF EXISTS "creditAppliedBillingId",
         DROP COLUMN IF EXISTS "sourceBillingId"
-    `);
-    await queryRunner.query(`
-      ALTER TABLE "clients"
-        DROP COLUMN IF EXISTS "paymentTermsDays",
-        DROP COLUMN IF EXISTS "creditLimit",
-        DROP COLUMN IF EXISTS "openingBalanceCurrency",
-        DROP COLUMN IF EXISTS "openingBalance"
     `);
   }
 }

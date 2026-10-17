@@ -62,7 +62,15 @@ export type DomainError =
   | "reserved"
   | "platform-domain"
   /** A domain of its own, on a plan that does not include one. */
-  | "custom-not-allowed";
+  | "custom-not-allowed"
+  /** A domain of its own on a plan that includes one — not switched on yet. */
+  | "custom-coming-soon";
+
+/**
+ * Custom domains are not live yet: a plan that includes one is told they are
+ * coming soon. Set to `true` to open them up — the plan check above it stays.
+ */
+export const CUSTOM_DOMAINS_AVAILABLE = false;
 
 /**
  * What the rules need to know that the value alone cannot say.
@@ -133,6 +141,10 @@ export function checkDomain(
   if (options.allowCustomDomain === false) {
     return { ok: false, reason: "custom-not-allowed" };
   }
+  // The plan allows it, but custom domains are not live yet.
+  if (!CUSTOM_DOMAINS_AVAILABLE) {
+    return { ok: false, reason: "custom-coming-soon" };
+  }
   return { ok: true, kind: "custom", value };
 }
 
@@ -154,6 +166,8 @@ export function domainErrorMessage(
         : "Enter just the label, not the full platform address";
     case "custom-not-allowed":
       return "This plan does not include a custom domain — use a subdomain, or upgrade the plan";
+    case "custom-coming-soon":
+      return "Custom domains are coming soon — use a subdomain for now";
     default:
       return "Enter a subdomain like `acme`, or a domain like `acme.com`";
   }

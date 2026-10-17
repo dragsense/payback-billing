@@ -163,6 +163,7 @@ export class ClientDashboardService implements OnModuleInit {
         id: billing.id,
         title: billing.title,
         amount: Number(billing.amount),
+        billingCurrency: billing.billingCurrency ?? null,
         status: billingDisplayStatus(billing),
         issueDate: new Date(billing.issueDate).toISOString(),
         dueDate: new Date(billing.dueDate).toISOString(),

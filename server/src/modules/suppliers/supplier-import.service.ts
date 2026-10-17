@@ -39,8 +39,6 @@ const FIELDS: TImportFieldDef[] = [
   { key: "cnic", label: "CNIC" },
   { key: "strn", label: "STRN" },
   { key: "filerStatus", label: "Filer (ATL) status", hint: oneOf(ESupplierFilerStatus) },
-  { key: "paymentTermsDays", label: "Payment terms (days)", type: NUMBER, example: "30", aliases: ["payment terms", "credit days"] },
-  { key: "creditLimit", label: "Credit limit", type: NUMBER },
   { key: "currency", label: "Currency", example: "PKR" },
   { key: "bankName", label: "Bank name" },
   { key: "accountTitle", label: "Account title" },

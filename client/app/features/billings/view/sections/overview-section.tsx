@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { BILLING_TYPE_KEYS } from "../../format";
 import type { TBillingWithDetails } from "../../api";
+import { SectionHeading } from "./section-heading";
 
 function Field({
   label,
@@ -21,15 +23,19 @@ function Field({
   );
 }
 
-export function OverviewSection({ billing }: { billing: TBillingWithDetails }) {
+export function OverviewSection({
+  billing,
+  action,
+}: {
+  billing: TBillingWithDetails;
+  action?: ReactNode;
+}) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
 
   return (
     <section id="overview" className="scroll-mt-20 space-y-3">
-      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-        {t("billings.detail.overview")}
-      </h2>
+      <SectionHeading title={t("billings.detail.overview")} action={action} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border/70 p-4">
           <p className="text-xs text-muted-foreground">

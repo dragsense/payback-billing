@@ -140,16 +140,22 @@ export class ClientSubscriptionPlansService implements OnModuleInit {
       discountPercentage,
       ...rest
     } = input;
-    const row = await this.entity.update(id, {
-      ...rest,
-      ...decimalPatch({
-        price,
-        calculatedPrice,
-        signupFee,
-        cancellationFee,
-        discountPercentage,
-      }),
-    });
+    // Same reach as `get` above: tenant-scoped, not limited to the creator.
+    const row = await this.entity.update(
+      id,
+      {
+        ...rest,
+        ...decimalPatch({
+          price,
+          calculatedPrice,
+          signupFee,
+          cancellationFee,
+          discountPercentage,
+        }),
+      },
+      undefined,
+      { access: [] },
+    );
     this.logger.log(`Client subscription plan updated: ${row.id}`);
     return {
       message: "Client subscription plan updated successfully",

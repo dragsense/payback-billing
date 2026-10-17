@@ -16,6 +16,7 @@ import {
   EUserLevels,
   apiKeyListQuerySchema,
   createApiKeySchema,
+  type IApiKeyAvailability,
   type ICreateApiKeyResponse,
   type IPaginatedResponse,
   type TApiKeyListQuery,
@@ -33,19 +34,34 @@ import { ApiKeyEntity } from "./entities/api-key.entity";
 import { ApiKeysService } from "./api-keys.service";
 
 /**
- * Platform-owner-only API keys: create, list, revoke (JWT session only —
- * keys cannot mint/revoke keys). The platform owner issues them for their own
- * account or, with `userId`, for a business — see `ApiKeysService.keyHolder`.
- * Authenticate machine clients with `X-Api-Key` or `Authorization: Bearer <key>`.
+ * API keys: create, list, revoke (JWT session only — keys cannot mint/revoke
+ * keys). The platform owner issues them for any business with `userId`; a
+ * business owner only for their own business, whatever `userId` says — see
+ * `ApiKeysService.targetFor`. Creating needs the business's plan to include
+ * API keys. Authenticate machine clients with `X-Api-Key` or
+ * `Authorization: Bearer <key>`.
  */
 @ApiTags("API Keys")
 @ApiBearerAuth("access-token")
 @ApiSecurity("api-key")
 @JwtOnly()
-@RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
 @Controller("api-keys")
 export class ApiKeysController {
   constructor(private readonly apiKeys: ApiKeysService) {}
+
+  /** Before `:id` routes. Whether the target business's plan allows new keys. */
+  @Get("availability")
+  @RequirePermissions({
+    resource: EResource.API_KEYS,
+    action: EPermissionAction.READ,
+  })
+  availability(
+    @CurrentUser() user: UserEntity,
+    @Query("userId", new ParseUUIDPipe({ optional: true })) userId?: string,
+  ): Promise<IApiKeyAvailability> {
+    return this.apiKeys.availability(userId, user);
+  }
 
   @Get()
   @RequirePermissions({
@@ -57,7 +73,7 @@ export class ApiKeysController {
     @Query(new ZodValidationPipe(apiKeyListQuerySchema))
     query: TApiKeyListQuery,
   ): Promise<IPaginatedResponse<ApiKeyEntity>> {
-    return this.apiKeys.list(query);
+    return this.apiKeys.list(query, user);
   }
 
   @Post()
@@ -69,7 +85,7 @@ export class ApiKeysController {
     @CurrentUser() user: UserEntity,
     @Body(new ZodValidationPipe(createApiKeySchema)) body: TCreateApiKeyData,
   ): Promise<ICreateApiKeyResponse> {
-    return this.apiKeys.create(body);
+    return this.apiKeys.create(body, user);
   }
 
   @Delete(":id")

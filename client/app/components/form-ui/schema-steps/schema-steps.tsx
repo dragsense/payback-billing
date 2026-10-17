@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   FormProvider,
   type FieldValues,
@@ -11,6 +11,7 @@ import {
   useSchemaForm,
   type FieldConfigMap,
   type SchemaFieldMap,
+  revealFirstError,
 } from "~/lib/form";
 import { cn } from "~/lib/utils";
 import { Stepper } from "../stepper";
@@ -71,6 +72,7 @@ export function SchemaSteps<TSchema extends AnyZodSchema>({
   showStepper = true,
 }: SchemaStepsProps<TSchema>) {
   const [stepIndex, setStepIndex] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const { form, fields, isSubmitting } = useSchemaForm({
     schema,
     defaultValues,
@@ -90,9 +92,14 @@ export function SchemaSteps<TSchema extends AnyZodSchema>({
     const ok = await form.trigger(
       step.fields as Path<z.infer<TSchema> & FieldValues>[],
     );
-    if (!ok) return;
+    if (!ok) {
+      revealFirstError(rootRef.current);
+      return;
+    }
     if (isLast) {
-      await form.handleSubmit(onSubmit)();
+      await form.handleSubmit(onSubmit, () =>
+        revealFirstError(rootRef.current),
+      )();
       return;
     }
     setStepIndex((i) => Math.min(i + 1, steps.length - 1));
@@ -105,7 +112,7 @@ export function SchemaSteps<TSchema extends AnyZodSchema>({
 
   return (
     <FormProvider {...form}>
-      <div className={cn("space-y-6", className)}>
+      <div ref={rootRef} className={cn("space-y-6", className)}>
         {showStepper ? (
           <Stepper
             currentStep={stepIndex}

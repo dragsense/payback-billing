@@ -1,17 +1,20 @@
 import type { IBillingLineItem } from "@payback-billing/contracts";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { DataTable, type TableColumnDef, Money } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
 import { formatMoney } from "../../format";
+import { SectionHeading } from "./section-heading";
 
 export function LineItemsSection({
   lineItems,
   currency,
   locale,
+  action,
 }: {
   lineItems: IBillingLineItem[];
   currency: string | null | undefined;
   locale: string;
+  action?: ReactNode;
 }) {
   const { t } = useI18n();
 
@@ -67,9 +70,7 @@ export function LineItemsSection({
 
   return (
     <section id="lineItems" className="scroll-mt-20 space-y-2">
-      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-        {t("billings.detail.lineItems")}
-      </h2>
+      <SectionHeading title={t("billings.detail.lineItems")} action={action} />
       <DataTable
         columns={columns}
         items={lineItems}

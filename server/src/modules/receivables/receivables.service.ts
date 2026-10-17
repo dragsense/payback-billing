@@ -18,7 +18,6 @@ import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
 import { BillingEntity } from "../billings";
 import { CompaniesService } from "../companies";
-import { dec } from "../inventory-movements";
 import {
   agingBuckets,
   agingTotals,
@@ -111,15 +110,6 @@ export class ReceivablesService implements OnModuleInit {
     if (!company) throw new NotFoundException("Client not found");
 
     const tenantId = RequestContext.get("tenantId") ?? null;
-    // What the client owed on the day they were added, in its own currency.
-    const [account] = await this.rows<{ balance: string; currency: string }>(
-      `SELECT cl."openingBalance" AS "balance",
-              cl."openingBalanceCurrency" AS "currency"
-       FROM "clients" cl
-       WHERE ${this.scope("cl")} AND cl."companyId" = $2
-       LIMIT 1`,
-      [tenantId, companyId],
-    );
     const used = await this.rows<{ currency: string }>(
       `SELECT "currency" FROM (
          SELECT b."billingCurrency"::text AS "currency", MAX(b."issueDate") AS "last"
@@ -135,16 +125,14 @@ export class ReceivablesService implements OnModuleInit {
        ORDER BY "last" DESC`,
       [tenantId, companyId],
     );
-    const hasOpening = account && num(account.balance) !== 0;
     // Blank is the currency the client was last invoiced or paid in.
     const currency =
       query.currency ??
       used[0]?.currency ??
-      (hasOpening ? account.currency : BASE_CURRENCY);
+      BASE_CURRENCY;
     const currencies = [
       ...new Set([
         ...used.map((row) => row.currency),
-        ...(hasOpening ? [account.currency] : []),
         currency,
       ]),
     ].sort();
@@ -237,8 +225,7 @@ export class ReceivablesService implements OnModuleInit {
         }),
       ),
       from,
-      // The client's own opening balance belongs to one currency's ledger.
-      account && account.currency === currency ? num(account.balance) : 0,
+      0,
     );
 
     return {
@@ -257,17 +244,13 @@ export class ReceivablesService implements OnModuleInit {
    * Every client's unpaid invoices by how far past due they are, with the
    * advances and credit they hold set against the total — one row per client
    * and currency.
-   *
-   * A client's opening balance — what was already owed on day one — has no
-   * invoice and no due date, so it is counted in the oldest bucket of its
-   * currency.
    */
   async aging(query: TReceivablesAgingQuery): Promise<IReceivablesAging> {
     const tenantId = RequestContext.get("tenantId") ?? null;
 
     const rows = await this.rows<
       { id: string; name: string | null; currency: string } & Record<
-        "opening" | "notDue" | "d30" | "d60" | "d90" | "over" | "advances",
+        "notDue" | "d30" | "d60" | "d90" | "over" | "advances",
         string
       >
     >(
@@ -309,20 +292,11 @@ export class ReceivablesService implements OnModuleInit {
          GROUP BY held."companyId", held."currency"
          HAVING SUM(held."amount") <> 0
        ),
-       openings AS (
-         SELECT cl."companyId", cl."openingBalanceCurrency" AS "currency",
-                cl."openingBalance" AS "opening"
-         FROM "clients" cl
-         WHERE ${this.scope("cl")} AND cl."companyId" IS NOT NULL
-           AND cl."openingBalance" <> 0
-       ),
        pairs AS (
          SELECT "companyId", "currency" FROM aged
          UNION SELECT "companyId", "currency" FROM credits
-         UNION SELECT "companyId", "currency" FROM openings
        )
        SELECT c."id", c."companyName" AS "name", k."currency",
-              COALESCE(o."opening", 0) AS "opening",
               COALESCE(a."notDue", 0) AS "notDue",
               COALESCE(a."d30", 0) AS "d30",
               COALESCE(a."d60", 0) AS "d60",
@@ -335,8 +309,6 @@ export class ReceivablesService implements OnModuleInit {
          ON a."companyId" = k."companyId" AND a."currency" = k."currency"
        LEFT JOIN credits v
          ON v."companyId" = k."companyId" AND v."currency" = k."currency"
-       LEFT JOIN openings o
-         ON o."companyId" = k."companyId" AND o."currency" = k."currency"
        WHERE ($2::uuid IS NULL OR c."id" = $2)
        ORDER BY c."companyName" ASC NULLS LAST, k."currency" ASC`,
       [tenantId, query.companyId ?? null],
@@ -350,7 +322,7 @@ export class ReceivablesService implements OnModuleInit {
         days0To30: num(row.d30),
         days31To60: num(row.d60),
         days61To90: num(row.d90),
-        daysOver90: dec(num(row.over)).plus(num(row.opening)),
+        daysOver90: num(row.over),
         advances: num(row.advances),
       }),
     }));

@@ -17,6 +17,12 @@ export const en = {
   },
 
   common: {
+    validation: {
+      required: "This field is required",
+      invalidDate: "Enter a valid date",
+      invalidNumber: "Enter a valid number",
+      invalidValue: "Enter a valid value",
+    },
     fileUpload: {
       drop: "Drop a file here or click to browse",
       maxSize: "Max {{size}}MB",
@@ -1265,21 +1271,6 @@ export const en = {
         "The client comes back, but their login stays off until you activate them. Cancelled schedules stay cancelled.",
       restoreConfirmLabel: "Restore",
     },
-    account: {
-      action: "Account",
-      title: "Client account",
-      description: "What this client owed to begin with, and the terms they buy on",
-      failed: "Could not save the client's account",
-      submit: "Save account",
-      submitting: "Saving…",
-      openingBalance: "Opening balance",
-      currency: "Currency",
-      paymentTermsDays: "Payment terms (days)",
-      creditLimit: "Credit limit",
-      creditLimitPlaceholder: "Blank is no limit",
-      hint: "The opening balance is where the client's ledger starts. Payment terms and a credit limit appear here once credit control is switched on in the sales settings.",
-      hintCredit: "The opening balance is where the client's ledger starts. The credit limit is in the same currency, and is checked when an invoice is raised.",
-    },
   },
 
   invoiceTax: {
@@ -1927,8 +1918,6 @@ export const en = {
       registeredWith: "Registered with",
       filerStatus: "Filer (ATL) status",
       lastAtlCheckDate: "Last ATL check",
-      paymentTermsDays: "Payment terms (days)",
-      creditLimit: "Credit limit",
       currency: "Currency",
       bankName: "Bank name",
       accountTitle: "Account title",
@@ -3197,6 +3186,7 @@ export const en = {
       subTotal: "Sub total",
       total: "Total",
       grandTotal: "Grand total",
+      amountInWords: "Amount (in words)",
       payable: "Payable",
       taxableSubtotal: "Subtotal (taxable items)",
       nonTaxableSubtotal: "Subtotal (non-taxable items)",
@@ -3344,6 +3334,7 @@ export const en = {
         hideExtraTax: "Hide extra tax row",
         hideFurtherTax: "Hide further tax row",
         hideStWithheld: "Hide ST withheld row",
+        hideAmountInWords: "Hide amount in words",
         topSpacing: "Space above invoice (px)",
       },
     },
@@ -3964,25 +3955,16 @@ export const en = {
     readOnly: "Only the business admin can change these settings.",
     sections: {
       money: "Payments and returns",
-      credit: "Credit",
       invoice: "Global invoice settings",
     },
     fields: {
       clientReceipts: "Client receipts",
       linkedReturns: "Sales returns against an invoice",
-      creditControl: "Credit control",
-      creditLimitPolicy: "Selling past the credit limit",
     },
     hints: {
       clientReceipts: "Invoice payments are recorded through receipts. Turn this on to use Pay on an invoice, record client receipts, and allocate advances.",
       globalInvoiceSettings: "These settings are the defaults for new invoices. You can still change settings on an individual invoice.",
       linkedReturns: "A credit note names the invoice the goods came from, cannot return more than was sold, and its credit can be set against an unpaid invoice.",
-      creditControl: "Give each client payment terms and a credit limit, and check the limit when an invoice is raised.",
-      creditLimitPolicy: "What happens when an invoice would take a client past their limit.",
-    },
-    policies: {
-      warn: "Warn and allow the invoice",
-      block: "Block the invoice",
     },
   },
 

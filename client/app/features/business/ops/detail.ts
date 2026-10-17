@@ -13,6 +13,7 @@ import {
 } from "~/ops";
 // Direct core/bundle imports — the billings barrel composes client ops, so
 // going through it here would make the two barrels import each other.
+import { apiKeyOpsCore } from "~/features/api-key";
 import { businessIntegrationOpsCore } from "~/features/business-integration";
 import { businessSubscriptionSectionOps } from "~/features/business-subscription/ops/bundles";
 import { customizationOpsCore } from "~/features/customization";
@@ -143,6 +144,13 @@ export const businessDetailOps = createOps({
     // with the profile block owned by profile — details plus set-password.
     pickOps(userOpsCore, ["getUser"]),
     pickOps(profileOpsCore, ["getUserProfile", "updateUserProfile"]),
+    // Admin tab: the business's API keys (platform owner and the business's owner).
+    pickOps(apiKeyOpsCore, [
+      "listApiKeys",
+      "getApiKeyAvailability",
+      "createApiKey",
+      "revokeApiKey",
+    ]),
     // Subscription block: the card, the history modal and the activate flow —
     // the plan picker comes with it.
     businessSubscriptionSectionOps(refreshDetail),

@@ -43,7 +43,6 @@ export function ClientList({
   const editOp = useOp(store, "updateClient");
   const remove = useOp(store, "deleteClient");
   const restore = useOp(store, "restoreClient");
-  const accountOp = useOp(store, "updateClientAccount");
   const typeOptions = useMemo(
     () =>
       Object.values(EClientType).map((value) => ({
@@ -118,16 +117,6 @@ export function ClientList({
                 {t("common.actions.edit")}
               </Button>
             ) : null}
-            {accountOp.allowed ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => accountOp.open(row.original)}
-              >
-                {t("clients.account.action")}
-              </Button>
-            ) : null}
             {remove.kind === "mutation" && remove.allowed ? (
               <Button
                 type="button"
@@ -147,7 +136,7 @@ export function ClientList({
           ),
       },
     ],
-    [t, toRoute, editOp, remove, restore, accountOp, showDeleted],
+    [t, toRoute, editOp, remove, restore, showDeleted],
   );
 
   return (

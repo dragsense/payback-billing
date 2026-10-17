@@ -1,5 +1,14 @@
 import { useState } from "react";
+import {
+  List,
+  Paperclip,
+  Pencil,
+  Settings2,
+  StickyNote,
+  type LucideIcon,
+} from "lucide-react";
 import { EBillingType } from "@payback-billing/contracts";
+import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingDetailNav } from "./billing-detail-nav";
@@ -7,9 +16,27 @@ import { BillingDetailSidebar } from "./billing-detail-sidebar";
 import { BillingHistoryModal } from "./billing-history-modal";
 import { LineItemsSection } from "./sections/line-items-section";
 import { OverviewSection } from "./sections/overview-section";
+import { SectionHeading } from "./sections/section-heading";
 import { TaxSection } from "./sections/tax-section";
 import { TotalsSection } from "./sections/totals-section";
 import type { TBillingWithDetails } from "../api";
+
+function SectionButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button type="button" size="sm" variant="outline" onClick={onClick}>
+      <Icon className="size-3.5" />
+      {label}
+    </Button>
+  );
+}
 
 export function BillingDetail({
   data,
@@ -41,6 +68,9 @@ export function BillingDetail({
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const billing = data as TBillingWithDetails | null | undefined;
+  // A submitted invoice keeps its general information and display settings
+  // editable, but its tax details and line items are final.
+  const submitted = Boolean(billing?.submittedToTaxAuthority);
 
   if (
     editBilling.kind !== "mutation" ||
@@ -91,12 +121,6 @@ export function BillingDetail({
       <BillingDetailSidebar
         billing={billing}
         editBilling={editBilling}
-        editGeneralInfo={editGeneralInfo}
-        editTaxAmounts={editTaxAmounts}
-        editLineItems={editLineItems}
-        editInvoiceSettings={editInvoiceSettings}
-        editNotes={editNotes}
-        editDocuments={editDocuments}
         pay={pay}
         createReceiptAllowed={createReceipt.allowed}
         cashAccountReadAllowed={cashAccounts.allowed}
@@ -115,12 +139,52 @@ export function BillingDetail({
 
       <div className="min-w-0 space-y-6">
         <BillingDetailNav />
-        <OverviewSection billing={billing} />
-        <TaxSection billing={billing} />
+        <OverviewSection
+          billing={billing}
+          action={
+            <>
+              {editBilling.allowed && editGeneralInfo.allowed ? (
+                <SectionButton
+                  icon={Pencil}
+                  label={t("billings.actions.editGeneralInfo")}
+                  onClick={() => editGeneralInfo.open(billing)}
+                />
+              ) : null}
+              {editInvoiceSettings.allowed ? (
+                <SectionButton
+                  icon={Settings2}
+                  label={t("billings.actions.editInvoiceSettings")}
+                  onClick={() => editInvoiceSettings.open(billing)}
+                />
+              ) : null}
+            </>
+          }
+        />
+        <TaxSection
+          billing={billing}
+          action={
+            editBilling.allowed && !submitted && editTaxAmounts.allowed ? (
+              <SectionButton
+                icon={Pencil}
+                label={t("billings.actions.editTaxAmounts")}
+                onClick={() => editTaxAmounts.open(billing)}
+              />
+            ) : null
+          }
+        />
         <LineItemsSection
           lineItems={billing.lineItems ?? []}
           currency={billing.billingCurrency}
           locale={intlLocale}
+          action={
+            editBilling.allowed && !submitted && editLineItems.allowed ? (
+              <SectionButton
+                icon={List}
+                label={t("billings.actions.editLineItems")}
+                onClick={() => editLineItems.open(billing)}
+              />
+            ) : null
+          }
         />
         <TotalsSection
           totals={billing.totals}
@@ -133,15 +197,65 @@ export function BillingDetail({
           }
           hasLineItems={(billing.lineItems?.length ?? 0) > 0}
           currency={billing.billingCurrency}
+          hideAmountInWords={billing.invoiceSettings?.hideAmountInWords}
           locale={intlLocale}
         />
-        {billing.notes ? (
+        {billing.notes || editNotes.allowed ? (
           <section id="notes" className="scroll-mt-20 space-y-3">
-            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-              {t("common.fields.notes")}
-            </h2>
+            <SectionHeading
+              title={t("common.fields.notes")}
+              action={
+                editNotes.allowed ? (
+                  <SectionButton
+                    icon={StickyNote}
+                    label={t("billings.actions.editNotes")}
+                    onClick={() => editNotes.open(billing)}
+                  />
+                ) : null
+              }
+            />
             <div className="rounded-xl border border-border/70 p-4">
-              <p className="text-sm whitespace-pre-wrap">{billing.notes}</p>
+              <p className="text-sm whitespace-pre-wrap">
+                {billing.notes || t("common.status.dash")}
+              </p>
+            </div>
+          </section>
+        ) : null}
+        {billing.documents?.length || editDocuments.allowed ? (
+          <section id="documents" className="scroll-mt-20 space-y-3">
+            <SectionHeading
+              title={t("billings.documents.title")}
+              action={
+                editDocuments.allowed ? (
+                  <SectionButton
+                    icon={Paperclip}
+                    label={t("billings.documents.edit")}
+                    onClick={() => editDocuments.open(billing)}
+                  />
+                ) : null
+              }
+            />
+            <div className="rounded-xl border border-border/70 p-4">
+              {billing.documents?.length ? (
+                <ul className="space-y-1">
+                  {billing.documents.map((document) => (
+                    <li key={document.id}>
+                      <a
+                        href={document.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all text-sm underline underline-offset-2"
+                      >
+                        {document.originalName ?? document.id}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("common.status.dash")}
+                </p>
+              )}
             </div>
           </section>
         ) : null}

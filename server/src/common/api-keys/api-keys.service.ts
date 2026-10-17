@@ -12,6 +12,7 @@ import {
   EResource,
   ESubscriptionFeatures,
   EUserLevels,
+  type IApiKeyAvailability,
   type ICreateApiKeyResponse,
   type IPaginatedResponse,
   type TApiKeyListQuery,
@@ -46,13 +47,22 @@ export const API_KEY_QUERY: EntityQueryConfig = {
   searchable: ["name", "keyPrefix"],
   sortable: ["createdAt", "updatedAt", "name", "lastUsedAt", "expiresAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  // Keys live in the platform's tenant, where both who manage them sit (the
+  // platform owner and every business owner), so the normal tenant scope
+  // applies. A business owner reaches only the keys held by the admins of
+  // businesses they own.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `"${alias}"."userId" IN (SELECT u."id" FROM "users" u JOIN "businesses" b ON b."tenantId" = u."tenantId" WHERE b."userId" = :ownerUserId AND b."deletedAt" IS NULL)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : [],
 };
-
-/**
- * The platform owner manages every business's keys from the platform's tenant,
- * while each key sits in its admin's — so these management reads cross it.
- */
-const CROSS_TENANT = { access: [] as [], skipTenantScope: true };
 
 @Injectable()
 export class ApiKeysService implements OnModuleInit {
@@ -102,12 +112,19 @@ export class ApiKeysService implements OnModuleInit {
       .getRepository(BusinessEntity)
       .findOne({ where: { id: businessId }, select: ["id", "tenantId"] });
     if (!business?.tenantId) return;
+    // By holder, not by the key's tenant: keys live in the platform's tenant.
+    // Raw repository — a plan change runs outside any one request's tenant.
     await this.entity
       .getRepository()
-      .update(
-        { tenantId: business.tenantId, revokedAt: IsNull() },
-        { revokedAt: new Date() },
-      );
+      .createQueryBuilder()
+      .update()
+      .set({ revokedAt: new Date() })
+      .where("revokedAt IS NULL")
+      .andWhere(
+        `"userId" IN (SELECT "id" FROM "users" WHERE "tenantId" = :tenantId)`,
+        { tenantId: business.tenantId },
+      )
+      .execute();
   }
 
   /**
@@ -161,9 +178,39 @@ export class ApiKeysService implements OnModuleInit {
     return admin;
   }
 
-  async create(input: TCreateApiKeyData): Promise<ICreateApiKeyResponse> {
+  /**
+   * Whose keys the caller may touch. A business owner only ever reaches their
+   * own business — whatever `userId` they send — and the platform owner the
+   * one they name.
+   */
+  private targetFor(
+    actor: Pick<UserEntity, "id" | "level">,
+    requested: string | undefined,
+  ): string | undefined {
+    return actor.level === EUserLevels.SUPER_ADMIN ? actor.id : requested;
+  }
+
+  /** Whether new keys may be issued for the business behind `userId`. */
+  async availability(
+    userId: string | undefined,
+    actor: UserEntity,
+  ): Promise<IApiKeyAvailability> {
     this.assertEnabled();
-    const admin = await this.keyHolder(input.userId);
+    const admin = await this.keyHolder(this.targetFor(actor, userId));
+    const business = await this.entityService
+      .getRepository(BusinessEntity)
+      .findOne({ where: { tenantId: admin.tenantId!, deletedAt: IsNull() } });
+    return {
+      allowed: Boolean(business) && (await this.planAllowsApiKeys(business!.id)),
+    };
+  }
+
+  async create(
+    input: TCreateApiKeyData,
+    actor: UserEntity,
+  ): Promise<ICreateApiKeyResponse> {
+    this.assertEnabled();
+    const admin = await this.keyHolder(this.targetFor(actor, input.userId));
     const business = await this.entityService
       .getRepository(BusinessEntity)
       .findOne({ where: { tenantId: admin.tenantId!, deletedAt: IsNull() } });
@@ -182,10 +229,9 @@ export class ApiKeysService implements OnModuleInit {
       input.scopes && input.scopes.length > 0 ? input.scopes : null;
 
     const created = await this.entity.create({
+      // The holder — the business's admin — binds the key to its business;
+      // the row itself stays in the platform's tenant (the request's).
       userId: admin.id,
-      // The admin's business, not the platform owner who issues it — the key
-      // is bound to that tenant and checked against it on every use.
-      tenantId: admin.tenantId,
       name: input.name.trim(),
       keyPrefix,
       keyHash: hashAuthSecret(raw),
@@ -195,7 +241,7 @@ export class ApiKeysService implements OnModuleInit {
       revokedAt: null,
     });
 
-    const apiKey = await this.entity.get(created.id, CROSS_TENANT);
+    const apiKey = await this.entity.get(created.id);
 
     return {
       apiKey: apiKey as unknown as ICreateApiKeyResponse["apiKey"],
@@ -205,28 +251,33 @@ export class ApiKeysService implements OnModuleInit {
     };
   }
 
-  /** One admin's keys when `userId` is given, else every business's. */
-  async list(query: TApiKeyListQuery): Promise<IPaginatedResponse<ApiKeyEntity>> {
+  /**
+   * One admin's keys when `userId` is given, else every business's — the
+   * latter for the platform owner only; a business owner always gets their own.
+   */
+  async list(
+    query: TApiKeyListQuery,
+    actor: UserEntity,
+  ): Promise<IPaginatedResponse<ApiKeyEntity>> {
     this.assertEnabled();
-    const { userId: targetId, ...rest } = query;
+    const { userId, ...rest } = query;
+    const targetId = this.targetFor(actor, userId);
     const admin = targetId ? await this.keyHolder(targetId) : null;
+    // Reach comes from the config's `access`; this only picks one admin.
     return this.entity.list(rest, {
-      ...CROSS_TENANT,
-      ...(admin
-        ? { access: { type: "eq", column: "userId", value: admin.id } }
-        : null),
       beforeQuery: (qb) => {
         qb.andWhere("apiKey.revokedAt IS NULL");
+        if (admin) qb.andWhere("apiKey.userId = :holderId", { holderId: admin.id });
       },
     });
   }
 
-  /** Any key, whoever holds it: the route is the platform owner's alone. */
+  /** Any key the caller reaches — the config's `access` decides which. */
   async revoke(id: string): Promise<{ message: string }> {
     this.assertEnabled();
-    const row = await this.entity.get(id, CROSS_TENANT);
+    const row = await this.entity.get(id);
     if (!row || row.revokedAt) throw new NotFoundException("API key not found");
-    await this.entity.update(id, { revokedAt: new Date() }, undefined, CROSS_TENANT);
+    await this.entity.update(id, { revokedAt: new Date() });
     return { message: "API key revoked" };
   }
 
@@ -243,14 +294,9 @@ export class ApiKeysService implements OnModuleInit {
       .getOne();
     if (!entity || !entity.isValid()) return null;
 
-    // Only a business admin's key, still inside the tenant it was issued for.
+    // Only a business admin's key; its business is the admin's tenant.
     const user = entity.user;
-    if (
-      !user ||
-      user.level !== EUserLevels.ADMIN ||
-      !user.tenantId ||
-      entity.tenantId !== user.tenantId
-    ) {
+    if (!user || user.level !== EUserLevels.ADMIN || !user.tenantId) {
       return null;
     }
     const business = await this.entityService

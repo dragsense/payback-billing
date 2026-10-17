@@ -48,14 +48,6 @@ class BillingsService extends BaseService<IBilling> {
     return this.getSingle<TBillingWithDetails>(undefined, `/${id}`);
   }
 
-  /** The days a client is given to pay; zero where credit control is off. */
-  paymentTerms(companyId: string) {
-    return this.getSingle<{ paymentTermsDays: number }>(
-      { companyId },
-      "/payment-terms",
-    );
-  }
-
   create(body: TCreateBillingData) {
     return this.post(body) as Promise<TCreateBillingResponse>;
   }

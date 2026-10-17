@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { field } from "../../lib/field-meta";
-import { ECreditLimitPolicy } from "./enum";
 import { billingInvoiceSettingsSchema } from "../billing/schema";
 import { EInvoiceDateSegment, EInvoiceSequenceFormat } from "../customization/enum";
 
@@ -75,14 +74,13 @@ export function resolveInvoiceNumbering(
   return parsed.success ? parsed.data : defaults;
 }
 
-const toggle = (label: string, order: number) =>
-  field(booleanish(false), { type: "switch", label, order });
+const toggle = (label: string, order: number, initial = false) =>
+  field(booleanish(initial), { type: "switch", label, order });
 
 /**
  * A business's sales switches, stored under `sales.*` in the settings table
- * against the business. Everything defaults to **off**, so a business that
- * never opens this page keeps invoicing exactly as it did: an invoice, paid
- * on the invoice.
+ * against the business. Client receipts default to **on**; everything else to
+ * **off**. A business that saved a switch keeps what it saved.
  *
  * Each switch only adds a step around the invoice — it never changes what an
  * invoice is. Turning one off hides its screens; the documents already made
@@ -90,15 +88,9 @@ const toggle = (label: string, order: number) =>
  */
 export const salesSettingsSchema = z.object({
   /** Receipts as documents of their own: one payment over several invoices, advances. */
-  clientReceipts: toggle("Client receipts", 1),
+  clientReceipts: toggle("Client receipts", 1, true),
   /** A credit note names the invoice it returns against. */
   linkedReturns: toggle("Sales returns against an invoice", 2),
-  /** Clients carry payment terms and a credit limit. */
-  creditControl: toggle("Credit control", 3),
-  creditLimitPolicy: field(
-    z.nativeEnum(ECreditLimitPolicy).default(ECreditLimitPolicy.WARN),
-    { type: "select", label: "Selling past the credit limit", order: 4 },
-  ),
   /** Defaults for new billings; individual invoices can still override them. */
   globalInvoiceSettings: field(billingInvoiceSettingsSchema.default({}), {
     type: "hidden",
@@ -119,8 +111,6 @@ export const updateSalesSettingsSchema = z
   .object({
     clientReceipts: z.boolean(),
     linkedReturns: z.boolean(),
-    creditControl: z.boolean(),
-    creditLimitPolicy: z.nativeEnum(ECreditLimitPolicy),
   })
   .partial()
   .strict();

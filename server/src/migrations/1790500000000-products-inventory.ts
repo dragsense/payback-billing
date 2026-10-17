@@ -280,8 +280,6 @@ export class InventoryFoundation1788500000000 implements MigrationInterface {
         "isSalesTaxRegistered" boolean NOT NULL DEFAULT false,
         "filerStatus" "public"."suppliers_filerstatus_enum" NOT NULL DEFAULT 'UNKNOWN',
         "lastAtlCheckDate" date,
-        "paymentTermsDays" integer NOT NULL DEFAULT 0,
-        "creditLimit" numeric(20,2),
         "currency" character varying(3) NOT NULL DEFAULT 'PKR',
         "bankName" character varying(255),
         "accountTitle" character varying(255),

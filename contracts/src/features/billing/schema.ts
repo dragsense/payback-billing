@@ -162,6 +162,8 @@ export const billingInvoiceSettingsSchema = z.object({
   hideExtraTax: z.boolean().optional(),
   hideFurtherTax: z.boolean().optional(),
   hideStWithheld: z.boolean().optional(),
+  /** The grand total spelled out under the totals. */
+  hideAmountInWords: z.boolean().optional(),
 
   /** Space above the invoice in px, 0–200. Defaults to 72. */
   topSpacing: z.coerce.number().min(0).max(200).optional(),

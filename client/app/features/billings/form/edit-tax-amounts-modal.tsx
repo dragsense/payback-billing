@@ -95,8 +95,8 @@ export function EditTaxAmountsModal({
           itemNo: row.itemNo ?? "",
         }}
         fieldConfig={{
+          // Carries the tax rate and catalogue pickers with their labels.
           ...taxLookupFields(store, t),
-          taxRate: { label: t("invoiceTax.taxRate") },
           bedTax: { label: t("invoiceTax.bedTax") },
           extraTax: { label: t("invoiceTax.extraTax") },
           furtherTax: { label: t("invoiceTax.furtherTax") },

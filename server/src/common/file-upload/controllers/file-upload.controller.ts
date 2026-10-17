@@ -40,7 +40,6 @@ import { FileUploadService } from "../services/file-upload.service";
 
 @ApiTags("Files")
 @Controller("files")
-@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
 export class FileUploadController {
   constructor(private readonly files: FileUploadService) {}
 

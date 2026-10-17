@@ -72,6 +72,14 @@ export const apiKeyListQuerySchema = querySchema.extend({
   userId: z.string().uuid().optional(),
 });
 
+/**
+ * GET /api-keys/availability — whether the business behind `userId` may get
+ * new keys: its plan (with the platform's overrides) includes API keys.
+ */
+export const apiKeyAvailabilitySchema = z.object({
+  allowed: z.boolean(),
+});
+
 export const revokeApiKeyResponseSchema = z.object({
   message: z.string(),
 });

@@ -54,6 +54,8 @@ export function ClientEditModal({
       <SchemaForm
         key={client.id}
         id="edit-client-form"
+        // The modal footer submits; no default button.
+        footer={null}
         schema={clientEditSchema}
         defaultValues={{
           clientType: client.clientType ?? EClientType.B2B,

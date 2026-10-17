@@ -70,10 +70,10 @@ export class Permission extends GeneralBaseEntity {
    * that already hold it.
    */
   @ApiProperty({
-    example: true,
+    example: false,
     description: "Whether businesses may be given this permission",
   })
-  @Column({ type: "boolean", default: true })
+  @Column({ type: "boolean", default: false })
   isAllowedForBusiness: boolean;
 
   @ApiPropertyOptional({

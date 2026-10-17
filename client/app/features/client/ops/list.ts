@@ -13,7 +13,6 @@ export const clientsListOps = createOps({
       "importClients",
       "backupClients",
       "updateClient",
-      "updateClientAccount",
     ]),
     // The create form, with the owner block and address pickers it mounts.
     clientCreateOps(),

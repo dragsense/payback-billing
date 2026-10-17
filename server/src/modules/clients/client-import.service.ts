@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EClientType,
-  EDataImportFieldType,
   EBackupType,
   EDataImportType,
   createClientSchema,
@@ -18,8 +17,6 @@ import {
 } from "../data-imports";
 import { ClientsService } from "./clients.service";
 
-const { NUMBER } = EDataImportFieldType;
-
 const FIELDS: TImportFieldDef[] = [
   { key: "firstName", label: "First name", required: true, example: "Ahmed", aliases: ["name", "contact name", "client name"] },
   { key: "lastName", label: "Last name", hint: "Blank repeats the first name", example: "Khan", aliases: ["surname"] },
@@ -32,9 +29,6 @@ const FIELDS: TImportFieldDef[] = [
   { key: "companyPhoneNumber", label: "Phone", aliases: ["phone number", "mobile", "company phone"] },
   { key: "companyProvince", label: "Province", example: "Punjab" },
   { key: "companyCountry", label: "Country", example: "Pakistan" },
-  { key: "paymentTermsDays", label: "Payment terms (days)", type: NUMBER, example: "30", aliases: ["payment terms", "credit days"] },
-  { key: "creditLimit", label: "Credit limit", type: NUMBER },
-  { key: "openingBalance", label: "Opening balance", type: NUMBER },
 ];
 
 const COMPANY_KEYS = [
@@ -121,13 +115,6 @@ export class ClientImportService implements OnModuleInit {
           ? { clientType: String(values.clientType).trim().toUpperCase().replace(/[\s-]+/g, "_") }
           : {}),
         ...(Object.keys(company).length ? { company } : {}),
-        ...(values.paymentTermsDays !== null
-          ? { paymentTermsDays: values.paymentTermsDays }
-          : {}),
-        ...(values.creditLimit !== null ? { creditLimit: values.creditLimit } : {}),
-        ...(values.openingBalance !== null
-          ? { openingBalance: values.openingBalance }
-          : {}),
       }),
     );
     return "created";
@@ -155,9 +142,6 @@ export class ClientImportService implements OnModuleInit {
         ...Object.fromEntries(
           COMPANY_KEYS.map((key) => [key, company?.[key] ?? null]),
         ),
-        paymentTermsDays: client.paymentTermsDays ?? null,
-        creditLimit: client.creditLimit ?? null,
-        openingBalance: client.openingBalance ?? null,
       };
     });
   }

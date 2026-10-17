@@ -23,7 +23,6 @@ import {
 const SWITCH_NAMES = {
   clientReceipts: "Client receipts",
   linkedReturns: "Sales returns against an invoice",
-  creditControl: "Credit control",
 } as const;
 
 export type TSalesSwitch = keyof typeof SWITCH_NAMES;

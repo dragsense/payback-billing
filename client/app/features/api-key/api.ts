@@ -1,5 +1,6 @@
 import type {
   IApiKey,
+  IApiKeyAvailability,
   ICreateApiKeyResponse,
   IMessageResponse,
   IPaginatedResponse,
@@ -8,8 +9,9 @@ import type {
 import { BaseService } from "~/lib/api";
 
 /**
- * Platform-owner-only. Keys are the platform owner's own, or — with a
- * `userId` — a business's, held by that business's admin account.
+ * A business's keys, held by its admin account. The platform owner names the
+ * business with `userId` (its owner's id); a business owner always gets their
+ * own, whatever is sent.
  */
 class ApiKeysService extends BaseService<IApiKey, TCreateApiKeyData> {
   constructor() {
@@ -22,6 +24,11 @@ class ApiKeysService extends BaseService<IApiKey, TCreateApiKeyData> {
     return this.get<IApiKey>({ page, limit, userId }) as Promise<
       IPaginatedResponse<IApiKey>
     >;
+  }
+
+  /** Whether the business behind `userId` may get new keys (its plan). */
+  availability(userId?: string) {
+    return this.getSingle<IApiKeyAvailability>({ userId }, "/availability");
   }
 
   createKey(body: TCreateApiKeyData) {

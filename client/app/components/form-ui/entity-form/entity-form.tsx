@@ -5,6 +5,7 @@ import {
   useSchemaForm,
   type FieldConfigMap,
   type SchemaFieldMap,
+  revealFirstError,
 } from "~/lib/form";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -132,12 +133,19 @@ export function EntityForm<
       <form
         id={id}
         className={cn(!children && "space-y-4", className)}
-        onSubmit={form.handleSubmit(async (values) => {
-          await onSubmit(values as z.infer<TCreate> & z.infer<TUpdate>, {
-            mode: resolvedMode,
-            id: record?.id,
-          });
-        })}
+        onSubmit={(event) => {
+          // Validation is async; React clears `currentTarget` once dispatch ends.
+          const target = event.currentTarget;
+          return form.handleSubmit(
+            async (values) => {
+              await onSubmit(values as z.infer<TCreate> & z.infer<TUpdate>, {
+                mode: resolvedMode,
+                id: record?.id,
+              });
+            },
+            () => revealFirstError(target),
+          )(event);
+        }}
       >
         {children ? (
           children(ctx)

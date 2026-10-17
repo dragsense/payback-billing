@@ -235,7 +235,6 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   USERS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
   USER_DETAIL: [
     EUserLevels.PLATFORM_OWNER,
-    EUserLevels.SUPER_ADMIN,
     EUserLevels.ADMIN,
     EUserLevels.STAFF,
   ],
@@ -246,8 +245,8 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
     EUserLevels.STAFF,
     EUserLevels.CLIENT,
   ],
-  CLIENTS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
-  CLIENT_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+  CLIENTS: [EUserLevels.ADMIN, EUserLevels.STAFF],
+  CLIENT_DETAIL: [EUserLevels.ADMIN, EUserLevels.STAFF],
   STAFF: [EUserLevels.ADMIN],
   STAFF_DETAIL: [EUserLevels.ADMIN],
   ROLES: [EUserLevels.ADMIN],
@@ -351,6 +350,7 @@ export const ROUTE_FEATURE_ACCESS: Partial<
   STOCK_IN_HAND: ESubscriptionFeatures.PRODUCTS,
   STOCK_LEDGER: ESubscriptionFeatures.PRODUCTS,
   INVENTORY_SETTINGS: ESubscriptionFeatures.PRODUCTS,
+  SUBSCRIPTIONS: ESubscriptionFeatures.CLIENT_SUBSCRIPTIONS,
 };
 
 function routeKeyMatches(suffix: string, pattern: string): boolean {

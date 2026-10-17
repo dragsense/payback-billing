@@ -1,28 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { KeyRound, Mail, Pencil, Smartphone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { KeyRound, Pencil } from "lucide-react";
 import {
-  ETwoFactorMethod,
   resetBusinessAdminPasswordSchema,
   updateBusinessAdminSchema,
   type IBusinessAdmin,
   type TResetBusinessAdminPasswordData,
-  type TTwoFactorLoginMethod,
   type TUpdateBusinessAdminData,
 } from "@payback-billing/contracts";
 import { CardPanel, DetailField } from "~/components/layout-ui";
 import { Modal } from "~/components/layout-ui/modal";
 import { SchemaForm } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { TwoFactorStatusBadges } from "~/features/auth";
+import { OperatorTwoFactorControls } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import { useOp, type OpsStore } from "~/ops";
 
-type Dialog =
-  | { kind: "edit" }
-  | { kind: "password" }
-  | { kind: "twoFactor"; method: TTwoFactorLoginMethod; enabled: boolean };
+type Dialog = { kind: "edit" } | { kind: "password" };
 
 /**
  * The business's ADMIN login — its owner's account on the business's own
@@ -121,43 +114,12 @@ export function BusinessAdminSection({
             />
           </div>
 
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{t("auth.security.title")}</p>
-            <TwoFactorStatusBadges status={twoFactor} />
-            {canEdit ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setDialog({
-                      kind: "twoFactor",
-                      method: ETwoFactorMethod.EMAIL,
-                      enabled: !twoFactor.emailOtpEnabled,
-                    })
-                  }
-                >
-                  <Mail className="size-4" />
-                  {twoFactor.emailOtpEnabled
-                    ? t("auth.security.disableEmail")
-                    : t("businesses.admin.enableEmail")}
-                </Button>
-                {twoFactor.totpEnabled ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setDialog({ kind: "twoFactor", method: ETwoFactorMethod.TOTP, enabled: false })
-                    }
-                  >
-                    <Smartphone className="size-4" />
-                    {t("auth.security.disableApp")}
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-            <p className="text-xs text-muted-foreground">{t("businesses.admin.twoFactorNote")}</p>
-          </div>
+          <OperatorTwoFactorControls
+            status={twoFactor}
+            canEdit={canEdit}
+            pending={setTwoFactor.isPending}
+            onChange={(change) => setTwoFactor.run({ id: businessId, ...change })}
+          />
 
           {notice ? (
             <p className="text-sm text-muted-foreground" role="status">
@@ -173,20 +135,12 @@ export function BusinessAdminSection({
           title={
             dialog.kind === "edit"
               ? t("businesses.admin.editTitle")
-              : dialog.kind === "password"
-                ? t("businesses.admin.resetPassword")
-                : dialog.method === ETwoFactorMethod.TOTP
-                  ? t("auth.security.disableApp")
-                  : dialog.enabled
-                    ? t("businesses.admin.enableEmail")
-                    : t("auth.security.disableEmail")
+              : t("businesses.admin.resetPassword")
           }
           description={
             dialog.kind === "edit"
               ? t("businesses.admin.editDescription")
-              : dialog.kind === "password"
-                ? t("businesses.admin.resetPasswordDescription")
-                : t("businesses.admin.confirmDescription")
+              : t("businesses.admin.resetPasswordDescription")
           }
           onClose={close}
           error={error}
@@ -226,7 +180,7 @@ export function BusinessAdminSection({
                 </>
               )}
             </SchemaForm>
-          ) : dialog.kind === "password" ? (
+          ) : (
             <SchemaForm
               schema={resetBusinessAdminPasswordSchema}
               fieldConfig={{
@@ -262,69 +216,9 @@ export function BusinessAdminSection({
                 </>
               )}
             </SchemaForm>
-          ) : (
-            <OperatorPasswordForm
-              pending={setTwoFactor.isPending}
-              destructive={!dialog.enabled}
-              submitLabel={t("auth.security.confirm")}
-              onSubmit={(currentPassword) =>
-                run(
-                  () =>
-                    setTwoFactor.run({
-                      id: businessId,
-                      method: dialog.method,
-                      enabled: dialog.enabled,
-                      currentPassword,
-                    }),
-                  t("businesses.admin.twoFactorSaved"),
-                )
-              }
-            />
           )}
         </Modal>
       ) : null}
     </CardPanel>
-  );
-}
-
-/** The operator's own password — confirms a change to someone else's sign-in. */
-function OperatorPasswordForm({
-  pending,
-  destructive,
-  submitLabel,
-  onSubmit,
-}: {
-  pending: boolean;
-  destructive: boolean;
-  submitLabel: string;
-  onSubmit: (password: string) => Promise<void>;
-}) {
-  const { t } = useI18n();
-  const [password, setPassword] = useState("");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (password) void onSubmit(password);
-  };
-  return (
-    <form className="grid gap-4" onSubmit={submit}>
-      <div className="grid gap-2">
-        <Label htmlFor="operator-password">{t("businesses.admin.yourPassword")}</Label>
-        <Input
-          id="operator-password"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
-      <Button
-        type="submit"
-        variant={destructive ? "destructive" : "default"}
-        disabled={pending || !password}
-      >
-        {submitLabel}
-      </Button>
-    </form>
   );
 }

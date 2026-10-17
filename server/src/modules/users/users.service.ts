@@ -1,13 +1,16 @@
 import {
   Injectable, Logger, OnModuleInit, UnauthorizedException, ConflictException,
-  BadRequestException
+  BadRequestException, ForbiddenException
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { In, IsNull, type EntityManager } from "typeorm";
 import {
   EResource,
   EUserLevels,
   DEFAULT_USER_PREFERENCES,
+  type ITwoFactorStatus,
   type TCreateUserData,
+  type TOperatorTwoFactorData,
   type TOwnerRefData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
@@ -16,6 +19,7 @@ import { ClientEntity } from "../clients/entities/client.entity";
 import { ClientSubscriptionEntity } from "../client-subscriptions/entities/client-subscription.entity";
 import { ScheduleService } from "../../common/schedule";
 import { RefreshTokenEntity } from "../auth/entities/refresh-token.entity";
+import { TwoFactorService } from "../auth/services/two-factor.service";
 import {
   BaseSettingsService,
   BaseUsersService,
@@ -38,7 +42,16 @@ export class UsersService implements OnModuleInit {
     private readonly settings: BaseSettingsService,
     private readonly entityService: EntityService,
     private readonly schedules: ScheduleService,
+    private readonly moduleRef: ModuleRef,
   ) { }
+
+  /**
+   * Resolved at call time: AuthModule already reaches this module (through
+   * business subscriptions), so importing it here would be circular.
+   */
+  private get twoFactor(): TwoFactorService {
+    return this.moduleRef.get(TwoFactorService, { strict: false });
+  }
 
   async onModuleInit() {
     await this.permissions.ensureResource(EResource.USERS);
@@ -54,6 +67,42 @@ export class UsersService implements OnModuleInit {
   /** One user by id — detail pages showing an owner / recipient. */
   get(id: string): Promise<UserEntity> {
     return this.baseUsers.get(id);
+  }
+
+  /**
+   * Staff may look after users below them (clients) only — never an admin or
+   * another staff member. Admins and the platform owner keep their reach.
+   * Tenant-scoped through `get`, so another business's users read as missing.
+   */
+  async assertCanManage(actor: UserEntity, id: string): Promise<void> {
+    if (actor.level <= EUserLevels.ADMIN) return;
+    const target = await this.get(id);
+    if (target.level <= actor.level) {
+      throw new ForbiddenException("You can only manage users below your level");
+    }
+  }
+
+  /**
+   * Read through `get` first: it is tenant-scoped, so an admin only reaches
+   * users of their own business, and a user they can't see reads as missing.
+   */
+  async getTwoFactor(id: string): Promise<ITwoFactorStatus> {
+    const user = await this.get(id);
+    return this.twoFactor.status(await this.twoFactor.identityId(user.id));
+  }
+
+  async setTwoFactor(
+    id: string,
+    actor: UserEntity,
+    input: TOperatorTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    const user = await this.get(id);
+    if (user.level === EUserLevels.PLATFORM_OWNER) {
+      throw new BadRequestException(
+        "The platform owner's two-step methods are theirs to change",
+      );
+    }
+    return this.twoFactor.setByOperator(actor, user.id, input);
   }
 
   /**

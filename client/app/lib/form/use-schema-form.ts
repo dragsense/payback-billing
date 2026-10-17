@@ -6,6 +6,7 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 import type { z } from "zod";
+import { useI18n } from "~/hooks";
 import type { FieldConfigMap } from "./field-config";
 import {
   useSchemaFields,
@@ -50,9 +51,31 @@ export function useSchemaForm<TSchema extends AnyZodSchema>({
   fieldConfig,
 }: UseSchemaFormOptions<TSchema>): UseSchemaFormResult<z.infer<TSchema>> {
   type Values = z.infer<TSchema> & FieldValues;
+  const { t } = useI18n();
+
+  // Zod's own wording ("Expected string, received date") is for developers.
+  // A message the schema wrote itself still wins over this map.
+  const errorMap: z.ZodErrorMap = (issue, ctx) => {
+    if (issue.code === "invalid_date") {
+      return { message: t("common.validation.invalidDate") };
+    }
+    if (issue.code === "invalid_type") {
+      if (issue.received === "undefined" || issue.received === "null") {
+        return { message: t("common.validation.required") };
+      }
+      if (issue.expected === "date" || issue.received === "date") {
+        return { message: t("common.validation.invalidDate") };
+      }
+      if (issue.expected === "number" || issue.received === "nan") {
+        return { message: t("common.validation.invalidNumber") };
+      }
+      return { message: t("common.validation.invalidValue") };
+    }
+    return { message: ctx.defaultError };
+  };
 
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema, { errorMap }),
     defaultValues: defaultValues as DefaultValues<Values> | undefined,
     mode,
     reValidateMode: "onChange",

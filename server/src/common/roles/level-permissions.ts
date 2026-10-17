@@ -24,10 +24,19 @@ const SUPER_ADMIN_PREM = [
   `${EResource.BUSINESS}:${EPermissionExtraAction.IMPERSONATE}`,
   `${EResource.COMPANY}:${EPermissionAction.READ}`,
   `${EResource.COMPANY}:${EPermissionAction.UPDATE}`,
-  `${EResource.USERS}:${EPermissionAction.READ}`,
-  `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.MANAGE}`,
+  // View and edit their own only — adding, deleting and restoring is the platform owner's.
+  `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.READ}`,
+  `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.UPDATE}`,
   `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,
+  // Uploading and showing their portal logos (customization).
+  `${EResource.FILES}:${EPermissionAction.READ}`,
+  `${EResource.FILES}:${EPermissionAction.CREATE}`,
+  // Their own business's keys only — `ApiKeysService.targetFor` pins them to
+  // it, and creating one needs the plan's API keys feature.
+  `${EResource.API_KEYS}:${EPermissionAction.READ}`,
+  `${EResource.API_KEYS}:${EPermissionAction.CREATE}`,
+  `${EResource.API_KEYS}:${EPermissionAction.DELETE}`,
 ] as const;
 
 const STAFF_PERMS = [

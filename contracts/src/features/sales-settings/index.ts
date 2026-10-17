@@ -1,4 +1,3 @@
-export { ECreditLimitPolicy } from "./enum";
 export {
   salesSettingsSchema,
   updateSalesSettingsSchema,

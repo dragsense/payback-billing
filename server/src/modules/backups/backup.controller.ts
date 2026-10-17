@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
+  EUserLevels,
   requestBackupSchema,
   type EBackupType,
   type EResource,
@@ -24,7 +25,11 @@ import {
   type TRequestBackupResponse,
 } from "@payback-billing/contracts";
 import type { Response } from "express";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import {
+  MaxUserLevel,
+  RequireFeatures,
+  RequirePermissions,
+} from "../../common/auth";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { BackupsService } from "./backups.service";
@@ -62,6 +67,9 @@ export function createBackupController(
 
   @ApiTags("Backups")
   @ApiBearerAuth("access-token")
+  // A backup holds the whole business's records, not just the caller's, so a
+  // client — who may read their own billings — never makes one.
+  @MaxUserLevel(EUserLevels.STAFF)
   @Controller(`backups/${type}`)
   class BackupController {
     constructor(private readonly backups: BackupsService) {}

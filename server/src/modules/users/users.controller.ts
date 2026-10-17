@@ -16,7 +16,9 @@ import type {
   IListStats,
   IMessageResponse,
   IPaginatedResponse,
+  ITwoFactorStatus,
   TChangePasswordData,
+  TOperatorTwoFactorData,
   TSetUserPasswordData,
   TUpdateUserData,
   TUserListQuery,
@@ -26,6 +28,7 @@ import {
   EResource,
   EUserLevels,
   changePasswordSchema,
+  operatorTwoFactorSchema,
   setUserPasswordSchema,
   updateUserSchema,
   userListQuerySchema,
@@ -122,16 +125,54 @@ export class UsersController {
    * `:id` route above them would swallow `me` and fail its uuid pipe.
    */
   @Patch(":id")
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.USERS,
     action: EPermissionAction.UPDATE,
   })
   async updateOne(
     @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UserEntity,
     @Body(new ZodValidationPipe(updateUserSchema)) body: TUpdateUserData,
   ): Promise<IAuthUser> {
+    await this.users.assertCanManage(actor, id);
     return toAuthUser(await this.users.updateUser(id, body));
+  }
+
+  /** One user's two-step methods, for an operator who looks after them. */
+  @Get(":id/two-factor")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.READ,
+  })
+  async getTwoFactor(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UserEntity,
+  ): Promise<ITwoFactorStatus> {
+    await this.users.assertCanManage(actor, id);
+    return this.users.getTwoFactor(id);
+  }
+
+  /**
+   * Switch one of a user's two-step methods (email on/off, app off) — the same
+   * as the business page does for its admin. Confirmed with the caller's own
+   * password.
+   */
+  @Post(":id/two-factor")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.UPDATE,
+  })
+  async setTwoFactor(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(operatorTwoFactorSchema))
+    body: TOperatorTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    await this.users.assertCanManage(user, id);
+    return this.users.setTwoFactor(id, user, body);
   }
 
   /**
@@ -139,13 +180,19 @@ export class UsersController {
    * user, a staff account, or one of their own admins. Addressed by user id,
    * so it serves every account type.
    */
-  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @Post(":id/reset-password")
-  setPassword(
+  @RequirePermissions({
+    resource: EResource.USERS,
+    action: EPermissionAction.UPDATE,
+  })
+  async setPassword(
     @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UserEntity,
     @Body(new ZodValidationPipe(setUserPasswordSchema))
     body: TSetUserPasswordData,
   ): Promise<IMessageResponse> {
+    await this.users.assertCanManage(actor, id);
     return this.users.setPassword(id, body.newPassword);
   }
 

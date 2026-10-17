@@ -112,9 +112,6 @@ type TLine = Pick<
 const toDateOnly = (value: Date | null | undefined): string | null =>
   value ? value.toISOString().slice(0, 10) : null;
 
-const addDays = (date: Date, days: number): Date =>
-  new Date(date.getTime() + days * 86_400_000);
-
 /** What one unit of a stored line costs after discount, before tax. */
 const netUnitCost = (line: Pick<TLine, "lineSubtotal" | "quantity">) =>
   dec(line.quantity).gt(0)
@@ -238,8 +235,7 @@ export class PurchasesService implements OnModuleInit {
             supplierInvoiceNo: input.supplierInvoiceNo ?? null,
             supplierInvoiceDate: toDateOnly(input.supplierInvoiceDate),
             dueDate: toDateOnly(
-              input.dueDate ??
-                addDays(purchaseDate, supplier.paymentTermsDays ?? 0),
+              input.dueDate ?? purchaseDate,
             ),
             warehouseId: warehouse.id,
             status: EPurchaseStatus.DRAFT,

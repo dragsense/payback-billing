@@ -66,15 +66,17 @@ export class TokenService {
     // business (admin, staff, client) is found by their tenant.
     // A business owner sits in the platform's tenant; their business is the
     // one they own.
-    const business =
-      user.level === EUserLevels.SUPER_ADMIN
-        ? null
-        : user.tenantId
-          ? await this.businesses.findByTenantId(user.tenantId)
-          : null;
-    const businessId = business?.id ?? null;
-    const subscriptionFeatures = businessId
-      ? await this.businessSubscriptions.getSubscriptionFeatures(businessId)
+    const isOwner = user.level === EUserLevels.SUPER_ADMIN;
+    const business = isOwner
+      ? await this.businesses.findByUserId(user.id)
+      : user.tenantId
+        ? await this.businesses.findByTenantId(user.tenantId)
+        : null;
+    // The owner's session stays unscoped (no businessId); it only carries
+    // their own plan's features, so plan-gated UI (customization) shows.
+    const businessId = isOwner ? null : (business?.id ?? null);
+    const subscriptionFeatures = business
+      ? await this.businessSubscriptions.getSubscriptionFeatures(business.id)
       : [];
     return toAuthUser(user, subscriptionFeatures, businessId, permissions);
   }

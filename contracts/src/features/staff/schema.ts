@@ -197,7 +197,14 @@ export const updateStaffSchema = createStaffSchema.partial().extend({
  */
 export const createStaffPaymentSchema = z.object({
   paymentDate: field(
-    z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Payment date is required"),
+    // The date picker hands over a Date; the payment keeps a calendar day.
+    z.preprocess(
+      (v) =>
+        v instanceof Date && !Number.isNaN(v.getTime())
+          ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`
+          : v,
+      z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Payment date is required"),
+    ),
     {
       type: "date",
       label: "Payment date",

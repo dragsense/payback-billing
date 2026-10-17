@@ -55,6 +55,7 @@ export const businessIntegrationOpsCore = {
   /** Allowed types follow the business's active plan — see `IntegrateModal`. */
   createBusinessIntegration: {
     kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
     permission: {
       resource: EResource.BUSINESS_INTEGRATIONS,
       action: EPermissionAction.CREATE,
@@ -112,6 +113,7 @@ export const businessIntegrationOpsCore = {
   },
   deleteBusinessIntegration: {
     kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
     permission: {
       resource: EResource.BUSINESS_INTEGRATIONS,
       action: EPermissionAction.DELETE,
@@ -124,6 +126,7 @@ export const businessIntegrationOpsCore = {
   },
   restoreBusinessIntegration: {
     kind: "mutation" as const,
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
     permission: {
       resource: EResource.BUSINESS_INTEGRATIONS,
       action: EPermissionAction.UPDATE,

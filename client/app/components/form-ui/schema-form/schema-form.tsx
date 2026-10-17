@@ -6,6 +6,7 @@ import {
   useSchemaForm,
   type SchemaFieldMap,
   type UseSchemaFormOptions,
+  revealFirstError,
 } from "~/lib/form";
 import { cn } from "~/lib/utils";
 
@@ -118,9 +119,16 @@ export function SchemaForm<TSchema extends AnyZodSchema>({
     <form
       id={id}
       className={cn(!children && "space-y-4", className)}
-      onSubmit={form.handleSubmit(async (values) => {
-        await onSubmit(values);
-      })}
+      onSubmit={(event) => {
+        // Validation is async; React clears `currentTarget` once dispatch ends.
+        const target = event.currentTarget;
+        return form.handleSubmit(
+          async (values) => {
+            await onSubmit(values);
+          },
+          () => revealFirstError(target),
+        )(event);
+      }}
     >
       {children ? children(ctx) : Object.values(fields)}
       {resolvedFooter}

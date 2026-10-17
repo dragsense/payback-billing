@@ -493,8 +493,8 @@ export class BusinessDomain1787800000000 implements MigrationInterface {
  * `permissions.isAllowedForBusiness` — the platform owner's decision, per
  * catalog permission, on whether businesses may be given it.
  *
- * Defaults to `true`, so every existing permission stays allowed and roles
- * and pickers behave exactly as before until one is switched off.
+ * Defaults to `false`: businesses get no permission until the platform owner
+ * switches it on, matching the entity default.
  */
 export class BusinessPermissions1787900000000 implements MigrationInterface {
   name = "BusinessPermissions1787900000000";
@@ -502,7 +502,7 @@ export class BusinessPermissions1787900000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       ALTER TABLE "permissions"
-      ADD COLUMN IF NOT EXISTS "isAllowedForBusiness" boolean NOT NULL DEFAULT true
+      ADD COLUMN IF NOT EXISTS "isAllowedForBusiness" boolean NOT NULL DEFAULT false
     `);
   }
 

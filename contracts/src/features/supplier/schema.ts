@@ -36,8 +36,6 @@ export const supplierSchema = z.object({
   registeredWith: z.array(z.nativeEnum(EIntegrationType)),
   filerStatus: z.nativeEnum(ESupplierFilerStatus),
   lastAtlCheckDate: z.string().nullable(),
-  paymentTermsDays: z.number().int(),
-  creditLimit: z.number().nullable(),
   currency: z.nativeEnum(ESubscriptionBillingCurrency),
   bankName: z.string().nullable(),
   accountTitle: z.string().nullable(),
@@ -129,17 +127,6 @@ export const createSupplierSchema = z.object({
       z.coerce.date().nullable().optional().default(null),
     ),
     { type: "date", label: "Last ATL check", order: 17 },
-  ),
-  paymentTermsDays: field(
-    z.coerce.number().int().min(0).max(3650).optional().default(0),
-    { type: "number", label: "Payment terms (days)", order: 18 },
-  ),
-  creditLimit: field(
-    z.preprocess(
-      emptyToNull,
-      z.coerce.number().min(0).nullable().optional().default(null),
-    ),
-    { type: "number", label: "Credit limit", order: 19 },
   ),
   currency: field(
     z

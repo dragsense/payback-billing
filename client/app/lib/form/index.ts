@@ -12,6 +12,7 @@ export {
   resolveOptions,
 } from "./field-config";
 export { SchemaField, FieldShell, type SchemaFieldProps } from "./schema-field";
+export { revealFirstError } from "./reveal-first-error";
 export {
   useSchemaFields,
   type SchemaFieldMap,

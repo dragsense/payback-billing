@@ -39,7 +39,7 @@ export function isSupplier(value: unknown): value is ISupplier {
       typeof value === "object" &&
       "id" in value &&
       "code" in value &&
-      "paymentTermsDays" in value,
+      "currency" in value,
   );
 }
 
@@ -112,8 +112,6 @@ export function SupplierFormModal({
           lastAtlCheckDate: row?.lastAtlCheckDate
             ? new Date(row.lastAtlCheckDate)
             : null,
-          paymentTermsDays: row?.paymentTermsDays ?? 0,
-          creditLimit: row?.creditLimit ?? null,
           currency: row?.currency ?? ESubscriptionBillingCurrency.PKR,
           bankName: row?.bankName ?? null,
           accountTitle: row?.accountTitle ?? null,
@@ -170,8 +168,6 @@ export function SupplierFormModal({
             label: t("suppliers.fields.lastAtlCheckDate"),
             maxDate: new Date(),
           },
-          paymentTermsDays: { label: t("suppliers.fields.paymentTermsDays") },
-          creditLimit: { label: t("suppliers.fields.creditLimit") },
           currency: { label: t("suppliers.fields.currency") },
           bankName: { label: t("suppliers.fields.bankName") },
           accountTitle: { label: t("suppliers.fields.accountTitle") },
@@ -247,15 +243,11 @@ export function SupplierFormModal({
               title={t("suppliers.sections.terms")}
               form={form}
               names={[
-                "paymentTermsDays",
-                "creditLimit",
                 "currency",
                 "openingBalance",
                 "openingBalanceCurrency",
               ]}
             >
-              {fields.paymentTermsDays}
-              {fields.creditLimit}
               {fields.currency}
               {fields.openingBalance}
               {fields.openingBalanceCurrency}

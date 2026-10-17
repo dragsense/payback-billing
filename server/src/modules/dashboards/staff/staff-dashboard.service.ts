@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  EClientReceiptStatus,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
@@ -11,8 +12,7 @@ import { PermissionsService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { EntityService } from "../../../common/database";
 import { permissionNamesAllow } from "../../../common/roles";
-import { BILLING_QUERY } from "../../billings/billings.service";
-import { BillingEntity } from "../../billings/entities/billing.entity";
+import { ClientReceiptEntity } from "../../client-receipts/entities";
 import { BusinessDashboardService } from "../business/business-dashboard.service";
 
 @Injectable()
@@ -60,30 +60,29 @@ export class StaffDashboardService {
 
     const collectedRow =
       userId && sections.collections
-        ? await this.entityService
-            .query(
-              BillingEntity,
-              BILLING_QUERY,
-              {
-                page: 1,
-                limit: 1,
-                collectedByUserId: userId,
-                billingCurrency: stats.currency,
-              },
-              { access: [] },
-            )
-            .then((qb) =>
-              qb
-                .andWhere('billing."createdAt" BETWEEN :start AND :end', {
-                  start: new Date(`${stats.dateRange.from}T00:00:00.000Z`),
-                  end: new Date(`${stats.dateRange.to}T23:59:59.999Z`),
-                })
-                .select("COALESCE(SUM(billing.paidAmount), 0)", "total")
-                // A sum has no rows to order — the list's default sort would
-                // make Postgres demand a GROUP BY.
-                .orderBy()
-                .getRawOne<{ total: string }>(),
-            )
+        ? // Money is collected on receipts: the posted ones this staff
+          // member took, in the dashboard's currency and period.
+          await this.entityService
+            .getRepository(ClientReceiptEntity)
+            .createQueryBuilder("receipt")
+            .select("COALESCE(SUM(receipt.amount), 0)", "total")
+            .where('receipt."tenantId" IS NOT DISTINCT FROM :tenantId', {
+              tenantId: RequestContext.get("tenantId") ?? null,
+            })
+            .andWhere('receipt."deletedAt" IS NULL')
+            .andWhere('receipt."collectedByUserId" = :userId', { userId })
+            .andWhere("receipt.status = :status", {
+              status: EClientReceiptStatus.POSTED,
+            })
+            .andWhere("receipt.currency = :currency", {
+              currency: stats.currency,
+            })
+            .andWhere('receipt."receiptDate" BETWEEN :start AND :end', {
+              // A timestamp: the last day counts in full.
+              start: new Date(`${stats.dateRange.from}T00:00:00.000Z`),
+              end: new Date(`${stats.dateRange.to}T23:59:59.999Z`),
+            })
+            .getRawOne<{ total: string }>()
         : undefined;
 
     return {
