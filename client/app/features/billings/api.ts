@@ -1,13 +1,11 @@
 import type {
   IBilling,
-  IBillingCollectedSummary,
   IBillingHistory,
   IBillingIntegrationOption,
   IBillingOutstandingSummary,
   IInvoiceNumberPreview,
   IMessageResponse,
   IPaginatedResponse,
-  TBillingCollectedQuery,
   TBillingHistoryListQuery,
   TBillingListQuery,
   TBillingStatusChangeData,
@@ -29,7 +27,7 @@ import { API_BASE_URL, apiRequest, BaseService } from "~/lib/api";
  * column exists and the raw response includes it, `updateBillingNotesSchema`
  * writes it) so it's added here rather than widening the shared contract.
  */
-export type IBillingWithDetails = IBilling & { notes?: string | null };
+export type TBillingWithDetails = IBilling & { notes?: string | null };
 
 class BillingsService extends BaseService<IBilling> {
   constructor() {
@@ -47,7 +45,7 @@ class BillingsService extends BaseService<IBilling> {
   }
 
   getOne(id: string) {
-    return this.getSingle<IBillingWithDetails>(undefined, `/${id}`);
+    return this.getSingle<TBillingWithDetails>(undefined, `/${id}`);
   }
 
   /** The days a client is given to pay; zero where credit control is off. */
@@ -149,14 +147,6 @@ class BillingsService extends BaseService<IBilling> {
     return this.getSingle<IBillingOutstandingSummary>(
       undefined,
       userId ? `/user/${userId}/outstanding` : "/me/outstanding",
-    );
-  }
-
-  /** `userId` omitted → what the caller collected. */
-  collected(userId?: string, query: TBillingCollectedQuery = {}) {
-    return this.getSingle<IBillingCollectedSummary>(
-      query,
-      userId ? `/collected/user/${userId}` : "/collected/me",
     );
   }
 

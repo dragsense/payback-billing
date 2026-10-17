@@ -3,9 +3,12 @@ import type { IMessageResponse } from "../../common/interface";
 import {
   allocateClientReceiptSchema,
   cancelClientReceiptSchema,
+  clientAdvancesQuerySchema,
+  clientReceiptCollectedQuerySchema,
   clientReceiptAllocationInputSchema,
   clientReceiptListQuerySchema,
   createClientReceiptSchema,
+  refundClientReceiptSchema,
   updateClientReceiptSchema,
 } from "./schema";
 
@@ -18,6 +21,11 @@ export type TAllocateClientReceiptData = z.infer<
   typeof allocateClientReceiptSchema
 >;
 export type TCancelClientReceiptData = z.infer<typeof cancelClientReceiptSchema>;
+export type TRefundClientReceiptData = z.infer<typeof refundClientReceiptSchema>;
+export type TClientAdvancesQuery = z.infer<typeof clientAdvancesQuerySchema>;
+export type TClientReceiptCollectedQuery = z.infer<
+  typeof clientReceiptCollectedQuerySchema
+>;
 export type TClientReceiptListQuery = z.infer<
   typeof clientReceiptListQuerySchema
 >;

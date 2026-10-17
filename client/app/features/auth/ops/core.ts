@@ -15,13 +15,26 @@ import type {
   TResetPasswordWithOtpData,
   TVerifyOtpData,
   TResendOtpData,
+  TConfirmEmailOtpData,
+  TConfirmPasswordData,
+  TConfirmTotpData,
+  TDisableTwoFactorData,
+  TSendTwoFactorEmailData,
+  TSetPreferredTwoFactorData,
+  TVerifyTwoFactorData,
 } from "@payback-billing/contracts";
 import { markRefreshUnavailable, setCsrfToken } from "~/lib/api";
 import { queryClient } from "~/lib/query";
-import { invalidateQueriesKey, type OpConfig } from "~/ops";
+import {
+  invalidateQueriesKey,
+  refetchOp,
+  type OpConfig,
+  type OpsBag,
+} from "~/ops";
 import { authService } from "../api";
 
 import { authKeys } from "../query-keys";
+import { isTwoFactorChallenge } from "../session";
 
 export type AppSession = {
   user: IAuthUser;
@@ -64,14 +77,21 @@ export function applyImpersonationSession(response: ILoginResponse) {
   });
 }
 
+function refetchTwoFactor(_r: unknown, _v: unknown, ops: OpsBag) {
+  refetchOp(ops, "twoFactorStatus");
+}
+
 export const authOpsCore = {
   login: {
     kind: "mutation" as const,
     toast: false as const,
     mutate: (vars: unknown) => authService.login(vars as TLoginData),
     auto: true,
+    // A two-factor challenge is not a session — the form moves to its step.
     onSuccess: (result: unknown) => {
-      applyLoginSession(result as ILoginResponse);
+      if (!isTwoFactorChallenge(result)) {
+        applyLoginSession(result as ILoginResponse);
+      }
     },
     onError: (error: Error) => {
       console.error("[auth.login]", error.message);
@@ -114,7 +134,9 @@ export const authOpsCore = {
     mutate: (vars: unknown) => authService.verifyOtp(vars as TVerifyOtpData),
     auto: true,
     onSuccess: (result: unknown) => {
-      applyLoginSession(result as ILoginResponse);
+      if (!isTwoFactorChallenge(result)) {
+        applyLoginSession(result as ILoginResponse);
+      }
     },
     onError: (error: Error) => {
       console.error("[auth.verifyOtp]", error.message);
@@ -143,6 +165,85 @@ export const authOpsCore = {
     toast: false as const,
     mutate: (vars: unknown) => authService.resendOtp(vars as TResendOtpData),
     auto: false,
+  },
+  /** Second step of a sign-in — the session arrives only here. */
+  verifyTwoFactor: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.verifyTwoFactor(vars as TVerifyTwoFactorData),
+    auto: true,
+    onSuccess: (result: unknown) => {
+      applyLoginSession(result as ILoginResponse);
+    },
+  },
+  /** Email (or re-email) the code of an open two-factor sign-in. */
+  sendTwoFactorEmail: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.sendTwoFactorEmail(vars as TSendTwoFactorEmailData),
+    auto: false,
+  },
+  /** The signed-in user's own two-factor settings. */
+  twoFactorStatus: {
+    kind: "query" as const,
+    fetch: () => authService.twoFactorStatus(),
+    queryKey: () => authKeys.twoFactor(),
+    invalidateKey: authKeys.twoFactor(),
+  },
+  setupTotp: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.setupTotp(vars as TConfirmPasswordData),
+    auto: false,
+  },
+  confirmTotp: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.confirmTotp(vars as TConfirmTotpData),
+    auto: false,
+    onSuccess: refetchTwoFactor,
+  },
+  setupEmailOtp: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.setupEmailOtp(vars as TConfirmPasswordData),
+    auto: false,
+  },
+  confirmEmailOtp: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.confirmEmailOtp(vars as TConfirmEmailOtpData),
+    auto: false,
+    onSuccess: refetchTwoFactor,
+  },
+  disableTwoFactor: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.disableTwoFactor(vars as TDisableTwoFactorData),
+    auto: false,
+    onSuccess: refetchTwoFactor,
+  },
+  setPreferredTwoFactor: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      authService.setPreferredTwoFactor(vars as TSetPreferredTwoFactorData),
+    auto: false,
+    onSuccess: refetchTwoFactor,
+  },
+  regenerateRecoveryCodes: {
+    kind: "mutation" as const,
+    toast: false as const,
+    mutate: (vars: unknown) =>
+      authService.regenerateRecoveryCodes(vars as TConfirmPasswordData),
+    auto: false,
+    onSuccess: refetchTwoFactor,
   },
   /** Sign out everywhere, then drop this browser's session. */
   logoutAll: {

@@ -5,6 +5,7 @@ import {
   type TAllocateClientReceiptData,
   type TCancelClientReceiptData,
   type TCreateClientReceiptData,
+  type TRefundClientReceiptData,
   type TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
 import { Ban, CircleCheck, FilePen, Wallet } from "lucide-react";
@@ -22,6 +23,7 @@ import { clientReceiptKeys } from "../query-keys";
 import { AllocateReceiptModal } from "../form/allocate-receipt-modal";
 import { CancelClientReceiptModal } from "../form/cancel-client-receipt-modal";
 import { ClientReceiptFormModal } from "../form/client-receipt-form-modal";
+import { RefundAdvanceModal } from "../form/refund-advance-modal";
 import { ClientReceiptList } from "../list/client-receipt-list";
 import { ClientReceiptView } from "../view/client-receipt-view";
 
@@ -79,6 +81,28 @@ export const clientReceiptOpsCore = {
     component: ClientReceiptList,
     auto: false,
   },
+  /**
+   * `GET /client-receipts/collected/user/:userId` — what one staff member
+   * collected, per currency. Separate from `listClientReceiptsCollectedBy`
+   * (the rows): one op per independent read.
+   */
+  getClientReceiptsCollected: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.CLIENT_RECEIPTS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { userId: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      clientReceiptKeys.collected({ userId: params.userId }),
+    invalidateKey: clientReceiptKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const userId = typeof params.userId === "string" ? params.userId : "";
+      if (!userId) return Promise.resolve(null);
+      return clientReceiptsService.collected(userId);
+    },
+    auto: false,
+  },
   listClientReceiptsCollectedBy: {
     kind: "query" as const,
     permission: {
@@ -108,6 +132,35 @@ export const clientReceiptOpsCore = {
         ...listQuery(params),
         collectedByUserId,
       });
+    },
+    auto: false,
+  },
+  /**
+   * A client's posted receipts still holding an advance — read by the Pay and
+   * new-receipt forms and the client page to offer applying it.
+   */
+  listClientAdvances: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.CLIENT_RECEIPTS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { companyId: "", currency: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      clientReceiptKeys.advances(
+        String(params.companyId ?? ""),
+        String(params.currency ?? ""),
+      ),
+    invalidateKey: clientReceiptKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const companyId =
+        typeof params.companyId === "string" ? params.companyId : "";
+      if (!companyId) return Promise.resolve([]);
+      const currency =
+        typeof params.currency === "string" && params.currency
+          ? params.currency
+          : undefined;
+      return clientReceiptsService.advances({ companyId, currency });
     },
     auto: false,
   },
@@ -193,6 +246,24 @@ export const clientReceiptOpsCore = {
     component: AllocateReceiptModal,
     auto: true,
     onSuccess: onSettled,
+  },
+  /** Money out of a cash account back to the client — its own grant. */
+  refundClientReceipt: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.CLIENT_RECEIPTS,
+      action: EPermissionExtraAction.REFUND,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TRefundClientReceiptData;
+      return clientReceiptsService.refund(id, body);
+    },
+    component: RefundAdvanceModal,
+    auto: true,
+    onSuccess: (result: unknown, vars: unknown, ops: OpsBag) => {
+      onSettled(result, vars, ops);
+      invalidateQueriesKey(["cash-accounts"]);
+    },
   },
   /** Reverses a posted receipt — opened with it, to ask for the reason. */
   cancelClientReceipt: {

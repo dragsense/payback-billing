@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type {
+  businessAdminSchema,
   businessSchema,
   customDomainDnsSchema,
   impersonationLinkSchema,
@@ -22,3 +23,5 @@ export interface ICreateBusinessResponse extends IMessageResponse {
    */
   credentials?: TUserCredentials;
 }
+
+export interface IBusinessAdmin extends z.infer<typeof businessAdminSchema> {}

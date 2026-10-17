@@ -1,5 +1,7 @@
 import {
   DEFAULT_USER_PREFERENCES,
+  resolveCurrencySettings,
+  type ICurrencySettings,
   type IUserPreferences,
   type TSaveEntitySettingsData,
   type TUpdateCurrencySettingsData,
@@ -11,6 +13,7 @@ import {
   type OpsBag,
 } from "~/ops";
 import { currencySettingsService, settingsService } from "../api";
+import { CurrencySettingsForm } from "../form/currency-settings-form";
 import { SettingsForm } from "../form/settings-form";
 import { parsePreferences } from "../lib/preferences";
 import { settingsKeys } from "../query-keys";
@@ -21,6 +24,14 @@ export async function fetchPreferences(): Promise<IUserPreferences> {
     return parsePreferences(res.settings);
   } catch {
     return DEFAULT_USER_PREFERENCES;
+  }
+}
+
+export async function fetchCurrencySettings(): Promise<ICurrencySettings> {
+  try {
+    return resolveCurrencySettings({ ...(await currencySettingsService.get()) });
+  } catch {
+    return resolveCurrencySettings(null);
   }
 }
 
@@ -44,13 +55,27 @@ export const settingsOpsCore = {
       invalidateQueriesKey(settingsKeys.all);
     },
   },
+} satisfies Record<string, OpConfig>;
+
+/** Currency page — the business's currency, its own query and endpoint. */
+export const currencySettingsOpsCore = {
+  currencySettings: {
+    kind: "query" as const,
+    fetch: fetchCurrencySettings,
+    queryKey: () => settingsKeys.currency(),
+    invalidateKey: settingsKeys.currency(),
+    component: CurrencySettingsForm,
+    auto: true,
+    queryOptions: { staleTime: 5 * 60_000, retry: false },
+  },
   updateCurrencySettings: {
     kind: "mutation" as const,
     mutate: (vars: unknown) =>
       currencySettingsService.update(vars as TUpdateCurrencySettingsData),
     onSuccess: (_r: unknown, _v: unknown, ops: OpsBag) => {
-      refetchOp(ops, "settings");
-      invalidateQueriesKey(settingsKeys.all);
+      refetchOp(ops, "currencySettings");
+      // `useCurrencyFormat()` reads this same key app-wide.
+      invalidateQueriesKey(settingsKeys.currency());
     },
   },
 } satisfies Record<string, OpConfig>;

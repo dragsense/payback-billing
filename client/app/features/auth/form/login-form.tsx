@@ -6,6 +6,7 @@ import { SchemaForm } from "~/components/form-ui";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
+import { isTwoFactorChallenge, saveTwoFactorChallenge } from "../session";
 
 /** loginPageOps.login component. */
 export function LoginForm({
@@ -48,7 +49,12 @@ export function LoginForm({
         }}
         onSubmit={async (values) => {
           await submit(values as TLoginData, undefined, {
-            onSuccess: () => {
+            onSuccess: (result) => {
+              if (isTwoFactorChallenge(result)) {
+                saveTwoFactorChallenge(result);
+                void navigate(PUBLIC_ROUTES.TWO_FACTOR);
+                return;
+              }
               void navigate(DEFAULT_HOME, { replace: true });
             },
           });

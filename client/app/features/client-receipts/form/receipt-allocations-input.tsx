@@ -11,10 +11,8 @@ import { OUTSTANDING_BILLINGS_PAGE_OP } from "~/features/sales-documents/ops/bun
 import { salesInvoicesService } from "~/features/sales-documents/api";
 import { useDateFormat } from "~/features/settings";
 import { useDebouncedValue, useI18n } from "~/hooks";
+import { allocatedTotal, type TAllocationDrafts } from "~/lib/allocation-drafts";
 import { useMaybeOp, type OpsStore } from "~/ops";
-
-/** Amount typed against each invoice, by invoice id. Blank is "nothing". */
-export type AllocationDrafts = Record<string, string>;
 
 /** The most invoices one receipt can be set against. */
 export const MAX_ALLOCATED_INVOICES = 500;
@@ -26,13 +24,10 @@ export const MAX_ALLOCATED_INVOICES = 500;
 export type InvoiceInfo = Pick<IOutstandingBilling, "id" | "invoiceRef" | "title"> &
   Partial<Pick<IOutstandingBilling, "dueDate" | "outstandingAmount">>;
 
-export const toAllocationsPayload = (drafts: AllocationDrafts) =>
+export const toAllocationsPayload = (drafts: TAllocationDrafts) =>
   Object.entries(drafts)
     .filter(([, amount]) => Number(amount) > 0)
     .map(([billingId, amount]) => ({ billingId, amount: Number(amount) }));
-
-export const allocatedTotal = (drafts: AllocationDrafts) =>
-  Object.values(drafts).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -61,10 +56,10 @@ export function ReceiptAllocationsInput({
   currency: string;
   /** What there is to allocate: the amount received plus the tax withheld. */
   available: number;
-  drafts: AllocationDrafts;
+  drafts: TAllocationDrafts;
   /** Invoices already on a saved receipt, so the selected column can name them. */
   seed?: InvoiceInfo[];
-  onChange: (drafts: AllocationDrafts) => void;
+  onChange: (drafts: TAllocationDrafts) => void;
   /** Another client or currency was chosen: those invoices are not this receipt's. */
   onClientChange: () => void;
   /**
@@ -159,7 +154,7 @@ export function ReceiptAllocationsInput({
       currency: currency || undefined,
     });
     let remaining = round2(available);
-    const next: AllocationDrafts = {};
+    const next: TAllocationDrafts = {};
     for (const invoice of invoices) {
       if (remaining <= 0 || Object.keys(next).length >= MAX_ALLOCATED_INVOICES) {
         break;

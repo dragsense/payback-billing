@@ -21,6 +21,17 @@ export const accountPageOps = createOps({
     pickOps(profileOpsCore, ["myProfileDetails", "updateMyProfileDetails"]),
     // "Sign out of all devices" — owned by auth.
     pickOps(authOpsCore, ["logoutAll"]),
+    // Security — two-step sign-in, owned by auth.
+    pickOps(authOpsCore, [
+      "twoFactorStatus",
+      "setupTotp",
+      "confirmTotp",
+      "setupEmailOtp",
+      "confirmEmailOtp",
+      "disableTwoFactor",
+      "setPreferredTwoFactor",
+      "regenerateRecoveryCodes",
+    ]),
     // The session carries the user's name/email — refresh it after an edit.
     pickOps(accountOpsCore, {
       updateMe: {

@@ -2,7 +2,7 @@
 export enum EAppMode {
   SINGLE_USER = "single_user",
   SINGLE_DOMAIN_TENANT = "single_domain_tenant",
-  SUBDOMAIN_TENANT = "subdomain_tenant",
+  DOMAIN_TENANT = "domain_tenant",
 }
 
 /** Database isolation mode (middleware only for now — no multi-DB routing). */

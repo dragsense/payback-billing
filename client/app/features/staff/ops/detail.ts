@@ -1,5 +1,4 @@
 import { createOps, pickOps } from "~/ops";
-import { billingsOpsCore } from "~/features/billings/ops/core";
 import { clientReceiptOpsCore } from "~/features/client-receipts/ops/core";
 import { permissionOpsCore } from "~/features/permissions";
 import { roleOpsCore } from "~/features/roles";
@@ -28,9 +27,9 @@ export const staffDetailOps = createOps({
     pickOps(userOpsCore, ["getUser"]),
     userEditOps(),
     // Collected totals and the receipts attributed to this staff member.
-    pickOps(billingsOpsCore, [
-      "getBillingsCollected",
+    pickOps(clientReceiptOpsCore, [
+      "getClientReceiptsCollected",
+      "listClientReceiptsCollectedBy",
     ]),
-    pickOps(clientReceiptOpsCore, ["listClientReceiptsCollectedBy"]),
   ],
 });

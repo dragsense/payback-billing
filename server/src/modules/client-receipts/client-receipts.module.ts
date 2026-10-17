@@ -12,6 +12,7 @@ import { ClientReceiptsService } from "./client-receipts.service";
 import {
   ClientReceiptAllocationEntity,
   ClientReceiptEntity,
+  ClientReceiptRefundEntity,
 } from "./entities";
 
 @Module({
@@ -19,6 +20,7 @@ import {
     TypeOrmModule.forFeature([
       ClientReceiptEntity,
       ClientReceiptAllocationEntity,
+      ClientReceiptRefundEntity,
     ]),
     RolesModule,
     CompaniesModule,

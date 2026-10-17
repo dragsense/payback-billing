@@ -1,6 +1,5 @@
 import { ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import {
-  EBillingStatus,
   billingDisplayStatus,
   EResource,
   ESubscriptionBillingCurrency,
@@ -38,6 +37,12 @@ const OVERDUE_SQL = PAYMENT.overdue;
 
 /** Money actually received — a part-paid billing counts only its paid part. */
 const COLLECTED_SQL = PAYMENT.collected;
+
+/** Owing but not yet past due — part-paid billings included. */
+const PENDING_SQL = `(${PAYMENT.owing} AND NOT ${OVERDUE_SQL})`;
+
+/** Charged amount; credit notes and cancelled/refunded billings count as zero. */
+const CHARGED_SQL = `(CASE WHEN ${PAYMENT.charge} THEN billing.amount ELSE 0 END)`;
 
 function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -230,28 +235,30 @@ export class BusinessDashboardService implements OnModuleInit {
       billingsInRange().then((qb) =>
         qb
           .select('billing."billingCurrency"::text', "currency")
-          .addSelect("COALESCE(SUM(billing.amount), 0)", "totalAmount")
+          .addSelect(`COALESCE(SUM(${CHARGED_SQL}), 0)`, "totalAmount")
           .addSelect(`COALESCE(SUM(${COLLECTED_SQL}), 0)`, "paidAmount")
           .addSelect(
-            `COALESCE(SUM(CASE WHEN ${PAYMENT.unpaid} THEN billing.amount ELSE 0 END), 0)`,
+            `COALESCE(SUM(CASE WHEN ${PENDING_SQL} THEN ${PAYMENT.outstanding} ELSE 0 END), 0)`,
             "pendingAmount",
           )
           .addSelect(
-            `COALESCE(SUM(CASE WHEN ${OVERDUE_SQL} THEN billing.amount ELSE 0 END), 0)`,
+            `COALESCE(SUM(CASE WHEN ${OVERDUE_SQL} THEN ${PAYMENT.outstanding} ELSE 0 END), 0)`,
             "overdueAmount",
           )
-          .addSelect("COALESCE(AVG(billing.amount), 0)", "averageAmount")
-          .addSelect("COUNT(*)", "totalCount")
           .addSelect(
-            `COUNT(*) FILTER (WHERE ${PAYMENT.paid})`,
+            `COALESCE(AVG(billing.amount) FILTER (WHERE ${PAYMENT.charge}), 0)`,
+            "averageAmount",
+          )
+          .addSelect(`COUNT(*) FILTER (WHERE ${PAYMENT.charge})`, "totalCount")
+          .addSelect(
+            `COUNT(*) FILTER (WHERE ${PAYMENT.charge} AND ${PAYMENT.paid})`,
             "paidCount",
           )
           .addSelect(
-            `COUNT(*) FILTER (WHERE ${PAYMENT.unpaid})`,
+            `COUNT(*) FILTER (WHERE ${PENDING_SQL})`,
             "pendingCount",
           )
           .addSelect(`COUNT(*) FILTER (WHERE ${OVERDUE_SQL})`, "overdueCount")
-          .setParameter("now", now)
           .groupBy('billing."billingCurrency"')
           .orderBy('"totalCount"', "DESC")
           .getRawMany<Record<string, string>>(),
@@ -260,7 +267,7 @@ export class BusinessDashboardService implements OnModuleInit {
         qb
           .select('billing."billingCurrency"::text', "currency")
           .addSelect(bucketSql, "period")
-          .addSelect("COALESCE(SUM(billing.amount), 0)", "total")
+          .addSelect(`COALESCE(SUM(${CHARGED_SQL}), 0)`, "total")
           .addSelect(`COALESCE(SUM(${COLLECTED_SQL}), 0)`, "paid")
           .groupBy('billing."billingCurrency"')
           .addGroupBy(bucketSql)
@@ -302,13 +309,13 @@ export class BusinessDashboardService implements OnModuleInit {
         BILLING_QUERY,
         { page: 1, limit: 1 },
         { access: [] },
-      ).then((qb) => qb.andWhere(PAYMENT.unpaid).getCount()),
+      ).then((qb) => qb.andWhere(PENDING_SQL).getCount()),
       this.entityService.query(
         BillingEntity,
         BILLING_QUERY,
         { page: 1, limit: 1 },
         { access: [] },
-      ).then((qb) => qb.andWhere(OVERDUE_SQL, { now }).getCount()),
+      ).then((qb) => qb.andWhere(OVERDUE_SQL).getCount()),
       this.entityService.query(
         BillingEntity,
         BILLING_QUERY,
@@ -320,9 +327,8 @@ export class BusinessDashboardService implements OnModuleInit {
         { access: [] },
       ).then((qb) =>
         qb
-          .andWhere(PAYMENT.paid)
           .andWhere('billing."createdAt" >= :monthStart', { monthStart })
-          .select("COALESCE(SUM(billing.amount), 0)", "total")
+          .select(`COALESCE(SUM(${COLLECTED_SQL}), 0)`, "total")
           // A sum has no rows to order — the list's default sort would make
           // Postgres demand a GROUP BY.
           .orderBy()

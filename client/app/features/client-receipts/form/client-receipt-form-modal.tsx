@@ -25,12 +25,12 @@ import {
 } from "~/features/sales-documents/hooks/use-client-options";
 import { useCashAccountOptions } from "~/features/cash-accounts/hooks/use-cash-account-options";
 import { useI18n } from "~/hooks";
+import { allocatedTotal, type TAllocationDrafts } from "~/lib/allocation-drafts";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
+import { ClientAdvancesNotice } from "../view/client-advances-notice";
 import {
   ReceiptAllocationsInput,
-  allocatedTotal,
   toAllocationsPayload,
-  type AllocationDrafts,
   type InvoiceInfo,
 } from "./receipt-allocations-input";
 
@@ -147,7 +147,7 @@ export function ClientReceiptFormModal({
     [saved],
   );
 
-  const [drafts, setDrafts] = useState<AllocationDrafts>({});
+  const [drafts, setDrafts] = useState<TAllocationDrafts>({});
   const [documents, setDocuments] = useState<UploadedDoc[]>([]);
   const [createdReceiptIds, setCreatedReceiptIds] = useState<
     Record<string, string>
@@ -413,10 +413,11 @@ export function ClientReceiptFormModal({
               ) {
                 throw new Error(t("billings.pay.receiptCreateFailed"));
               }
-              receiptId = result.id;
+              const newId = result.id;
+              receiptId = newId;
               setCreatedReceiptIds((previous) => ({
                 ...previous,
-                [billingTarget.id]: receiptId,
+                [billingTarget.id]: newId,
               }));
             }
             try {
@@ -490,6 +491,17 @@ export function ClientReceiptFormModal({
               {fields.chequeDate}
               {fields.reference}
               <div className="sm:col-span-2">{fields.notes}</div>
+
+              {/* Money the client already left with us comes first: applying
+                  it may leave nothing new to take. */}
+              {isEdit || lockedAfterCreate ? null : (
+                <ClientAdvancesNotice
+                  store={store}
+                  companyId={companyId}
+                  currency={form.watch("currency") ?? ""}
+                  onApply={onClose}
+                />
+              )}
 
               {billingTarget ? (
                 <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-sm sm:col-span-2">

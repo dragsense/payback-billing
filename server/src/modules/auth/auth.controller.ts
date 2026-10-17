@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Patch,
   Post,
   Req,
   Res,
@@ -16,6 +17,25 @@ import {
   resetPasswordWithOtpSchema,
   verifyOtpSchema,
   resendOtpSchema,
+  confirmEmailOtpSchema,
+  confirmPasswordSchema,
+  confirmTotpSchema,
+  disableTwoFactorSchema,
+  sendTwoFactorEmailSchema,
+  setPreferredTwoFactorSchema,
+  verifyTwoFactorSchema,
+  type IOtpChallenge,
+  type ITotpSetupResponse,
+  type ITwoFactorChallenge,
+  type ITwoFactorStatus,
+  type ITwoFactorUpdateResponse,
+  type TConfirmEmailOtpData,
+  type TConfirmPasswordData,
+  type TConfirmTotpData,
+  type TDisableTwoFactorData,
+  type TSendTwoFactorEmailData,
+  type TSetPreferredTwoFactorData,
+  type TVerifyTwoFactorData,
   type ICsrfTokenResponse,
   type IMessageResponse,
   type TEmailLoginData,
@@ -42,6 +62,7 @@ import {
 } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { AuthService } from "./auth.service";
+import { TwoFactorService } from "./services/two-factor.service";
 import type { AuthSession } from "./types";
 
 @ApiTags("Auth")
@@ -53,6 +74,7 @@ export class AuthController {
 
   constructor(
     private readonly authService: AuthService,
+    private readonly twoFactor: TwoFactorService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
@@ -76,11 +98,101 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginSchema)) body: TLoginData,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const session = await this.authService.login(body);
-    this.setSessionCookies(res, session);
-    const csrfToken = createCsrfToken();
-    this.issueCsrf(res, csrfToken);
-    return { ...session.response, csrfToken };
+    return this.sessionOrChallenge(res, await this.authService.login(body));
+  }
+
+  /** Email the code of an open two-factor sign-in (first send or resend). */
+  @Public()
+  @Post("2fa/email")
+  sendTwoFactorEmail(
+    @Body(new ZodValidationPipe(sendTwoFactorEmailSchema))
+    body: TSendTwoFactorEmailData,
+  ): Promise<IOtpChallenge> {
+    return this.authService.sendTwoFactorEmail(body);
+  }
+
+  /** Second step of a sign-in — the only place it turns into a session. */
+  @Public()
+  @Post("2fa/verify")
+  async verifyTwoFactor(
+    @Body(new ZodValidationPipe(verifyTwoFactorSchema))
+    body: TVerifyTwoFactorData,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.authService.verifyTwoFactor(body);
+    return this.sessionOrChallenge(res, session);
+  }
+
+  // ─── Own two-factor settings ───────────────────────────────────────────
+
+  @SkipBusinessAccess()
+  @Get("2fa")
+  twoFactorStatus(@CurrentUser() user: UserEntity): Promise<ITwoFactorStatus> {
+    return this.twoFactor.status(user.id);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/totp/setup")
+  setupTotp(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(confirmPasswordSchema)) body: TConfirmPasswordData,
+  ): Promise<ITotpSetupResponse> {
+    return this.twoFactor.setupTotp(user, body.currentPassword);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/totp/confirm")
+  confirmTotp(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(confirmTotpSchema)) body: TConfirmTotpData,
+  ): Promise<ITwoFactorUpdateResponse> {
+    return this.twoFactor.confirmTotp(user, body.code);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/email/setup")
+  setupEmailOtp(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(confirmPasswordSchema)) body: TConfirmPasswordData,
+  ): Promise<IOtpChallenge> {
+    return this.twoFactor.setupEmailOtp(user, body.currentPassword);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/email/confirm")
+  confirmEmailOtp(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(confirmEmailOtpSchema)) body: TConfirmEmailOtpData,
+  ): Promise<ITwoFactorUpdateResponse> {
+    return this.twoFactor.confirmEmailOtp(user, body);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/disable")
+  disableTwoFactor(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(disableTwoFactorSchema)) body: TDisableTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    return this.twoFactor.disable(user, body.method, body.currentPassword);
+  }
+
+  @SkipBusinessAccess()
+  @Patch("2fa/preferred")
+  setPreferredTwoFactor(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(setPreferredTwoFactorSchema))
+    body: TSetPreferredTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    return this.twoFactor.setPreferred(user.id, body.method);
+  }
+
+  @SkipBusinessAccess()
+  @Post("2fa/recovery-codes")
+  regenerateRecoveryCodes(
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(confirmPasswordSchema)) body: TConfirmPasswordData,
+  ): Promise<ITwoFactorUpdateResponse> {
+    return this.twoFactor.regenerateRecoveryCodes(user, body.currentPassword);
   }
 
   @Public()
@@ -123,11 +235,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: TVerifyOtpData,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const session = await this.authService.verifyOtp(body);
-    this.setSessionCookies(res, session);
-    const csrfToken = createCsrfToken();
-    this.issueCsrf(res, csrfToken);
-    return { ...session.response, csrfToken };
+    return this.sessionOrChallenge(res, await this.authService.verifyOtp(body));
   }
 
   @Public()
@@ -204,6 +312,18 @@ export class AuthController {
       publicServerPath: this.auth.publicServerPath,
     });
     return result;
+  }
+
+  /** A challenge sets no cookies — it is not a session. */
+  private sessionOrChallenge(
+    res: Response,
+    result: AuthSession | ITwoFactorChallenge,
+  ) {
+    if ("twoFactorRequired" in result) return result;
+    this.setSessionCookies(res, result);
+    const csrfToken = createCsrfToken();
+    this.issueCsrf(res, csrfToken);
+    return { ...result.response, csrfToken };
   }
 
   private readRefreshCookie(req: Request): string | undefined {

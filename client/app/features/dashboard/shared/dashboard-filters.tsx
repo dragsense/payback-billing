@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { useSession } from "~/features/auth";
-import { useSettingsState } from "~/features/settings";
+import { useCurrencySettingsState } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { toDateOnly, toDateOnlyString } from "~/lib/date-only";
 
@@ -40,13 +40,13 @@ export function DashboardFilters({
 }: DashboardFiltersProps) {
   const { t } = useI18n();
   const session = useSession();
-  const settings = useSettingsState();
+  const currencySettings = useCurrencySettingsState();
 
   // Start on the currency chosen in Settings. Levels with no currency setting
   // of their own (staff) are left to the server's pick.
   const settingsCurrency =
-    session && canSetCurrencySettings(session.user.level) && settings.data
-      ? settings.data.currency.defaultCurrency
+    session && canSetCurrencySettings(session.user.level) && currencySettings.data
+      ? currencySettings.data.defaultCurrency
       : undefined;
   useEffect(() => {
     if (settingsCurrency && typeof params.currency !== "string") {

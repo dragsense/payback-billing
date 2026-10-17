@@ -1,0 +1,11 @@
+---
+import Base from "../layouts/Base.astro";
+import SiteShell from "../layouts/global/site-shell.astro";
+import { LegalPage, PRIVACY } from "../features/legal";
+---
+
+<Base title={PRIVACY.title} description={PRIVACY.description}>
+  <SiteShell>
+    <LegalPage document={PRIVACY} />
+  </SiteShell>
+</Base>

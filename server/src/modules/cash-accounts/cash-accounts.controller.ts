@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EResource,
   cashAccountListQuerySchema,
@@ -29,7 +30,7 @@ import {
   type TCreateCashAccountResponse,
   type TUpdateCashAccountData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { CashAccountsService } from "./cash-accounts.service";
 
@@ -40,6 +41,8 @@ const READ = {
 
 @ApiTags("Cash and bank accounts")
 @ApiBearerAuth("access-token")
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("cash-accounts")
 export class CashAccountsController {
   constructor(private readonly accounts: CashAccountsService) {}

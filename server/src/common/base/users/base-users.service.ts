@@ -40,6 +40,12 @@ export const USER_QUERY: EntityQueryConfig = {
   ],
   defaultSort: { field: "firstName", order: "ASC" },
   filters: filtersFromListSchema(userListQuerySchema),
+  // A business owner or client reaches only their own user row; everyone else
+  // every user in the tenant (the route's permission decides the rest).
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN || userLevel === EUserLevels.CLIENT
+      ? { type: "eq", column: "id", value: userId ?? null }
+      : [],
 };
 
 
@@ -115,7 +121,7 @@ export class BaseUsersService {
 
   /**
    * Same unscoped email lookup as `findByEmail`, restricted to a single level.
-   * Used in subdomain-tenant mode where a business's SUPER_ADMIN and its
+   * Used in domain-tenant mode where a business's SUPER_ADMIN and its
    * paired ADMIN row share one email (see `UserEntity.refUserId`).
    */
   findByEmailAndLevel(
@@ -209,23 +215,12 @@ export class BaseUsersService {
   }
 
   get(key: EntityKey, options?: IEntityMutationOptions): Promise<UserEntity> {
-    return this.entity.require(key, { access: [], ...options });
+    return this.entity.require(key, options);
   }
 
-  /**
-   * The tenant scope already isolates the rows and the route's permission
-   * decides who may list them — the default "only rows I created" rule would
-   * hand permitted staff an empty list. Business owners keep that default:
-   * they all sit in the platform's tenant, and one never lists another.
-   */
+  /** Tenant-scoped; a business owner or client gets only their own row. */
   list(query: ListQueryInput) {
-    return this.entity.list(query, this.listAccess());
-  }
-
-  private listAccess() {
-    return RequestContext.get("userLevel") === EUserLevels.SUPER_ADMIN
-      ? undefined
-      : { access: [] };
+    return this.entity.list(query);
   }
 
   /** The list page's figures, over the users its filters match — scoped like `list`. */
@@ -237,7 +232,6 @@ export class BaseUsersService {
         inactive: countWhere(`"user"."isActive" = false`),
         verified: countWhere(`"user"."isVerified" = true`),
       },
-      this.listAccess(),
     );
   }
 
@@ -271,7 +265,7 @@ export class BaseUsersService {
   /**
    * Password set by an operator (no current-password check): hashes it on the
    * target user, then mirrors the resulting hash onto any account paired
-   * through `refUserId` — a business owner's subdomain ADMIN shares the
+   * through `refUserId` — a business owner's domain ADMIN shares the
    * owner's hash (see `UserEntity.hashPassword`), so both must move together.
    * Returns every user id whose password changed.
    */
@@ -303,8 +297,10 @@ export class BaseUsersService {
   async updateUser(
     userId: string,
     input: Partial<TUpdateUserData>,
+    opts: { skipTenantScope?: boolean } = {},
   ): Promise<UserEntity> {
-    const current = await this.entity.require(userId, { access: [] });
+    const reach = { access: [], skipTenantScope: opts.skipTenantScope };
+    const current = await this.entity.require(userId, reach);
     const email =
       input.email != null ? input.email.toLowerCase().trim() : null;
     if (email) {
@@ -323,7 +319,7 @@ export class BaseUsersService {
       userId,
       toUserColumns(input),
       undefined,
-      { access: [] },
+      reach,
     );
 
     // Paired ADMIN rows (`refUserId`) share the owner's email — keep them on it.
@@ -337,14 +333,17 @@ export class BaseUsersService {
   }
 
   /**
-   * Enable/disable login for a user and any account paired to it through
-   * `refUserId` (e.g. a business owner's subdomain admin). Used when the
-   * row the user belongs to (business, client, staff) is deleted/restored.
+   * Enable/disable login for this one user. Used when the row the user
+   * belongs to (business, client, staff) is deleted/restored.
+   *
+   * A paired account (`refUserId`, a business owner's domain admin) is left
+   * alone: an inactive owner already closes the business — its admin's login
+   * is refused with "business not active" and live sessions get
+   * `OWNER_INACTIVE` — and reactivating the owner reopens it without the
+   * admin having to be switched back on separately.
    */
   async setActive(userId: string, isActive: boolean): Promise<void> {
-    const repo = this.entity.getRepository();
-    await repo.update({ id: userId }, { isActive });
-    await repo.update({ refUserId: userId }, { isActive });
+    await this.entity.getRepository().update({ id: userId }, { isActive });
   }
 
   /** Create a new user account. */

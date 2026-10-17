@@ -57,7 +57,7 @@ export class ApiKeysController {
     @Query(new ZodValidationPipe(apiKeyListQuerySchema))
     query: TApiKeyListQuery,
   ): Promise<IPaginatedResponse<ApiKeyEntity>> {
-    return this.apiKeys.list(user.id, query);
+    return this.apiKeys.list(query);
   }
 
   @Post()
@@ -69,7 +69,7 @@ export class ApiKeysController {
     @CurrentUser() user: UserEntity,
     @Body(new ZodValidationPipe(createApiKeySchema)) body: TCreateApiKeyData,
   ): Promise<ICreateApiKeyResponse> {
-    return this.apiKeys.create(user.id, body);
+    return this.apiKeys.create(body);
   }
 
   @Delete(":id")

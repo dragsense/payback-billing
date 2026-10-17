@@ -33,6 +33,14 @@ import {
   type IImpersonationLink,
   type TCompanyFieldsData,
   companyFieldsSchema,
+  operatorTwoFactorSchema,
+  resetBusinessAdminPasswordSchema,
+  updateBusinessAdminSchema,
+  type IBusinessAdmin,
+  type ITwoFactorStatus,
+  type TOperatorTwoFactorData,
+  type TResetBusinessAdminPasswordData,
+  type TUpdateBusinessAdminData,
 } from "@payback-billing/contracts";
 import {
   CurrentUser,
@@ -46,7 +54,8 @@ import { BusinessService } from "./business.service";
 
 @ApiTags("Businesses")
 @ApiBearerAuth("access-token")
-@MaxUserLevel(EUserLevels.SUPER_ADMIN)
+// Platform owner by default; routes a business owner may call lift it to SUPER_ADMIN.
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 @Controller("businesses")
 export class BusinessController {
   constructor(private readonly businesses: BusinessService) {}
@@ -57,6 +66,7 @@ export class BusinessController {
    * business data.
    */
   @Get("custom-domain-dns")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.READ,
@@ -66,6 +76,7 @@ export class BusinessController {
   }
 
   @Get()
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.READ,
@@ -79,6 +90,7 @@ export class BusinessController {
 
   /** Declared before `:id`, like `custom-domain-dns` above. */
   @Get("stats")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.READ,
@@ -91,6 +103,7 @@ export class BusinessController {
   }
 
   @Get(":id")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.READ,
@@ -104,6 +117,7 @@ export class BusinessController {
 
   /** The business's own company (`business_company`) — null when it has none. */
   @Get(":id/company")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.READ,
@@ -127,8 +141,8 @@ export class BusinessController {
 
   /**
    * Business owner "open business" — login link for their own business's
-   * ADMIN. The one route here a SUPER_ADMIN may call, so it lifts the
-   * controller's platform-owner ceiling.
+   * ADMIN. A business owner only, so it lifts the controller's
+   * platform-owner ceiling.
    */
   @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequireUserLevels(EUserLevels.SUPER_ADMIN)
@@ -147,6 +161,7 @@ export class BusinessController {
    * "Open business" — login link for that business's ADMIN. The platform
    * owner may open any business; a business owner only one of their own.
    */
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
@@ -158,6 +173,73 @@ export class BusinessController {
     @CurrentUser() user: UserEntity,
   ): Promise<IImpersonationLink> {
     return this.businesses.impersonate(id, user);
+  }
+
+  /**
+   * The business's ADMIN account — the platform owner for any business, a
+   * business owner for their own (checked in the service).
+   */
+  @Get(":id/admin")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.READ,
+  })
+  getAdmin(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+  ): Promise<IBusinessAdmin> {
+    return this.businesses.getAdmin(id, user);
+  }
+
+  @Patch(":id/admin")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  updateAdmin(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(updateBusinessAdminSchema))
+    body: TUpdateBusinessAdminData,
+  ): Promise<IBusinessAdmin> {
+    return this.businesses.updateAdmin(id, user, body);
+  }
+
+  @Post(":id/admin/reset-password")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  resetAdminPassword(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(resetBusinessAdminPasswordSchema))
+    body: TResetBusinessAdminPasswordData,
+  ): Promise<IMessageResponse> {
+    return this.businesses.resetAdminPassword(id, user, body);
+  }
+
+  /** Switch one of the admin's two-step methods (email on/off, app off). */
+  @Post(":id/admin/two-factor")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN)
+  @RequirePermissions({
+    resource: EResource.BUSINESS,
+    action: EPermissionAction.UPDATE,
+  })
+  setAdminTwoFactor(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserEntity,
+    @Body(new ZodValidationPipe(operatorTwoFactorSchema))
+    body: TOperatorTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    return this.businesses.setAdminTwoFactor(id, user, body);
   }
 
   @Post()
@@ -173,6 +255,7 @@ export class BusinessController {
   }
 
   @Patch(":id")
+  @MaxUserLevel(EUserLevels.SUPER_ADMIN)
   @RequirePermissions({
     resource: EResource.BUSINESS,
     action: EPermissionAction.UPDATE,

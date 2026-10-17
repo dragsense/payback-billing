@@ -8,7 +8,9 @@ export type RequestContextValues = {
   userLevel: EUserLevels | number;
   tenantId: string | undefined;
   businessId: string | undefined;
-  subdomain: string | undefined;
+  domain: string | undefined;
+  /** Set for API-key requests: the key's business, used instead of the host's. */
+  apiKeyBusinessId: string | undefined;
 };
 
 export class RequestContext {

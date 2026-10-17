@@ -23,13 +23,14 @@ import { EUserGender } from "@payback-billing/contracts";
  * and login picks the row by resolving the tenant from the host first.
  */
 @Entity("users")
-@Index("UQ_users_email_no_tenant", ["email"], {
-  unique: true,
-  where: '"tenantId" IS NULL AND "deletedAt" IS NULL',
-})
 @Index("UQ_users_email_tenant", ["email", "tenantId"], {
   unique: true,
   where: '"tenantId" IS NOT NULL AND "deletedAt" IS NULL',
+})
+// Exactly one platform owner, ever — like the one `isPlatform` business.
+@Index("uq_users_platform_owner", ["level"], {
+  unique: true,
+  where: '"level" = 0',
 })
 export class UserEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 255 })
@@ -73,7 +74,7 @@ export class UserEntity extends GeneralBaseEntity {
    * row (same email, same tenantId). The pair shares one bcrypt hash — see
    * `hashPassword` — so the owner logs in with one set of credentials and
    * lands on the SUPER_ADMIN view via the main domain or the ADMIN view via
-   * the business's subdomain.
+   * the business's domain.
    */
   @Column({ type: "uuid", nullable: true, select: false })
   refUserId!: string | null;

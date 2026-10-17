@@ -46,6 +46,8 @@ export const DEFAULT_CSRF_SKIP_PATHS = [
   "^/api/auth/forgot-password/?$",
   "^/api/auth/reset-password/?$",
   "^/api/auth/resend-otp/?$",
+  "^/api/auth/2fa/email/?$",
+  "^/api/auth/2fa/verify/?$",
   "^/api/contact/?$",
 ];
 
@@ -67,6 +69,8 @@ export const DEFAULT_ENCRYPTION_SKIP_PATHS = [
   "^/api/auth/forgot-password/?$",
   "^/api/auth/reset-password/?$",
   "^/api/auth/resend-otp/?$",
+  "^/api/auth/2fa/email/?$",
+  "^/api/auth/2fa/verify/?$",
   "^/api/contact/?$",
   "^/api/auth/refresh/?$",
   "^/api/auth/logout/?$",

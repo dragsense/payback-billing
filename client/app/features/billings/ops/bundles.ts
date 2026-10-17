@@ -8,6 +8,7 @@ import { companyOpsCore } from "~/features/company/ops/core";
 import { taxLookupPickerOps } from "~/features/lookups/ops/bundles";
 import { productPickerOps } from "~/features/products/ops/bundles";
 import { clientReceiptOpsCore } from "~/features/client-receipts/ops/core";
+import { clientAdvanceOps } from "~/features/client-receipts/ops/bundles";
 import { billingsOpsCore } from "./core";
 
 type BillingFormOptions = {
@@ -36,6 +37,8 @@ export const billingFormOps = (
   ...cashAccountPickerOps(),
   // The billing Pay flow also requires permission to create a client receipt.
   ...pickOps(clientReceiptOpsCore, ["createClientReceipt"]),
+  // The Pay form offers the client's unused advances before new money.
+  ...clientAdvanceOps(),
   ...pickOps(filesOpsCore, ["uploadFile"]),
   ...(opts.recipientPicker
     ? pickOps(companyOpsCore, ["listCompanies"])

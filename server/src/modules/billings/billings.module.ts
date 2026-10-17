@@ -25,6 +25,7 @@ import {
   createDataImportController,
 } from "../data-imports";
 import { InventoryMovementsModule } from "../inventory-movements";
+import { CashAccountsModule } from "../cash-accounts";
 import { SettingsModule } from "../settings";
 import { ProductsModule } from "../products";
 import { WarehousesModule } from "../warehouses";
@@ -67,6 +68,7 @@ import { BillingNotificationService } from "./services/billing-notification.serv
     ProductsModule,
     InventoryMovementsModule,
     SettingsModule,
+    CashAccountsModule,
     WarehousesModule,
     BaseBusinessModule,
     CompaniesModule,

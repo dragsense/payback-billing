@@ -32,7 +32,7 @@ export {
   DEFAULT_CSRF_PROTECTED_PATHS,
 } from "./security-skip.config";
 export {
-  Environment,
+  EEnvironment,
   EnvironmentVariables,
 } from "./dto/environment-variables.dto";
 

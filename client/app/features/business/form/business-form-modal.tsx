@@ -17,7 +17,7 @@ import { FormSection } from "~/components/form-ui/form-section";
 import { useI18n } from "~/hooks";
 import { genderOptions } from "~/features/user/form/gender-options";
 import type { MutationOpComponentProps } from "~/ops";
-import { CredentialModal } from "./credential-modal";
+import { BusinessCredentialModal } from "./business-credential-modal";
 import { lookupPickerFieldAt, ProvinceScope } from "~/features/lookups";
 import { CustomDomainNotice } from "./custom-domain-notice";
 import { OwnerFields } from "~/features/user";
@@ -346,7 +346,7 @@ export function BusinessFormModal({
       ) : null}
 
       {credentials ? (
-        <CredentialModal
+        <BusinessCredentialModal
           open
           email={credentials.email}
           password={credentials.password}

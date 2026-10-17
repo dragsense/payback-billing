@@ -37,7 +37,8 @@ type AccessPayload = {
  * - `X-Api-Key: tk_…`
  * - HttpOnly access cookie (JWT)
  *
- * Use `@JwtOnly()` / `@ApiKeyOnly()` / `@AuthModes(...)` to restrict.
+ * Routes take JWT only unless marked `@AllowApiKey()` (clients, billings);
+ * `@JwtOnly()` / `@ApiKeyOnly()` / `@AuthModes(...)` override per route.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -63,11 +64,12 @@ export class AuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const allowed =
+    const allowed = (
       this.reflector.getAllAndOverride<EAuthMethod[]>(AUTH_MODES_KEY, [
         context.getHandler(),
         context.getClass(),
-      ]) ?? this.defaultModes();
+      ]) ?? [EAuthMethod.JWT]
+    ).filter((mode) => mode !== EAuthMethod.API_KEY || this.auth.apiKeyEnabled);
 
     const credential = this.extractCredential(request);
     if (!credential) throw new UnauthorizedException("Unauthorized");
@@ -89,11 +91,6 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  private defaultModes(): EAuthMethod[] {
-    return this.auth.apiKeyEnabled
-      ? [EAuthMethod.JWT, EAuthMethod.API_KEY]
-      : [EAuthMethod.JWT];
-  }
 
   private extractCredential(
     request: AuthenticatedRequest,
@@ -161,6 +158,11 @@ export class AuthGuard implements CanActivate {
       apiKeyId: resolved.entity.id,
       apiKeyScopes: resolved.scopes,
     });
+    // A key works for its own business whatever host it is sent to: the
+    // request runs as that business, and the portal check reads it from here.
+    RequestContext.set("tenantId", resolved.tenantId);
+    RequestContext.set("businessId", resolved.businessId);
+    RequestContext.set("apiKeyBusinessId", resolved.businessId);
   }
 
   private assertLevel(context: ExecutionContext, user: UserEntity): void {

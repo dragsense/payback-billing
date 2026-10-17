@@ -17,6 +17,7 @@ import { AuthService } from "./auth.service";
 import { AuthMailService } from "./services/auth-mail.service";
 import { OtpService } from "./services/otp.service";
 import { TokenService } from "./services/tokens.service";
+import { TwoFactorService } from "./services/two-factor.service";
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { TokenService } from "./services/tokens.service";
     AuthService,
     TokenService,
     OtpService,
+    TwoFactorService,
     AuthMailService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
@@ -51,6 +53,7 @@ import { TokenService } from "./services/tokens.service";
     { provide: APP_GUARD, useClass: FeatureAccessGuard },
   ],
   // TokenService: the business routes sign the "open business" link token.
-  exports: [AuthService, TokenService],
+  // TwoFactorService: the business routes look after a business admin's methods.
+  exports: [AuthService, TokenService, TwoFactorService],
 })
 export class AuthModule {}

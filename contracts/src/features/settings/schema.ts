@@ -1,10 +1,5 @@
 import { timestampSchema } from "../../common/schema";
 import { z } from "zod";
-import { ESubscriptionBillingCurrency } from "../subscription/enum";
-import {
-  EInvoiceDateSegment,
-  EInvoiceSequenceFormat,
-} from "../customization/enum";
 import {
   EDateFormat,
   ELanguage,
@@ -63,99 +58,11 @@ export const notificationSettingsSchema = z.object({
   pushEnabled: z.boolean().default(true),
 });
 
-/** Old Payback `CurrencySettingsDto` — write restricted to business owners. */
-export const currencySettingsSchema = z.object({
-  defaultCurrency: z
-    .nativeEnum(ESubscriptionBillingCurrency)
-    .default(ESubscriptionBillingCurrency.USD),
-  currencySymbol: z.string().max(10).default("$"),
-});
-
-/** PUT /settings/currency — any subset; who may write it is checked server-side. */
-export const updateCurrencySettingsSchema = z
-  .object({
-    defaultCurrency: z.nativeEnum(ESubscriptionBillingCurrency),
-    currencySymbol: z.string().trim().min(1).max(10),
-  })
-  .partial()
-  .strict();
-
-/** Stored booleans arrive as `"true"` / `"false"` when read straight from rows. */
-const booleanish = (fallback: boolean) =>
-  z.preprocess(
-    (v) => (v === "true" ? true : v === "false" ? false : v),
-    z.boolean().default(fallback),
-  );
-
-/**
- * Legacy invoice numbering — Payback's `BillingSettingsDto`, stored under the
- * `billing.*` user-setting keys so existing settings are read as they are
- * (including its spelling of `invoiceSaperatorEnabled`). New business-level
- * numbering settings are stored under `sales.invoiceNumbering`.
- *
- * A number is `[prefix][sep][date][sep][sequence][sep][postfix]`; see
- * `buildInvoiceNumber`. The defaults reproduce the number this project
- * generated before the settings existed — `INV-20261010-00001` — so nothing
- * changes for a business until it changes them. Set by the business admin (and
- * the platform owner, for the platform's own invoices), like currency.
- */
-export const billingSettingsSchema = z.object({
-  invoicePrefix: z.string().trim().max(20).default("INV"),
-  invoicePostfix: z.string().trim().max(20).default(""),
-  invoiceDateSegment: z
-    .nativeEnum(EInvoiceDateSegment)
-    .default(EInvoiceDateSegment.YYYYMMDD),
-  invoiceSequenceFormat: z
-    .nativeEnum(EInvoiceSequenceFormat)
-    .default(EInvoiceSequenceFormat.ZERO_PADDING),
-  invoiceSequenceLength: z.coerce.number().int().min(0).max(12).default(5),
-  invoiceSequenceStart: z.coerce.number().int().min(0).default(1),
-  invoiceSaperatorEnabled: booleanish(true),
-});
-
-/**
- * What a missing key meant in Payback, which had no defaults of its own: no
- * prefix or postfix, no separator, an unpadded sequence starting at zero.
- */
-const PAYBACK_BILLING_BLANKS = {
-  invoicePrefix: "",
-  invoicePostfix: "",
-  invoiceDateSegment: EInvoiceDateSegment.NONE,
-  invoiceSequenceFormat: EInvoiceSequenceFormat.PLAIN,
-  invoiceSequenceLength: 0,
-  invoiceSequenceStart: 0,
-  invoiceSaperatorEnabled: false,
-};
-
-/**
- * Stored `billing.*` settings as the complete block the app works with.
- *
- * Two cases, deliberately different:
- *  - **nothing stored** — a business that never touched the settings gets the
- *    schema defaults (`INV-20261010-00001`);
- *  - **something stored** — settings carried over from Payback are often
- *    partial, and there a missing key meant "off", not "the new default". The
- *    gaps are filled the way Payback read them, so a migrated business keeps
- *    numbering its invoices exactly as before.
- *
- * Used to resolve both legacy settings and the new business-level defaults.
- */
-export function resolveBillingSettings(
-  stored: Record<string, unknown> | null | undefined,
-): z.infer<typeof billingSettingsSchema> {
-  const defaults = billingSettingsSchema.parse({});
-  if (!stored || Object.keys(stored).length === 0) return defaults;
-  const parsed = billingSettingsSchema.safeParse({
-    ...PAYBACK_BILLING_BLANKS,
-    ...stored,
-  });
-  return parsed.success ? parsed.data : defaults;
-}
-
 /**
  * PUT /settings/user/me — any subset of the preferences, nothing else.
  * No defaults here: an omitted key must stay untouched, not be reset.
- * Currency and invoice numbering have their own endpoints and are refused here.
+ * Currency (`/settings/currency`) and invoice numbering (`/settings/invoice`)
+ * are business settings with their own endpoints and are refused here.
  */
 export const saveUserPreferencesSchema = z
   .object({
@@ -189,10 +96,5 @@ export const userPreferencesSchema = z.object({
     timeFormat: ETimeFormat.TWELVE_HOUR,
     timezone: null,
   }),
-  currency: currencySettingsSchema.default({
-    defaultCurrency: ESubscriptionBillingCurrency.USD,
-    currencySymbol: "$",
-  }),
-  billing: billingSettingsSchema.default({}),
   notifications: notificationSettingsSchema.default({ pushEnabled: true }),
 });

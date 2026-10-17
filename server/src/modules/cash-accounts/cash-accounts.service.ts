@@ -86,6 +86,7 @@ export class CashAccountsService implements OnModuleInit {
       received: string;
       billingPayments: string;
       paid: string;
+      refunded: string;
     }[] =
       await this.entity.getRepository().query(
         `SELECT a."id",
@@ -98,7 +99,13 @@ export class CashAccountsService implements OnModuleInit {
                     AND h."metadata"->>'cashAccountId' = a."id"::text), 0) AS "billingPayments",
                 COALESCE((SELECT SUM(p."amount") FROM "supplier_payments" p
                   WHERE p."cashAccountId" = a."id" AND p."deletedAt" IS NULL
-                    AND p."status" = ${PAID}), 0) AS "paid"
+                    AND p."status" = ${PAID}), 0) AS "paid",
+                COALESCE((SELECT SUM(f."amount") FROM "client_receipt_refunds" f
+                  WHERE f."cashAccountId" = a."id" AND f."deletedAt" IS NULL), 0)
+                + COALESCE((SELECT SUM((h."metadata"->>'refundAmount')::numeric)
+                  FROM "billing_history" h
+                  WHERE h."source" = 'pay'
+                    AND h."metadata"->>'cashAccountId' = a."id"::text), 0) AS "refunded"
          FROM "cash_accounts" a
          WHERE a."id" = ANY($1::uuid[])`,
         [ids],
@@ -112,7 +119,8 @@ export class CashAccountsService implements OnModuleInit {
           dec(row.openingBalance)
             .plus(num(byId.get(row.id)?.received))
           .plus(num(byId.get(row.id)?.billingPayments))
-          .minus(num(byId.get(row.id)?.paid)),
+          .minus(num(byId.get(row.id)?.paid))
+          .minus(num(byId.get(row.id)?.refunded)),
         ).toNumber(),
       })),
     };
@@ -275,6 +283,36 @@ export class CashAccountsService implements OnModuleInit {
          LEFT JOIN "suppliers" s ON s."id" = p."supplierId"
          WHERE p."cashAccountId" = $1 AND p."deletedAt" IS NULL
            AND p."status" = ${PAID}
+         UNION ALL
+         -- A client's advance paid back to them.
+         SELECT f."refundDate" AS "date", 'advance-refund' AS "type",
+                f."id" AS "referenceId", f."documentNo",
+                c."companyName" AS "party",
+                COALESCE(f."chequeNo", f."reference", r."documentNo") AS "detail",
+                0 AS "moneyIn", f."amount" AS "moneyOut",
+                f."createdAt" AS "createdAt"
+         FROM "client_receipt_refunds" f
+         JOIN "client_receipts" r ON r."id" = f."clientReceiptId"
+         LEFT JOIN "companies" c ON c."id" = r."companyId"
+         WHERE f."cashAccountId" = $1 AND f."deletedAt" IS NULL
+         UNION ALL
+         -- A credit note's credit paid back to the client.
+         SELECT h."occurredAt" AS "date", 'credit-refund' AS "type",
+                h."id" AS "referenceId",
+                COALESCE(b."invoiceRef", b."title") AS "documentNo",
+                c."companyName" AS "party",
+                COALESCE(h."metadata"->>'chequeNo',
+                         h."metadata"->>'reference',
+                         h."metadata"->>'method') AS "detail",
+                0 AS "moneyIn",
+                (h."metadata"->>'refundAmount')::numeric AS "moneyOut",
+                h."createdAt" AS "createdAt"
+         FROM "billing_history" h
+         JOIN "billings" b ON b."id" = h."billingId"
+         LEFT JOIN "companies" c ON c."id" = b."companyId"
+         WHERE h."source" = 'pay'
+           AND h."metadata"->>'cashAccountId' = $1::text
+           AND h."metadata" ? 'refundAmount'
        ) lines
        WHERE ($2::timestamptz IS NULL OR "date" <= $2)
        ORDER BY "date" ASC, "createdAt" ASC`,
@@ -312,7 +350,9 @@ export class CashAccountsService implements OnModuleInit {
                 WHERE h."source" = 'pay'
                   AND h."metadata"->>'cashAccountId' = $1::text)
            OR EXISTS (SELECT 1 FROM "supplier_payments" p
-                WHERE p."cashAccountId" = $1 AND p."deletedAt" IS NULL) AS "used"`,
+                WHERE p."cashAccountId" = $1 AND p."deletedAt" IS NULL)
+           OR EXISTS (SELECT 1 FROM "client_receipt_refunds" f
+                WHERE f."cashAccountId" = $1 AND f."deletedAt" IS NULL) AS "used"`,
       [id],
     );
     return Boolean(row?.used);

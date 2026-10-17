@@ -70,7 +70,7 @@ export class EventService {
         tenantId: RequestContext.get("tenantId"),
         businessId: RequestContext.get("businessId"),
         userId: RequestContext.get("userId"),
-        subdomain: RequestContext.get("subdomain"),
+        domain: RequestContext.get("domain"),
       },
     };
 

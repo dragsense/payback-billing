@@ -5,4 +5,7 @@ export type ResolvedApiKey = {
   entity: ApiKeyEntity;
   userId: string;
   scopes: string[] | null;
+  /** The business the key is bound to — the request runs as that business. */
+  businessId: string;
+  tenantId: string;
 };

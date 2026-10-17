@@ -17,6 +17,11 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
 
 /** Same default as config — use when wiring DynamicModules before DI. */
 export function isBullBoardEnabled(): boolean {
+  // Never mounted without its basic-auth login — an open queue board would
+  // expose every job's payload to anyone who finds the path.
+  if (!process.env.BULL_BOARD_USER || !process.env.BULL_BOARD_PASSWORD) {
+    return false;
+  }
   return parseBool(
     process.env.BULL_BOARD_ENABLED,
     process.env.NODE_ENV !== "production",

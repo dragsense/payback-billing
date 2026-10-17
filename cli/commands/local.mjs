@@ -284,17 +284,8 @@ export async function cleanCmd(argv) {
 export async function clearCacheCmd(argv) {
   const picked = await resolvePicked(argv, "Which apps to clear cache for?");
   const root = repoRoot();
-  const dirs = {
-    server: [
-      "server/build",
-      "server/dist",
-      "server/node_modules/.cache",
-      "contracts/build",
-    ],
-    client: ["client/build", "client/.vite", "client/node_modules/.vite"],
-    website: ["website/dist", "website/.astro"],
-    mcp: ["mcp/dist"],
-  };
+  const { listCacheDirs } = await import("../../scripts/docker-env.mjs");
+  const dirs = listCacheDirs();
   for (const app of picked) {
     for (const rel of dirs[app] || []) {
       const p = resolve(root, rel);

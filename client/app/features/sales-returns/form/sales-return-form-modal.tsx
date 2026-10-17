@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   EBillingStatus,
   EBillingType,
+  EPaymentStatus,
   type IBilling,
   type IBillingReturnableLine,
   type IPaginatedResponse,
@@ -81,7 +82,13 @@ export function SalesReturnFormModal({
       ? (
           (invoicesOp.data as IPaginatedResponse<IBilling> | null | undefined)
             ?.data ?? []
-        ).filter((row) => !DEAD.includes(row.status))
+        ).filter(
+          // Only an invoice paid in full can be returned; one still owing is
+          // reduced by editing its line items.
+          (row) =>
+            !DEAD.includes(row.status) &&
+            row.paymentStatus === EPaymentStatus.PAID,
+        )
       : [];
   const invoice = invoices.find((row) => row.id === invoiceId) ?? null;
   const lines =

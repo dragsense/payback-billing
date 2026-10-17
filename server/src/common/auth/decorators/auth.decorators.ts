@@ -35,7 +35,8 @@ export const RequireFeatures = (...features: ESubscriptionFeatures[]) =>
 
 /**
  * Restrict which credential types may call this route.
- * Default (when omitted): JWT + API key when API keys are enabled.
+ * Default (when omitted): JWT only — API keys must be opted in per
+ * controller with `@AllowApiKey()`.
  */
 export const AUTH_MODES_KEY = "authModes";
 export const AuthModes = (...modes: EAuthMethod[]) =>
@@ -43,6 +44,12 @@ export const AuthModes = (...modes: EAuthMethod[]) =>
 
 /** Session JWT only — e.g. managing API keys, interactive UI routes. */
 export const JwtOnly = () => AuthModes(EAuthMethod.JWT);
+
+/**
+ * Also accept a business API key here. API keys are opt-in: only the
+ * modules a business may integrate with (clients, billings) carry this.
+ */
+export const AllowApiKey = () => AuthModes(EAuthMethod.JWT, EAuthMethod.API_KEY);
 
 /** Machine API key only. */
 export const ApiKeyOnly = () => AuthModes(EAuthMethod.API_KEY);

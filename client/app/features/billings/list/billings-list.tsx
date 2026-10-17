@@ -60,6 +60,7 @@ import {
 } from "~/ops";
 import {
   BILLING_STATUS_KEYS,
+  billingStatusKey,
   BILLING_STATUS_VARIANTS,
   BILLING_TYPE_KEYS,
   formatMoney,
@@ -260,12 +261,15 @@ function BillingRow({
   const money = (value: number) => <Money value={value} currency={currency} />;
   const total = billing.totals?.grandTotal ?? Number(billing.amount);
   const subtotal = billing.totals?.subtotal ?? Number(billing.amount);
-  const paid = Number(billing.paidAmount) || 0;
+  // A credit note is the client's credit: what is used of it (set against
+  // invoices or paid back) and what is left — never an amount due.
+  const isCredit = billing.type === EBillingType.CREDIT_NOTE;
+  const paid =
+    (Number(billing.paidAmount) || 0) +
+    (isCredit ? Number(billing.creditAppliedAmount) || 0 : 0);
   const tax = Math.max(0, Math.round((total - subtotal) * 100) / 100);
   const due = Math.max(0, Math.round((total - paid) * 100) / 100);
-  const overdue = billing.dueDate
-    ? isBillingOverdue(billing.dueDate, status)
-    : false;
+  const overdue = Boolean(billing.isOverdue);
   const detailHref = toRoute(APP_ROUTES.BILLING_DETAIL).replace(
     ":id",
     billing.id,
@@ -287,6 +291,7 @@ function BillingRow({
     postReceipt.allowed &&
     cashAccounts.allowed &&
     Boolean(billing.companyId) &&
+    !isCredit &&
     isBillingPayable(status);
   const canRefund = !submitted && refundBilling.allowed && isBillingRefundable(status);
   const canCancel = !submitted && cancelBilling.allowed && isBillingCancellable(status);
@@ -312,7 +317,7 @@ function BillingRow({
             </Link>
             <Badge variant={BILLING_STATUS_VARIANTS[status] ?? "secondary"}>
               {BILLING_STATUS_KEYS[status]
-                ? t(BILLING_STATUS_KEYS[status])
+                ? t(billingStatusKey(status, billing))
                 : billing.status.replaceAll("_", " ")}
             </Badge>
             {typeKey ? <Badge variant="outline">{t(typeKey)}</Badge> : null}
@@ -367,7 +372,7 @@ function BillingRow({
             strong
           />
           <Amount
-            label={t("billings.fields.paidAmount")}
+            label={t(isCredit ? "billings.fields.creditUsed" : "billings.fields.paidAmount")}
             value={money(paid)}
             className={cn(
               paid > 0
@@ -376,11 +381,12 @@ function BillingRow({
             )}
           />
           <Amount
-            label={t("billings.fields.dueAmount")}
+            label={t(isCredit ? "billings.fields.creditLeft" : "billings.fields.dueAmount")}
             value={money(due)}
             strong={due > 0}
             className={cn(
               due === 0 && "text-muted-foreground",
+              due > 0 && isCredit && "text-emerald-600 dark:text-emerald-400",
               due > 0 && overdue && "text-destructive",
             )}
           />

@@ -53,7 +53,18 @@ export const BUSINESS_SUBSCRIPTION_QUERY: EntityQueryConfig = {
   filters: {
     businessId: { type: "eq", column: "businessId" },
   },
-  skipTenantScope: true,
+  // A business owner sees only the subscriptions of businesses they own.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `"${alias}"."businessId" IN (SELECT "id" FROM "businesses" WHERE "userId" = :ownerUserId)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : [],
 };
 
 const RELATIONS = ["business", "business.user", "subscription"];
@@ -131,12 +142,20 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     return row;
   }
 
+  /**
+   * The business's ACTIVE row with its plan, or `null`. Unscoped like
+   * `getPortalAccess`: the row sits in the platform's tenant.
+   */
+  getActive(businessId: string): Promise<BusinessSubscriptionEntity | null> {
+    return this.entity.get(
+      { businessId, status: ESubscriptionAssignmentStatus.ACTIVE },
+      { access: [], skipTenantScope: true, _relations: ["subscription"] },
+    );
+  }
+
   /** The business's single subscription row (any status), or `null`. */
   getCurrent(businessId: string): Promise<IBusinessSubscription | null> {
-    return this.entity.get(
-      { businessId },
-      { access: [], _relations: RELATIONS },
-    );
+    return this.entity.get({ businessId }, { _relations: RELATIONS });
   }
 
   /**
@@ -210,6 +229,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       tableName: "business_subscriptions",
       data: {
         currentUserId: RequestContext.get("userId"),
+        businessId: input.businessId,
         includeIntegrationFee,
         ...(isUpgrade && {
           oldSubscriptionId: existing.subscriptionId,
@@ -281,7 +301,7 @@ export class BusinessSubscriptionsService implements OnModuleInit {
 
   /**
    * Whether a business user's (admin / staff / client) portal is open — old
-   * Payback's `BusinessGuard`: the host subdomain's business (else the user's
+   * Payback's `BusinessGuard`: the host domain's business (else the user's
    * own) must match the user's tenant, its owner must be active, and its
    * subscription must grant access (trial or paid-through `accessUntil`).
    */
@@ -290,13 +310,16 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     level?: EUserLevels | number;
     tenantId: string | null;
   }): Promise<IPortalAccessStatus> {
-    const subdomain = RequestContext.get("subdomain");
-    const business =
-      typeof subdomain === "string" && subdomain
-        ? await this.businesses.findByDomain(subdomain)
-        : user.tenantId
-          ? await this.businesses.findByTenantId(user.tenantId)
-          : null;
+    // Always the host's business — the platform's own on the main domain / www —
+    // never the user's: a business user on another host is a tenant mismatch.
+    // An API-key request is bound to the key's business instead of a host.
+    const domain = RequestContext.get("domain");
+    const apiKeyBusinessId = RequestContext.get("apiKeyBusinessId");
+    const business = apiKeyBusinessId
+      ? await this.businesses.findById(apiKeyBusinessId)
+      : typeof domain === "string" && domain
+        ? await this.businesses.findByDomain(domain)
+        : await this.businesses.findPlatform();
     const blocked = (
       reason: EPortalAccessReason,
       businessName: string | null = null,
@@ -350,7 +373,11 @@ export class BusinessSubscriptionsService implements OnModuleInit {
     accessUntil: Date | null;
     isTrialActive: boolean;
   }> {
-    const row = await this.entity.get({ businessId }, { access: [] });
+    // Read from inside the business's tenant; the row sits in the platform's.
+    const row = await this.entity.get(
+      { businessId },
+      { access: [], skipTenantScope: true },
+    );
     const now = Date.now();
     const trialEndsAt = row?.trialEndsAt ? new Date(row.trialEndsAt) : null;
     const accessUntil = row?.accessUntil ? new Date(row.accessUntil) : null;
@@ -372,7 +399,11 @@ export class BusinessSubscriptionsService implements OnModuleInit {
   ): Promise<ESubscriptionFeatures[]> {
     const row = await this.entity.get(
       { businessId, status: ESubscriptionAssignmentStatus.ACTIVE },
-      { access: [], _relations: ["business", "subscription"] },
+      {
+        access: [],
+        skipTenantScope: true,
+        _relations: ["business", "subscription"],
+      },
     );
     if (!row) return [];
 

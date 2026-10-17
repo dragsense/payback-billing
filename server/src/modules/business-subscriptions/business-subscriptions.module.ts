@@ -6,6 +6,7 @@ import {
   RolesModule,
   BaseNotificationsModule,
 } from "../../common/base";
+import { ApiKeysModule } from "../../common/api-keys";
 import { EventsModule } from "../../common/events";
 import { ScheduleModule } from "../../common/schedule";
 import { BillingsModule } from "../billings";
@@ -22,6 +23,7 @@ import {
   BusinessSubscriptionBillingEntity,
 } from "./entities";
 import {
+  BusinessSubscriptionApiKeysEventListener,
   BusinessSubscriptionBillingEventListener,
   BusinessSubscriptionEmailService,
   BusinessSubscriptionEventListener,
@@ -38,6 +40,7 @@ import {
     ]),
     RolesModule,
     EventsModule,
+    ApiKeysModule,
     BaseUsersModule,
     BaseNotificationsModule,
     BaseBusinessModule,
@@ -57,6 +60,7 @@ import {
     BusinessSubscriptionEmailService,
     BusinessSubscriptionEventListener,
     BusinessSubscriptionBillingEventListener,
+    BusinessSubscriptionApiKeysEventListener,
   ],
   exports: [
     BusinessSubscriptionsService,

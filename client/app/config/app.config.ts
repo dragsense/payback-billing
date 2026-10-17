@@ -16,6 +16,8 @@ export type AppConfig = {
   apiUrl: string;
   /** Bull Board UI (gateway `/server/api/queues`). */
   queuesUrl: string;
+  /** Technical support address (`VITE_SUPPORT_EMAIL`); empty hides it. */
+  supportEmail: string;
   /** The platform's own domain — any other host is a business's. */
   platformDomain: string;
 };
@@ -35,6 +37,7 @@ export function getAppConfig(): AppConfig {
     logoMark: withAppBasename("/logo-mark.png"),
     logo: withAppBasename("/logo.png"),
     apiUrl,
+    supportEmail: (import.meta.env.VITE_SUPPORT_EMAIL ?? "").trim(),
     queuesUrl,
     platformDomain: (import.meta.env.VITE_PLATFORM_DOMAIN ?? "localhost")
       .trim()

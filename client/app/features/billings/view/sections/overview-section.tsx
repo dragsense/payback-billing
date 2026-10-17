@@ -1,7 +1,7 @@
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { BILLING_TYPE_KEYS } from "../../format";
-import type { BillingDetailRow } from "../types";
+import type { TBillingWithDetails } from "../../api";
 
 function Field({
   label,
@@ -21,7 +21,7 @@ function Field({
   );
 }
 
-export function OverviewSection({ billing }: { billing: BillingDetailRow }) {
+export function OverviewSection({ billing }: { billing: TBillingWithDetails }) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
 

@@ -5,8 +5,7 @@ import {
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { IsNull, Repository } from "typeorm";
+import { IsNull } from "typeorm";
 import {
   EClientType,
   EResource,
@@ -36,6 +35,7 @@ import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
 import { ClientEntity } from "./entities";
 import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
+import { ScheduleService } from "../../common/schedule";
 
 export const CLIENT_QUERY: EntityQueryConfig = {
   alias: "client",
@@ -62,8 +62,7 @@ export class ClientsService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly users: UsersService,
     private readonly companies: CompaniesService,
-    @InjectRepository(ClientSubscriptionEntity)
-    private readonly clientSubscriptions: Repository<ClientSubscriptionEntity>,
+    private readonly schedules: ScheduleService,
   ) {
     this.entity = this.entityService.bind(ClientEntity, CLIENT_QUERY);
   }
@@ -127,7 +126,7 @@ export class ClientsService implements OnModuleInit {
     clientId: string,
     action: "deactivate" | "delete",
   ): Promise<void> {
-    const active = await this.clientSubscriptions.exist({
+    const active = await this.entityService.getRepository(ClientSubscriptionEntity).exist({
       where: {
         clientId,
         status: ESubscriptionAssignmentStatus.ACTIVE,
@@ -141,30 +140,52 @@ export class ClientsService implements OnModuleInit {
     }
   }
 
-  /** Deactivate blocks the client's login (`users.isActive`); activate restores it. */
+  /**
+   * Deactivate blocks the client's login (`users.isActive`) and cancels every
+   * active schedule of their subscriptions. Activate only restores login —
+   * cancelled schedules stay cancelled.
+   */
   async setActive(id: string, active: boolean): Promise<IMessageResponse> {
     if (!active) await this.assertNoActiveSubscription(id, "deactivate");
     const row = await this.entity.require(id, { access: [] });
     if (row.userId) await this.users.setActive(row.userId, active);
-    this.logger.log(`Client ${active ? "activated" : "deactivated"}: ${id}`);
+    const cancelled = active ? 0 : await this.cancelSchedules(id);
+    this.logger.log(
+      `Client ${active ? "activated" : "deactivated"}: ${id}${active ? "" : ` (${cancelled} schedules cancelled)`}`,
+    );
     return {
       message: active
         ? "Client activated successfully"
-        : "Client deactivated successfully",
+        : `Client deactivated successfully. ${cancelled} schedule(s) cancelled.`,
     };
   }
 
+  /** Soft delete — login blocked and every subscription schedule cancelled. */
   async remove(id: string): Promise<IMessageResponse> {
     await this.assertNoActiveSubscription(id, "delete");
     const row = await this.entity.softDelete(id, undefined, { access: [] });
     if (row.userId) await this.users.setActive(row.userId, false);
-    this.logger.log(`Client removed: ${id}`);
-    return { message: "Client removed successfully" };
+    const cancelled = await this.cancelSchedules(id);
+    this.logger.log(`Client removed: ${id} (${cancelled} schedules cancelled)`);
+    return {
+      message: `Client removed successfully. ${cancelled} schedule(s) cancelled.`,
+    };
+  }
+
+  /** The client's subscriptions' schedules — any status, so none is missed. */
+  private async cancelSchedules(clientId: string): Promise<number> {
+    const subscriptions = await this.entityService.getRepository(ClientSubscriptionEntity).find({
+      where: { clientId },
+      select: ["id"],
+    });
+    return this.schedules.cancelActiveByEntities(
+      subscriptions.map((row) => row.id),
+    );
   }
 
   async restore(id: string): Promise<IMessageResponse> {
-    const row = await this.entity.restore(id, { access: [] });
-    if (row.userId) await this.users.setActive(row.userId, true);
+    // The client's login stays off — activating the client is its own step.
+    await this.entity.restore(id, { access: [] });
     this.logger.log(`Client restored: ${id}`);
     return { message: "Client restored successfully" };
   }

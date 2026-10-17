@@ -12,6 +12,9 @@ import { AppLoggerService } from "../services/app-logger.service";
 type HttpErrorBody = {
   message?: string | string[];
   error?: string;
+  // Anything else a guard puts on the body — `code`, `reason`, `features` —
+  // is what the SPA branches on, so it is passed through.
+  [key: string]: unknown;
 };
 
 @Catch()
@@ -90,6 +93,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           ? "Internal Server Error"
           : body.message,
       ...(body.error ? { error: body.error } : {}),
+      ...body.extra,
       path: request.path,
       timestamp: new Date().toISOString(),
       requestId: RequestContext.get("requestId"),
@@ -101,7 +105,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
   private httpBody(
     exception: unknown,
-  ): Required<Pick<HttpErrorBody, "message">> & Pick<HttpErrorBody, "error"> {
+  ): {
+    message: string | string[];
+    error?: string;
+    extra?: Record<string, unknown>;
+  } {
     if (!(exception instanceof HttpException)) {
       return {
         message:
@@ -113,10 +121,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const response = exception.getResponse();
     if (typeof response === "string") return { message: response };
-    const body = response as HttpErrorBody;
+    const { message, error, statusCode: _statusCode, ...extra } =
+      response as HttpErrorBody;
     return {
-      message: body.message ?? exception.message,
-      ...(body.error ? { error: body.error } : {}),
+      message: message ?? exception.message,
+      ...(error ? { error } : {}),
+      extra,
     };
   }
 }

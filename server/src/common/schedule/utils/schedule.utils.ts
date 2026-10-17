@@ -46,8 +46,8 @@ export class ScheduleUtils {
       }
       case EScheduleFrequency.YEARLY: {
         const yearDates = frequencyConfig.monthDays?.join(",") || "1";
-        const yearMonths =
-          frequencyConfig.months?.map((m) => m - 1).join(",") || "0";
+        // `months` is 1–12, which is what cron expects.
+        const yearMonths = frequencyConfig.months?.join(",") || "1";
         cronExpression = `${minutes} ${hours} ${yearDates} ${yearMonths} *`;
         break;
       }

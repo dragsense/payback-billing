@@ -1,15 +1,10 @@
 import type { IUserPreferences } from "../features/settings/interface";
 import {
-  EInvoiceDateSegment,
-  EInvoiceSequenceFormat,
-} from "../features/customization/enum";
-import {
   EDateFormat,
   ELanguage,
   ETheme,
   ETimeFormat,
 } from "../features/settings/enum";
-import { ESubscriptionBillingCurrency } from "../features/subscription/enum";
 import { EUserLevels } from "../features/user/enum";
 
 /** Default preferences for a new user (`settings.entityId` = user id). */
@@ -21,41 +16,16 @@ export const DEFAULT_USER_PREFERENCES: IUserPreferences = {
     timeFormat: ETimeFormat.TWELVE_HOUR,
     timezone: null,
   },
-  currency: {
-    defaultCurrency: ESubscriptionBillingCurrency.USD,
-    currencySymbol: "$",
-  },
-  // `INV-20261010-00001` — the number generated before these settings existed.
-  billing: {
-    invoicePrefix: "INV",
-    invoicePostfix: "",
-    invoiceDateSegment: EInvoiceDateSegment.YYYYMMDD,
-    invoiceSequenceFormat: EInvoiceSequenceFormat.ZERO_PADDING,
-    invoiceSequenceLength: 5,
-    invoiceSequenceStart: 1,
-    invoiceSaperatorEnabled: true,
-  },
   notifications: {
     pushEnabled: true,
   },
 };
 
 /**
- * Currency and invoice-numbering (`billing`) settings belong to whoever issues
- * billings: the platform owner and a business's admin. SUPER_ADMIN/STAFF/CLIENT
- * neither see nor store them — the same rule Payback applied to both blocks.
+ * Currency and invoice-numbering settings belong to whoever issues billings:
+ * the platform owner and a business's admin. SUPER_ADMIN/STAFF/CLIENT neither
+ * see nor change them — the same rule Payback applied to both blocks.
  */
 export function canSetCurrencySettings(level: EUserLevels): boolean {
   return level === EUserLevels.PLATFORM_OWNER || level === EUserLevels.ADMIN;
-}
-
-/** Levels that cannot set a currency omit it entirely — see {@link canSetCurrencySettings}. */
-export function getDefaultUserPreferences(
-  level: EUserLevels,
-): Partial<IUserPreferences> {
-  void level;
-  // Currency and invoice numbering belong to the business, not the user.
-  const { currency: _currency, billing: _billing, ...rest } =
-    DEFAULT_USER_PREFERENCES;
-  return rest;
 }

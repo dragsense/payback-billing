@@ -6,18 +6,13 @@ import { Input } from "~/components/ui/input";
 import { OUTSTANDING_PURCHASES_OP } from "~/features/purchases/ops/bundles";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
+import { allocatedTotal, type TAllocationDrafts } from "~/lib/allocation-drafts";
 import { useMaybeOp, type OpsStore } from "~/ops";
 
-/** Amount typed against each invoice, by invoice id. Blank is "nothing". */
-export type AllocationDrafts = Record<string, string>;
-
-export const toAllocationsPayload = (drafts: AllocationDrafts) =>
+export const toAllocationsPayload = (drafts: TAllocationDrafts) =>
   Object.entries(drafts)
     .filter(([, amount]) => Number(amount) > 0)
     .map(([purchaseId, amount]) => ({ purchaseId, amount: Number(amount) }));
-
-export const allocatedTotal = (drafts: AllocationDrafts) =>
-  Object.values(drafts).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -42,8 +37,8 @@ export function PaymentAllocationsInput({
   currency: string;
   /** What there is to allocate: the amount paid plus the tax withheld. */
   available: number;
-  drafts: AllocationDrafts;
-  onChange: (drafts: AllocationDrafts) => void;
+  drafts: TAllocationDrafts;
+  onChange: (drafts: TAllocationDrafts) => void;
   /** Another supplier or currency was chosen: those invoices are not this payment's. */
   onSupplierChange: () => void;
 }) {
@@ -74,7 +69,7 @@ export function PaymentAllocationsInput({
   /** Oldest first, each in full, until the money runs out. */
   const autoAllocate = () => {
     let remaining = round2(available);
-    const next: AllocationDrafts = {};
+    const next: TAllocationDrafts = {};
     for (const invoice of invoices) {
       if (remaining <= 0) break;
       const take = Math.min(remaining, invoice.outstandingAmount);

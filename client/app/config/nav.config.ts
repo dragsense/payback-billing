@@ -3,6 +3,8 @@ import {
   Bell,
   Boxes,
   BookOpenText,
+  Code2,
+  Coins,
   Building2,
   CalendarClock,
   ChartColumn,
@@ -18,6 +20,7 @@ import {
   LayoutDashboard,
   Library,
   LifeBuoy,
+  MessageSquare,
   Package,
   PackageCheck,
   Receipt,
@@ -50,6 +53,7 @@ import {
   ROUTE_ACCESS,
   ROUTE_FEATURE_ACCESS,
   buildLevelRoute,
+  stripLevelSegment,
 } from "./routes.config";
 
 export type NavFlags = {
@@ -332,6 +336,12 @@ function buildNavItems(): NavItemGroup[] {
           requiredResource: EResource.INPUT_TAX,
           when: ({ inventory }) => inventory.inventoryEnabled,
         },
+        {
+          titleKey: "nav.items.currencySettings",
+          url: APP_ROUTES.CURRENCY_SETTINGS,
+          icon: Coins,
+          levels: ROUTE_ACCESS.CURRENCY_SETTINGS,
+        },
       ],
     },
     {
@@ -394,10 +404,23 @@ function buildNavItems(): NavItemGroup[] {
           levels: ROUTE_ACCESS.FILES,
         },
         {
+          titleKey: "nav.items.apiDocs",
+          url: APP_ROUTES.API_DOCS,
+          icon: Code2,
+          levels: ROUTE_ACCESS.API_DOCS,
+          requiredFeature: ROUTE_FEATURE_ACCESS.API_DOCS,
+        },
+        {
           titleKey: "nav.items.tickets",
           url: APP_ROUTES.TICKETS,
           icon: LifeBuoy,
           levels: ROUTE_ACCESS.TICKETS,
+        },
+        {
+          titleKey: "nav.items.contacts",
+          url: APP_ROUTES.CONTACTS,
+          icon: MessageSquare,
+          levels: ROUTE_ACCESS.CONTACTS,
         },
         {
           titleKey: "nav.items.queues",
@@ -465,6 +488,31 @@ function allowedForUser(
   }
 
   return true;
+}
+
+function flattenItems(groups: NavItemGroup[]): NavItem[] {
+  return groups.flatMap((group) => [
+    ...group.items,
+    ...flattenItems(group.groups ?? []),
+  ]);
+}
+
+/**
+ * Route-level permission gate (`AccessGuard`): a staff member opens a page
+ * only when they may read its nav link's resource — the sidebar's own rule,
+ * so a hidden link is a closed URL too. Detail pages follow their list page.
+ */
+export function canAccessRoute(pathname: string, user: IAuthUser): boolean {
+  if (user.level !== EUserLevels.STAFF) return true;
+  const path = stripLevelSegment(pathname);
+  const item = flattenItems(buildNavItems())
+    .filter(
+      (entry) =>
+        !entry.external &&
+        (path === entry.url || path.startsWith(`${entry.url}/`)),
+    )
+    .sort((a, b) => b.url.length - a.url.length)[0];
+  return !item?.requiredResource || canReadResource(user, item.requiredResource);
 }
 
 /** Resolve an item's `url` to the signed-in user's own role prefix (external links untouched). */

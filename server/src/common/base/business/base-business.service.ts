@@ -13,10 +13,8 @@ import {
   type IBoundEntityService,
   type ICreateEntityCallbacks,
 } from "../../database";
-import { RequestContext } from "../../context";
 import { countWhere } from "../../query";
 import type {
-  AccessScope,
   EntityQueryConfig,
   ListQueryInput,
 } from "../../query";
@@ -37,7 +35,14 @@ export const BUSINESS_QUERY: EntityQueryConfig = {
   sortable: ["createdAt", "updatedAt", "name", "domain"],
   defaultSort: { field: "createdAt", order: "DESC" },
   filters: filtersFromListSchema(businessListQuerySchema),
-  skipTenantScope: true
+  skipTenantScope: true,
+  // Only the platform owner is unrestricted. Anyone else — a business owner
+  // (SUPER_ADMIN) sits in the platform's tenant, so tenant scoping cannot
+  // narrow them — gets the business they own and no other.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.PLATFORM_OWNER
+      ? []
+      : { type: "eq", column: "userId", value: userId ?? null },
 };
 
 type CreateBusinessInput = TCreateBusinessData & {
@@ -57,22 +62,8 @@ export class BaseBusinessService {
     this.entity = this.entityService.bind(BusinessEntity, BUSINESS_QUERY);
   }
 
-  /**
-   * Who may reach which business. Only the platform owner is unrestricted.
-   * Anyone else — a business owner (SUPER_ADMIN) carries no tenant, so tenant
-   * scoping cannot narrow them — gets the business they own and no other.
-   */
-  private access(): AccessScope | [] {
-    if (RequestContext.get("userLevel") === EUserLevels.PLATFORM_OWNER) return [];
-    return {
-      type: "eq",
-      column: "userId",
-      value: RequestContext.get("userId") ?? null,
-    };
-  }
-
   list(query: ListQueryInput) {
-    return this.entity.list(query, { access: this.access() });
+    return this.entity.list(query);
   }
 
   /** The list page's figures, over the businesses its filters match. */
@@ -85,7 +76,6 @@ export class BaseBusinessService {
         active: status(EBusinessStatus.ACTIVE),
         suspended: status(EBusinessStatus.SUSPENDED),
       },
-      { access: this.access() },
     );
   }
 
@@ -99,7 +89,7 @@ export class BaseBusinessService {
   ): Promise<BusinessEntity> {
     const taken = await this.findByDomain(input.domain);
     if (taken) {
-      throw new ConflictException("That subdomain or domain is already taken");
+      throw new ConflictException("That domain is already taken");
     }
 
     // `user` / `company` / `features` are nested create payloads, not columns.
@@ -143,24 +133,24 @@ export class BaseBusinessService {
     if (input.domain) {
       const taken = await this.findByDomain(input.domain);
       if (taken && taken.id !== id) {
-        throw new ConflictException("That subdomain or domain is already taken");
+        throw new ConflictException("That domain is already taken");
       }
     }
-    return this.entity.update(id, input);
+    return this.entity.update(id, input, undefined);
   }
 
   async remove(id: string): Promise<BusinessEntity> {
-    return this.entity.softDelete(id, undefined, { access: this.access() });
+    return this.entity.softDelete(id);
   }
 
   async restore(id: string): Promise<BusinessEntity> {
-    return this.entity.restore(id, { access: this.access() });
+    return this.entity.restore(id);
   }
 
   /**
-   * Business root-resolution lookups, by explicit id / tenantId / subdomain /
+   * Business root-resolution lookups, by explicit id / tenantId / domain /
    * userId — used to establish tenant context (login, impersonation, session
-   * refresh) or to enforce cross-tenant invariants (subdomain uniqueness,
+   * refresh) or to enforce cross-tenant invariants (domain uniqueness,
    * one-business-per-user) that must see every tenant's rows. Deliberately
    * unscoped, like `BaseUsersService.findByEmail`.
    */
@@ -182,6 +172,18 @@ export class BaseBusinessService {
       where: { isPlatform: true, deletedAt: IsNull() },
       order: { createdAt: "ASC" },
     });
+  }
+
+  /**
+   * The platform business's tenant — where everything the platform owner keeps
+   * about a business lives: its company, the company link, its integrations.
+   */
+  async platformTenantId(): Promise<string> {
+    const platform = await this.findPlatform();
+    if (!platform?.tenantId) {
+      throw new Error("Platform business (isPlatform) not found");
+    }
+    return platform.tenantId;
   }
 
   /** Whether `business` is the platform's own. */
@@ -228,7 +230,6 @@ export class BaseBusinessService {
     query: Pick<ListQueryInput, "_relations" | "_select"> = {},
   ): Promise<BusinessEntity> {
     return this.entity.require(id, {
-      access: this.access(),
       _relations: query._relations,
       _select: query._select,
     });

@@ -1,12 +1,16 @@
 import type {
   IClientReceipt,
+  IClientReceiptCollectedSummary,
   IMessageResponse,
   IPaginatedResponse,
   TAllocateClientReceiptData,
   TCancelClientReceiptData,
+  TClientAdvancesQuery,
+  TClientReceiptCollectedQuery,
   TClientReceiptListQuery,
   TCreateClientReceiptData,
   TCreateClientReceiptResponse,
+  TRefundClientReceiptData,
   TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
@@ -27,6 +31,22 @@ class ClientReceiptsService extends BaseService<
       limit,
       ...rest,
     }) as Promise<IPaginatedResponse<IClientReceipt>>;
+  }
+
+  /** `userId` omitted → what the caller collected. */
+  collected(userId?: string, query: TClientReceiptCollectedQuery = {}) {
+    return this.getSingle<IClientReceiptCollectedSummary>(
+      query,
+      userId ? `/collected/user/${userId}` : "/collected/me",
+    );
+  }
+
+  /** The client's posted receipts still holding an advance, oldest first. */
+  advances(query: TClientAdvancesQuery) {
+    return this.getSingle<IClientReceipt[]>(
+      query as Record<string, unknown>,
+      "/advances",
+    );
   }
 
   /** With its allocations and the invoices they settle. */
@@ -57,6 +77,15 @@ class ClientReceiptsService extends BaseService<
       undefined,
       `/${id}/allocate`,
     );
+  }
+
+  /** Pay part of a posted receipt's advance back to the client. */
+  refund(id: string, body: TRefundClientReceiptData) {
+    return this.post(
+      body as never,
+      undefined,
+      `/${id}/refund`,
+    ) as Promise<TCreateClientReceiptResponse>;
   }
 
   cancel(id: string, body: TCancelClientReceiptData) {

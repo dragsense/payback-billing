@@ -113,6 +113,10 @@ export const cashBookEntryTypeSchema = z.enum([
   "receipt",
   "billing-payment",
   "payment",
+  /** A client's advance paid back to them. */
+  "advance-refund",
+  /** A credit note's credit paid back to the client. */
+  "credit-refund",
 ]);
 
 /** One line of an account's book: money in from a client or out to a supplier. */

@@ -1,30 +1,67 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { repoRoot } from "../lib/guard.mjs";
-import { pickPreset } from "../lib/prompt.mjs";
+import { c } from "../lib/color.mjs";
+import { run } from "../lib/guard.mjs";
+import { askYesNo, pickApps, pickPreset } from "../lib/prompt.mjs";
 
-export async function remoteCmd() {
-  const hostsPath = resolve(repoRoot(), "deploy/hosts.json");
-  if (!existsSync(hostsPath)) {
-    throw new Error("Remote hosts are not configured yet (need deploy/hosts.json)");
+const ACTIONS = [
+  { label: "Deploy", cmd: "deploy", apps: true, detail: "Prepare host, upload env, build + start picked apps." },
+  { label: "Status", cmd: "status", detail: "Containers + Docker disk on the host." },
+  { label: "Start", cmd: "start", apps: true },
+  { label: "Reload", cmd: "reload", apps: true, detail: "Recreate picked apps — re-reads env files." },
+  { label: "Stop", cmd: "stop", apps: true, detail: "Containers kept." },
+  { label: "Logs", cmd: "logs", apps: true, detail: "Ctrl+C detaches." },
+  { label: "Migrate", cmd: "migrate", detail: "TypeORM migrations in the running server." },
+  { label: "Upload env", cmd: "env", apps: true, detail: "env/<env>/*.env → host, then reload." },
+  { label: "Download env", cmd: "pull-env", detail: "Host env files → env/<env>/." },
+  { label: "Pull", cmd: "pull", detail: "git sync only (env/ kept)." },
+  { label: "Clean", cmd: "clean", apps: true, detail: "Remove picked containers (--images / --volumes to go further)." },
+].map((a, i) => ({ ...a, key: String(i + 1) }));
+
+/**
+ * pnpm remote [host] [action] [apps…] [flags] — anything missing is asked.
+ * The work happens in scripts/remote.mjs (laptop side + SSH re-exec).
+ */
+export async function remoteCmd(argv = []) {
+  const { listHosts } = await import("../../scripts/remote.mjs");
+  const { listEnvApps } = await import("../../scripts/docker-env.mjs");
+  const hosts = listHosts();
+  if (!hosts.length) throw new Error("deploy/hosts.json has no hosts");
+
+  const words = argv.filter((a) => !a.startsWith("-"));
+  const flags = argv.filter((a) => a.startsWith("-"));
+
+  let target = hosts.find((h) => h.name === words[0]);
+  if (target) words.shift();
+  else {
+    const picked = await pickPreset(
+      "Which host?",
+      hosts.map((h, i) => ({
+        key: String(i + 1),
+        label: `${h.name}${h.isDefault ? " (default)" : ""}`,
+        detail: `environments.${h.env}`,
+        cmd: h.name,
+      })),
+    );
+    target = hosts.find((h) => h.name === picked.cmd);
   }
-  const hosts = JSON.parse(readFileSync(hostsPath, "utf8"));
-  const names = Object.keys(hosts.hosts || {});
-  if (!names.length) {
-    throw new Error("deploy/hosts.json has no hosts");
+  const { name: host, env: envName } = target;
+
+  let action = ACTIONS.find((a) => a.cmd === words[0]);
+  if (action) words.shift();
+  else action = await pickPreset(`Remote action on ${host}`, ACTIONS);
+
+  let apps = words;
+  if (action.apps && !apps.length && !flags.includes("--all")) {
+    apps = await pickApps(`Which apps on ${host} (${envName})?`, listEnvApps(envName));
   }
-  const action = await pickPreset("Remote action", [
-    { key: "1", label: "Status", cmd: "status" },
-    { key: "2", label: "Deploy", cmd: "deploy" },
-    { key: "3", label: "Start", cmd: "start" },
-    { key: "4", label: "Reload", cmd: "env" },
-    { key: "5", label: "Stop", cmd: "stop" },
-    { key: "6", label: "Logs", cmd: "logs" },
-    { key: "7", label: "Clear cache", cmd: "clear-cache" },
-    { key: "8", label: "Clean", cmd: "clean" },
-    { key: "9", label: "Pull", cmd: "pull" },
-  ]);
-  throw new Error(
-    `Remote "${action.cmd}" is listed. Fill hosts in deploy/hosts.json and add scripts/remote.mjs in a later step. Known hosts: ${names.join(", ")}`,
-  );
+  if (
+    action.cmd === "deploy" &&
+    apps.includes("server") &&
+    !flags.includes("--migrate") &&
+    (await askYesNo([], "--migrate", "Run migrations after the server starts?", "default No"))
+  ) {
+    flags.push("--migrate");
+  }
+
+  console.log(`${c.cyan}remote${c.reset}  ${host} ${action.cmd} ${apps.join(" ")} ${flags.join(" ")}`);
+  await run("node", ["scripts/remote.mjs", "--host", host, "--action", action.cmd, ...apps, ...flags]);
 }

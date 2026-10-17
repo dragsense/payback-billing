@@ -25,17 +25,20 @@ import {
   type TUpdateRateData,
   type TLookupListQuery,
 } from "@payback-billing/contracts";
-import { MaxUserLevel } from "../../../common/auth";
+import { MaxUserLevel, RequireUserLevels } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
 import { RatesService } from "../services";
 
 @ApiTags("Lookups — Rates")
 @ApiBearerAuth("access-token")
+// Platform owner manages; reads are open to all, and an admin may add a value.
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 @Controller("rates")
 export class RatesController {
   constructor(private readonly rates: RatesService) {}
 
   @Get()
+  @MaxUserLevel(EUserLevels.CLIENT)
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
@@ -45,6 +48,7 @@ export class RatesController {
 
   /** Declared before the `:id` routes so the literal path is not read as an id. */
   @Get("stats")
+  @MaxUserLevel(EUserLevels.CLIENT)
   stats(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
@@ -53,6 +57,9 @@ export class RatesController {
   }
 
   @Post()
+  // Lifts the class ceiling; the allowed levels then pick who exactly.
+  @MaxUserLevel(EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   create(
     @Body(new ZodValidationPipe(createRateSchema)) body: TCreateRateData,
   ): Promise<TCreateLookupValueResponse> {
@@ -60,7 +67,6 @@ export class RatesController {
   }
 
   @Patch(":id")
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateRateSchema)) body: TUpdateRateData,
@@ -73,7 +79,6 @@ export class RatesController {
 
   @Delete(":id")
   @HttpCode(200)
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   remove(
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<IMessageResponse> {
@@ -81,7 +86,6 @@ export class RatesController {
   }
 
   @Patch(":id/restore")
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.rates.restore(id);
   }

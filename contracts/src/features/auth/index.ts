@@ -1,4 +1,4 @@
-export { EOtpPurpose } from "./enum";
+export { EOtpPurpose, ETwoFactorMethod } from "./enum";
 export {
   loginSchema,
   emailLoginSchema,
@@ -11,12 +11,29 @@ export {
   otpChallengeSchema,
   csrfTokenResponseSchema,
   impersonationExchangeSchema,
+  twoFactorLoginMethodSchema,
+  twoFactorChallengeSchema,
+  sendTwoFactorEmailSchema,
+  verifyTwoFactorSchema,
+  twoFactorStatusSchema,
+  confirmPasswordSchema,
+  totpSetupResponseSchema,
+  confirmTotpSchema,
+  confirmEmailOtpSchema,
+  twoFactorUpdateResponseSchema,
+  setPreferredTwoFactorSchema,
+  disableTwoFactorSchema,
+  operatorTwoFactorSchema,
 } from "./schema";
 export type {
   IAuthUser,
   ILoginResponse,
   IOtpChallenge,
   ICsrfTokenResponse,
+  ITwoFactorChallenge,
+  ITwoFactorStatus,
+  ITotpSetupResponse,
+  ITwoFactorUpdateResponse,
 } from "./interface";
 export type {
   TLoginData,
@@ -26,4 +43,14 @@ export type {
   TResendOtpData,
   TResetPasswordWithOtpData,
   TImpersonationExchangeData,
+  TSendTwoFactorEmailData,
+  TVerifyTwoFactorData,
+  TConfirmPasswordData,
+  TConfirmTotpData,
+  TConfirmEmailOtpData,
+  TSetPreferredTwoFactorData,
+  TDisableTwoFactorData,
+  TOperatorTwoFactorData,
+  TTwoFactorLoginMethod,
+  TLoginResult,
 } from "./types";

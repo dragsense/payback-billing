@@ -1,20 +1,39 @@
-import { Body, Controller, HttpCode, Post } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import {
+  EUserLevels,
+  contactListQuerySchema,
   createContactSchema,
+  updateContactSchema,
+  type IContact,
+  type IListStats,
   type IMessageResponse,
+  type IPaginatedResponse,
+  type TContactListQuery,
   type TCreateContactData,
+  type TUpdateContactData,
 } from "@payback-billing/contracts";
-import { Public } from "../../common/auth";
+import { Public, RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ContactService } from "./contact.service";
 
+/** Submitting is public (the website form); reading leads is platform-owner only. */
 @ApiTags("Contact")
 @Controller("contact")
 export class ContactController {
   constructor(private readonly contact: ContactService) {}
 
-  /** Public — the marketing website's "get access" form. */
   @Public()
   @Post()
   @HttpCode(200)
@@ -22,5 +41,48 @@ export class ContactController {
     @Body(new ZodValidationPipe(createContactSchema)) body: TCreateContactData,
   ): Promise<IMessageResponse> {
     return this.contact.submit(body);
+  }
+
+  @ApiBearerAuth("access-token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Get()
+  list(
+    @Query(new ZodValidationPipe(contactListQuerySchema)) query: TContactListQuery,
+  ): Promise<IPaginatedResponse<IContact>> {
+    return this.contact.list(query);
+  }
+
+  /** Declared before `:id` so the literal path is not read as an id. */
+  @ApiBearerAuth("access-token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Get("stats")
+  stats(
+    @Query(new ZodValidationPipe(contactListQuerySchema)) query: TContactListQuery,
+  ): Promise<IListStats> {
+    return this.contact.stats(query);
+  }
+
+  @ApiBearerAuth("access-token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Patch(":id/restore")
+  restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.contact.restore(id);
+  }
+
+  @ApiBearerAuth("access-token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Patch(":id")
+  update(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateContactSchema)) body: TUpdateContactData,
+  ): Promise<IMessageResponse> {
+    return this.contact.update(id, body);
+  }
+
+  @ApiBearerAuth("access-token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @Delete(":id")
+  remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
+    return this.contact.remove(id);
   }
 }

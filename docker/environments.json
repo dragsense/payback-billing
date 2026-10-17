@@ -1,7 +1,12 @@
 {
   "compose": "docker/compose.yml",
   "envDir": "env",
-  "apps": ["server", "client", "mcp", "website"],
+  "apps": [
+    "server",
+    "client",
+    "mcp",
+    "website"
+  ],
   "dockerEnvRequired": [
     "COMPOSE_PROJECT_NAME",
     "POSTGRES_IMAGE",
@@ -38,15 +43,56 @@
     "website",
     "gateway"
   ],
+  "cache": {
+    "server": [
+      "server/build",
+      "server/dist",
+      "server/node_modules/.cache",
+      "contracts/build"
+    ],
+    "client": [
+      "client/build",
+      "client/.vite",
+      "client/node_modules/.vite"
+    ],
+    "website": [
+      "website/dist",
+      "website/.astro"
+    ],
+    "mcp": [
+      "mcp/dist"
+    ]
+  },
+  "static": {
+    "client": {
+      "from": "/app/client/build/client/.",
+      "to": "client/build/client"
+    },
+    "website": {
+      "from": "/app/website/dist/.",
+      "to": "website/dist"
+    }
+  },
   "environments": {
     "local": {
       "dockerEnv": "env/docker.env",
       "server": {
         "env": "env/server.env",
-        "requires": ["postgres", "redis", "mailpit"],
+        "requires": [
+          "postgres",
+          "redis",
+          "mailpit"
+        ],
         "buildTarget": "dev",
         "nodeEnv": "development",
-        "restart": "no"
+        "restart": "no",
+        "migrate": {
+          "workdir": "/app/server",
+          "cmd": [
+            "pnpm",
+            "migration:run"
+          ]
+        }
       },
       "client": {
         "env": "env/client.env",
@@ -56,7 +102,9 @@
       },
       "mcp": {
         "env": "env/mcp.env",
-        "requires": ["server"],
+        "requires": [
+          "server"
+        ],
         "buildTarget": "dev",
         "nodeEnv": "development",
         "restart": "no"
@@ -69,6 +117,107 @@
       },
       "gateway": {
         "restart": "no"
+      }
+    },
+    "staging": {
+      "dockerEnv": "env/staging/docker.env",
+      "server": {
+        "env": "env/staging/server.env",
+        "requires": [
+          "postgres",
+          "redis",
+          "mailpit"
+        ],
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped",
+        "migrate": {
+          "workdir": "/app/server",
+          "cmd": [
+            "node",
+            "/app/node_modules/typeorm/cli.js",
+            "migration:run",
+            "-d",
+            "dist/data-source.js"
+          ]
+        }
+      },
+      "client": {
+        "env": "env/staging/client.env",
+        "clientMode": "nginx",
+        "static": true,
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "mcp": {
+        "env": "env/staging/mcp.env",
+        "requires": [
+          "server"
+        ],
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "website": {
+        "env": "env/staging/website.env",
+        "static": true,
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "gateway": {
+        "restart": "unless-stopped"
+      }
+    },
+    "production": {
+      "dockerEnv": "env/production/docker.env",
+      "server": {
+        "env": "env/production/server.env",
+        "requires": [
+          "postgres",
+          "redis"
+        ],
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped",
+        "migrate": {
+          "workdir": "/app/server",
+          "cmd": [
+            "node",
+            "/app/node_modules/typeorm/cli.js",
+            "migration:run",
+            "-d",
+            "dist/data-source.js"
+          ]
+        }
+      },
+      "client": {
+        "env": "env/production/client.env",
+        "clientMode": "nginx",
+        "static": true,
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "mcp": {
+        "env": "env/production/mcp.env",
+        "requires": [
+          "server"
+        ],
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "website": {
+        "env": "env/production/website.env",
+        "static": true,
+        "buildTarget": "runtime",
+        "nodeEnv": "production",
+        "restart": "unless-stopped"
+      },
+      "gateway": {
+        "restart": "unless-stopped"
       }
     }
   }

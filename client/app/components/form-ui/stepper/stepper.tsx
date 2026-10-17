@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { Fragment } from "react";
 import { cn } from "~/lib/utils";
+import { useI18n } from "~/hooks";
 
 export type StepperItem = {
  label: string;
@@ -26,8 +27,9 @@ export function Stepper({
  className,
  onStepClick,
 }: StepperProps) {
+ const { t } = useI18n();
  return (
- <nav aria-label="Form steps" className={cn("w-full", className)}>
+ <nav aria-label={t("common.stepper.label")} className={cn("w-full", className)}>
  <ol className="flex w-full items-center">
  {steps.map((step, index) => {
  const isActive = index === currentStep;

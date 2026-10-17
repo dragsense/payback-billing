@@ -118,29 +118,6 @@ export const billingsOpsCore = {
     },
     auto: false,
   },
-  /**
-   * `GET /billings/collected/user/:userId` — totals by currency, separate
-   * from `listBillingsCollectedBy` (the row-level list) per this project's
-   * loose-coupling convention: one op per independent read, not a bundled
-   * field.
-   */
-  getBillingsCollected: {
-    kind: "query" as const,
-    permission: {
-      resource: EResource.BILLINGS,
-      action: EPermissionAction.READ,
-    },
-    initialParams: { userId: "" },
-    queryKey: (params: Record<string, unknown>) =>
-      billingKeys.collected({ userId: params.userId }),
-    invalidateKey: billingKeys.all,
-    fetch: (params: Record<string, unknown>) => {
-      const userId = typeof params.userId === "string" ? params.userId : "";
-      if (!userId) return Promise.resolve(null);
-      return billingsService.collected(userId);
-    },
-    auto: false,
-  },
   listBillings: {
     kind: "query" as const,
     permission: {

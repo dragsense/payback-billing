@@ -10,6 +10,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   DATA_IMPORT_MAX_FILE_SIZE,
   EPermissionAction,
   EResource,
@@ -20,7 +21,7 @@ import {
 } from "@payback-billing/contracts";
 import type { Response } from "express";
 import { memoryStorage } from "multer";
-import { RequirePermissions } from "../../../common/auth";
+import { RequirePermissions , RequireUserLevels } from "../../../common/auth";
 import { SkipEncryption } from "../../../common/security";
 import { ZodValidationPipe } from "../../../common/validation";
 import { assertImportFile } from "../../data-imports";
@@ -28,6 +29,8 @@ import { BillingImportService } from "../services";
 
 @ApiTags("Billing Import")
 @ApiBearerAuth("access-token")
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("billings/import")
 export class BillingImportController {
   constructor(

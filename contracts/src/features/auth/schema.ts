@@ -2,7 +2,7 @@ import { z } from "zod";
 import { field } from "../../lib/field-meta";
 import { ESubscriptionFeatures } from "../subscription/enum";
 import { EUserGender } from "../user/enum";
-import { EOtpPurpose } from "./enum";
+import { EOtpPurpose, ETwoFactorMethod } from "./enum";
 
 export const loginSchema = z.object({
   email: field(z.string().email("Invalid email"), {
@@ -119,4 +119,107 @@ export const csrfTokenResponseSchema = z.object({
 /** POST /auth/impersonate/exchange — trade the link's token for a session. */
 export const impersonationExchangeSchema = z.object({
   token: z.string().min(1),
+});
+
+/** A method a user turns on — recovery codes come with them, not on their own. */
+export const twoFactorLoginMethodSchema = z.enum([
+  ETwoFactorMethod.EMAIL,
+  ETwoFactorMethod.TOTP,
+]);
+
+/**
+ * `POST /auth/login` when the user has two-factor on: no session yet, only
+ * this challenge. Its id opens nothing but the `/auth/2fa` login steps.
+ */
+export const twoFactorChallengeSchema = z.object({
+  twoFactorRequired: z.literal(true),
+  challengeId: z.string().uuid(),
+  /** Methods the user has on — a recovery code is accepted as well. */
+  methods: z.array(twoFactorLoginMethodSchema),
+  preferredMethod: twoFactorLoginMethodSchema.nullable(),
+  expiresAt: z.string(),
+  /** Masked inbox the email code goes to, e.g. `j***@acme.com`. */
+  emailHint: z.string().nullable(),
+});
+
+/** `POST /auth/2fa/email` — send (or resend) a challenge's email code. */
+export const sendTwoFactorEmailSchema = z.object({
+  challengeId: z.string().uuid("Invalid challenge"),
+});
+
+/** `POST /auth/2fa/verify` — finish a sign-in. */
+export const verifyTwoFactorSchema = z.object({
+  challengeId: z.string().uuid("Invalid challenge"),
+  method: z.nativeEnum(ETwoFactorMethod),
+  code: z.string().trim().min(6, "Enter the code").max(20),
+});
+
+/** A user's two-factor settings — never the secret itself. */
+export const twoFactorStatusSchema = z.object({
+  emailOtpEnabled: z.boolean(),
+  totpEnabled: z.boolean(),
+  preferredMethod: twoFactorLoginMethodSchema.nullable(),
+  emailOtpEnabledAt: z.string().nullable(),
+  totpEnabledAt: z.string().nullable(),
+  /** Unused backup codes left. */
+  recoveryCodesRemaining: z.number().int(),
+});
+
+/** Fresh password check before a security change. */
+export const confirmPasswordSchema = z.object({
+  currentPassword: field(z.string().min(1, "Password required"), {
+    type: "password",
+    label: "Current password",
+    required: true,
+    order: 1,
+  }),
+});
+
+/** `POST /auth/2fa/totp/setup` — a pending secret to scan; on only after confirm. */
+export const totpSetupResponseSchema = z.object({
+  otpauthUri: z.string(),
+  /** PNG data URL of `otpauthUri`. */
+  qrCodeDataUrl: z.string(),
+  /** Base32 secret for typing in by hand. */
+  secret: z.string(),
+});
+
+/** `POST /auth/2fa/totp/confirm` — the app's first code turns TOTP on. */
+export const confirmTotpSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
+/** `POST /auth/2fa/email/confirm` — the code `/auth/2fa/email/setup` sent. */
+export const confirmEmailOtpSchema = z.object({
+  challengeId: z.string().uuid("Invalid challenge"),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
+/**
+ * A change that may hand out backup codes — returned once, when the first
+ * method goes on or on regenerate; only their hashes are kept.
+ */
+export const twoFactorUpdateResponseSchema = z.object({
+  status: twoFactorStatusSchema,
+  recoveryCodes: z.array(z.string()).nullable(),
+});
+
+/** `PATCH /auth/2fa/preferred`. */
+export const setPreferredTwoFactorSchema = z.object({
+  method: twoFactorLoginMethodSchema,
+});
+
+/** `POST /auth/2fa/disable` — turn one method off. */
+export const disableTwoFactorSchema = confirmPasswordSchema.extend({
+  method: twoFactorLoginMethodSchema,
+});
+
+/**
+ * An operator (platform owner, business owner) switching another account's
+ * method. Email can be turned on for them; TOTP only off — it needs the
+ * person's own device. Confirmed with the operator's own password.
+ */
+export const operatorTwoFactorSchema = confirmPasswordSchema.extend({
+  method: twoFactorLoginMethodSchema,
+  enabled: z.boolean(),
 });

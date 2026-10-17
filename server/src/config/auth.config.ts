@@ -19,6 +19,13 @@ export type AuthConfig = {
   csrfEnabled: boolean;
   otpTtlMs: number;
   otpMaxAttempts: number;
+  /**
+   * Seals TOTP secrets at rest (AES-256-GCM). Kept outside the database;
+   * changing it makes every enrolled authenticator app unreadable.
+   */
+  twoFactorEncryptionKey: string;
+  /** Issuer shown in authenticator apps. */
+  twoFactorIssuer: string;
   /** Accept user API keys (`X-Api-Key` or Bearer `tk_…`). */
   apiKeyEnabled: boolean;
   /** Prefix for generated secrets, e.g. `tk_`. */
@@ -45,6 +52,13 @@ export default registerAs(
       csrfEnabled: process.env.CSRF_ENABLED !== "false",
       otpTtlMs: Number(process.env.OTP_TTL_MS || 300_000),
       otpMaxAttempts: Number(process.env.OTP_MAX_ATTEMPTS || 5),
+      twoFactorEncryptionKey:
+        process.env.TWO_FACTOR_ENCRYPTION_KEY ||
+        (process.env.NODE_ENV === "production"
+          ? ""
+          : "dev-two-factor-key-change-me-32chars!!"),
+      twoFactorIssuer:
+        process.env.TWO_FACTOR_ISSUER || process.env.APP_NAME || "Payback Billing",
       apiKeyEnabled: parseBool(process.env.AUTH_API_KEY_ENABLED, true),
       apiKeyPrefix: process.env.AUTH_API_KEY_PREFIX ?? "tk_",
     };

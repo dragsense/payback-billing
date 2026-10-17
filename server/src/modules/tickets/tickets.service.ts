@@ -65,7 +65,7 @@ const RELATIONS = ["createdBy", "assignedTo"];
 /**
  * Support tickets (Payback `tickets`): a business owner raises them, the
  * platform owner works them. The platform owner sees every ticket; a business
- * owner sees tickets created by themselves or their paired subdomain admin
+ * owner sees tickets created by themselves or their paired domain admin
  * (`refUserId`). Internal replies are platform-only.
  */
 @Injectable()

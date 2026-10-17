@@ -11,6 +11,7 @@ import {
   type OpConfig,
   type OpsBag,
 } from "~/ops";
+import { opT } from "~/locales";
 import { usersService } from "../api";
 import { userKeys } from "../query-keys";
 import { UserPickerField } from "../view/user-picker-field";
@@ -81,7 +82,12 @@ export const userOpsCore = {
       action: EPermissionAction.DELETE,
     },
     mutate: (vars: unknown) => usersService.remove((vars as { id: string }).id),
-    confirm: { tone: "destructive" as const },
+    confirm: {
+      tone: "destructive" as const,
+      title: () => opT("users.deleteConfirm.title"),
+      description: () => opT("users.deleteConfirm.description"),
+      confirmLabel: () => opT("users.deleteConfirm.confirmLabel"),
+    },
     auto: false,
     onSuccess: refreshUsers,
   },
@@ -92,6 +98,11 @@ export const userOpsCore = {
       action: EPermissionAction.UPDATE,
     },
     mutate: (vars: unknown) => usersService.restore((vars as { id: string }).id),
+    confirm: {
+      title: () => opT("users.restoreConfirm.title"),
+      description: () => opT("users.restoreConfirm.description"),
+      confirmLabel: () => opT("users.restoreConfirm.confirmLabel"),
+    },
     auto: false,
     onSuccess: refreshUsers,
   },

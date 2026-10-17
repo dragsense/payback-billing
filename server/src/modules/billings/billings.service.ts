@@ -20,14 +20,19 @@ import {
   EPaymentStatus,
   billingDisplayStatus,
   buildInvoiceNumber,
-  describePayment,
+  describeBillingPayment,
+  creditNoteStatusOf,
+  ECreditNoteStatus,
+  EReturnStatus,
   paymentStatusOf,
-  type TBillingSettings,
+  type IInvoiceNumbering,
   type IBilling,
   type IBillingIntegrationOption,
   type IBillingReturnableLine,
   type IOutstandingBilling,
   type TApplyBillingCreditData,
+  type TRefundClientReceiptData,
+  EPaymentMethod,
   type IBillingOutstandingSummary,
   type IBillingTotals,
   calculateBillingTotals,
@@ -67,12 +72,14 @@ import { ClientEntity } from "../clients/entities";
 import { CompaniesService } from "../companies";
 import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
 import { SalesSettingsService } from "../settings";
+import { CashAccountsService } from "../cash-accounts";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
 // `billing-import.service`, which imports this file back (circular → undefined).
 import { BillingEmailService } from "./services/billing-email.service";
 import { BillingHistoryService } from "./services/billing-history.service";
 import { DEAD_BILLING_STATUSES, billingPaymentSql } from "./lib/payment-sql";
+import { reachableUserId, requestTenantId } from "./lib/billing-scope";
 import { BillingStockService } from "./services/billing-stock.service";
 
 export const BILLING_QUERY: EntityQueryConfig = {
@@ -96,7 +103,7 @@ export const BILLING_QUERY: EntityQueryConfig = {
           type: "custom",
           apply: (qb, alias) =>
             qb.andWhere(
-              `${alias}."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
+              `"${alias}"."companyId" IN (SELECT "id" FROM "companies" WHERE "userId" = :ownerUserId)`,
               { ownerUserId: userId },
             ),
         }
@@ -156,6 +163,7 @@ export class BillingsService implements OnModuleInit {
     private readonly emails: BillingEmailService,
     private readonly businessIntegrations: BusinessIntegrationsService,
     private readonly salesSettings: SalesSettingsService,
+    private readonly cashAccounts: CashAccountsService,
   ) {
     this.entity = this.entityService.bind(BillingEntity, BILLING_QUERY);
     this.lineItemEntity = this.entityService.bind(
@@ -214,16 +222,14 @@ export class BillingsService implements OnModuleInit {
 
   /** A billing with what its money says about it: paid or not, and overdue or not. */
   private withPayment<
-    T extends Pick<BillingEntity, "amount" | "paidAmount" | "dueDate" | "status">,
+    T extends Pick<
+      BillingEntity,
+      "amount" | "paidAmount" | "dueDate" | "status" | "type" | "creditAppliedAmount"
+    >,
   >(row: T, submittedToTaxAuthority = false) {
     return {
       ...row,
-      ...describePayment({
-        amount: row.amount,
-        settled: row.paidAmount,
-        dueDate: row.dueDate,
-        stands: !DEAD_STATUSES.includes(row.status),
-      }),
+      ...describeBillingPayment(row),
       submittedToTaxAuthority,
     };
   }
@@ -409,6 +415,8 @@ export class BillingsService implements OnModuleInit {
       additionalInformation: input.additionalInformation ?? null,
       invoiceSettings,
       sourceBillingId: source?.id ?? null,
+      creditStatus:
+        input.type === EBillingType.CREDIT_NOTE ? ECreditNoteStatus.OPEN : null,
     });
 
     const savedLines: BillingLineItemEntity[] = [];
@@ -439,6 +447,7 @@ export class BillingsService implements OnModuleInit {
     });
 
     this.logger.log(`Billing created: ${row.id}`);
+    await this.syncReturnStatus(source?.id);
 
     /**
      * Emitted rather than submitted here: filing with a tax authority is a slow
@@ -530,6 +539,9 @@ export class BillingsService implements OnModuleInit {
       undefined,
       { access: [] },
     );
+    if (recomputed !== undefined) {
+      await this.syncCreditStatus(this.entityService.getManager(BillingEntity), id);
+    }
 
     await this.history.append({
       billingId: row.id,
@@ -598,8 +610,10 @@ export class BillingsService implements OnModuleInit {
         await manager
           .getRepository(BillingEntity)
           .update(id, { amount: newAmount });
+        await this.syncCreditStatus(manager, id);
       });
 
+    await this.syncReturnStatus(billing.sourceBillingId);
     await this.history.append({
       billingId: id,
       status: billing.status,
@@ -685,6 +699,7 @@ export class BillingsService implements OnModuleInit {
     await this.entity.softDelete(id, undefined, { access: [] });
     // A deleted invoice sold nothing: whatever it took out of stock goes back.
     await this.stock.returnStock(id, "Billing deleted");
+    await this.syncReturnStatus(row.sourceBillingId);
     if (withRecipient) {
       this.events.emitEntity({
         source: "billing",
@@ -771,6 +786,8 @@ export class BillingsService implements OnModuleInit {
         input?.message ?? `Billing ${status.toLowerCase()}`,
       );
     }
+    // A credit note that no longer stands no longer brings goods back.
+    await this.syncReturnStatus(existing.sourceBillingId);
 
     await this.history.append({
       billingId: row.id,
@@ -824,6 +841,7 @@ export class BillingsService implements OnModuleInit {
     ) {
       await this.stock.reissue(row.id);
     }
+    await this.syncReturnStatus(row.sourceBillingId);
     await this.history.append({
       billingId: row.id,
       status: row.status,
@@ -887,7 +905,7 @@ export class BillingsService implements OnModuleInit {
    * Invoice numbering is now business-level sales configuration. The sales
    * settings service keeps legacy user-level values active until migrated.
    */
-  private async invoiceNumberSettings(): Promise<TBillingSettings> {
+  private async invoiceNumberSettings(): Promise<IInvoiceNumbering> {
     return (await this.salesSettings.get()).invoiceNumbering;
   }
 
@@ -937,7 +955,8 @@ export class BillingsService implements OnModuleInit {
       {
         page: 1,
         limit: 1,
-        companyUserId: userId,
+        // The custom access below replaces the owner scope, so narrow here.
+        companyUserId: reachableUserId(userId),
         sortBy: "dueDate",
         sortOrder: "ASC",
       },
@@ -1000,7 +1019,8 @@ export class BillingsService implements OnModuleInit {
       .createQueryBuilder("billing")
       .leftJoin("billing.company", "company")
       .leftJoin("company.user", "companyUser")
-      .where("company.userId = :userId", { userId })
+      .where("company.userId = :userId", { userId: reachableUserId(userId) })
+      .andWhere('billing."tenantId" = :tenantId', { tenantId: requestTenantId() })
       .andWhere("billing.deletedAt IS NULL")
       .andWhere(billingPaymentSql("billing").owing)
       .select([
@@ -1228,8 +1248,8 @@ export class BillingsService implements OnModuleInit {
       })
     | null
   > {
+    // Default scope: a client or business owner reaches only their companies' billings.
     const row = await this.entity.get(id, {
-      access: [],
       _relations: ["company", "company.user", "documents"],
     });
     if (!row) return null;
@@ -1260,7 +1280,7 @@ export class BillingsService implements OnModuleInit {
    * left.
    */
   async returnableLines(billingId: string): Promise<IBillingReturnableLine[]> {
-    const source = await this.entity.require(billingId, { access: [] });
+    const source = await this.entity.require(billingId);
     const lines = await this.lineItemEntity.list(
       { page: 1, limit: 500, billingId: source.id },
       { access: [] },
@@ -1295,6 +1315,26 @@ export class BillingsService implements OnModuleInit {
         returnedQuantity: back,
         returnableQuantity: left.lt(0) ? 0 : left.toNumber(),
       };
+    });
+  }
+
+  /**
+   * A sales invoice's `returnStatus`, worked out again from its lines against
+   * what credit notes that still stand brought back of them. Called with a
+   * credit note's `sourceBillingId` whenever that note is raised, edited,
+   * cancelled, deleted or restored.
+   */
+  private async syncReturnStatus(sourceId: string | null | undefined): Promise<void> {
+    if (!sourceId) return;
+    const lines = await this.returnableLines(sourceId);
+    const any = lines.some((line) => line.returnedQuantity > 0);
+    const all = lines.length > 0 && lines.every((line) => line.returnableQuantity <= 0);
+    await this.entity.getRepository().update(sourceId, {
+      returnStatus: !any
+        ? null
+        : all
+          ? EReturnStatus.RETURNED
+          : EReturnStatus.PARTIALLY_RETURNED,
     });
   }
 
@@ -1348,6 +1388,13 @@ export class BillingsService implements OnModuleInit {
     ) {
       throw new BadRequestException(
         "A credit note can only be raised against a sales invoice that still stands",
+      );
+    }
+    // Only goods the client has paid for in full come back on a credit note.
+    // An invoice still owing is reduced by editing its line items instead.
+    if (paymentStatusOf(source.amount, source.paidAmount) !== EPaymentStatus.PAID) {
+      throw new BadRequestException(
+        `Invoice ${source.invoiceRef ?? ""} is not fully paid — only a paid invoice can be returned. Edit its line items instead.`.replace("  ", " "),
       );
     }
     if (source.companyId !== input.companyId) {
@@ -1537,6 +1584,7 @@ export class BillingsService implements OnModuleInit {
         await manager
           .getRepository(BillingEntity)
           .update(note.id, { creditAppliedBillingId: null, creditAppliedAmount: 0 });
+        await this.syncCreditStatus(manager, note.id);
       });
     await this.history.append({
       billingId: targetId,
@@ -1545,6 +1593,74 @@ export class BillingsService implements OnModuleInit {
       message: `Credit of ${note.invoiceRef ?? "a credit note"} removed`,
       metadata: { creditNoteId: note.id, amount: -applied },
     });
+  }
+
+  /**
+   * Pays part or all of a credit note's credit back to the client, out of a
+   * cash account — for a client who would rather have the money than use the
+   * credit. What is left can still be set against an invoice, and the other
+   * way round. The money out is a `pay` history line carrying `refundAmount`
+   * and the account, which the cash book reads as money out.
+   */
+  async refundCredit(
+    id: string,
+    input: TRefundClientReceiptData,
+  ): Promise<IMessageResponse> {
+    await this.salesSettings.requireEnabled("linkedReturns");
+    const note = await this.entity.require(id, { access: [] });
+    this.assertNotRecipient(note);
+    const amount = roundMoney(input.amount);
+    const method = input.method ?? EPaymentMethod.CASH;
+    if (method === EPaymentMethod.CHECK && !input.chequeNo) {
+      throw new BadRequestException("A cheque refund needs the cheque number");
+    }
+
+    await this.entityService
+      .getManager(BillingEntity)
+      .transaction(async (manager) => {
+        const row = await this.lockOne(manager, id);
+        if (
+          !row ||
+          row.type !== EBillingType.CREDIT_NOTE ||
+          row.status === EBillingStatus.CANCELLED
+        ) {
+          throw new BadRequestException(
+            "Only a credit note that still stands holds a credit",
+          );
+        }
+        const left = roundMoney(
+          dec(row.amount)
+            .minus(row.paidAmount ?? 0)
+            .minus(row.creditAppliedAmount ?? 0),
+        );
+        if (amount.gt(left)) {
+          throw new BadRequestException(
+            `Only ${left.toFixed(2)} ${row.billingCurrency} of this credit is left to refund`,
+          );
+        }
+        await this.cashAccounts.requireFor(
+          input.cashAccountId,
+          row.billingCurrency,
+        );
+        await this.addPaid(manager, row, amount);
+        await this.history.appendInTx(manager, {
+          billingId: row.id,
+          status: row.status,
+          source: "pay",
+          message: `Refunded to client: ${input.reason}`,
+          occurredAt: input.refundDate ?? new Date(),
+          metadata: {
+            refundAmount: amount.toNumber(),
+            cashAccountId: input.cashAccountId,
+            method,
+            chequeNo: input.chequeNo ?? null,
+            reference: input.reference ?? null,
+          },
+        });
+      });
+
+    this.logger.log(`Credit note ${id} refunded ${amount.toFixed(2)}`);
+    return { message: `${amount.toNumber().toLocaleString()} refunded to the client` };
   }
 
   /**
@@ -1614,6 +1730,7 @@ export class BillingsService implements OnModuleInit {
           creditAppliedBillingId: target.id,
           creditAppliedAmount: amount,
         });
+        await this.syncCreditStatus(manager, row.id);
         return { amount, targetId: target.id, invoiceRef: target.invoiceRef };
       });
 
@@ -1794,6 +1911,28 @@ export class BillingsService implements OnModuleInit {
     await manager
       .getRepository(BillingEntity)
       .update(billing.id, { paidAmount: paid });
+    // On a credit note, paid is what went back to the client.
+    if (billing.type === EBillingType.CREDIT_NOTE) {
+      await this.syncCreditStatus(manager, billing.id);
+    }
+  }
+
+  /**
+   * A credit note's `creditStatus`, worked out again from its amount and what
+   * is used of it — paid back or set against an invoice. Called wherever one
+   * of those changes. Anything other than a credit note is left alone.
+   */
+  async syncCreditStatus(manager: EntityManager, id: string): Promise<void> {
+    const repo = manager.getRepository(BillingEntity);
+    const row = await repo.findOne({
+      where: { id },
+      select: { id: true, type: true, amount: true, paidAmount: true, creditAppliedAmount: true },
+    });
+    if (!row || row.type !== EBillingType.CREDIT_NOTE) return;
+    const used = dec(row.paidAmount ?? 0).plus(row.creditAppliedAmount ?? 0);
+    await repo.update(id, {
+      creditStatus: creditNoteStatusOf(row.amount, used.toNumber()),
+    });
   }
 
   /** Records one invoice payment in the same transaction as its source document. */

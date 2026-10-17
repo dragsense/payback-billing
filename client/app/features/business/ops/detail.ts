@@ -116,6 +116,13 @@ export const businessDetailOps = createOps({
   scope: "page",
   ops: [
     pickOps(businessOpsCore, ["getBusiness", "impersonateBusiness"]),
+    // Admin tab: the business's ADMIN login — profile, password, two-step.
+    pickOps(businessOpsCore, [
+      "getBusinessAdmin",
+      "updateBusinessAdmin",
+      "resetBusinessAdminPassword",
+      "setBusinessAdminTwoFactor",
+    ]),
     pickOps(businessOpsCore, {
       updateBusiness: { onSuccess: refreshDetail },
       deactivateBusiness: { onSuccess: refreshDetail },

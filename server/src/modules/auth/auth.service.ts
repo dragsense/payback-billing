@@ -11,12 +11,15 @@ import {
   type ILoginResponse,
   type IMessageResponse,
   type IOtpChallenge,
+  type ITwoFactorChallenge,
   type TEmailLoginData,
   type TForgotPasswordData,
   type TLoginData,
   type TResetPasswordWithOtpData,
   type TVerifyOtpData,
   type TResendOtpData,
+  type TSendTwoFactorEmailData,
+  type TVerifyTwoFactorData,
 } from "@payback-billing/contracts";
 import type { TenantConfig } from "../../config";
 import {
@@ -27,6 +30,7 @@ import {
 import { RequestContext } from "../../common/context";
 import { OtpService } from "./services/otp.service";
 import { TokenService } from "./services/tokens.service";
+import { TwoFactorService } from "./services/two-factor.service";
 import type { AuthSession } from "./types";
 
 const EMAIL_ACK: IMessageResponse = {
@@ -45,9 +49,14 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly config: ConfigService,
     private readonly businesses: BaseBusinessService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
-  async login(input: TLoginData): Promise<AuthSession> {
+  /**
+   * Password sign-in. With two-factor on, the password alone gets only a
+   * challenge — no tokens until `verifyTwoFactor`.
+   */
+  async login(input: TLoginData): Promise<AuthSession | ITwoFactorChallenge> {
     const user = await this.resolveLoginUser(input.email);
     if (!user || !user.isActive) {
       throw new BadRequestException("Invalid email or password");
@@ -56,30 +65,42 @@ export class AuthService {
     if (!ok) {
       throw new BadRequestException("Invalid email or password");
     }
+    const challenge = await this.twoFactor.startLogin(user);
+    return challenge ?? this.tokens.issueSession(user);
+  }
+
+  /** Email the code for an open two-factor sign-in. */
+  sendTwoFactorEmail(input: TSendTwoFactorEmailData): Promise<IOtpChallenge> {
+    return this.twoFactor.sendLoginEmail(input.challengeId);
+  }
+
+  /** Second step of a sign-in — the session is issued only here. */
+  async verifyTwoFactor(input: TVerifyTwoFactorData): Promise<AuthSession> {
+    const user = await this.twoFactor.verifyLogin(input);
     return this.tokens.issueSession(user);
   }
 
   /**
    * A business's SUPER_ADMIN and its paired ADMIN row share one email/
    * password (see `UserEntity.refUserId`), disambiguated by host: the
-   * business's own subdomain resolves the ADMIN row, the main domain
-   * resolves everything else. Only relevant in subdomain-tenant mode — other
-   * modes have no subdomain concept, so the plain email lookup always
+   * business's own domain resolves the ADMIN row, the main domain
+   * resolves everything else. Only relevant in domain-tenant mode — other
+   * modes have no domain concept, so the plain email lookup always
    * applies (unchanged behavior for existing single-tenant deployments).
    */
   private async resolveLoginUser(email: string): Promise<UserEntity | null> {
     const tenant = this.config.getOrThrow<TenantConfig>("tenant");
-    if (tenant.appMode !== EAppMode.SUBDOMAIN_TENANT) {
+    if (tenant.appMode !== EAppMode.DOMAIN_TENANT) {
       return this.users.findByEmail(email, { withPassword: true });
     }
-    const subdomain = RequestContext.get("subdomain");
+    const domain = RequestContext.get("domain");
     const opts = { withPassword: true };
 
-    // The host gives the tenant — no subdomain is the platform's own site —
+    // The host gives the tenant — no domain is the platform's own site —
     // and email is unique within it (see `UserEntity`), so (email, tenantId)
     // is exactly one user.
-    const business = subdomain
-      ? await this.businesses.findByDomain(subdomain)
+    const business = domain
+      ? await this.businesses.findByDomain(domain)
       : await this.businesses.findPlatform();
     if (!business?.tenantId) return null;
     return this.users.findByEmailInTenant(email, business.tenantId, opts);
@@ -117,13 +138,20 @@ export class AuthService {
     return { message: "Password updated. You can sign in now." };
   }
 
-  async verifyOtp(input: TVerifyOtpData): Promise<AuthSession> {
+  /**
+   * Email-code sign-in. The code proves the inbox, which is all an
+   * email-only second step would ask; a user with the app on still owes it.
+   */
+  async verifyOtp(
+    input: TVerifyOtpData,
+  ): Promise<AuthSession | ITwoFactorChallenge> {
     const { user } = await this.otp.verifyChallenge({
       challengeId: input.challengeId,
       code: input.code,
       expectedPurpose: EOtpPurpose.EMAIL_LOGIN,
     });
-    return this.tokens.issueSession(user);
+    const challenge = await this.twoFactor.startLoginAfterEmail(user);
+    return challenge ?? this.tokens.issueSession(user);
   }
 
   /** Landing half of "open business" — runs on the business's own host. */
@@ -135,7 +163,7 @@ export class AuthService {
         "This business has no active admin account",
       );
     }
-    // On a business subdomain, the link must belong to that business.
+    // On a business domain, the link must belong to that business.
     const hostTenantId = RequestContext.get("tenantId");
     if (typeof hostTenantId === "string" && hostTenantId !== admin.tenantId) {
       throw new UnauthorizedException(

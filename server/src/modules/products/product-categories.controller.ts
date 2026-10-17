@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EResource,
   ESubscriptionFeatures,
@@ -26,7 +27,7 @@ import {
   type TSaveProductCategoryResponse,
   type TUpdateProductCategoryData,
 } from "@payback-billing/contracts";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ProductCategoriesService } from "./product-categories.service";
 
@@ -38,6 +39,8 @@ import { ProductCategoriesService } from "./product-categories.service";
 @ApiTags("Product categories")
 @ApiBearerAuth("access-token")
 @RequireFeatures(ESubscriptionFeatures.PRODUCTS)
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("product-categories")
 export class ProductCategoriesController {
   constructor(private readonly categories: ProductCategoriesService) {}

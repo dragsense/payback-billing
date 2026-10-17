@@ -13,14 +13,18 @@ import {
   clientReceiptListQuerySchema,
   filtersFromListSchema,
   type IClientReceipt,
+  type IClientReceiptCollectedSummary,
   type IMessageResponse,
   type IPaginatedResponse,
   type TAllocateClientReceiptData,
   type TCancelClientReceiptData,
   type TClientReceiptAllocationInput,
   type TClientReceiptListQuery,
+  type TClientAdvancesQuery,
+  type TClientReceiptCollectedQuery,
   type TCreateClientReceiptData,
   type TCreateClientReceiptResponse,
+  type TRefundClientReceiptData,
   type TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
 import type { EntityManager } from "typeorm";
@@ -52,6 +56,7 @@ import { allocatePayment } from "../supplier-payments";
 import {
   ClientReceiptAllocationEntity,
   ClientReceiptEntity,
+  ClientReceiptRefundEntity,
 } from "./entities";
 
 export const CLIENT_RECEIPT_QUERY: EntityQueryConfig = {
@@ -100,6 +105,7 @@ export class ClientReceiptsService implements OnModuleInit {
       extraActions: [
         EPermissionExtraAction.POST,
         EPermissionExtraAction.CANCEL,
+        EPermissionExtraAction.REFUND,
       ],
     });
     ActivityLogRegistry.register({
@@ -133,10 +139,89 @@ export class ClientReceiptsService implements OnModuleInit {
     );
   }
 
+  /**
+   * What one user collected, per currency, in a date window (default: the
+   * last 30 days) — the posted receipts they took. `collectedByUserId` is
+   * stamped with whoever posts a receipt.
+   */
+  async collectedSummary(
+    userId: string,
+    query: TClientReceiptCollectedQuery,
+  ): Promise<IClientReceiptCollectedSummary> {
+    const toDate = query.to ? new Date(query.to) : new Date();
+    const fromDate = query.from
+      ? new Date(query.from)
+      : new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    const qb = await this.entity.query(undefined, { access: [] });
+    const rows = await qb
+      .andWhere(`"clientReceipt"."status" = :status`, {
+        status: EClientReceiptStatus.POSTED,
+      })
+      .andWhere(`"clientReceipt"."collectedByUserId" = :userId`, { userId })
+      .andWhere(`"clientReceipt"."receiptDate" >= :fromDate`, { fromDate })
+      .andWhere(`"clientReceipt"."receiptDate" <= :toDate`, { toDate })
+      .select(`"clientReceipt"."currency"`, "currency")
+      .addSelect(`SUM("clientReceipt"."amount")`, "totalCollected")
+      .addSelect(`COUNT("clientReceipt"."id")`, "totalCount")
+      .groupBy(`"clientReceipt"."currency"`)
+      .orderBy(`"clientReceipt"."currency"`)
+      .getRawMany<{
+        currency: string | null;
+        totalCollected: string;
+        totalCount: string;
+      }>();
+
+    const collectedByCurrency = rows.map((row) => ({
+      currency: row.currency ?? "UNKNOWN",
+      totalCollected: Math.round(Number(row.totalCollected) * 100) / 100,
+      totalCount: Number(row.totalCount),
+    }));
+    return {
+      collectedByCurrency,
+      totalCount: collectedByCurrency.reduce(
+        (sum, item) => sum + item.totalCount,
+        0,
+      ),
+    };
+  }
+
+  /**
+   * The client's posted receipts that still hold an advance, oldest first —
+   * what the Pay and new-receipt forms offer to apply before new money is
+   * taken.
+   */
+  async advances(query: TClientAdvancesQuery): Promise<IClientReceipt[]> {
+    const qb = await this.entity.query(undefined, { access: [] });
+    qb.andWhere(`"clientReceipt"."companyId" = :companyId`, {
+      companyId: query.companyId,
+    })
+      .andWhere(`"clientReceipt"."status" = :status`, {
+        status: EClientReceiptStatus.POSTED,
+      })
+      .andWhere(`"clientReceipt"."unallocatedAmount" > 0`);
+    if (query.currency) {
+      qb.andWhere(`"clientReceipt"."currency" = :currency`, {
+        currency: query.currency,
+      });
+    }
+    return qb
+      .orderBy("clientReceipt.receiptDate", "ASC")
+      .addOrderBy("clientReceipt.createdAt", "ASC")
+      .take(50)
+      .getMany() as Promise<IClientReceipt[]>;
+  }
+
   get(id: string): Promise<IClientReceipt> {
     return this.entity.require(id, {
       access: [],
-      _relations: ["company", "allocations", "allocations.billing", "documents"],
+      _relations: [
+        "company",
+        "allocations",
+        "allocations.billing",
+        "refunds",
+        "documents",
+      ],
     }) as Promise<IClientReceipt>;
   }
 
@@ -387,6 +472,7 @@ export class ClientReceiptsService implements OnModuleInit {
         row.unallocatedAmount = split.unallocated;
         this.stampUpdate(row);
         await manager.save(row);
+        await this.addDocuments(id, input.documentIds ?? [], manager);
       });
 
     await this.billings.announceSettled(
@@ -394,6 +480,71 @@ export class ClientReceiptsService implements OnModuleInit {
     );
     this.logger.log(`Client receipt allocated: ${id}`);
     return { message: "Advance allocated successfully" };
+  }
+
+  /**
+   * Pays part or all of a posted receipt's advance back to the client, out of
+   * a cash account. The receipt is not edited — a refund document records the
+   * money out, and the advance it still holds goes down by as much.
+   */
+  async refund(
+    id: string,
+    input: TRefundClientReceiptData,
+  ): Promise<TCreateClientReceiptResponse> {
+    await this.entity.require(id, { access: [] });
+    const method = input.method ?? EPaymentMethod.CASH;
+    this.assertMethodDetails(method, input.chequeNo);
+    const amount = roundMoney(input.amount);
+
+    const refundId = await this.entityService
+      .getManager(ClientReceiptEntity)
+      .transaction(async (manager) => {
+        const row = await this.lock(id, manager);
+        if (row.status !== EClientReceiptStatus.POSTED) {
+          throw new BadRequestException(
+            "Only a posted receipt has an advance to refund",
+          );
+        }
+        if (amount.greaterThan(row.unallocatedAmount)) {
+          throw new BadRequestException(
+            `Only ${roundMoney(row.unallocatedAmount).toFixed(2)} ${row.currency} of this receipt is still held as an advance`,
+          );
+        }
+        await this.cashAccounts.requireFor(input.cashAccountId, row.currency);
+
+        const refund = await this.entityService.create(
+          ClientReceiptRefundEntity,
+          {
+            clientReceiptId: row.id,
+            documentNo: await this.numbers.next(
+              NUMBER_SERIES.CLIENT_REFUND,
+              manager,
+            ),
+            refundDate: input.refundDate ?? new Date(),
+            method,
+            chequeNo: input.chequeNo ?? null,
+            reference: input.reference ?? null,
+            cashAccountId: input.cashAccountId,
+            amount: amount.toNumber(),
+            reason: input.reason,
+          },
+          undefined,
+          manager,
+        );
+
+        row.refundedAmount = roundMoney(
+          dec(row.refundedAmount).plus(amount),
+        ).toNumber();
+        row.unallocatedAmount = roundMoney(
+          dec(row.unallocatedAmount).minus(amount),
+        ).toNumber();
+        this.stampUpdate(row);
+        await manager.save(row);
+        return refund.id;
+      });
+
+    this.logger.log(`Client receipt advance refunded: ${id} → ${refundId}`);
+    return { message: "Advance refunded successfully", id: refundId };
   }
 
   /** Reverses a posted receipt: every invoice it paid is owed again. */
@@ -409,6 +560,13 @@ export class ClientReceiptsService implements OnModuleInit {
         const row = await this.lock(id, manager);
         if (row.status !== EClientReceiptStatus.POSTED) {
           throw new BadRequestException("Only a posted receipt can be cancelled");
+        }
+        // The money paid back has left the account; reversing the receipt
+        // would take it out a second time.
+        if (Number(row.refundedAmount) > 0) {
+          throw new BadRequestException(
+            "Part of this receipt has been refunded to the client — it can no longer be cancelled",
+          );
         }
 
         const allocations = await this.allocationsOf(id, manager);
@@ -676,6 +834,35 @@ export class ClientReceiptsService implements OnModuleInit {
         manager,
       );
     }
+  }
+
+  /**
+   * Adds proof to a receipt without taking any away — what a posted receipt
+   * already holds is part of its record.
+   */
+  private async addDocuments(
+    receiptId: string,
+    documentIds: string[],
+    manager: EntityManager,
+  ): Promise<void> {
+    if (documentIds.length === 0) return;
+    const relation = manager
+      .getRepository(ClientReceiptEntity)
+      .createQueryBuilder()
+      .relation(ClientReceiptEntity, "documents")
+      .of(receiptId);
+    const existing = (await relation.loadMany<{ id: string }>()).map(
+      (document) => document.id,
+    );
+    const toAdd = [...new Set(documentIds)].filter(
+      (documentId) => !existing.includes(documentId),
+    );
+    if (existing.length + toAdd.length > 10) {
+      throw new BadRequestException(
+        `A receipt can hold at most 10 payment documents — this one already has ${existing.length}`,
+      );
+    }
+    if (toAdd.length) await relation.add(toAdd);
   }
 
   private async attachDocuments(

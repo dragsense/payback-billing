@@ -42,6 +42,8 @@ module.exports = (options) => {
     output: {
       ...options.output,
       filename: "[name].js",
+      // Export the entry so `typeorm -d dist/data-source.js` can load the DataSource.
+      library: { type: "commonjs2" },
     },
     module: {
       ...options.module,

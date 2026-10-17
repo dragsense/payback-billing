@@ -26,13 +26,19 @@ import {
   type TCreateBusinessIntegrationResponse,
   type TUpdateBusinessIntegrationInput,
 } from "@payback-billing/contracts";
-import { RequirePermissions, RequireUserLevels } from "../../common/auth";
+import {
+  MaxUserLevel,
+  RequirePermissions,
+  RequireUserLevels,
+} from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessIntegrationsService } from "./business-integrations.service";
 
 @ApiTags("Business Integrations")
 @ApiBearerAuth("access-token")
 @Controller("business-integrations")
+// Platform owner manages; a business owner may only view and edit their own.
+@MaxUserLevel(EUserLevels.SUPER_ADMIN)
 export class BusinessIntegrationsController {
   constructor(
     private readonly businessIntegrations: BusinessIntegrationsService,
@@ -51,6 +57,7 @@ export class BusinessIntegrationsController {
   }
 
   @Post()
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
   @RequirePermissions({
     resource: EResource.BUSINESS_INTEGRATIONS,
     action: EPermissionAction.CREATE,
@@ -77,6 +84,7 @@ export class BusinessIntegrationsController {
 
   @Delete(":id")
   @HttpCode(200)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
   @RequirePermissions({
     resource: EResource.BUSINESS_INTEGRATIONS,
     action: EPermissionAction.DELETE,
@@ -109,6 +117,7 @@ export class BusinessIntegrationsController {
   }
 
   @Patch(":id/restore")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
   @RequirePermissions({
     resource: EResource.BUSINESS_INTEGRATIONS,
     action: EPermissionAction.UPDATE,

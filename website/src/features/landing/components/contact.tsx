@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { Check, LifeBuoy, MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui";
 import { getSiteConfig } from "@/config";
 import { CONTACT } from "../content";
@@ -24,8 +24,31 @@ const EMPTY: FormState = {
   message: "",
 };
 
+const DETAIL_ICONS = { phone: Phone, map: MapPin, support: LifeBuoy };
+
+type ContactDetail = {
+  label: string;
+  value: string;
+  href: string;
+  icon: keyof typeof DETAIL_ICONS;
+};
+
 /** Contact form — same fields/copy as Payback home; posts to `POST /contact`. */
 export function LandingContact() {
+  const { supportEmail } = getSiteConfig();
+  const details: ContactDetail[] = [
+    ...CONTACT.details,
+    ...(supportEmail
+      ? [
+          {
+            label: "Technical support",
+            value: supportEmail,
+            href: `mailto:${supportEmail}`,
+            icon: "support" as const,
+          },
+        ]
+      : []),
+  ];
   const [form, setForm] = useState<FormState>(EMPTY);
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -54,11 +77,27 @@ export function LandingContact() {
         },
         body: JSON.stringify({ ...form, plan: planLabel }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const detail = Array.isArray(body?.message)
+          ? body.message.join(", ")
+          : body?.message;
+        throw new Error(
+          res.status === 400 && detail
+            ? `Please check your details: ${detail}`
+            : res.status === 429
+              ? "Too many attempts. Please wait a minute and try again."
+              : "Could not send your message. Please try again in a moment.",
+        );
+      }
       setSent(true);
       setForm(EMPTY);
-    } catch {
-      setError("Could not send your message. Please try again in a moment.");
+    } catch (err) {
+      setError(
+        err instanceof Error && !(err instanceof TypeError)
+          ? err.message
+          : "Could not send your message. Please try again in a moment.",
+      );
     } finally {
       setLoading(false);
     }
@@ -75,15 +114,39 @@ export function LandingContact() {
           <div className="lp-contact__points">
             {CONTACT.points.map((point) => (
               <div key={point.title} className="lp-contact__point">
-                <div className="lp-fbr__check">
+                <div className="lp-tax__check">
                   <Check className="size-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <div className="lp-fbr__point-title">{point.title}</div>
-                  <div className="lp-fbr__point-desc">{point.desc}</div>
+                  <div className="lp-tax__point-title">{point.title}</div>
+                  <div className="lp-tax__point-desc">{point.desc}</div>
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="lp-contact__details">
+            {details.map((detail) => {
+              const Icon = DETAIL_ICONS[detail.icon];
+              return (
+                <a
+                  key={detail.label}
+                  className="lp-contact__point lp-contact__detail"
+                  href={detail.href}
+                  {...(detail.href.startsWith("http")
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                >
+                  <div className="lp-tax__check">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="lp-tax__point-title">{detail.label}</div>
+                    <div className="lp-tax__point-desc">{detail.value}</div>
+                  </div>
+                </a>
+              );
+            })}
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 export {
+  AllowApiKey,
   ApiKeyOnly,
   AuthModes,
   AuthUser,

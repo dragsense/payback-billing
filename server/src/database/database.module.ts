@@ -48,6 +48,7 @@ import {
 } from "../common/roles/entities";
 import { ScheduleEntity } from "../common/schedule/entities";
 import { OtpCodeEntity } from "../modules/auth/entities/otp-code.entity";
+import { UserTwoFactorEntity } from "../modules/auth/entities/user-two-factor.entity";
 import { RefreshTokenEntity } from "../modules/auth/entities/refresh-token.entity";
 import { ApiKeyEntity } from "../common/api-keys/entities/api-key.entity";
 import {
@@ -102,6 +103,7 @@ import {
             BusinessThemeEntity,
             RefreshTokenEntity,
             OtpCodeEntity,
+            UserTwoFactorEntity,
             ApiKeyEntity,
             SettingEntity,
             Resource,

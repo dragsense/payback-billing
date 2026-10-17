@@ -11,7 +11,7 @@ import {
 } from "class-validator";
 import { EAppMode, EDbMode } from "@payback-billing/contracts";
 
-export enum Environment {
+export enum EEnvironment {
   Development = "development",
   Production = "production",
   Staging = "staging",
@@ -32,8 +32,8 @@ const ToBoolean = () =>
 export class EnvironmentVariables {
   // ─── Core ───────────────────────────────────────────────────────────────
 
-  @IsEnum(Environment)
-  NODE_ENV!: Environment;
+  @IsEnum(EEnvironment)
+  NODE_ENV!: EEnvironment;
 
   @IsString()
   @MinLength(1)
@@ -170,6 +170,15 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   OTP_MAX_ATTEMPTS!: number;
+
+  /** Seals TOTP secrets — required; lives outside the database. */
+  @IsString()
+  @MinLength(32)
+  TWO_FACTOR_ENCRYPTION_KEY!: string;
+
+  @IsOptional()
+  @IsString()
+  TWO_FACTOR_ISSUER?: string;
 
   // ─── Redis / cache ──────────────────────────────────────────────────────
 
@@ -320,7 +329,7 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
-  RESERVED_SUBDOMAINS?: string;
+  RESERVED_DOMAINS?: string;
 
   // ─── Storage ─────────────────────────────────────────────────────────────
 

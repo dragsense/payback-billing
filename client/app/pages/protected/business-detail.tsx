@@ -20,7 +20,7 @@ export default function BusinessDetailPage() {
 
   const title = business?.name ?? t("businesses.detail.title");
   const description = business
-    ? (business.domain ?? t("businesses.noSubdomain"))
+    ? (business.domain ?? t("businesses.noDomain"))
     : undefined;
 
   return (

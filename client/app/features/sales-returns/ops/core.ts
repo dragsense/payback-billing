@@ -4,6 +4,7 @@ import {
   EResource,
   type TApplyBillingCreditData,
   type TCreateBillingData,
+  type TRefundClientReceiptData,
 } from "@payback-billing/contracts";
 import { pickDefined } from "~/lib/api";
 import {
@@ -13,9 +14,11 @@ import {
   type OpsBag,
 } from "~/ops";
 import { receivableKeys } from "~/features/receivables/query-keys";
+import { cashAccountKeys } from "~/features/cash-accounts";
 import { salesReturnsService } from "../api";
 import { salesReturnKeys } from "../query-keys";
 import { ApplyCreditModal } from "../form/apply-credit-modal";
+import { RefundCreditModal } from "../form/refund-credit-modal";
 import { SalesReturnFormModal } from "../form/sales-return-form-modal";
 import { SalesReturnList } from "../list/sales-return-list";
 
@@ -108,5 +111,24 @@ export const salesReturnOpsCore = {
     component: ApplyCreditModal,
     auto: true,
     onSuccess,
+  },
+  /** Pay a credit note's credit back to the client in cash. */
+  refundSalesReturnCredit: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BILLINGS,
+      action: EPermissionExtraAction.REFUND,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TRefundClientReceiptData;
+      return salesReturnsService.refundCredit(id, body);
+    },
+    component: RefundCreditModal,
+    auto: true,
+    onSuccess: (r: unknown, v: unknown, ops: OpsBag) => {
+      onSuccess(r, v, ops);
+      // Money left an account: its balance and book move.
+      invalidateQueriesKey(cashAccountKeys.all);
+    },
   },
 } satisfies Record<string, OpConfig>;

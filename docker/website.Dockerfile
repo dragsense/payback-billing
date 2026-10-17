@@ -17,6 +17,9 @@ EXPOSE 4321
 CMD ["pnpm", "--filter", "@payback-billing/website", "dev"]
 
 FROM deps AS build
+ARG WEBSITE_ENV_FILE=env/website.env
+# astro.config reads ENV_FILE — bakes this environment's values in.
+ENV ENV_FILE=/app/${WEBSITE_ENV_FILE}
 ENV NODE_ENV=production
 COPY website ./website
 COPY env ./env

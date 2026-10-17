@@ -10,6 +10,8 @@ import {
 import {
   EBillingStatus,
   EBillingType,
+  ECreditNoteStatus,
+  EReturnStatus,
   EScheduleFrequency,
   ESubscriptionBillingCurrency,
   type TBillingAdditionalInformation,
@@ -188,6 +190,31 @@ export class BillingEntity extends GeneralBaseEntity {
 
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   creditAppliedAmount!: number;
+
+  /**
+   * On a credit note: how much of its credit is used, kept in step with
+   * `paidAmount` and `creditAppliedAmount` by `BillingsService.syncCreditStatus`.
+   * Null on anything else.
+   */
+  @Column({
+    type: "enum",
+    enum: ECreditNoteStatus,
+    enumName: "billings_creditstatus_enum",
+    nullable: true,
+  })
+  creditStatus!: ECreditNoteStatus | null;
+
+  /**
+   * On a sales invoice: how much of its goods came back on credit notes, by
+   * quantity — kept by `BillingsService.syncReturnStatus`. Null while none.
+   */
+  @Column({
+    type: "enum",
+    enum: EReturnStatus,
+    enumName: "billings_returnstatus_enum",
+    nullable: true,
+  })
+  returnStatus!: EReturnStatus | null;
 
   @OneToMany(
     "BillingIntegrationStatusEntity",

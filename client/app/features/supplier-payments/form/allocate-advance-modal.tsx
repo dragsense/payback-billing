@@ -3,12 +3,11 @@ import type { TAllocateSupplierPaymentData } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
 import { useI18n } from "~/hooks";
+import { allocatedTotal, type TAllocationDrafts } from "~/lib/allocation-drafts";
 import type { MutationOpComponentProps } from "~/ops";
 import {
   PaymentAllocationsInput,
-  allocatedTotal,
   toAllocationsPayload,
-  type AllocationDrafts,
 } from "./payment-allocations-input";
 import { isSupplierPayment } from "./supplier-payment-form-modal";
 
@@ -29,7 +28,7 @@ export function AllocateAdvanceModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = isSupplierPayment(payload) ? payload : null;
-  const [drafts, setDrafts] = useState<AllocationDrafts>({});
+  const [drafts, setDrafts] = useState<TAllocationDrafts>({});
 
   useEffect(() => {
     if (isOpen) setDrafts({});

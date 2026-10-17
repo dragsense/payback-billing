@@ -12,6 +12,14 @@ import { PurchasingSuppliers1790800000000 } from "./1790800000000-purchasing-sup
 import { SalesPayments1790900000000 } from "./1790900000000-sales-payments";
 import { PlatformBusiness1791000000000 } from "./1791000000000-platform-business";
 import { BusinessSettings1791100000000 } from "./1791100000000-business-settings";
+import { ClientReceiptRefunds1791200000000 } from "./1791200000000-client-receipt-refunds";
+import { PlatformOwnerUnique1791300000000 } from "./1791300000000-platform-owner-unique";
+import { DropUsersEmailNoTenant1791400000000 } from "./1791400000000-drop-users-email-no-tenant";
+import { ApiKeysFeature1791500000000 } from "./1791500000000-api-keys-feature";
+import { CreditNoteStatus1791600000000 } from "./1791600000000-credit-note-status";
+import { InvoiceReturnStatus1791700000000 } from "./1791700000000-invoice-return-status";
+import { TwoFactor1791800000000 } from "./1791800000000-two-factor";
+import { Contacts1791900000000 } from "./1791900000000-contacts";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -36,4 +44,12 @@ export const migrations: (new () => MigrationInterface)[] = [
   SalesPayments1790900000000,
   PlatformBusiness1791000000000,
   BusinessSettings1791100000000,
+  ClientReceiptRefunds1791200000000,
+  PlatformOwnerUnique1791300000000,
+  DropUsersEmailNoTenant1791400000000,
+  ApiKeysFeature1791500000000,
+  CreditNoteStatus1791600000000,
+  InvoiceReturnStatus1791700000000,
+  TwoFactor1791800000000,
+  Contacts1791900000000,
 ];

@@ -2,20 +2,26 @@ import {
   Activity,
   Banknote,
   CreditCard,
+  Globe,
+  KeyRound,
   LayoutDashboard,
+  Package,
+  ReceiptText,
   ShieldCheck,
-  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import { FEATURES } from "../content";
 
 const ICONS: Record<(typeof FEATURES.items)[number]["icon"], LucideIcon> = {
+  receipt: ReceiptText,
   "credit-card": CreditCard,
+  package: Package,
   banknote: Banknote,
-  shield: ShieldCheck,
-  "user-plus": UserPlus,
-  activity: Activity,
+  key: KeyRound,
   layout: LayoutDashboard,
+  globe: Globe,
+  shield: ShieldCheck,
+  activity: Activity,
 };
 
 export function LandingFeatures() {

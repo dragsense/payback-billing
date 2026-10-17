@@ -12,10 +12,12 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import {
+  EUserLevels,
   EInventoryReport,
   EPermissionExtraAction,
   EReportGroup,
   EResource,
+  ESubscriptionFeatures,
   inventoryReportQuerySchema,
   type IInventoryReport,
   type IInventoryReportInfo,
@@ -23,7 +25,7 @@ import {
   type TInventoryReportQuery,
   type TRequestReportExportResponse,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { InventoryReportExportService } from "./inventory-report-export.service";
@@ -48,6 +50,9 @@ const GROUP = EReportGroup.STAFF;
  */
 @ApiTags("Staff reports")
 @ApiBearerAuth("access-token")
+@RequireFeatures(ESubscriptionFeatures.STAFF)
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
 @Controller("staff-reports")
 export class StaffReportsController {
   constructor(

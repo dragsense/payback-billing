@@ -23,6 +23,7 @@ import {
 import { IsNull, Not, type EntityManager } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
+import { RequestContext } from "../../common/context";
 import {
   EntityService,
   type IBoundEntityService,
@@ -47,6 +48,17 @@ export const COMPANY_QUERY: EntityQueryConfig = {
     }
     : []
 };
+
+/**
+ * A business owner sits in the platform's tenant, but their business's company
+ * lives in the business's tenant — so for them the tenant filter is lifted and
+ * the `userId` access scope above is what narrows the rows.
+ */
+function ownerScope(): { skipTenantScope?: boolean } {
+  return RequestContext.get("userLevel") === EUserLevels.SUPER_ADMIN
+    ? { skipTenantScope: true }
+    : {};
+}
 
 /** Where a company's NTN uniqueness is judged from. */
 export type CompanyNtnScope =
@@ -82,7 +94,7 @@ export class CompaniesService implements OnModuleInit {
   list(query: TCompanyListQuery): Promise<IPaginatedResponse<ICompany>> {
     return this.entity.list(
       { ...query, _relations: query._relations ?? ["user"] },
-      {},
+      ownerScope(),
     ) as unknown as Promise<IPaginatedResponse<ICompany>>;
   }
 
@@ -95,18 +107,18 @@ export class CompaniesService implements OnModuleInit {
         buyers: countWhere(`"company"."type" = '${ECompanyType.BUYER}'`),
         registered: countWhere(`"company"."isRegistered" = true`),
       },
-      {},
+      ownerScope(),
     );
   }
 
   get(id: string, query: Partial<TQuery> = {}): Promise<ICompany> {
     return this.entity.require(id, {
+      ...ownerScope(),
       _relations: query._relations ?? ["user", "companyLogo"],
     }) as unknown as Promise<ICompany>;
   }
 
   findById(id: string, skipTenantScope: boolean = false): Promise<CompanyEntity | null> {
-    console.log("Finding company by ID:", id, "skipTenantScope:", skipTenantScope);
     return this.entity.get(id, { _relations: ["user", "companyLogo"], skipTenantScope }) as Promise<CompanyEntity | null>;
   }
 
@@ -208,6 +220,8 @@ export class CompaniesService implements OnModuleInit {
   }
 
   async update(id: string, input: TUpdateCompanyData): Promise<ICompany> {
+    // The write below is raw — 404 first unless the caller may reach the row.
+    await this.get(id);
     if (input.ntn !== undefined) {
       await this.assertNtnAvailable(input.ntn, await this.scopeForCompany(id));
     }

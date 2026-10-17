@@ -13,6 +13,7 @@ import {
 } from '../user/schema.js';
 import { updateBusinessFeaturesSchema } from "../business-feature/schema";
 import { domainSchema } from "../../lib/domain";
+import { confirmPasswordSchema, twoFactorStatusSchema } from "../auth/schema";
 import { EBusinessStatus } from "./enum";
 
 export const businessSchema = z.object({
@@ -95,7 +96,7 @@ export const updateBusinessSchema = createBusinessSchema
   .strict();
 
 /**
- * Business list filters. `search` spans name, subdomain and the owner's name
+ * Business list filters. `search` spans name, domain and the owner's name
  * and email (see `BUSINESS_QUERY.searchable`); the rest narrow by portal
  * setup and when the business was added.
  */
@@ -103,7 +104,7 @@ export const businessListQuerySchema = querySchema.extend({
   search: field(z.string().optional(), {
     type: "text",
     label: "Search",
-    placeholder: "Name, subdomain, owner name or email",
+    placeholder: "Name, domain, owner name or email",
     order: 1,
   }),
   createdAt: field(queryDateRangeSchema, {
@@ -137,3 +138,44 @@ export const customDomainDnsSchema = z.object({
 export const impersonationLinkSchema = z.object({
   redirectUrl: z.string().url(),
 });
+
+/**
+ * `GET /businesses/:id/admin` — the business's ADMIN account (the owner's
+ * paired login on the business's own domain) and its two-factor state,
+ * for the platform owner or the business's owner to look after.
+ */
+export const businessAdminSchema = z.object({
+  user: userSchema,
+  twoFactor: twoFactorStatusSchema,
+});
+
+/**
+ * `PATCH /businesses/:id/admin` — no email: the admin shares the owner's
+ * email (and password), which is edited on the owner.
+ */
+export const updateBusinessAdminSchema = updateUserSchema.omit({ email: true });
+
+/**
+ * `POST /businesses/:id/admin/reset-password` — the admin's password is the
+ * owner's, so it moves both; confirmed with the caller's own password.
+ */
+export const resetBusinessAdminPasswordSchema = z
+  .object({
+    currentPassword: confirmPasswordSchema.shape.currentPassword,
+    newPassword: field(z.string().min(8), {
+      type: "password",
+      label: "New password",
+      required: true,
+      order: 2,
+    }),
+    confirmPassword: field(z.string().min(8), {
+      type: "password",
+      label: "Confirm password",
+      required: true,
+      order: 3,
+    }),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });

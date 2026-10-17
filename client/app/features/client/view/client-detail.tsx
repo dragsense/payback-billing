@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  ESubscriptionFeatures,
-  EUserLevels,
   type IClient,
   type ICompany,
 } from "@payback-billing/contracts";
 // Deep import — see the note in business-detail.tsx.
 import { ClientSubscriptionsCard } from "~/features/client-subscription/view/client-subscriptions-card";
 import { UserSummarySection } from "~/features/user";
-import { useSession } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import {
   OpsComponent,
@@ -20,6 +17,8 @@ import { ClientDetailSidebar } from "./client-detail-sidebar";
 import { ClientPortalSection } from "./client-portal-section";
 import { ClientDetailNav, type ClientTab } from "./client-detail-nav";
 import { CompaniesSection } from "~/features/company";
+// Deep import — the client-receipts barrel pulls in its whole page pack.
+import { ClientAdvancesNotice } from "~/features/client-receipts/view/client-advances-notice";
 
 export function ClientDetail({
   data,
@@ -36,18 +35,6 @@ export function ClientDetail({
   const editOwner = useMaybeOp(store, "updateUser");
 
   const client = data as IClient | null | undefined;
-
-  // Client subscriptions are a plan feature — without it the server refuses
-  // those routes, so the tab is not offered. Owners are never feature-checked.
-  const session = useSession();
-  const hasSubscriptions =
-    !session ||
-    session.user.level <= EUserLevels.SUPER_ADMIN ||
-    Boolean(
-      session.user.subscriptionFeatures?.includes(
-        ESubscriptionFeatures.CLIENTSUBSCRIPTION,
-      ),
-    );
 
   useEffect(() => {
     // Scoped by the client, not its user: an NTN may repeat across owners.
@@ -111,7 +98,6 @@ export function ClientDetail({
         <ClientDetailNav
           value={tab}
           onChange={setTab}
-          hidden={hasSubscriptions ? [] : ["subscription"]}
         />
         <ClientPortalSection store={store} client={client} />
       </ClientDetailSidebar>
@@ -141,6 +127,13 @@ export function ClientDetail({
               title={t("clients.detail.company")}
               emptyText={t("clients.detail.noCompanyInfo")}
             />
+            {/* One query per page, so the main company's advances only. */}
+            {defaultCompanies[0] ? (
+              <ClientAdvancesNotice
+                store={store}
+                companyId={defaultCompanies[0].id}
+              />
+            ) : null}
             {otherCompanies.length ? (
               <CompaniesSection
                 id="other-companies"
@@ -157,7 +150,7 @@ export function ClientDetail({
           Owned by client-subscription — the card brings its own ops, actions
           and history modals, so nothing about subscriptions is built here.
         */}
-        {tab === "subscription" && hasSubscriptions ? (
+        {tab === "subscription" ? (
           <ClientSubscriptionsCard store={store} clientId={client.id} />
         ) : null}
       </div>

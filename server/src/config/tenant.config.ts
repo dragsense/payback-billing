@@ -4,8 +4,8 @@ import { EAppMode, EDbMode } from "@payback-billing/contracts";
 export type TenantConfig = {
   appMode: EAppMode;
   dbMode: EDbMode;
-  /** Host labels that are not business subdomains. */
-  reservedSubdomains: string[];
+  /** Host labels that are not business domains. */
+  reservedDomains: string[];
   /**
    * The platform's own host, e.g. `paybackbilling.com`. A business gets a free
    * label under it (`apex.paybackbilling.com`) and may never save a domain under
@@ -41,8 +41,8 @@ export default registerAs(
   (): TenantConfig => ({
     appMode: parseAppMode(process.env.APP_MODE),
     dbMode: parseDbMode(process.env.DB_MODE),
-    reservedSubdomains: (
-      process.env.RESERVED_SUBDOMAINS ??
+    reservedDomains: (
+      process.env.RESERVED_DOMAINS ??
       "www,api,app,admin,staging,testing,dev,inbox,server,impersonate"
     )
       .split(",")

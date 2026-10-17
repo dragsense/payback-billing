@@ -17,7 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { billingDisplayStatus } from "@payback-billing/contracts";
+import { EBillingType, billingDisplayStatus } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
@@ -27,13 +27,14 @@ import { useLevelRoute } from "~/lib/level-route";
 import type { OpView } from "~/ops";
 import {
   BILLING_STATUS_KEYS,
+  billingStatusKey,
   formatMoney,
   isBillingCancellable,
   isBillingFailable,
   isBillingPayable,
   isBillingRefundable,
 } from "../format";
-import type { BillingDetailRow } from "./types";
+import type { TBillingWithDetails } from "../api";
 
 type MutationOp = Extract<OpView, { kind: "mutation" }>;
 
@@ -59,7 +60,7 @@ export function BillingDetailSidebar({
   markFailed,
   onViewHistory,
 }: {
-  billing: BillingDetailRow;
+  billing: TBillingWithDetails;
   editBilling: MutationOp;
   editGeneralInfo: MutationOp;
   editTaxAmounts: MutationOp;
@@ -88,7 +89,12 @@ export function BillingDetailSidebar({
 
   // How it stands on its money is worked out, not read from a column.
   const status = billingDisplayStatus(billing);
-  const payable = isBillingPayable(status);
+  // A credit note is the client's credit — nothing on it is paid by them.
+  const isCredit = billing.type === EBillingType.CREDIT_NOTE;
+  const payable = !isCredit && isBillingPayable(status);
+  const used =
+    (Number(billing.paidAmount) || 0) +
+    (isCredit ? Number(billing.creditAppliedAmount) || 0 : 0);
   // A submitted invoice keeps its general information and display settings
   // editable, but its tax details and line items are final.
   const submitted = Boolean(billing.submittedToTaxAuthority);
@@ -111,7 +117,7 @@ export function BillingDetailSidebar({
           <p className="truncate font-medium">{billing.title}</p>
           <p className="truncate text-xs text-muted-foreground">
             {BILLING_STATUS_KEYS[status]
-              ? t(BILLING_STATUS_KEYS[status])
+              ? t(billingStatusKey(status, billing))
               : status}
           </p>
         </div>
@@ -147,15 +153,17 @@ export function BillingDetailSidebar({
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">{t("billings.fields.paidAmount")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(isCredit ? "billings.fields.creditUsed" : "billings.fields.paidAmount")}
+          </p>
           <p
             className={
-              Number(billing.paidAmount ?? 0) > 0
+              used > 0
                 ? "text-sm font-semibold text-emerald-600 dark:text-emerald-400"
                 : "text-sm font-semibold"
             }
           >
-            {<Money value={Number(billing.paidAmount ?? 0)} currency={billing.billingCurrency} />}
+            {<Money value={used} currency={billing.billingCurrency} />}
           </p>
         </div>
       </div>

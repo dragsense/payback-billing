@@ -20,6 +20,8 @@ CMD ["pnpm", "--filter", "@payback-billing/client", "dev"]
 FROM deps AS build
 ENV NODE_ENV=production
 ARG CLIENT_ENV_FILE=env/client.env
+# vite.config reads ENV_FILE — bakes this environment's VITE_* values in.
+ENV ENV_FILE=/app/${CLIENT_ENV_FILE}
 COPY contracts ./contracts
 COPY client ./client
 COPY env ./env

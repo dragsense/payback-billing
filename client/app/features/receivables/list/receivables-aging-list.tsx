@@ -128,7 +128,22 @@ export function ReceivablesAgingList({
         id: "advances",
         header: t("receivables.fields.advances"),
         meta: { align: "right", className: "tabular-nums" },
-        cell: ({ row }) => amount(row.original.advances, row.original),
+        // Unused money the client left with us — flagged so it is applied
+        // before a new receipt is taken.
+        cell: ({ row }) =>
+          row.original.advances > 0 && !row.original.isTotal ? (
+            <span
+              className="inline-flex flex-col items-end gap-0.5"
+              title={t("clientReceipts.advances.title")}
+            >
+              {amount(row.original.advances, row.original)}
+              <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                {t("receivables.advanceAvailable")}
+              </span>
+            </span>
+          ) : (
+            amount(row.original.advances, row.original)
+          ),
       },
       {
         id: "net",

@@ -14,6 +14,4 @@ export const billingKeys = {
     [...billingKeys.all, "history", id, params] as const,
   outstanding: (params: Record<string, unknown> = {}) =>
     [...billingKeys.all, "outstanding", params] as const,
-  collected: (params: Record<string, unknown> = {}) =>
-    [...billingKeys.all, "collected", params] as const,
 };

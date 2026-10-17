@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EBillingType } from "@payback-billing/contracts";
 import { useI18n } from "~/hooks";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { BillingDetailNav } from "./billing-detail-nav";
@@ -8,7 +9,7 @@ import { LineItemsSection } from "./sections/line-items-section";
 import { OverviewSection } from "./sections/overview-section";
 import { TaxSection } from "./sections/tax-section";
 import { TotalsSection } from "./sections/totals-section";
-import type { BillingDetailRow } from "./types";
+import type { TBillingWithDetails } from "../api";
 
 export function BillingDetail({
   data,
@@ -39,7 +40,7 @@ export function BillingDetail({
   const historyOp = useOp(store, "getBillingHistory");
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const billing = data as BillingDetailRow | null | undefined;
+  const billing = data as TBillingWithDetails | null | undefined;
 
   if (
     editBilling.kind !== "mutation" ||
@@ -125,6 +126,11 @@ export function BillingDetail({
           totals={billing.totals}
           amount={Number(billing.amount) || 0}
           paidAmount={Number(billing.paidAmount) || 0}
+          creditApplied={
+            billing.type === EBillingType.CREDIT_NOTE
+              ? Number(billing.creditAppliedAmount) || 0
+              : undefined
+          }
           hasLineItems={(billing.lineItems?.length ?? 0) > 0}
           currency={billing.billingCurrency}
           locale={intlLocale}

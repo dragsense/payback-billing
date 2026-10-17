@@ -3,11 +3,12 @@ import {
   Inject,
   Injectable,
   Logger,
-  OnModuleInit,
+  OnApplicationBootstrap,
 } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { InjectQueue } from "@nestjs/bull";
 import type { Queue } from "bull";
+import { DateTime } from "luxon";
 import { IsNull, Not } from "typeorm";
 import { BUSINESS_QUERY, BusinessEntity } from "../../base/business";
 import { RequestContext } from "../../context";
@@ -19,7 +20,7 @@ import { ScheduleEntity } from "../entities";
 import { ScheduleService } from "../schedule.service";
 
 @Injectable()
-export class ScheduleExecutorService implements OnModuleInit {
+export class ScheduleExecutorService implements OnApplicationBootstrap {
   private readonly logger = new Logger(ScheduleExecutorService.name);
   private readonly businesses: IBoundEntityService<BusinessEntity>;
 
@@ -32,8 +33,14 @@ export class ScheduleExecutorService implements OnModuleInit {
     this.businesses = this.entityService.bind(BusinessEntity, BUSINESS_QUERY);
   }
 
-  async onModuleInit() {
-    this.logger.log("Schedule executor ready");
+  /** Queue what is due on start too, so a restart past midnight loses no runs. */
+  async onApplicationBootstrap() {
+    try {
+      await this.setupDailySchedules();
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Startup schedule setup failed: ${msg}`);
+    }
   }
 
   /** Midnight: load today's active schedules into Bull (main + tenants). */
@@ -73,16 +80,12 @@ export class ScheduleExecutorService implements OnModuleInit {
     });
   }
 
+  /**
+   * Drop finished jobs only. Waiting / delayed ones are runs whose schedule has
+   * already been advanced — removing them would lose those runs.
+   */
   private async cleanupPreviousSchedules(): Promise<void> {
     try {
-      const jobs = await this.scheduleQueue.getJobs([
-        "waiting",
-        "active",
-        "completed",
-        "failed",
-        "delayed",
-      ]);
-      await Promise.allSettled(jobs.map((job) => job.remove()));
       await Promise.all([
         this.scheduleQueue.clean(0, "completed"),
         this.scheduleQueue.clean(0, "failed"),
@@ -93,13 +96,15 @@ export class ScheduleExecutorService implements OnModuleInit {
     }
   }
 
+  /** Queue the schedule if it is due today or overdue, in its own timezone. */
   async setupSchedule(schedule: ScheduleEntity): Promise<void> {
     try {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const next = new Date(schedule.nextRunDate);
-      next.setHours(0, 0, 0, 0);
-      if (next.getTime() === today.getTime()) {
+      const zone = schedule.timezone || "UTC";
+      const today = DateTime.now().setZone(zone).startOf("day");
+      const runDay = DateTime.fromJSDate(new Date(schedule.nextRunDate))
+        .setZone(zone)
+        .startOf("day");
+      if (runDay <= today) {
         await this.scheduleJob(schedule);
       }
     } catch (error) {
@@ -114,12 +119,20 @@ export class ScheduleExecutorService implements OnModuleInit {
     const startTime = new Date();
     startTime.setHours(startHour, startMinute, 0, 0);
 
+    // One job per schedule per day: a restart or a second setup call for the
+    // same day finds it and neither queues a duplicate nor advances again.
+    const day = DateTime.now().setZone(schedule.timezone || "UTC").toISODate();
+    const jobId = `${schedule.id}:${day}:${timeOfDay}`;
+    if (await this.scheduleQueue.getJob(jobId)) return;
+
     const jobOptions: {
+      jobId: string;
       delay: number;
       removeOnFail: number;
       attempts: number;
       repeat?: { every: number; until: Date };
     } = {
+      jobId,
       delay: Math.max(0, startTime.getTime() - Date.now()),
       removeOnFail: schedule.retryOnFailure ? 50 : 0,
       attempts: schedule.retryOnFailure ? schedule.maxRetries : 1,
@@ -150,6 +163,9 @@ export class ScheduleExecutorService implements OnModuleInit {
         timezone: schedule.timezone,
       },
       jobOptions);
+    // Advance now rather than after the run, so a failed run cannot leave the
+    // schedule stuck on a past date (failures are kept in execution history).
+    await this.scheduleService.executeAndUpdateNext(schedule.id);
 
     this.logger.log(
       `Queued ${schedule.title} → job ${job.id} (${timeOfDay})`);

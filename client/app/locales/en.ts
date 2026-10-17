@@ -13,9 +13,19 @@ export const en = {
     description:
       "Subscription plans, invoices, and FBR / PRA integrations for every Payback business.",
     copyright: "© {{year}} {{name}}. All rights reserved.",
+    technicalSupport: "Technical support:",
   },
 
   common: {
+    fileUpload: {
+      drop: "Drop a file here or click to browse",
+      maxSize: "Max {{size}}MB",
+      invalidType: "Please upload: {{types}}",
+      tooLarge: "File size must be less than {{size}}MB",
+    },
+    stepper: {
+      label: "Form steps",
+    },
     dateRange: {
       today: "Today",
       yesterday: "Yesterday",
@@ -214,6 +224,55 @@ export const en = {
       passwordLink: "Sign in with a password instead",
       failed: "Request failed",
     },
+    twoFactor: {
+      title: "Two-step verification",
+      description: "Your password was right. Finish signing in with your second step.",
+      chooseMethod: "Verification method",
+      useApp: "Authenticator app",
+      useEmail: "Email code",
+      useRecovery: "Backup code",
+      appHint: "Open your authenticator app and enter the 6-digit code it shows.",
+      emailHint: "Enter the 6-digit code we sent to {{email}}.",
+      emailNotSent: "We'll email a 6-digit code to {{email}}.",
+      recoveryHint: "Lost your phone? Enter one of your backup codes. Each works once.",
+      code: "Code",
+      recoveryCode: "Backup code",
+      sendEmail: "Email me a code",
+      emailSent: "A code was sent to {{email}}.",
+      backToLogin: "Back to sign in",
+    },
+    security: {
+      title: "Security",
+      description: "Two-step sign-in asks for a second proof after your password. Turn on either method, or both.",
+      app: "Authenticator app",
+      email: "Email codes",
+      on: "On",
+      off: "Off",
+      preferred: "preferred",
+      appDescription: "Codes from Google Authenticator, Microsoft Authenticator or any compatible app.",
+      emailDescription: "A one-time code sent to your account email each time you sign in.",
+      turnOn: "Turn on",
+      turnOff: "Turn off",
+      preferredTitle: "Ask for this first when signing in",
+      recoveryTitle: "Backup codes",
+      recoveryRemaining: "{{count}} unused backup codes left. Use one if you lose access to your second step.",
+      regenerate: "New backup codes",
+      appCode: "Code from the app",
+      confirm: "Confirm",
+      qrAlt: "QR code for your authenticator app",
+      manualEntry: "Can't scan? Enter this key in the app instead.",
+      secret: "Setup key",
+      setupApp: "Set up authenticator app",
+      setupEmail: "Turn on email codes",
+      disableApp: "Turn off authenticator app",
+      disableEmail: "Turn off email codes",
+      scanHint: "Scan the QR code with your app, then enter the code it shows.",
+      emailCodeHint: "We sent a 6-digit code to your email. Enter it to confirm the address.",
+      passwordHint: "Enter your current password to continue.",
+      recoveryDescription: "Save these somewhere safe. Each code signs you in once if you lose your phone or inbox.",
+      recoveryNotice: "These codes are shown only once. Older backup codes no longer work.",
+      failed: "That didn't work. Try again.",
+    },
     logoutAll: {
       title: "Sessions",
       description: "Signed in somewhere you don't recognise? Sign out everywhere, including this browser.",
@@ -305,6 +364,7 @@ export const en = {
     },
     items: {
       tickets: "Support tickets",
+      contacts: "Website leads",
       dashboard: "Dashboard",
       businesses: "Businesses",
       companies: "Companies",
@@ -334,6 +394,7 @@ export const en = {
       schedules: "Schedules",
       activityLogs: "Activity logs",
       files: "Files",
+      apiDocs: "API docs",
       queues: "Queues",
       notifications: "Notifications",
       account: "Account",
@@ -344,14 +405,17 @@ export const en = {
       receivables: "Receivables",
       salesSettings: "Sales settings",
       cashAccounts: "Cash and bank",
+      currencySettings: "Currency settings",
       purchaseReports: "Purchase reports",
     },
   },
 
   routes: {
+    twoFactor: "Two-step verification",
     companies: "Companies",
     users: "Users",
     tickets: "Support tickets",
+    contacts: "Website leads",
     login: "Login",
     emailLogin: "Email login",
     verifyOtp: "Verify OTP",
@@ -390,6 +454,7 @@ export const en = {
     schedules: "Schedules",
     activityLogs: "Activity logs",
     files: "Files",
+    apiDocs: "API docs",
     notifications: "Notifications",
     account: "Account",
     settings: "Settings",
@@ -399,6 +464,7 @@ export const en = {
     salesReturns: "Sales returns",
     salesSettings: "Sales settings",
     cashAccounts: "Cash and bank",
+    currencySettings: "Currency settings",
   },
 
   errors: {
@@ -705,7 +771,7 @@ export const en = {
       businessInfo: {
         title: "Business information",
         name: "Business name",
-        subdomain: "Subdomain",
+        subdomain: "Domain",
         createdAt: "Created",
       },
       openBusiness: {
@@ -794,14 +860,38 @@ export const en = {
   },
 
   businesses: {
+    admin: {
+      title: "Admin account",
+      description: "The business's admin login on its own domain — it shares the owner's email and password.",
+      failed: "Could not load the admin account.",
+      resetPassword: "Reset password",
+      name: "Name",
+      email: "Email",
+      status: "Status",
+      active: "Active",
+      inactive: "Inactive",
+      enableEmail: "Turn on email codes",
+      twoFactorNote: "An authenticator app can only be set up by the owner from their account page. You can turn it off here if they lost their phone.",
+      editTitle: "Edit admin account",
+      editDescription: "The email is the owner's and is changed on the owner.",
+      resetPasswordDescription: "Sets a new password for the owner and this admin login. Every session of both is signed out.",
+      confirmDescription: "Confirm with your own password.",
+      firstName: "First name",
+      lastName: "Last name",
+      saved: "Admin account saved.",
+      yourPassword: "Your password",
+      passwordReset: "Password reset. Share the new password securely.",
+      resetPasswordNote: "Your own password confirms the change.",
+      twoFactorSaved: "Two-step settings updated.",
+    },
     title: "Businesses",
     description: "Create businesses with a new owner account",
     loading: "Loading businesses…",
     loadFailed: "Failed to load businesses",
     empty: "No businesses yet.",
-    searchPlaceholder: "Name, subdomain, or owner email",
+    searchPlaceholder: "Name, domain, or owner email",
     new: "New business",
-    noSubdomain: "No subdomain",
+    noDomain: "No domain",
     customDomain: {
       title: 'Point "{{domain}}" at this app',
       description:
@@ -863,7 +953,7 @@ export const en = {
       action: "Deactivate",
       confirmTitle: "Deactivate this business?",
       confirmDescription:
-        "The business owner will no longer be able to log in. Note: all of this business's schedules will be cancelled immediately, and they are not restored if the business is activated again. A business with an active subscription must have it suspended first.",
+        "The business owner and the business's admins, staff and clients will no longer be able to log in, and its API keys stop working. Note: all of this business's schedules will be cancelled immediately, and they are not restored if the business is activated again. A business with an active subscription must have it suspended first.",
     },
     activate: {
       action: "Activate",
@@ -874,7 +964,7 @@ export const en = {
     fields: {
       businessName: "Business name",
       owner: "Owner",
-      subdomain: "Subdomain",
+      subdomain: "Domain",
       domain: "Subdomain or custom domain",
       companyName: "Company name",
       ntn: "NTN",
@@ -923,7 +1013,7 @@ export const en = {
     },
     editFields: {
       title: "Edit business",
-      description: "Update name, subdomain, and feature overrides.",
+      description: "Update name, domain, and feature overrides.",
       submit: "Save",
       submitting: "Saving…",
       failed: "Update failed",
@@ -977,7 +1067,7 @@ export const en = {
       title: "Business account created",
       description: "Share these credentials with the owner — the password is shown once.",
       business: "Business",
-      subdomain: "Subdomain",
+      subdomain: "Domain",
       domain: "Address",
       loginUrl: "Login URL",
       email: "Email",
@@ -989,8 +1079,14 @@ export const en = {
     deleteConfirm: {
       title: "Delete business",
       description:
-        "Remove this business and its owner account? Note: all of this business's schedules will be cancelled immediately. A business with an active subscription must have it suspended first.",
+        "Remove this business? Note: the owner and the business's admins, staff and clients will no longer be able to log in, its API keys stop working, and all of its schedules are cancelled immediately. Restoring it later keeps logins off until the business is activated, and cancelled schedules stay cancelled. A business with an active subscription must have it suspended first.",
       confirmLabel: "Delete",
+    },
+    restoreConfirm: {
+      title: "Restore this business?",
+      description:
+        "The business comes back but stays inactive — the owner and its users can't log in until you activate it. Cancelled schedules stay cancelled.",
+      confirmLabel: "Restore",
     },
   },
 
@@ -1162,8 +1258,12 @@ export const en = {
       noOtherCompanies: "No other companies on file.",
       deleteConfirmTitle: "Delete client",
       deleteConfirmDescription:
-        "Remove this client and their portal account? A client with an active subscription must have it suspended first.",
+        "Remove this client? Note: the client will no longer be able to log in, and every schedule of their subscriptions is cancelled immediately. Restoring them later keeps the login off, and cancelled schedules stay cancelled. A client with an active subscription must have it suspended first.",
       deleteConfirmLabel: "Delete",
+      restoreConfirmTitle: "Restore this client?",
+      restoreConfirmDescription:
+        "The client comes back, but their login stays off until you activate them. Cancelled schedules stay cancelled.",
+      restoreConfirmLabel: "Restore",
     },
     account: {
       action: "Account",
@@ -1497,6 +1597,7 @@ export const en = {
       clientSubscriptions: "Client subscriptions",
       staff: "Staff",
       products: "Products & inventory",
+      apiKeys: "API keys",
     },
     frequency: {
       fixed: "Fixed",
@@ -1603,6 +1704,28 @@ export const en = {
     },
   },
 
+  contacts: {
+    title: "Website leads",
+    description: "People who asked for access through the website contact form.",
+    empty: "No leads yet.",
+    loadFailed: "Could not load leads.",
+    searchPlaceholder: "Name, email, phone or business",
+    markContacted: "Mark contacted",
+    markClosed: "Close",
+    fields: {
+      name: "Name",
+      contact: "Contact",
+      plan: "Plan",
+      message: "Message",
+      status: "Status",
+      receivedAt: "Received",
+    },
+    status: {
+      new: "New",
+      contacted: "Contacted",
+      closed: "Closed",
+    },
+  },
   tickets: {
     title: "Support tickets",
     description: "Ask the Payback team for help and follow up on your requests.",
@@ -2679,6 +2802,18 @@ export const en = {
   },
 
   users: {
+    deleteConfirm: {
+      title: "Delete this user?",
+      description:
+        "The user is signed out and can no longer log in. A business owner's or a client's account can't be deleted here — delete their business or client first.",
+      confirmLabel: "Delete",
+    },
+    restoreConfirm: {
+      title: "Restore this user?",
+      description:
+        "The account comes back, but its login stays off until you activate it.",
+      confirmLabel: "Restore",
+    },
     list: {
       title: "Users",
       description: "Every account on the platform — edit, reset passwords, delete or restore.",
@@ -2944,6 +3079,10 @@ export const en = {
     pinnedCompany: "Every invoice in this file will be billed to {{name}}.",
   },
   billings: {
+    lineItems: {
+      locked: "Locked",
+      lockedHint: "Payment has been received on this invoice, so its existing items can't be changed. You can still add new ones.",
+    },
     invoiceMenu: {
       title: "Which invoice?",
       standard: "Commercial invoice",
@@ -3010,11 +3149,20 @@ export const en = {
       bedTax: "Bed tax",
       totalAmount: "Total amount",
       dueAmount: "Due amount",
+      creditUsed: "Credit used",
+      creditLeft: "Credit left",
+      creditApplied: "Applied to invoices",
+      creditRefunded: "Paid back to client",
     },
     status: {
       pending: "Pending",
       paid: "Paid",
       partiallyPaid: "Partially paid",
+      creditOpen: "Open credit",
+      creditPartlyUsed: "Partly used",
+      creditUsed: "Used",
+      partiallyReturned: "Partly returned",
+      returned: "Returned",
       overdue: "Overdue",
       cancelled: "Cancelled",
       refunded: "Refunded",
@@ -3503,6 +3651,9 @@ export const en = {
 
   /** Card labels of a list page's stat row (`ListStats`). */
   listStats: {
+    leads: "Total leads",
+    newLeads: "New leads",
+    contacted: "Contacted",
     businesses: "Total businesses",
     billings: "Total billings",
     values: "Total values",
@@ -3568,6 +3719,37 @@ export const en = {
     cashAccounts: "Accounts",
     cash: "Cash",
     bank: "Bank",
+  },
+
+  apiDocs: {
+    title: "API docs",
+    description: "Connect your own software to this business with an API key",
+    overviewTitle: "How API keys work",
+    overviewBody:
+      "An API key lets another program — your website, POS or accounting tool — call this system without signing in. Every request made with the key acts as this admin account, inside this business only, with the same permissions you have here.",
+    getKeyTitle: "1. Get a key",
+    getKeyBody:
+      "Keys are issued by the platform, not from this panel. Ask your business owner to request one from platform support, with a name for the key (e.g. \"Website\") and, if you like, an expiry in days.",
+    getKeyOnce:
+      "The full key (starting with {{prefix}}) is shown only once when it is created. Store it somewhere safe — it cannot be shown again; a lost key must be replaced.",
+    authTitle: "2. Send the key with each request",
+    authBody:
+      "Put the key in the X-Api-Key header, or as a Bearer token in the Authorization header. Both work the same way.",
+    baseUrl: "Base URL",
+    exampleTitle: "3. Try it",
+    exampleBody: "This lists your clients. Replace the key with your own.",
+    limitsTitle: "What a key can and cannot do",
+    limitKeys: "It cannot create, list or revoke API keys — that needs a signed-in session.",
+    limitInvalid:
+      "A key stops working when it expires, is revoked, or the business is removed — requests then get 401 Unauthorized.",
+    securityTitle: "Keep keys safe",
+    securityServer: "Use keys only from your server, never in browser or mobile app code.",
+    securityOne: "Use a separate key for each program so one can be revoked on its own.",
+    securityLeak: "If a key leaks, ask the platform to revoke it right away and issue a new one.",
+    referenceTitle: "Available endpoints",
+    referenceBody: "API keys work only on the Clients and Billings endpoints below. List endpoints take page, limit and search query parameters.",
+    copy: "Copy",
+    copied: "Copied",
   },
 
   files: {
@@ -3811,6 +3993,7 @@ export const en = {
     empty: "No client owes anything.",
     totalIn: "Total ({{currency}})",
     asOf: "As of {{date}}",
+    advanceAvailable: "Advance available",
     fields: {
       client: "Client",
       advances: "Credit held",
@@ -3852,6 +4035,7 @@ export const en = {
         refund: "Refund paid",
         receipt: "Receipt",
         invoice_payment: "Payment on invoice",
+        advance_refund: "Advance refund",
       },
     },
     searchPlaceholder: "Search a client",
@@ -3947,10 +4131,31 @@ export const en = {
       description: "The invoices it names are marked paid by its amounts. From here it can only be cancelled.",
       confirm: "Post receipt",
     },
+    refund: {
+      action: "Refund",
+      title: "Refund advance — {{number}}",
+      description: "Pay part or all of what is left on this receipt back to the client, out of a cash or bank account.",
+      available: "Advance held:",
+      amount: "Amount refunded",
+      date: "Refund date",
+      cashAccount: "Paid from account",
+      reason: "Reason",
+      submit: "Refund",
+      submitting: "Refunding…",
+      failed: "Could not refund the advance",
+      listTitle: "Refunded to the client",
+      refunded: "Refunded",
+    },
+    advances: {
+      title: "Advance available:",
+      hint: "This client has unused money from earlier receipts. Apply it to their invoices before taking a new payment.",
+      apply: "Apply",
+    },
     allocate: {
       action: "Allocate",
       title: "Allocate advance — {{number}}",
       description: "Set what is left of this receipt against invoices raised since",
+      proofHint: "Optional: attach proof for this allocation. It is added to the receipt's files — nothing already attached is removed.",
       failed: "Could not allocate the advance",
       submit: "Allocate",
       submitting: "Allocating…",
@@ -4025,6 +4230,12 @@ export const en = {
       taxable: "Sales tax applies to this credit",
       valueOnlyDescription: "Price correction",
     },
+    refund: {
+      action: "Refund",
+      title: "Refund credit of {{number}}",
+      description: "Pay the credit back to the client in cash, out of an account in the credit note's currency. Whatever is left can still be applied to an invoice.",
+      failed: "Could not refund the credit",
+    },
     apply: {
       action: "Apply credit",
       title: "Apply credit — {{number}}",
@@ -4088,6 +4299,8 @@ export const en = {
         receipt: "Receipt",
         "billing-payment": "Invoice payment",
         payment: "Payment",
+        "advance-refund": "Advance refund",
+        "credit-refund": "Credit note refund",
       },
     },
   },

@@ -46,7 +46,7 @@ export class OwnerDashboardService implements OnModuleInit {
 
   /**
    * Everything is keyed on the signed-in owner, not on a tenant: an owner
-   * carries no tenant and may hold several businesses, so the rows are found
+   * sits in the platform's tenant and may hold several businesses, so the rows are found
    * by `businesses.userId` and by the companies the owner is billed through.
    */
   async getStats(): Promise<IOwnerDashboardStats> {

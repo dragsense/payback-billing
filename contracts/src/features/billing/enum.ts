@@ -1,4 +1,8 @@
-import { EPaymentStatus, describePayment } from "../../lib/payment-status";
+import {
+  EPaymentStatus,
+  describePayment,
+  paymentStatusOf,
+} from "../../lib/payment-status";
 
 /** Matches DB `billings_status_enum` (Payback). */
 export enum EBillingStatus {
@@ -9,6 +13,25 @@ export enum EBillingStatus {
   CANCELLED = "CANCELLED",
   REFUNDED = "REFUNDED",
   FAILED = "FAILED",
+}
+
+/**
+ * How much of a credit note's credit is used — set against invoices or paid
+ * back to the client. Only a credit note has one (`billings.creditStatus`).
+ */
+export enum ECreditNoteStatus {
+  OPEN = "OPEN",
+  PARTIALLY_USED = "PARTIALLY_USED",
+  USED = "USED",
+}
+
+/**
+ * How much of a sales invoice's goods have come back on credit notes, by
+ * quantity (`billings.returnStatus`). Null while nothing has.
+ */
+export enum EReturnStatus {
+  PARTIALLY_RETURNED = "PARTIALLY_RETURNED",
+  RETURNED = "RETURNED",
 }
 
 /** Matches DB `billings_type_enum` (Payback). */
@@ -60,6 +83,59 @@ export const DEAD_BILLING_STATUS_VALUES: readonly EBillingStatus[] = [
   EBillingStatus.REFUNDED,
 ];
 
+/** A credit note's status from its amount and what is used of it. */
+export function creditNoteStatusOf(
+  amount: number | string | null | undefined,
+  used: number | string | null | undefined,
+): ECreditNoteStatus {
+  const status = paymentStatusOf(amount, used);
+  if (status === EPaymentStatus.PAID) return ECreditNoteStatus.USED;
+  return status === EPaymentStatus.PARTIAL
+    ? ECreditNoteStatus.PARTIALLY_USED
+    : ECreditNoteStatus.OPEN;
+}
+
+type TBillingMoney = {
+  status: EBillingStatus;
+  amount: number | string | null | undefined;
+  paidAmount: number | string | null | undefined;
+  dueDate: string | Date | null | undefined;
+  type?: EBillingType | null;
+  creditAppliedAmount?: number | string | null;
+};
+
+/**
+ * What a billing's money says about it. An invoice or debit note is owed by
+ * the client. A credit note is owed *to* the client: nothing on it is ever
+ * outstanding or overdue — it is used up by being set against an invoice or
+ * paid back (`paidAmount`), and "paid" means its credit is all used.
+ */
+export function describeBillingPayment(
+  billing: TBillingMoney,
+  now: Date = new Date(),
+) {
+  const stands = !DEAD_BILLING_STATUS_VALUES.includes(billing.status);
+  if (billing.type === EBillingType.CREDIT_NOTE) {
+    const used =
+      (Number(billing.paidAmount) || 0) +
+      (Number(billing.creditAppliedAmount) || 0);
+    return {
+      ...describePayment({ amount: billing.amount, settled: used, dueDate: null }, now),
+      outstandingAmount: 0,
+      isOverdue: false,
+    };
+  }
+  return describePayment(
+    {
+      amount: billing.amount,
+      settled: billing.paidAmount,
+      dueDate: billing.dueDate,
+      stands,
+    },
+    now,
+  );
+}
+
 /**
  * The one status a screen shows for a billing: how it stands, then — for one
  * that does — what its money says. Paid, part-paid and overdue are worked out
@@ -67,12 +143,7 @@ export const DEAD_BILLING_STATUS_VALUES: readonly EBillingStatus[] = [
  * stored on the billing.
  */
 export function billingDisplayStatus(
-  billing: {
-    status: EBillingStatus;
-    amount: number | string | null | undefined;
-    paidAmount: number | string | null | undefined;
-    dueDate: string | Date | null | undefined;
-  },
+  billing: TBillingMoney,
   now: Date = new Date(),
 ): EBillingStatus {
   if (
@@ -82,14 +153,7 @@ export function billingDisplayStatus(
   ) {
     return billing.status;
   }
-  const payment = describePayment(
-    {
-      amount: billing.amount,
-      settled: billing.paidAmount,
-      dueDate: billing.dueDate,
-    },
-    now,
-  );
+  const payment = describeBillingPayment(billing, now);
   if (payment.paymentStatus === EPaymentStatus.PAID) return EBillingStatus.PAID;
   if (payment.isOverdue) return EBillingStatus.OVERDUE;
   if (payment.paymentStatus === EPaymentStatus.PARTIAL) {

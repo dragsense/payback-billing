@@ -4,8 +4,8 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
-  currencySettingsSchema,
-  type TCurrencySettings,
+  resolveCurrencySettings,
+  type ICurrencySettings,
   type TUpdateCurrencySettingsData,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../../common/activity-logs";
@@ -33,16 +33,15 @@ export class CurrencySettingsService implements OnModuleInit {
     });
   }
 
-  async get(): Promise<TCurrencySettings> {
+  async get(): Promise<ICurrencySettings> {
     const entityId = businessSettingsEntityId();
     const stored = entityId
       ? await this.settings.getSettings(entityId, CURRENCY_SETTINGS_PREFIX)
       : {};
-    const parsed = currencySettingsSchema.safeParse(stored);
-    return parsed.success ? parsed.data : currencySettingsSchema.parse({});
+    return resolveCurrencySettings(stored);
   }
 
-  async update(input: TUpdateCurrencySettingsData): Promise<TCurrencySettings> {
+  async update(input: TUpdateCurrencySettingsData): Promise<ICurrencySettings> {
     const entityId = businessSettingsEntityId();
     if (!entityId) {
       throw new BadRequestException(

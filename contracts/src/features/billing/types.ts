@@ -5,7 +5,6 @@ import type {
   billingAdditionalInformationSchema,
   billingInvoiceSettingsSchema,
   billingBackupListQuerySchema,
-  billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
   billingImportSchema,
   billingListQuerySchema,
@@ -56,9 +55,6 @@ export type TBillingHistoryListQuery = z.infer<
 
 export type TBillingStatusChangeData = z.infer<
   typeof billingStatusChangeSchema
->;
-export type TBillingCollectedQuery = z.infer<
-  typeof billingCollectedQuerySchema
 >;
 export type TSendBillingIntegrationData = z.infer<
   typeof sendBillingIntegrationSchema

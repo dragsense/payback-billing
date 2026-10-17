@@ -14,31 +14,42 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import {
+  EUserLevels,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
   allocateClientReceiptSchema,
   cancelClientReceiptSchema,
+  clientAdvancesQuerySchema,
+  clientReceiptCollectedQuerySchema,
   clientReceiptListQuerySchema,
   createClientReceiptSchema,
+  refundClientReceiptSchema,
   updateClientReceiptSchema,
   type IClientReceipt,
+  type IClientReceiptCollectedSummary,
   type IListStats,
   type IMessageResponse,
   type IPaginatedResponse,
   type TAllocateClientReceiptData,
   type TCancelClientReceiptData,
+  type TClientAdvancesQuery,
+  type TClientReceiptCollectedQuery,
   type TClientReceiptListQuery,
   type TCreateClientReceiptData,
   type TCreateClientReceiptResponse,
+  type TRefundClientReceiptData,
   type TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
+import { RequestContext } from "../../common/context";
 import { ClientReceiptsService } from "./client-receipts.service";
 
 @ApiTags("Client receipts")
 @ApiBearerAuth("access-token")
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("client-receipts")
 export class ClientReceiptsController {
   constructor(private readonly receipts: ClientReceiptsService) {}
@@ -65,6 +76,49 @@ export class ClientReceiptsController {
     query: TClientReceiptListQuery,
   ): Promise<IListStats> {
     return this.receipts.stats(query);
+  }
+
+  /** Posted receipts of one client still holding an advance, oldest first. */
+  @Get("advances")
+  @RequirePermissions({
+    resource: EResource.CLIENT_RECEIPTS,
+    action: EPermissionAction.READ,
+  })
+  advances(
+    @Query(new ZodValidationPipe(clientAdvancesQuerySchema))
+    query: TClientAdvancesQuery,
+  ): Promise<IClientReceipt[]> {
+    return this.receipts.advances(query);
+  }
+
+  /** What the caller collected: their posted receipts, per currency. */
+  @Get("collected/me")
+  @RequirePermissions({
+    resource: EResource.CLIENT_RECEIPTS,
+    action: EPermissionAction.READ,
+  })
+  myCollected(
+    @Query(new ZodValidationPipe(clientReceiptCollectedQuerySchema))
+    query: TClientReceiptCollectedQuery,
+  ): Promise<IClientReceiptCollectedSummary> {
+    return this.receipts.collectedSummary(
+      RequestContext.get("userId") ?? "",
+      query,
+    );
+  }
+
+  /** What one staff member collected — the staff page's figures. */
+  @Get("collected/user/:userId")
+  @RequirePermissions({
+    resource: EResource.CLIENT_RECEIPTS,
+    action: EPermissionAction.READ,
+  })
+  userCollected(
+    @Param("userId", ParseUUIDPipe) userId: string,
+    @Query(new ZodValidationPipe(clientReceiptCollectedQuerySchema))
+    query: TClientReceiptCollectedQuery,
+  ): Promise<IClientReceiptCollectedSummary> {
+    return this.receipts.collectedSummary(userId, query);
   }
 
   @Get(":id")
@@ -122,6 +176,20 @@ export class ClientReceiptsController {
     body: TAllocateClientReceiptData,
   ): Promise<IMessageResponse> {
     return this.receipts.allocate(id, body);
+  }
+
+  /** Money out of a cash account — its own grant. */
+  @Post(":id/refund")
+  @RequirePermissions({
+    resource: EResource.CLIENT_RECEIPTS,
+    action: EPermissionExtraAction.REFUND,
+  })
+  refund(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(refundClientReceiptSchema))
+    body: TRefundClientReceiptData,
+  ): Promise<TCreateClientReceiptResponse> {
+    return this.receipts.refund(id, body);
   }
 
   @Patch(":id/cancel")

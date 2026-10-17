@@ -18,12 +18,11 @@ import {
 } from "~/features/purchases";
 import { useCashAccountOptions } from "~/features/cash-accounts/hooks/use-cash-account-options";
 import { useI18n } from "~/hooks";
+import { allocatedTotal, type TAllocationDrafts } from "~/lib/allocation-drafts";
 import { useOp, type MutationOpComponentProps } from "~/ops";
 import {
   PaymentAllocationsInput,
-  allocatedTotal,
   toAllocationsPayload,
-  type AllocationDrafts,
 } from "./payment-allocations-input";
 
 const CREATE_COPY = {
@@ -87,7 +86,7 @@ export function SupplierPaymentFormModal({
   const saved = row && loaded?.id === row.id ? loaded : null;
   const loadingAllocations = isEdit && !saved;
 
-  const [drafts, setDrafts] = useState<AllocationDrafts>({});
+  const [drafts, setDrafts] = useState<TAllocationDrafts>({});
 
   useEffect(() => {
     if (isOpen) cash.search("");

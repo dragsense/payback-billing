@@ -29,6 +29,7 @@ import {
 import {
   ClientSubscriptionsService,
   PROCESS_CLIENT_SUBSCRIPTION_BILLING,
+  subscriptionEndDate,
 } from "../client-subscriptions.service";
 import {
   ClientSubscriptionBillingEntity,
@@ -347,6 +348,8 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       weekDays,
       startDate: billingStartDate,
       nextRunDate: billingStartDate,
+      // A plan with an expiry stops billing once it ends.
+      endDate: subscriptionEndDate(plan, new Date(row.startDate ?? row.createdAt)),
       timeOfDay: "00:00",
       timezone,
       retryOnFailure: true,

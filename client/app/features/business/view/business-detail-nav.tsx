@@ -1,4 +1,4 @@
-import { Building2, CreditCard, Plug } from "lucide-react";
+import { Building2, CreditCard, Plug, ShieldCheck } from "lucide-react";
 import type { TranslationKey } from "~/locales";
 import { cn } from "~/lib/utils";
 import { useI18n } from "~/hooks";
@@ -23,6 +23,11 @@ export const BUSINESS_TABS = [
     id: "integrations",
     labelKey: "businesses.detail.integrations" as TranslationKey,
     icon: Plug,
+  },
+  {
+    id: "admin",
+    labelKey: "businesses.admin.title" as TranslationKey,
+    icon: ShieldCheck,
   },
   {
     id: "subscription",

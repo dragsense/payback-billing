@@ -88,6 +88,18 @@ const EXPIRY_MONTHS: Record<EClientSubscriptionExpiry, number | null> = {
   [EClientSubscriptionExpiry.NEVER]: null,
 };
 
+/** When a plan with an `expiry` ends, counted from `startDate`; `null` = never. */
+export function subscriptionEndDate(
+  plan: Pick<IClientSubscriptionPlan, "expiry">,
+  startDate: Date,
+): Date | null {
+  const months = plan.expiry ? EXPIRY_MONTHS[plan.expiry] : null;
+  if (!months) return null;
+  const end = new Date(startDate);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  return end;
+}
+
 @Injectable()
 export class ClientSubscriptionsService implements OnModuleInit {
   private readonly logger = new Logger(ClientSubscriptionsService.name);
@@ -195,7 +207,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
         includeSignupFee,
       },
       startDate,
-      endDate: this.endDate(plan, startDate),
+      endDate: subscriptionEndDate(plan, startDate),
     });
 
     this.events.emitEntity({
@@ -326,11 +338,4 @@ export class ClientSubscriptionsService implements OnModuleInit {
     return end;
   }
 
-  private endDate(plan: IClientSubscriptionPlan, startDate: Date): Date | null {
-    const months = plan.expiry ? EXPIRY_MONTHS[plan.expiry] : null;
-    if (!months) return null;
-    const end = new Date(startDate);
-    end.setUTCMonth(end.getUTCMonth() + months);
-    return end;
-  }
 }

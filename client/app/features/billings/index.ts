@@ -1,5 +1,5 @@
 export { billingsService, billingDownloadUrls } from "./api";
-export type { IBillingWithDetails } from "./api";
+export type { TBillingWithDetails } from "./api";
 export { billingKeys } from "./query-keys";
 export { formatMoney } from "./format";
 export { OutstandingBillingsSection } from "./view/outstanding-billings-section";

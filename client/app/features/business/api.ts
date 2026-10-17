@@ -9,8 +9,13 @@ import type {
   TCreateBusinessData,
   TQuery,
   TUpdateBusinessData,
+  IBusinessAdmin,
+  ITwoFactorStatus,
+  TOperatorTwoFactorData,
+  TResetBusinessAdminPasswordData,
+  TUpdateBusinessAdminData,
 } from "@payback-billing/contracts";
-import { BaseService } from "~/lib/api";
+import { apiRequest, BaseService, buildApiUrl } from "~/lib/api";
 
 class BusinessesService extends BaseService<
   IBusiness,
@@ -76,6 +81,37 @@ class BusinessesService extends BaseService<
   /** Platform owner "open business" — login link for that business's admin. */
   impersonate(id: string) {
     return this.post<IImpersonationLink>({}, undefined, `/${id}/impersonate`);
+  }
+
+  /** The business's ADMIN account and its two-step state. */
+  getAdmin(id: string) {
+    return this.getSingle<IBusinessAdmin>(undefined, `/${id}/admin`);
+  }
+
+  updateAdmin(id: string, body: TUpdateBusinessAdminData) {
+    return this.patch<IBusinessAdmin, TUpdateBusinessAdminData>(
+      body,
+      undefined,
+      `/${id}/admin`,
+    );
+  }
+
+  /** The admin shares the owner's password — this sets both. */
+  resetAdminPassword(id: string, body: TResetBusinessAdminPasswordData) {
+    // Not a business payload, so not through the typed `post`.
+    return apiRequest<IMessageResponse>(
+      buildApiUrl(`/businesses/${id}/admin/reset-password`),
+      "POST",
+      body,
+    );
+  }
+
+  setAdminTwoFactor(id: string, body: TOperatorTwoFactorData) {
+    return apiRequest<ITwoFactorStatus>(
+      buildApiUrl(`/businesses/${id}/admin/two-factor`),
+      "POST",
+      body,
+    );
   }
 
   /** Business owner "open business" — login link for their own business's admin. */

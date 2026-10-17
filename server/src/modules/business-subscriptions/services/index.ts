@@ -8,3 +8,4 @@ export {
   BusinessSubscriptionHistoryService,
   BUSINESS_SUBSCRIPTION_HISTORY_QUERY,
 } from "./business-subscription-history.service";
+export { BusinessSubscriptionApiKeysEventListener } from "./business-subscription-api-keys-event-listener.service";

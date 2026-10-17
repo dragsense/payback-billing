@@ -16,6 +16,8 @@ import {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
+  ECreditNoteStatus,
+  EReturnStatus,
   ETaxAuthority,
 } from "./enum";
 import { fileUploadSchema } from "../file-upload/schema";
@@ -235,6 +237,10 @@ export const billingSchema = z.object({
    */
   creditAppliedBillingId: z.string().uuid().nullable().optional(),
   creditAppliedAmount: z.number().optional(),
+  /** On a credit note: how much of its credit is used. Null on anything else. */
+  creditStatus: z.nativeEnum(ECreditNoteStatus).nullable().optional(),
+  /** On a sales invoice: how much of its goods came back. Null while none. */
+  returnStatus: z.nativeEnum(EReturnStatus).nullable().optional(),
   /** The company billed. Its `user` is the portal account that receives it. */
   company: companySchema.nullable().optional(),
 });
@@ -575,7 +581,10 @@ export const createBillingFormSchema = z.object({
 });
 
 /** Edit-billing UI schema (SchemaForm-ready) — the flat create fields, all optional. */
-export const updateBillingFormSchema = createBillingFormSchema.partial();
+/** The type is fixed once a billing is raised, so the edit form has no type. */
+export const updateBillingFormSchema = createBillingFormSchema
+  .omit({ type: true })
+  .partial();
 
 /**
  * PATCH /billings/:id — the flat edit fields plus the invoice extras, which
@@ -589,6 +598,26 @@ export const updateBillingSchema = updateBillingFormSchema.extend({
   ),
   additionalInformation: billingAdditionalInformationSchema.nullable().optional(),
   invoiceSettings: billingInvoiceSettingsSchema.optional(),
+  /**
+   * Refused rather than stripped: line items have their own endpoint, which
+   * enforces the submitted-invoice lock and the paid-amount floor. Dropping
+   * them silently would answer 200 for an edit that never happened.
+   */
+  lineItems: z
+    .undefined({
+      invalid_type_error:
+        "Line items are edited through PATCH /billings/:id/line-items",
+    })
+    .optional(),
+  /**
+   * Refused the same way: an invoice turned credit note (or back) would
+   * leave its stock, payments and returns meaning the wrong thing.
+   */
+  type: z
+    .undefined({
+      invalid_type_error: "A billing's type is set when it is raised and cannot be changed",
+    })
+    .optional(),
 });
 
 /** PATCH /billings/:id/line-items — replaces the invoice's line items. */
@@ -728,23 +757,6 @@ export const billingOutstandingTotalSchema = z.object({
 export const billingOutstandingSummarySchema = z.object({
   totalOutstanding: z.array(billingOutstandingTotalSchema),
   totalOutstandingCount: z.number().int().nonnegative(),
-});
-
-/** `?from=&to=` window for the collected-by-staff report (defaults to last 30 days). */
-export const billingCollectedQuerySchema = z.object({
-  from: z.string().optional(),
-  to: z.string().optional(),
-});
-
-export const billingCollectedCurrencySchema = z.object({
-  currency: z.string(),
-  totalCollected: z.number(),
-  totalCount: z.number().int().nonnegative(),
-});
-
-export const billingCollectedSummarySchema = z.object({
-  collectedByCurrency: z.array(billingCollectedCurrencySchema),
-  totalCount: z.number().int().nonnegative(),
 });
 
 /** `POST /billings/import/excel` — multipart body beside the `file` part. */

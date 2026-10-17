@@ -14,6 +14,7 @@ import {
 // Direct bundle imports — the billings barrel composes client ops, so going
 // through it here would make the two barrels import each other.
 import { billingsForRecipientOps } from "~/features/billings/ops/bundles";
+import { clientAdvanceOps } from "~/features/client-receipts/ops/bundles";
 import { clientSubscriptionSectionOps } from "~/features/client-subscription/ops/bundles";
 import { profileOpsCore } from "~/features/profile";
 import { clientOpsCore } from "./core";
@@ -90,6 +91,8 @@ export const clientDetailOps = createOps({
     // What the edit-company form mounts, plus editing the person.
     clientFormDeps(),
     userEditOps(),
+    // "Advance available" under the company, with Apply.
+    clientAdvanceOps(),
     // Subscriptions block: the card, history modal and assign flow — the plan
     // cards come with it.
     clientSubscriptionSectionOps(refreshDetail),

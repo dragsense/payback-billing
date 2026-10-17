@@ -1,95 +1,110 @@
-/** Exact copy from payback/frontend public home landing. */
+/** Landing page copy. Tax content stays authority-neutral: integrations are pluggable. */
 
 export const NAV_ITEMS = [
-  { label: "Features", href: "#features" },
-  { label: "FBR", href: "#fbr" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Contact", href: "#contact" },
+  { label: "Features", href: "/#features" },
+  { label: "Tax integrations", href: "/#tax-integrations" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "Contact", href: "/#contact" },
 ] as const;
 
 export const HERO = {
-  badge: "Pakistan's Billing Management Platform",
-  titleBefore: "Manage clients, billing &",
-  titleAccent: "Digital invoicing",
-  titleAfter: "— all in one place",
+  badge: "Billing, subscriptions & digital invoicing platform",
+  titleBefore: "Billing software with",
+  titleAccent: "tax authority integration",
+  titleAfter: "and inventory built in",
   support:
-    "The complete billing infrastructure for Pakistani businesses — multi-currency invoicing, seamless payment tracking, and fully automated FBR-compliant invoicing with NTN & SRO support.",
-  ctaPrimary: { label: "Get access", href: "#contact" },
-  ctaSecondary: { label: "See FBR integration", href: "#fbr" },
+    "One platform for invoicing, recurring client subscriptions, payments and inventory, with digital invoices submitted directly to your tax authorities. Multi-currency billing, a branded client portal and a billing API for your own systems.",
+  ctaPrimary: { label: "Get access", href: "/#contact" },
+  ctaSecondary: { label: "See tax integrations", href: "/#tax-integrations" },
   stats: [
     { value: "50+", label: "Active businesses" },
-    { value: "Partial", label: "Payments supported" },
-    { value: "FBR", label: "Fully integrated" },
+    { value: "Multi", label: "Tax authority integrations" },
+    { value: "API", label: "Billing API access" },
   ],
 } as const;
 
 export const MARQUEE_ITEMS = [
-  "FBR DI API Integration",
-  "NTN / STRN Support",
-  "Multi-currency Billing",
+  "Digital Invoicing",
+  "Tax Authority Integrations",
+  "Sales Tax Compliance",
+  "Recurring Billing",
   "Client Subscriptions",
-  "Staff Management",
-  "Import Billings",
-  "Billing Backup & Export",
+  "Inventory Management",
+  "Billing API Keys",
+  "Multi-currency Invoicing",
+  "Branded Client Portal",
+  "Receivables & Payables",
 ] as const;
 
-export const FBR = {
-  eyebrow: "FBR Integration",
-  title: "Pakistan's only reliable platform with built-in Digital invoicing",
+export const TAX_INTEGRATIONS = {
+  eyebrow: "Tax authority integrations",
+  title: "Digital invoicing that files itself with your tax authorities",
   support:
-    "Every billing transaction is automatically submitted to FBR's DI API. Sales tax, SRO schedule, HS codes, NTN/CNIC — all handled for you. No manual work, no compliance risk.",
+    "Connect your business to one or more tax authorities and every invoice is submitted as a compliant digital invoice automatically. Sales tax, HS codes, buyer tax IDs and invoice types are handled for you, per line item and per authority. No manual uploads, no compliance risk.",
   points: [
     {
-      title: "Auto invoice submission",
-      desc: "Billings are pushed to FBR DI API on creation — Sale Invoices, Credit Notes, Debit Notes & STWH",
+      title: "Multiple tax authorities, one invoice",
+      desc: "Register with more than one authority. Each line item is filed with the right one, federal or provincial, goods or services.",
     },
     {
-      title: "Sales tax, SRO & HS codes",
-      desc: "Configured per subscription plan — SRO no., item no., extra tax, further tax & ST withheld",
+      title: "Automatic e-invoice submission",
+      desc: "Sale invoices, credit notes and debit notes are submitted on creation, with sales tax, extra tax, further tax and withholding calculated for you.",
     },
     {
-      title: "FBR status badge on every bill",
-      desc: "Submitted / Failed / Skipped tracked with full history log and timestamps",
+      title: "Submission status on every bill",
+      desc: "Submitted, failed or skipped, tracked per authority with a full history log and timestamps.",
     },
   ],
-  feeTitle: "One-time Integration Fee",
-  feeBody:
-    "A one-time FBR setup fee is charged at onboarding to connect your business to the FBR DI API. Affordable, quick, and handled entirely by our team.",
 } as const;
 
 export const FEATURES = {
   eyebrow: "Platform features",
-  title: "Everything your business needs",
+  title: "Everything your business needs to bill, collect and stay compliant",
   items: [
     {
-      title: "Client Subscriptions",
-      desc: "Flexible plans with signup fees, prorate billing, recurrence (weekly/monthly/quarterly).",
+      title: "Invoicing & digital invoices",
+      desc: "Sale invoices, credit and debit notes with line items, tax breakdowns, custom numbering, PDF printing and email delivery.",
+      icon: "receipt" as const,
+    },
+    {
+      title: "Client subscriptions & recurring billing",
+      desc: "Subscription plans with signup fees, proration and weekly, monthly or quarterly recurrence. Invoices are generated automatically.",
       icon: "credit-card" as const,
     },
     {
-      title: "Multi-currency billing & payments",
-      desc: "Create invoices in multi-currency with automatic conversion.",
+      title: "Inventory management",
+      desc: "Products, warehouses, purchases, returns, opening stock and stock adjustments, with live stock levels and inventory reports.",
+      icon: "package" as const,
+    },
+    {
+      title: "Payments, receivables & payables",
+      desc: "Client receipts with partial payments and advances, supplier payments, cash accounts and a clear view of what you are owed and what you owe.",
       icon: "banknote" as const,
     },
     {
-      title: "Roles & Permissions",
-      desc: "Staff & Client — granular access per resource and action.",
+      title: "API keys & billing API",
+      desc: "Create API keys and connect your website, app or ERP to create clients and billings programmatically.",
+      icon: "key" as const,
+    },
+    {
+      title: "Client portal customization",
+      desc: "Your logo, colours and theme on a branded client portal where customers view invoices, subscriptions and payment history.",
+      icon: "layout" as const,
+    },
+    {
+      title: "Multi-currency billing",
+      desc: "Invoice in any currency with automatic exchange-rate conversion to your base currency.",
+      icon: "globe" as const,
+    },
+    {
+      title: "Staff, roles & permissions",
+      desc: "Add staff with granular access per resource and action. Staff collect payments and manage their work from their own portal.",
       icon: "shield" as const,
     },
     {
-      title: "Staff Management",
-      desc: "Add staff members, collect payments and staff can manage their account independently on its portal.",
-      icon: "user-plus" as const,
-    },
-    {
-      title: "Activity & Audit Logs",
-      desc: "Full audit trail on every action — logins, creates, updates, exports, FBR submissions, and background jobs.",
+      title: "Imports, backups & audit logs",
+      desc: "Import invoices, clients, products and suppliers from spreadsheets, export billing backups, and keep a full audit trail of every action.",
       icon: "activity" as const,
-    },
-    {
-      title: "Client Portal",
-      desc: "View subscription status, billing history, and manage their account independently.",
-      icon: "layout" as const,
     },
   ],
 } as const;
@@ -97,44 +112,46 @@ export const FEATURES = {
 export const PRICING = {
   eyebrow: "Pricing",
   title: "Simple pricing",
-  support: "All plans include a one-time FBR DI API integration fee at setup.",
+  support:
+    "Every plan includes digital invoicing and can connect to multiple tax authorities.",
+  feeTitle: "One-time integration setup",
+  feeBody:
+    "Each tax authority integration has a one-time setup fee at onboarding. Our team handles credentials, testing and go-live for you.",
   plans: [
     {
       tier: "Starter",
-      desc: "For small businesses getting started with digital billing and FBR compliance.",
+      desc: "For small businesses moving to digital invoicing and tax compliance.",
       features: [
-        "FBR invoicing",
+        "Digital invoicing & tax authority integration",
         "Multi-currency billing",
-        "Conversions",
+        "Currency conversion",
         "Client portal",
+        "Portal customization",
+        "Payments, receivables & payables",
+        "Data imports & billing backups",
       ],
       cta: "Get started",
       featured: false,
     },
     {
       tier: "Pro",
-      desc: "Growing businesses with Portal customization, and FBR compliance needs.",
+      desc: "For growing businesses with recurring revenue, subscriptions and stock to manage.",
       features: [
-        "FBR invoicing",
-        "Multi-currency billing",
-        "Conversions",
-        "Client portal",
-        "Portal customization",
+        "Everything in Starter",
+        "Client subscriptions & recurring billing",
+        "Inventory management",
       ],
       cta: "Get started",
       featured: true,
     },
     {
       tier: "Enterprise",
-      desc: "Large teams, with staff, subscriptions, and FBR compliance needs.",
+      desc: "For larger teams that need staff access control and system integrations via API.",
       features: [
-        "FBR invoicing",
-        "Multi-currency billing",
-        "Conversions",
-        "Client portal",
-        "Portal customization",
-        "Client Subscriptions",
-        "Staff Management and portal",
+        "Everything in Pro",
+        "API keys",
+        "Staff management & staff portal",
+        "Roles & permissions",
       ],
       cta: "Get started",
       featured: false,
@@ -146,19 +163,33 @@ export const CONTACT = {
   eyebrow: "Get access",
   title: "Ready to get started?",
   support:
-    "We onboard businesses manually to ensure a smooth setup. Reach out and our team will have you up and running — including FBR integration — within 48 hours.",
+    "We onboard businesses personally for a smooth setup. Reach out and our team will have you invoicing within 48 hours, tax authority integration included.",
   points: [
     {
-      title: "Manual onboarding",
-      desc: "No self-signup — we set up your account and FBR connection personally",
+      title: "Guided onboarding",
+      desc: "No self-signup: we set up your account, invoice settings and tax integrations for you",
     },
     {
-      title: "FBR connected in 48 hours",
-      desc: "We handle the entire FBR DI API connection.",
+      title: "Live in 48 hours",
+      desc: "We connect and test your tax authority integrations end to end.",
     },
     {
       title: "Dedicated support",
       desc: "Direct contact with our team throughout onboarding and beyond",
+    },
+  ],
+  details: [
+    {
+      label: "Call or WhatsApp",
+      value: "0346-5021686",
+      href: "tel:+923465021686",
+      icon: "phone" as const,
+    },
+    {
+      label: "Office",
+      value: "Office 06, 3rd Floor, Haq Center, Commercial Market, Rawalpindi",
+      href: "https://www.google.com/maps/search/?api=1&query=Haq+Center+Commercial+Market+Rawalpindi",
+      icon: "map" as const,
     },
   ],
   formTitle: "Send us a message",
@@ -167,6 +198,5 @@ export const CONTACT = {
     { value: "starter", label: "Starter" },
     { value: "pro", label: "Pro" },
     { value: "enterprise", label: "Enterprise" },
-    { value: "custom", label: "Custom" },
   ],
 } as const;

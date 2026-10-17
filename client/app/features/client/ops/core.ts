@@ -149,6 +149,11 @@ export const clientOpsCore = {
     },
     mutate: (vars: unknown) =>
       clientsService.restore((vars as { id: string }).id),
+    confirm: {
+      title: () => opT("clients.detail.restoreConfirmTitle"),
+      description: () => opT("clients.detail.restoreConfirmDescription"),
+      confirmLabel: () => opT("clients.detail.restoreConfirmLabel"),
+    },
     auto: false,
     onSuccess,
   },

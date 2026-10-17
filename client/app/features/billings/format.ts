@@ -1,4 +1,9 @@
-import { EBillingStatus, EBillingType } from "@payback-billing/contracts";
+import {
+  EBillingStatus,
+  EBillingType,
+  ECreditNoteStatus,
+  EReturnStatus,
+} from "@payback-billing/contracts";
 import type { TranslationKey } from "~/locales";
 
 // Money formatting lives in `~/lib/money` — re-exported for the callers
@@ -14,6 +19,42 @@ export const BILLING_STATUS_KEYS: Record<EBillingStatus, TranslationKey> = {
   [EBillingStatus.REFUNDED]: "billings.status.refunded",
   [EBillingStatus.FAILED]: "billings.status.failed",
 };
+
+export const CREDIT_NOTE_STATUS_KEYS: Record<ECreditNoteStatus, TranslationKey> = {
+  [ECreditNoteStatus.OPEN]: "billings.status.creditOpen",
+  [ECreditNoteStatus.PARTIALLY_USED]: "billings.status.creditPartlyUsed",
+  [ECreditNoteStatus.USED]: "billings.status.creditUsed",
+};
+
+export const RETURN_STATUS_KEYS: Record<EReturnStatus, TranslationKey> = {
+  [EReturnStatus.PARTIALLY_RETURNED]: "billings.status.partiallyReturned",
+  [EReturnStatus.RETURNED]: "billings.status.returned",
+};
+
+/**
+ * The label for a billing's status. One that still stands shows, before its
+ * payment: a credit note its own credit status (open, partly used, used), and
+ * an invoice whose goods came back its return status.
+ */
+export function billingStatusKey(
+  status: EBillingStatus,
+  billing: {
+    creditStatus?: ECreditNoteStatus | null;
+    returnStatus?: EReturnStatus | null;
+  },
+): TranslationKey {
+  const stands =
+    status !== EBillingStatus.CANCELLED &&
+    status !== EBillingStatus.REFUNDED &&
+    status !== EBillingStatus.FAILED;
+  if (stands && billing.creditStatus) {
+    return CREDIT_NOTE_STATUS_KEYS[billing.creditStatus];
+  }
+  if (stands && billing.returnStatus) {
+    return RETURN_STATUS_KEYS[billing.returnStatus];
+  }
+  return BILLING_STATUS_KEYS[status];
+}
 
 /** Badge colors for each billing status — list + detail pages. */
 export const BILLING_STATUS_VARIANTS: Record<

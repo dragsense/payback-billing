@@ -3,17 +3,20 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   updateBusinessFeaturesSchema,
   type IBusinessFeatures,
   type TUpdateBusinessFeaturesData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { MaxUserLevel, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { BusinessFeaturesService } from "./business-features.service";
 
 @ApiTags("Business features")
 @ApiBearerAuth("access-token")
 @Controller("business-features")
+// A business's feature overrides are the platform owner's alone.
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 export class BusinessFeaturesController {
   constructor(private readonly features: BusinessFeaturesService) {}
 

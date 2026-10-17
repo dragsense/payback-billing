@@ -1,4 +1,5 @@
 ---
+import { BackToTop } from "@/components/layout-ui";
 import { AuthButton } from "@/features/auth";
 import { BlankShell } from "./blank-shell";
 import { HeaderPrefs, SiteHeader } from "./header";
@@ -15,5 +16,6 @@ import { SiteFooter } from "./footer";
       <slot />
     </main>
     <SiteFooter client:load />
+    <BackToTop client:idle />
   </div>
 </BlankShell>

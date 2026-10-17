@@ -9,6 +9,7 @@ export {
   loginPageOps,
   emailLoginPageOps,
   verifyOtpPageOps,
+  twoFactorPageOps,
   type AppSession,
   type AuthOpsCore,
   type AuthOpName,
@@ -20,6 +21,7 @@ export {
   readOtpChallenge,
   clearOtpChallenge,
   type OtpChallengeState,
+  isTwoFactorChallenge,
 } from "./session";
 export {
   LoginForm,
@@ -27,3 +29,5 @@ export {
   VerifyOtpForm,
 } from "./form";
 export { LogoutAllCard } from "./view/logout-all-card";
+export { TwoFactorSettingsCard } from "./view/two-factor-settings-card";
+export { TwoFactorStatusBadges } from "./view/two-factor-status-badges";

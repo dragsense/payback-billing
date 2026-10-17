@@ -24,7 +24,6 @@ export {
   ROUTE_TITLES,
   ROUTE_TITLE_KEYS,
   buildLevelRoute,
-  canAccessRoute,
   getFeatureAccessRedirect,
   getLevelAccessRedirect,
   getRouteKeyForPath,
@@ -36,6 +35,7 @@ export {
 } from "./routes.config";
 
 export {
+  canAccessRoute,
   getNavItems,
   getAccountNavItems,
   type NavItem,

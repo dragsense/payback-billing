@@ -74,6 +74,10 @@ function otpTitle(purpose: EOtpPurpose): string {
       return 'Your login code';
     case EOtpPurpose.PASSWORD_RESET:
       return 'Your password reset code';
+    case EOtpPurpose.TWO_FACTOR:
+      return 'Your sign-in verification code';
+    case EOtpPurpose.TWO_FACTOR_SETUP:
+      return 'Confirm your email for two-step sign-in';
     default:
       return 'Your verification code';
   }

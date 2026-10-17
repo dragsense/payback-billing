@@ -1,5 +1,5 @@
 import { useI18n } from "~/hooks";
-import type { BillingDetailRow } from "../types";
+import type { TBillingWithDetails } from "../../api";
 
 /**
  * The filing fields carried on the billing itself — HS code, UoM, sale type,
@@ -7,7 +7,7 @@ import type { BillingDetailRow } from "../types";
  * invoice, so the detail page shows them even when empty (a blank HS code is
  * itself worth seeing before submitting).
  */
-export function TaxSection({ billing }: { billing: BillingDetailRow }) {
+export function TaxSection({ billing }: { billing: TBillingWithDetails }) {
   const { t } = useI18n();
 
   const fields: { label: string; value: string | null | undefined }[] = [

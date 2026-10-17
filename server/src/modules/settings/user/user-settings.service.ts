@@ -15,7 +15,6 @@ import {
   PermissionsService,
   type UserEntity,
 } from "../../../common/base";
-import { CurrencySettingsService } from "../currency/currency-settings.service";
 
 const ME_ALIAS = "me";
 
@@ -24,7 +23,6 @@ export class UserSettingsService implements OnModuleInit {
   constructor(
     private readonly settings: BaseSettingsService,
     private readonly permissions: PermissionsService,
-    private readonly currency: CurrencySettingsService,
   ) {}
 
   async onModuleInit() {
@@ -39,7 +37,7 @@ export class UserSettingsService implements OnModuleInit {
 
     return {
       entityId,
-      settings: await this.readSettings(user, entityId),
+      settings: await this.readSettings(entityId),
     };
   }
 
@@ -62,7 +60,7 @@ export class UserSettingsService implements OnModuleInit {
     return {
       message: "Settings saved",
       entityId,
-      settings: await this.readSettings(user, entityId),
+      settings: await this.readSettings(entityId),
     };
   }
 
@@ -85,24 +83,23 @@ export class UserSettingsService implements OnModuleInit {
 
   /** Any feature module can inject BaseSettingsService directly for custom entity IDs. */
   resolveEntityId(user: UserEntity, entityIdParam: string): string {
-    if (entityIdParam === ME_ALIAS) return user.id;
-    return entityIdParam;
+    // Everyone — the platform owner too — reaches only their own settings
+    // here. Business-wide settings have their own admin-only endpoints.
+    if (entityIdParam === ME_ALIAS || entityIdParam === user.id) return user.id;
+    throw new NotFoundException("Settings not found");
   }
 
   /**
-   * A user's settings. Their own come with the business's currency, which
-   * lives with the business; invoice numbering has its own endpoint.
+   * A user's own preferences. Currency and invoice numbering are business
+   * settings with their own endpoints — the platform owner's are stored
+   * against their user id, so they are dropped here.
    */
   private async readSettings(
-    user: UserEntity,
     entityId: string,
   ): Promise<Record<string, unknown>> {
     const settings = await this.settings.getSettings(entityId);
     delete settings.billing;
     delete settings.currency;
-    if (entityId === user.id) {
-      settings.currency = await this.currency.get();
-    }
     return settings;
   }
 

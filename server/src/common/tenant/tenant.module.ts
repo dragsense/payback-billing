@@ -3,21 +3,21 @@ import { APP_GUARD } from "@nestjs/core";
 import { BaseBusinessModule } from "../base/business";
 import { TenantGuard } from "./guards/tenant.guard";
 import { TenantMiddleware } from "./middleware/tenant.middleware";
-import { SubdomainTenantMiddleware } from "./middleware/subdomain-tenant.middleware";
+import { DomainTenantMiddleware } from "./middleware/domain-tenant.middleware";
 
 @Global()
 @Module({
   imports: [BaseBusinessModule],
   providers: [
     TenantMiddleware,
-    SubdomainTenantMiddleware,
+    DomainTenantMiddleware,
     TenantGuard,
     { provide: APP_GUARD, useClass: TenantGuard },
   ],
   exports: [
     BaseBusinessModule,
     TenantMiddleware,
-    SubdomainTenantMiddleware,
+    DomainTenantMiddleware,
     TenantGuard,
   ],
 })

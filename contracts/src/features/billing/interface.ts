@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import type {
   billingBackupSchema,
-  billingCollectedSummarySchema,
   billingHistorySchema,
   billingImportResultSchema,
   billingIntegrationOptionSchema,
@@ -25,8 +24,6 @@ export interface IInvoiceNumberPreview
   extends z.infer<typeof invoiceNumberPreviewSchema> {}
 export interface IBillingOutstandingSummary
   extends z.infer<typeof billingOutstandingSummarySchema> {}
-export interface IBillingCollectedSummary
-  extends z.infer<typeof billingCollectedSummarySchema> {}
 export interface IBillingImportResult
   extends z.infer<typeof billingImportResultSchema> {}
 export interface IBillingBackup extends z.infer<typeof billingBackupSchema> {}

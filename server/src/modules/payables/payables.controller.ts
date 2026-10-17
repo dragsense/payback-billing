@@ -1,6 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EResource,
   ESubscriptionFeatures,
@@ -11,13 +12,15 @@ import {
   type TPayablesAgingQuery,
   type TSupplierLedgerQuery,
 } from "@payback-billing/contracts";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { PayablesService } from "./payables.service";
 
 @ApiTags("Payables")
 @ApiBearerAuth("access-token")
 @RequireFeatures(ESubscriptionFeatures.PRODUCTS)
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("payables")
 export class PayablesController {
   constructor(private readonly payables: PayablesService) {}

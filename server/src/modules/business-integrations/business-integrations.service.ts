@@ -10,6 +10,7 @@ import {
   ECompanyType,
   EIntegrationType,
   EResource,
+  EUserLevels,
   type IBillingIntegrationOption,
   type IBusinessIntegration,
   type IMessageResponse,
@@ -65,6 +66,18 @@ export const BUSINESS_INTEGRATION_QUERY: EntityQueryConfig = {
     businessId: { type: "eq", column: "businessId" },
     type: { type: "eq", column: "type" },
   },
+  // A business owner reaches only the integrations of businesses they own.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `"${alias}"."businessId" IN (SELECT "id" FROM "businesses" WHERE "userId" = :ownerUserId)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : [],
 };
 
 @Injectable()
@@ -105,7 +118,6 @@ export class BusinessIntegrationsService implements OnModuleInit {
         ...query,
         _relations: query._relations ?? ["business", "company"],
       },
-      { access: [] },
     );
   }
 
@@ -257,7 +269,6 @@ export class BusinessIntegrationsService implements OnModuleInit {
 
   async get(id: string): Promise<IBusinessIntegration> {
     const row = await this.entity.get(id, {
-      access: [],
       _relations: ["business", "company"],
     });
     if (!row) throw new NotFoundException("Business integration not found");
@@ -318,15 +329,15 @@ export class BusinessIntegrationsService implements OnModuleInit {
       ? await this.companies.createFor(
           { ...input.company, integrationType: input.type },
           business?.userId ?? null,
-          null,
+          await this.businesses.platformTenantId(),
           ECompanyType.SELLER,
         )
       : null;
 
     const row = await this.entity.create({
-      // The business's tenant — not the caller's (the platform owner adds
-      // integrations to other businesses).
-      ...(business?.tenantId ? { tenantId: business.tenantId } : {}),
+      // The platform's tenant, like the business's own company: integrations
+      // are the platform owner's records. Lookups go by `businessId`.
+      tenantId: await this.businesses.platformTenantId(),
       businessId: input.businessId,
       type: input.type as EIntegrationType,
       // New integrations start on; only the platform owner turns one off.
@@ -361,7 +372,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
         const created = await this.companies.createFor(
           withAuthority,
           business?.userId ?? null,
-          null,
+          await this.businesses.platformTenantId(),
           ECompanyType.SELLER,
         );
         companyId = created.id;
@@ -371,8 +382,6 @@ export class BusinessIntegrationsService implements OnModuleInit {
     await this.entity.update(
       id,
       { ...columns, ...(company ? { companyId } : null) },
-      undefined,
-      { access: [] },
     );
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };

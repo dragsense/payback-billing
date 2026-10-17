@@ -17,17 +17,17 @@ import { ClientsController } from "./clients.controller";
 import { ClientImportService } from "./client-import.service";
 import { ClientsService } from "./clients.service";
 import { ClientEntity } from "./entities";
-import { ClientSubscriptionEntity } from "../client-subscriptions/entities";
+import { ScheduleModule } from "../../common/schedule";
 
 @Module({
   imports: [
-    // ClientSubscriptionEntity: read-only, for the deactivate/delete policy.
-    TypeOrmModule.forFeature([ClientEntity, ClientSubscriptionEntity]),
+    TypeOrmModule.forFeature([ClientEntity]),
     RolesModule,
     BaseUsersModule,
     CompaniesModule,
     UsersModule,
     DataImportsModule,
+    ScheduleModule,
   ],
   controllers: [
     ClientsController,

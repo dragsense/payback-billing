@@ -192,6 +192,18 @@ export class ReceivablesService implements OnModuleInit {
          WHERE ${this.scope("r")} AND r."companyId" = $2 AND r."currency" = $3
            AND r."status" = ${POSTED}
          UNION ALL
+         -- Part of a receipt's advance paid back: the client is owed that less.
+         SELECT f."refundDate" AS "date", 'advance_refund' AS "type",
+                f."id" AS "referenceId", f."documentNo" AS "documentNo",
+                r."documentNo" AS "detail",
+                f."amount" AS "debit", 0 AS "credit",
+                f."createdAt" AS "createdAt"
+         FROM "client_receipt_refunds" f
+         JOIN "client_receipts" r ON r."id" = f."clientReceiptId"
+         WHERE ${this.scope("f")} AND r."deletedAt" IS NULL
+           AND r."companyId" = $2 AND r."currency" = $3
+           AND r."status" = ${POSTED}
+         UNION ALL
          SELECT b."issueDate" AS "date", 'credit_note' AS "type",
                 b."id" AS "referenceId", b."invoiceRef" AS "documentNo",
                 b."title" AS "detail",

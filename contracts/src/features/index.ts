@@ -32,6 +32,7 @@ export type {
 } from "./profile/index";
 export {
   EOtpPurpose,
+  ETwoFactorMethod,
   loginSchema,
   emailLoginSchema,
   forgotPasswordSchema,
@@ -43,6 +44,19 @@ export {
   otpChallengeSchema,
   csrfTokenResponseSchema,
   impersonationExchangeSchema,
+  twoFactorLoginMethodSchema,
+  twoFactorChallengeSchema,
+  sendTwoFactorEmailSchema,
+  verifyTwoFactorSchema,
+  twoFactorStatusSchema,
+  confirmPasswordSchema,
+  totpSetupResponseSchema,
+  confirmTotpSchema,
+  confirmEmailOtpSchema,
+  twoFactorUpdateResponseSchema,
+  setPreferredTwoFactorSchema,
+  disableTwoFactorSchema,
+  operatorTwoFactorSchema,
 } from "./auth/index";
 export type {
   IAuthUser,
@@ -56,6 +70,20 @@ export type {
   TResendOtpData,
   TResetPasswordWithOtpData,
   TImpersonationExchangeData,
+  ITwoFactorChallenge,
+  ITwoFactorStatus,
+  ITotpSetupResponse,
+  ITwoFactorUpdateResponse,
+  TSendTwoFactorEmailData,
+  TVerifyTwoFactorData,
+  TConfirmPasswordData,
+  TConfirmTotpData,
+  TConfirmEmailOtpData,
+  TSetPreferredTwoFactorData,
+  TDisableTwoFactorData,
+  TOperatorTwoFactorData,
+  TTwoFactorLoginMethod,
+  TLoginResult,
 } from "./auth/index";
 export {
   EPermissionAction,
@@ -87,8 +115,6 @@ export {
   ESettingType,
   ETheme,
   EDateFormat,
-  billingSettingsSchema,
-  resolveBillingSettings,
   ETimeFormat,
   ELanguage,
   saveEntitySettingsSchema,
@@ -96,21 +122,32 @@ export {
   settingWriteSchema,
   settingRowSchema,
   userPreferencesSchema,
-  currencySettingsSchema,
-  updateCurrencySettingsSchema,
+  themeSettingsSchema,
+  timeSettingsSchema,
+  notificationSettingsSchema,
 } from "./settings/index";
 export type {
   IEntitySettingsResponse,
   ISettingRow,
   IUserPreferences,
+  IThemeSettings,
+  ITimeSettings,
+  INotificationSettings,
   TDeleteEntitySettingResponse,
   TSaveEntitySettingsData,
   TSaveEntitySettingsResponse,
+  TSaveUserPreferencesData,
   TSettingWriteData,
-  TCurrencySettings,
-  TBillingSettings,
-  TUpdateCurrencySettingsData,
 } from "./settings/index";
+export {
+  currencySettingsSchema,
+  updateCurrencySettingsSchema,
+  resolveCurrencySettings,
+} from "./currency-settings/index";
+export type {
+  ICurrencySettings,
+  TUpdateCurrencySettingsData,
+} from "./currency-settings/index";
 export {
   EFileType,
   EStorageDriver,
@@ -212,12 +249,18 @@ export {
   businessListQuerySchema,
   customDomainDnsSchema,
   impersonationLinkSchema,
+  businessAdminSchema,
+  updateBusinessAdminSchema,
+  resetBusinessAdminPasswordSchema,
 } from "./business/index";
 export type {
   IBusiness,
   ICreateBusinessResponse,
   ICustomDomainDns,
   IImpersonationLink,
+  IBusinessAdmin,
+  TUpdateBusinessAdminData,
+  TResetBusinessAdminPasswordData,
   TCreateBusinessData,
   TUpdateBusinessData,
   TBusinessListQuery,
@@ -349,10 +392,14 @@ export {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
+  ECreditNoteStatus,
+  EReturnStatus,
   ETaxAuthority,
   EPaymentMethod,
   DEAD_BILLING_STATUS_VALUES,
   billingDisplayStatus,
+  describeBillingPayment,
+  creditNoteStatusOf,
   BILLING_POST_SUBMISSION_UPDATE_KEYS,
   billingPostSubmissionForbiddenKeys,
   billingAmountCoversPaid,
@@ -368,9 +415,6 @@ export {
   invoiceNumberPreviewSchema,
   billingOutstandingTotalSchema,
   billingOutstandingSummarySchema,
-  billingCollectedQuerySchema,
-  billingCollectedCurrencySchema,
-  billingCollectedSummarySchema,
   billingImportSchema,
   billingImportResultSchema,
   billingBackupSchema,
@@ -394,7 +438,6 @@ export type {
   IBillingTotals,
   IBillingHistory,
   IBillingBackup,
-  IBillingCollectedSummary,
   IBillingImportResult,
   IBillingOutstandingSummary,
   IInvoiceNumberPreview,
@@ -413,7 +456,6 @@ export type {
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
   IBillingIntegrationOption,
-  TBillingCollectedQuery,
   TBillingImportData,
   TBillingBackupListQuery,
   TBillingListQuery,
@@ -823,8 +865,19 @@ export type {
   TGlobalSearchQuery,
 } from "./search/index";
 
-export { createContactSchema } from "./contact/index";
-export type { TCreateContactData } from "./contact/index";
+export {
+  EContactStatus,
+  contactSchema,
+  createContactSchema,
+  updateContactSchema,
+  contactListQuerySchema,
+} from "./contact/index";
+export type {
+  IContact,
+  TCreateContactData,
+  TUpdateContactData,
+  TContactListQuery,
+} from "./contact/index";
 
 export {
   ETicketCategory,
@@ -882,8 +935,11 @@ export {
   resolveSalesSettings,
   invoiceSettingsSchema,
   updateInvoiceSettingsSchema,
+  invoiceNumberingSchema,
+  resolveInvoiceNumbering,
 } from "./sales-settings/index";
 export type {
+  IInvoiceNumbering,
   IInvoiceSettings,
   ISalesSettings,
   TUpdateInvoiceSettingsData,
@@ -917,6 +973,9 @@ export type {
 export {
   EClientReceiptStatus,
   clientReceiptSchema,
+  clientReceiptCollectedQuerySchema,
+  clientReceiptCollectedCurrencySchema,
+  clientReceiptCollectedSummarySchema,
   clientReceiptAllocationSchema,
   clientReceiptAllocationInputSchema,
   createClientReceiptSchema,
@@ -924,16 +983,24 @@ export {
   allocateClientReceiptSchema,
   cancelClientReceiptSchema,
   clientReceiptListQuerySchema,
+  clientAdvancesQuerySchema,
+  clientReceiptRefundSchema,
+  refundClientReceiptSchema,
 } from "./client-receipt/index";
 export type {
   IClientReceipt,
+  IClientReceiptCollectedSummary,
   IClientReceiptAllocation,
+  IClientReceiptRefund,
+  TRefundClientReceiptData,
   TCreateClientReceiptData,
   TUpdateClientReceiptData,
   TClientReceiptAllocationInput,
   TAllocateClientReceiptData,
   TCancelClientReceiptData,
   TClientReceiptListQuery,
+  TClientAdvancesQuery,
+  TClientReceiptCollectedQuery,
   TCreateClientReceiptResponse,
 } from "./client-receipt/index";
 

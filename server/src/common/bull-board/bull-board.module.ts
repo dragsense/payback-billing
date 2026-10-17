@@ -7,7 +7,8 @@ import type { BullBoardConfig } from "../../config/bull-board.config";
 
 /**
  * Bull Board UI — `/api/queues` (gateway `/server/api/queues`).
- * Toggle: BULL_BOARD_ENABLED. Optional auth: BULL_BOARD_USER / BULL_BOARD_PASSWORD.
+ * Toggle: BULL_BOARD_ENABLED. Requires BULL_BOARD_USER / BULL_BOARD_PASSWORD —
+ * without both it is not mounted (`isBullBoardEnabled`).
  */
 @Module({})
 export class AppBullBoardModule {

@@ -16,7 +16,7 @@ import type { AuthenticatedRequest } from "../types";
 /**
  * Payback parity (`BusinessGuard`): everyone below the business owner —
  * ADMIN, STAFF and CLIENT — works inside a business portal, so each request
- * checks that portal is open (subdomain's business matches the user's
+ * checks that portal is open (domain's business matches the user's
  * tenant, owner active, subscription grants access). Platform owner and
  * business owner (SUPER_ADMIN) always pass.
  *

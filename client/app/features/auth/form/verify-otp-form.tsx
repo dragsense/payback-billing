@@ -10,7 +10,12 @@ import { SchemaForm } from "~/components/form-ui";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
-import { clearOtpChallenge, readOtpChallenge } from "../session";
+import {
+  clearOtpChallenge,
+  isTwoFactorChallenge,
+  readOtpChallenge,
+  saveTwoFactorChallenge,
+} from "../session";
 import { ResendOtpButton } from "./resend-otp-button";
 
 /** verifyOtpPageOps.verifyOtp component. */
@@ -78,8 +83,14 @@ export function VerifyOtpForm({
         }}
         onSubmit={async (values) => {
           await submit(values as TVerifyOtpData, undefined, {
-            onSuccess: () => {
+            onSuccess: (result) => {
               clearOtpChallenge();
+              // The inbox is proven; an authenticator app still owes its code.
+              if (isTwoFactorChallenge(result)) {
+                saveTwoFactorChallenge(result);
+                void navigate(PUBLIC_ROUTES.TWO_FACTOR, { replace: true });
+                return;
+              }
               void navigate(DEFAULT_HOME, { replace: true });
             },
           });

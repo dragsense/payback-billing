@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
-import { TypeOrmModule } from "@nestjs/typeorm";
-import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
+import { BusinessSubscriptionsModule } from "../business-subscriptions/business-subscriptions.module";
 import {
   BaseBusinessModule,
   BaseUsersModule,
@@ -28,8 +27,8 @@ import { PlatformBusinessSeed } from "./seeder/platform-business.seed";
     ScheduleModule,
     // TokenService only — signs the "open business" link token.
     AuthModule,
-    // Read-only: deactivate/delete policy checks for an active subscription.
-    TypeOrmModule.forFeature([BusinessSubscriptionEntity]),
+    // Active-subscription reads: custom-domain entitlement, deactivate/delete policy.
+    BusinessSubscriptionsModule,
   ],
   controllers: [BusinessController],
   providers: [

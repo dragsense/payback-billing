@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
@@ -30,13 +31,15 @@ import {
   type TOpeningStockListQuery,
   type TUpdateOpeningStockData,
 } from "@payback-billing/contracts";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { OpeningStocksService } from "./opening-stocks.service";
 
 @ApiTags("Opening stock")
 @ApiBearerAuth("access-token")
 @RequireFeatures(ESubscriptionFeatures.PRODUCTS)
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("opening-stocks")
 export class OpeningStocksController {
   constructor(private readonly openingStocks: OpeningStocksService) {}

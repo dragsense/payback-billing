@@ -2,7 +2,7 @@ import type {
   IEntitySettingsResponse,
   TSaveEntitySettingsData,
   TSaveEntitySettingsResponse,
-  TCurrencySettings,
+  ICurrencySettings,
   TUpdateCurrencySettingsData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
@@ -27,9 +27,9 @@ class SettingsService extends BaseService<
 
 export const settingsService = new SettingsService();
 
-/** The currency the signed-in user issues billings in. */
+/** The currency the business issues billings in. */
 class CurrencySettingsService extends BaseService<
-  TCurrencySettings,
+  ICurrencySettings,
   TUpdateCurrencySettingsData,
   TUpdateCurrencySettingsData
 > {
@@ -37,8 +37,12 @@ class CurrencySettingsService extends BaseService<
     super("/settings/currency");
   }
 
+  get() {
+    return this.getSingle<ICurrencySettings>();
+  }
+
   update(body: TUpdateCurrencySettingsData) {
-    return this.put<TCurrencySettings>(body);
+    return this.put<ICurrencySettings>(body);
   }
 }
 

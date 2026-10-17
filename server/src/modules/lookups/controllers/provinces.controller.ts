@@ -25,18 +25,21 @@ import {
   type TUpdateProvinceData,
   type TLookupListQuery,
 } from "@payback-billing/contracts";
-import { MaxUserLevel } from "../../../common/auth";
+import { MaxUserLevel, RequireUserLevels } from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
 import { ProvincesService } from "../services";
 
 @ApiTags("Lookups — Provinces")
 @ApiBearerAuth("access-token")
+// Platform owner manages; reads are open to all, and an admin may add a value.
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 @Controller("provinces")
 export class ProvincesController {
   constructor(private readonly provinces: ProvincesService) {}
 
   /** `?countryId=…` narrows to one country — what the province picker sends. */
   @Get()
+  @MaxUserLevel(EUserLevels.CLIENT)
   list(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
@@ -46,6 +49,7 @@ export class ProvincesController {
 
   /** Declared before the `:id` routes so the literal path is not read as an id. */
   @Get("stats")
+  @MaxUserLevel(EUserLevels.CLIENT)
   stats(
     @Query(new ZodValidationPipe(lookupListQuerySchema))
     query: TLookupListQuery,
@@ -54,6 +58,9 @@ export class ProvincesController {
   }
 
   @Post()
+  // Lifts the class ceiling; the allowed levels then pick who exactly.
+  @MaxUserLevel(EUserLevels.ADMIN)
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   create(
     @Body(new ZodValidationPipe(createProvinceSchema))
     body: TCreateProvinceData,
@@ -62,7 +69,6 @@ export class ProvincesController {
   }
 
   @Patch(":id")
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateProvinceSchema))
@@ -73,13 +79,11 @@ export class ProvincesController {
 
   @Delete(":id")
   @HttpCode(200)
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   remove(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.provinces.remove(id);
   }
 
   @Patch(":id/restore")
-  @MaxUserLevel(EUserLevels.PLATFORM_OWNER)
   restore(@Param("id", ParseUUIDPipe) id: string): Promise<IMessageResponse> {
     return this.provinces.restore(id);
   }

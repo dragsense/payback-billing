@@ -43,6 +43,11 @@ export function LandingPricing() {
             </article>
           ))}
         </div>
+
+        <div className="lp-tax__fee lp-pricing__fee">
+          <div className="lp-tax__fee-title">{PRICING.feeTitle}</div>
+          <p className="lp-tax__fee-body">{PRICING.feeBody}</p>
+        </div>
       </div>
     </section>
   );

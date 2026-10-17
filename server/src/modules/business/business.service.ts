@@ -1,13 +1,12 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
-import { IsNull, Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
 import type { AppConfig, TenantConfig } from "../../config";
 import {
@@ -16,7 +15,6 @@ import {
   domainErrorMessage,
   domainSchema,
   normalizeHost,
-  ESubscriptionAssignmentStatus,
   EUserLevels,
   type IMessageResponse,
   type TBusinessListQuery,
@@ -29,6 +27,11 @@ import {
   type ICustomDomainDns,
   type IImpersonationLink,
   type TCompanyFieldsData,
+  type IBusinessAdmin,
+  type ITwoFactorStatus,
+  type TOperatorTwoFactorData,
+  type TResetBusinessAdminPasswordData,
+  type TUpdateBusinessAdminData,
 } from "@payback-billing/contracts";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
@@ -43,8 +46,9 @@ import { ScheduleService } from "../../common/schedule";
 import { BusinessFeaturesService } from "../business-features";
 import { CompaniesService } from "../companies";
 import { UsersService } from "../users/users.service";
-import { BusinessSubscriptionEntity } from "../business-subscriptions/entities";
+import { BusinessSubscriptionsService } from "../business-subscriptions/business-subscriptions.service";
 import { TokenService } from "../auth/services/tokens.service";
+import { TwoFactorService } from "../auth/services/two-factor.service";
 
 /** SPA page that exchanges the token — mirrors client `PUBLIC_ROUTES.IMPERSONATE`. */
 const IMPERSONATE_PAGE_PATH = "/auth/impersonate";
@@ -64,8 +68,8 @@ export class BusinessService implements OnModuleInit {
     private readonly config: ConfigService,
     private readonly baseUsers: BaseUsersService,
     private readonly tokens: TokenService,
-    @InjectRepository(BusinessSubscriptionEntity)
-    private readonly businessSubscriptions: Repository<BusinessSubscriptionEntity>,
+    private readonly businessSubscriptions: BusinessSubscriptionsService,
+    private readonly twoFactor: TwoFactorService,
   ) { }
 
   async onModuleInit() {
@@ -134,13 +138,15 @@ export class BusinessService implements OnModuleInit {
       throw new BadRequestException("This business has no owner");
     }
     await this.companies.assertNtnAvailable(input.ntn, { kind: "business" });
-    // The business's tenant, not the caller's (the platform owner creates it).
+    // The platform's tenant: a business's own company is the platform owner's
+    // record of it. Only client companies live in the business's tenant.
+    const platformTenantId = await this.businesses.platformTenantId();
     const company = await this.companies.createFor(
       input,
       business.userId,
-      business.tenantId,
+      platformTenantId,
     );
-    await this.companies.linkToBusiness(id, company.id, business.tenantId);
+    await this.companies.linkToBusiness(id, company.id, platformTenantId);
     return (await this.companies.findById(company.id, true)) as unknown as ICompany;
   }
 
@@ -203,12 +209,113 @@ export class BusinessService implements OnModuleInit {
     return this.buildImpersonationLink(business);
   }
 
+  // ─── Business admin ────────────────────────────────────────────────────
+
+  /**
+   * The business's ADMIN — its owner's paired login on the business's own
+   * domain — with its two-factor state.
+   */
+  async getAdmin(
+    businessId: string,
+    actor: Pick<UserEntity, "id" | "level">,
+  ): Promise<IBusinessAdmin> {
+    const { admin } = await this.requireAdmin(businessId, actor);
+    return this.toBusinessAdmin(admin);
+  }
+
+  async updateAdmin(
+    businessId: string,
+    actor: Pick<UserEntity, "id" | "level">,
+    input: TUpdateBusinessAdminData,
+  ): Promise<IBusinessAdmin> {
+    const { admin } = await this.requireAdmin(businessId, actor);
+    // The admin sits in the business's tenant, outside the caller's; reach
+    // was settled by `requireAdmin`.
+    const updated = await this.users.updateUser(admin.id, input, {
+      skipTenantScope: true,
+    });
+    return this.toBusinessAdmin(updated);
+  }
+
+  /**
+   * The admin's password is the owner's (one login, two hosts), so the
+   * owner's is set and mirrored — every session of both is signed out.
+   */
+  async resetAdminPassword(
+    businessId: string,
+    actor: Pick<UserEntity, "id" | "level">,
+    input: TResetBusinessAdminPasswordData,
+  ): Promise<IMessageResponse> {
+    const { ownerId } = await this.requireAdmin(businessId, actor);
+    await this.assertOwnPassword(actor.id, input.currentPassword);
+    return this.users.setPassword(ownerId, input.newPassword);
+  }
+
+  async setAdminTwoFactor(
+    businessId: string,
+    actor: UserEntity,
+    input: TOperatorTwoFactorData,
+  ): Promise<ITwoFactorStatus> {
+    const { admin } = await this.requireAdmin(businessId, actor);
+    return this.twoFactor.setByOperator(actor, admin.id, input);
+  }
+
+  /**
+   * The platform owner reaches any business's admin, a business owner only
+   * their own business's; anything else reads as missing.
+   */
+  private async requireAdmin(
+    businessId: string,
+    actor: Pick<UserEntity, "id" | "level">,
+  ): Promise<{ ownerId: string; admin: UserEntity }> {
+    const business = await this.businesses.findById(businessId);
+    const reachable =
+      actor.level === EUserLevels.PLATFORM_OWNER ||
+      (actor.level === EUserLevels.SUPER_ADMIN && business?.userId === actor.id);
+    if (!business?.tenantId || !business.userId || !reachable) {
+      throw new BadRequestException("Business not found");
+    }
+    const admin = await this.baseUsers.findPairedAdmin(
+      business.userId,
+      business.tenantId,
+    );
+    if (!admin) {
+      throw new BadRequestException("Business has no admin account");
+    }
+    return { ownerId: business.userId, admin };
+  }
+
+  private async assertOwnPassword(userId: string, password: string) {
+    const actor = await this.baseUsers.findByIdWithPassword(userId);
+    if (!actor || !(await actor.comparePassword(password))) {
+      throw new ForbiddenException("Current password is incorrect");
+    }
+  }
+
+  private async toBusinessAdmin(admin: UserEntity): Promise<IBusinessAdmin> {
+    return {
+      user: {
+        id: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+        fullName: admin.fullName,
+        email: admin.email,
+        gender: admin.gender,
+        dateOfBirth: admin.dateOfBirth,
+        isActive: admin.isActive,
+        createdAt: admin.createdAt,
+        updatedAt: admin.updatedAt,
+      },
+      twoFactor: await this.twoFactor.status(admin.id),
+    };
+  }
+
   /**
    * Business owner (SUPER_ADMIN) "open business" — a login link for their
    * own business's ADMIN user, same as old Payback's `loginToMyBusiness`.
    */
   async impersonateOwn(currentUser: UserEntity): Promise<IImpersonationLink> {
-    // Owners carry no tenant, so the business is found by its owner id.
+    // Owners sit in the platform's tenant, so the business is found by its owner id.
     const business = await this.businesses.findByUserId(currentUser.id);
     if (!business?.tenantId) {
       throw new BadRequestException("Business not found for current user");
@@ -218,7 +325,7 @@ export class BusinessService implements OnModuleInit {
 
   /**
    * Old Payback's `generateBusinessLoginUrl`: the link points at the
-   * business's own portal — its subdomain or custom domain — so the new tab
+   * business's own portal — its domain — so the new tab
    * gets its own (host-only) session cookies and the caller stays signed in
    * as themselves.
    */
@@ -271,14 +378,7 @@ export class BusinessService implements OnModuleInit {
    */
   private async allowsCustomDomain(businessId: string | null): Promise<boolean> {
     if (!businessId) return false;
-    const active = await this.businessSubscriptions.findOne({
-      where: {
-        businessId,
-        status: ESubscriptionAssignmentStatus.ACTIVE,
-        deletedAt: IsNull(),
-      },
-      relations: ["subscription"],
-    });
+    const active = await this.businessSubscriptions.getActive(businessId);
     return Boolean(active?.subscription?.supportsCustomDomain);
   }
 
@@ -316,8 +416,8 @@ export class BusinessService implements OnModuleInit {
 
     // The schema knows only the built-in reserved labels — it runs in the form
     // too, where there is no env. This deployment's own list
-    // (`RESERVED_SUBDOMAINS`) is checked here, the one place that can read it.
-    if (tenant.reservedSubdomains.includes(normalizeHost(domain))) {
+    // (`RESERVED_DOMAINS`) is checked here, the one place that can read it.
+    if (tenant.reservedDomains.includes(normalizeHost(domain))) {
       throw new BadRequestException(domainErrorMessage("reserved"));
     }
   }
@@ -334,6 +434,9 @@ export class BusinessService implements OnModuleInit {
       kind: "business",
     });
     const tenantId = randomUUID();
+    // The business's company and its link sit in the platform's tenant, not
+    // the new business's — only client companies use the business's tenant.
+    const platformTenantId = await this.businesses.platformTenantId();
     let owner!: UserEntity;
     let password: string | null = null;
 
@@ -345,7 +448,7 @@ export class BusinessService implements OnModuleInit {
       {
         beforeCreate: async (data, manager) => {
           // The owner is either picked from the dropdown or created here. An
-          // existing owner is reused as-is: owners carry no tenant, so one
+          // existing owner is reused as-is: owners sit in the platform's tenant, so one
           // person can own any number of businesses.
           const resolved = await this.users.resolveOwnerRef(
             input.user,
@@ -355,7 +458,7 @@ export class BusinessService implements OnModuleInit {
           owner = resolved.user;
           password = resolved.password;
 
-          // Paired ADMIN account — logs in on this business's subdomain to
+          // Paired ADMIN account — logs in on this business's domain to
           // manage clients/billing, while the SUPER_ADMIN owner stays on the
           // main domain. Email is unique per tenant, so the owner (no tenant)
           // and this row can share it, and an owner picked for a second
@@ -379,14 +482,14 @@ export class BusinessService implements OnModuleInit {
           const company = await this.companies.createFor(
             input.company,
             owner.id,
-            saved.tenantId,
+            platformTenantId,
             undefined,
             manager,
           );
           await this.companies.linkToBusiness(
             saved.id,
             company.id,
-            saved.tenantId,
+            platformTenantId,
             manager,
           );
         },
@@ -454,6 +557,19 @@ export class BusinessService implements OnModuleInit {
   }
 
   /**
+   * The platform's own business is the default site and the platform owner's
+   * home — switching it off or deleting it would take the platform down.
+   */
+  private async assertNotPlatform(id: string, verb: string): Promise<void> {
+    const business = await this.businesses.get(id);
+    if (business.isPlatform) {
+      throw new BadRequestException(
+        `The platform's own business cannot be ${verb}`,
+      );
+    }
+  }
+
+  /**
    * Delete / deactivate policy: a business with an ACTIVE subscription must
    * have it suspended (or cancelled) first, so billing never stops silently.
    */
@@ -461,13 +577,7 @@ export class BusinessService implements OnModuleInit {
     businessId: string,
     action: "deactivate" | "delete",
   ): Promise<void> {
-    const active = await this.businessSubscriptions.exist({
-      where: {
-        businessId,
-        status: ESubscriptionAssignmentStatus.ACTIVE,
-        deletedAt: IsNull(),
-      },
-    });
+    const active = await this.businessSubscriptions.getActive(businessId);
     if (active) {
       throw new ConflictException(
         `This business has an active subscription. Suspend the subscription first, then ${action} the business.`,
@@ -476,10 +586,11 @@ export class BusinessService implements OnModuleInit {
   }
 
   /**
-   * Soft delete — the owner (and paired subdomain admin) can't log in until
+   * Soft delete — the owner (and paired domain admin) can't log in until
    * restored, and every active schedule in the tenant is cancelled.
    */
   async remove(id: string): Promise<IMessageResponse> {
+    await this.assertNotPlatform(id, "deleted");
     await this.assertNoActiveSubscription(id, "delete");
     const row = await this.businesses.remove(id);
     if (row.userId) await this.users.setActive(row.userId, false);
@@ -498,7 +609,10 @@ export class BusinessService implements OnModuleInit {
    * cancelled schedules stay cancelled.
    */
   async setActive(id: string, active: boolean): Promise<IMessageResponse> {
-    if (!active) await this.assertNoActiveSubscription(id, "deactivate");
+    if (!active) {
+      await this.assertNotPlatform(id, "deactivated");
+      await this.assertNoActiveSubscription(id, "deactivate");
+    }
     const business = await this.businesses.get(id);
     if (business.userId) await this.users.setActive(business.userId, active);
 
@@ -518,8 +632,8 @@ export class BusinessService implements OnModuleInit {
   }
 
   async restore(id: string): Promise<IMessageResponse> {
-    const row = await this.businesses.restore(id);
-    if (row.userId) await this.users.setActive(row.userId, true);
+    // The owner's login stays off — activating the business is its own step.
+    await this.businesses.restore(id);
     this.logger.log(`Business restored: ${id}`);
     return { message: "Business restored successfully" };
   }

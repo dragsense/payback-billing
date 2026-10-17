@@ -1,4 +1,4 @@
-import { Ban, CircleCheck, Eye, Pencil, Split } from "lucide-react";
+import { Ban, CircleCheck, Eye, Pencil, Split, Undo2 } from "lucide-react";
 import {
   EClientReceiptStatus,
   EPaymentMethod,
@@ -43,6 +43,7 @@ export function ClientReceiptList({
   const postOp = useOp(store, "postClientReceipt");
   const allocateOp = useOp(store, "allocateClientReceipt");
   const cancelOp = useOp(store, "cancelClientReceipt");
+  const refundOp = useOp(store, "refundClientReceipt");
   const remove = useOp(store, "deleteClientReceipt");
 
   // The client filter's choices.
@@ -183,7 +184,20 @@ export function ClientReceiptList({
                   {t("clientReceipts.allocate.action")}
                 </Button>
               ) : null}
-              {isPosted && cancelOp.allowed ? (
+              {/* What is left of the advance can be paid back instead. */}
+              {isPosted && doc.unallocatedAmount > 0 && refundOp.allowed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refundOp.open(doc)}
+                >
+                  <Undo2 className="size-3.5" />
+                  {t("clientReceipts.refund.action")}
+                </Button>
+              ) : null}
+              {/* Money already paid back cannot be reversed with the receipt. */}
+              {isPosted && !(doc.refundedAmount > 0) && cancelOp.allowed ? (
                 <Button
                   type="button"
                   variant="destructive"
@@ -200,7 +214,7 @@ export function ClientReceiptList({
         },
       },
     ],
-    [t, formatDate, viewOp, editOp, postOp, allocateOp, cancelOp, remove],
+    [t, formatDate, viewOp, editOp, postOp, allocateOp, cancelOp, refundOp, remove],
   );
 
   return (

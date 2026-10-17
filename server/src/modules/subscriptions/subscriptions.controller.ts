@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   createSubscriptionSchema,
   subscriptionListQuerySchema,
   updateSubscriptionSchema,
@@ -26,13 +27,15 @@ import {
   type TSubscriptionListQuery,
   type TUpdateSubscriptionData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { MaxUserLevel, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { SubscriptionsService } from "./subscriptions.service";
 
 @ApiTags("Subscriptions")
 @ApiBearerAuth("access-token")
 @Controller("subscriptions")
+// The platform's own plans — the platform owner's alone.
+@MaxUserLevel(EUserLevels.PLATFORM_OWNER)
 export class SubscriptionsController {
   constructor(private readonly subscriptions: SubscriptionsService) {}
 

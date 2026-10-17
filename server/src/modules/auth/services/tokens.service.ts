@@ -16,6 +16,7 @@ import type { EntityQueryConfig } from "../../../common/query";
 import { BusinessSubscriptionsService } from "../../business-subscriptions";
 import { RefreshTokenEntity } from "../entities/refresh-token.entity";
 import { generateRefreshToken, hashToken } from "../utils/auth-crypto";
+import { IsNull } from "typeorm";
 import { toAuthUser, type AuthSession } from "../types";
 
 const REFRESH_QUERY: EntityQueryConfig = {
@@ -35,7 +36,7 @@ export class TokenService {
   private readonly refreshTokens: IBoundEntityService<RefreshTokenEntity>;
 
   constructor(
-    entityService: EntityService,
+    private readonly entityService: EntityService,
     private readonly jwt: JwtService,
     config: ConfigService,
     private readonly businessSubscriptions: BusinessSubscriptionsService,
@@ -78,7 +79,31 @@ export class TokenService {
     return toAuthUser(user, subscriptionFeatures, businessId, permissions);
   }
 
+  /**
+   * Inside a business (admin, staff, client) a session needs the business to
+   * still exist and its owner to be active — the owner's login is the
+   * business's switch, since its admin is out of the platform owner's reach.
+   * Every way in passes here: password, OTP, impersonation and refresh.
+   */
+  private async assertBusinessOpen(user: UserEntity): Promise<void> {
+    if (user.level <= EUserLevels.SUPER_ADMIN) return;
+    const business = user.tenantId
+      ? await this.businesses.findByTenantId(user.tenantId)
+      : null;
+    const owner = business?.userId
+      ? await this.entityService
+          .getRepository(UserEntity)
+          .findOne({ where: { id: business.userId, deletedAt: IsNull() } })
+      : null;
+    if (!owner?.isActive) {
+      throw new UnauthorizedException(
+        "This business is not active. Contact your business owner.",
+      );
+    }
+  }
+
   async issueSession(user: UserEntity): Promise<AuthSession> {
+    await this.assertBusinessOpen(user);
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, email: user.email, level: user.level },
       { expiresIn: this.auth.accessTtlSeconds },

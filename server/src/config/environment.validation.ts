@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
 import {
-  Environment,
+  EEnvironment,
   EnvironmentVariables,
 } from "./dto/environment-variables.dto";
 
@@ -45,6 +45,9 @@ function buildDefaults(
     AUTH_API_KEY_PREFIX: "tk_",
     OTP_TTL_MS: 300_000,
     OTP_MAX_ATTEMPTS: 5,
+    TWO_FACTOR_ENCRYPTION_KEY: isProduction
+      ? undefined
+      : "dev-two-factor-key-change-me-32chars!!",
     CLUSTER_ENABLED: false,
     CACHE_ENABLED: false,
     CACHE_PREFIX: "payback-billing",
@@ -80,8 +83,8 @@ function buildDefaults(
 export function validateEnvironment(
   input: Record<string, unknown>,
 ): EnvironmentVariables {
-  const nodeEnv = String(input.NODE_ENV ?? Environment.Development);
-  const isProduction = nodeEnv === Environment.Production;
+  const nodeEnv = String(input.NODE_ENV ?? EEnvironment.Development);
+  const isProduction = nodeEnv === EEnvironment.Production;
 
   const values = {
     ...buildDefaults(nodeEnv, isProduction),

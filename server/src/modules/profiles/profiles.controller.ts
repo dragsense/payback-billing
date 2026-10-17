@@ -3,12 +3,17 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   updateProfileSchema,
   type IProfile,
   type TUpdateProfileData,
 } from "@payback-billing/contracts";
 import type { UserEntity } from "../../common/base";
-import { CurrentUser, RequirePermissions } from "../../common/auth";
+import {
+  CurrentUser,
+  RequirePermissions,
+  RequireUserLevels,
+} from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ProfilesService } from "./profiles.service";
 
@@ -29,7 +34,7 @@ export class ProfilesController {
 
   @Get("me")
   getMine(@CurrentUser() user: UserEntity): Promise<IProfile> {
-    return this.profiles.ensureForUser(user.id, user.tenantId ?? null);
+    return this.profiles.ensureForUser(user.id);
   }
 
   @Patch("me")
@@ -37,9 +42,10 @@ export class ProfilesController {
     @CurrentUser() user: UserEntity,
     @Body(new ZodValidationPipe(updateProfileSchema)) body: TUpdateProfileData,
   ): Promise<IProfile> {
-    return this.profiles.updateForUser(user.id, body, user.tenantId ?? null);
+    return this.profiles.updateForUser(user.id, body);
   }
 
+  /** Owner / client: only their own (checked in the service). */
   @Get("user/:userId")
   @RequirePermissions({
     resource: EResource.PROFILES,
@@ -52,6 +58,7 @@ export class ProfilesController {
   }
 
   @Patch("user/:userId")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   @RequirePermissions({
     resource: EResource.PROFILES,
     action: EPermissionAction.UPDATE,

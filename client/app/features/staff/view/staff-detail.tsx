@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ESubscriptionFeatures,
   EUserLevels,
-  type IBillingCollectedSummary,
+  type IClientReceiptCollectedSummary,
   type IClientReceipt,
   type IPaginatedResponse,
   type IStaff,
@@ -29,7 +29,7 @@ export function StaffDetail({
   const { t } = useI18n();
   const [tab, setTab] = useState<StaffTab>("salary");
   const receiptsOp = useOp(store, "listClientReceiptsCollectedBy");
-  const collectedOp = useOp(store, "getBillingsCollected");
+  const collectedOp = useOp(store, "getClientReceiptsCollected");
   const editStaff = useMaybeOp(store, "updateStaff");
   const editUser = useMaybeOp(store, "updateUser");
   const editPayment = useMaybeOp(store, "updateStaffPayment");
@@ -89,7 +89,7 @@ export function StaffDetail({
 
   const collectedSummary =
     collectedOp.kind === "query"
-      ? (collectedOp.data as IBillingCollectedSummary | null | undefined)
+      ? (collectedOp.data as IClientReceiptCollectedSummary | null | undefined)
       : undefined;
 
   // The server leaves the pay fields off for anyone without `staff:view_pay`

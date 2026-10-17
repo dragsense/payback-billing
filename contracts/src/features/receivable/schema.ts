@@ -44,6 +44,8 @@ export const clientLedgerEntryTypeSchema = z.enum([
   "receipt",
   /** Paid on the invoice itself, with no receipt behind it. */
   "invoice_payment",
+  /** Part of a receipt's advance paid back to the client. */
+  "advance_refund",
 ]);
 
 /**

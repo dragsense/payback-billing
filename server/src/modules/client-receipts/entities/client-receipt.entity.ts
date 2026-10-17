@@ -16,6 +16,7 @@ import { FileUploadEntity } from "../../../common/file-upload/entities/file-uplo
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { CompanyEntity } from "../../companies/entities";
 import { ClientReceiptAllocationEntity } from "./client-receipt-allocation.entity";
+import { ClientReceiptRefundEntity } from "./client-receipt-refund.entity";
 
 /**
  * Money received from a client. What is not allocated to an invoice stays as
@@ -69,7 +70,11 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   allocatedAmount!: number;
 
-  /** The advance: `amount − allocatedAmount`. */
+  /** Paid back to the client out of the advance. */
+  @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
+  refundedAmount!: number;
+
+  /** The advance: `amount − allocatedAmount − refundedAmount`. */
   @Column({ type: "decimal", precision: 20, scale: 2, default: 0, transformer: numericTransformer })
   unallocatedAmount!: number;
 
@@ -108,6 +113,9 @@ export class ClientReceiptEntity extends GeneralBaseEntity {
     (allocation) => allocation.clientReceipt,
   )
   allocations?: ClientReceiptAllocationEntity[];
+
+  @OneToMany(() => ClientReceiptRefundEntity, (refund) => refund.clientReceipt)
+  refunds?: ClientReceiptRefundEntity[];
 
   /** Payment proof belongs to the receipt, not to the invoices it settles. */
   @ManyToMany(() => FileUploadEntity)

@@ -1,6 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EResource,
   clientLedgerQuerySchema,
@@ -10,12 +11,14 @@ import {
   type TClientLedgerQuery,
   type TReceivablesAgingQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { ReceivablesService } from "./receivables.service";
 
 @ApiTags("Receivables")
 @ApiBearerAuth("access-token")
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("receivables")
 export class ReceivablesController {
   constructor(private readonly receivables: ReceivablesService) {}

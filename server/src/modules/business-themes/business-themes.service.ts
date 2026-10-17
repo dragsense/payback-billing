@@ -33,10 +33,19 @@ export const BUSINESS_THEME_QUERY: EntityQueryConfig = {
   searchable: ["title"],
   sortable: ["createdAt", "updatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
-  // Keyed by `businessId`, and usually saved from the main domain, where there
-  // is no tenant to stamp. Scoping by tenant would hide the row on the
-  // business's own host — the one place it is needed.
-  skipTenantScope: true,
+
+  // A business owner reaches only the themes of businesses they own.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `"${alias}"."businessId" IN (SELECT "id" FROM "businesses" WHERE "userId" = :ownerUserId)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : [],
 };
 
 type TActor = Pick<UserEntity, "id" | "level" | "tenantId">;
@@ -99,8 +108,7 @@ export class BusinessThemesService implements OnModuleInit {
     businessId: string,
     actor: TActor,
   ): Promise<BusinessThemeEntity | IMessageResponse> {
-    await this.assertCanAccess(businessId, actor);
-    return (await this.findRow(businessId)) ?? NO_THEME;
+    return (await this.findRow(businessId, true)) ?? NO_THEME;
   }
 
   async update(
@@ -108,12 +116,11 @@ export class BusinessThemesService implements OnModuleInit {
     input: TUpdateBusinessThemeData,
     actor: TActor,
   ): Promise<IMessageResponse> {
-    await this.assertCanAccess(businessId, actor);
     await this.assertCustomization(businessId);
 
-    const existing = await this.entity.get({ businessId }, { access: [] });
+    const existing = await this.entity.get({ businessId });
     if (existing) {
-      await this.entity.update(existing.id, input, undefined, { access: [] });
+      await this.entity.update(existing.id, input);
       // A logo that was swapped or removed is no longer used by anything.
       await this.deleteFiles(
         businessId,
@@ -123,6 +130,8 @@ export class BusinessThemesService implements OnModuleInit {
         ).map((column) => existing[column]),
       );
     } else {
+      // No row to scope yet — the business itself must be the caller's.
+      await this.assertCanAccess(businessId, actor);
       await this.entity.create({ businessId, ...input });
     }
 
@@ -135,14 +144,11 @@ export class BusinessThemesService implements OnModuleInit {
    * the uploaded logos and favicon are deleted with it.
    */
   async reset(businessId: string, actor: TActor): Promise<IMessageResponse> {
-    await this.assertCanAccess(businessId, actor);
     await this.assertCustomization(businessId);
 
-    const existing = await this.entity.get({ businessId }, { access: [] });
+    const existing = await this.entity.get({ businessId });
     if (existing) {
-      await this.entity.update(existing.id, EMPTY_THEME, undefined, {
-        access: [],
-      });
+      await this.entity.update(existing.id, EMPTY_THEME);
       await this.deleteFiles(
         businessId,
         LOGO_COLUMNS.map((column) => existing[column]),
@@ -220,10 +226,17 @@ export class BusinessThemesService implements OnModuleInit {
     }
   }
 
-  private findRow(businessId: string): Promise<BusinessThemeEntity | null> {
+  /** `scoped` applies the owner scope; the public portal reads unscoped. */
+  private findRow(
+    businessId: string,
+    scoped = false,
+  ): Promise<BusinessThemeEntity | null> {
     return this.entity.get(
       { businessId },
-      { access: [], _relations: ["logoLight", "logoDark", "favicon"] },
+      {
+        ...(scoped ? null : { access: [] as [] }),
+        _relations: ["logoLight", "logoDark", "favicon"],
+      },
     );
   }
 
@@ -255,9 +268,7 @@ export class BusinessThemesService implements OnModuleInit {
     const allowed =
       Boolean(business) &&
       (actor.level === EUserLevels.PLATFORM_OWNER ||
-        (actor.level === EUserLevels.SUPER_ADMIN
-          ? business!.userId === actor.id
-          : Boolean(actor.tenantId) && business!.tenantId === actor.tenantId));
+        business!.userId === actor.id);
     if (!allowed) throw new NotFoundException("Business not found");
   }
 }

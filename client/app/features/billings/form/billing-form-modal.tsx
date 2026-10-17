@@ -13,7 +13,7 @@ import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
-import type { IBillingWithDetails } from "../api";
+import type { TBillingWithDetails } from "../api";
 import { ConversionRateHint } from "./conversion-rate-input";
 import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
 import {
@@ -72,7 +72,7 @@ export function BillingFormModal({
   const { t } = useI18n();
   // New billings start in the currency chosen in Settings.
   const { currency: defaultCurrency } = useCurrencyFormat();
-  const row =(payload ?? {}) as Partial<IBillingWithDetails> & { id?: string };
+  const row =(payload ?? {}) as Partial<TBillingWithDetails> & { id?: string };
   const isEdit = Boolean(row.id);
   // Opened from a business / client detail page: the company is already known,
   // so the picker is hidden and `listCompanies` never runs.

@@ -1,54 +1,39 @@
 import { useEffect, useState } from "react";
 import {
-  canSetCurrencySettings,
-  currencySettingsSchema,
   EDateFormat,
   ELanguage,
   ETheme,
   ETimeFormat,
   userPreferencesSchema,
   type IUserPreferences,
-  type TCurrencySettings,
 } from "@payback-billing/contracts";
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
-import { useSession } from "~/features/auth";
 import { useI18n, useTheme, type Theme } from "~/hooks";
 import type { FieldConfigMap } from "~/lib/form";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { resolvePreferences } from "../lib/preferences";
 
-/** Currency and invoice numbering have their own endpoints — not part of this form. */
-const USER_SCHEMA = userPreferencesSchema.omit({ currency: true, billing: true });
-type TUserFormValues = Omit<IUserPreferences, "currency" | "billing">;
-type TSection = "user" | "currency";
 
 export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) {
   const { t, setLanguage } = useI18n();
   const { setTheme } = useTheme();
   const update = useOp(store, "updateSettings");
-  const updateCurrency = useOp(store, "updateCurrencySettings");
-  const session = useSession();
-  // Currency belongs to whoever issues billings — hidden and never sent otherwise.
-  const showCurrency =
-    session != null && canSetCurrencySettings(session.user.level);
   const serverPrefs = resolvePreferences(data);
-  const [error, setError] = useState<{ section: TSection; message: string } | null>(null);
-  const [savedFlash, setSavedFlash] = useState<TSection | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savedFlash, setSavedFlash] = useState(false);
 
   useEffect(() => {
     if (!savedFlash) return;
-    const id = window.setTimeout(() => setSavedFlash(null), 2000);
+    const id = window.setTimeout(() => setSavedFlash(false), 2000);
     return () => window.clearTimeout(id);
   }, [savedFlash]);
 
-  if (update.kind !== "mutation" || updateCurrency.kind !== "mutation") {
-    return null;
-  }
-  const busy = update.isPending || updateCurrency.isPending;
+  if (update.kind !== "mutation") return null;
+  const busy = update.isPending;
 
-  const onSubmit = async (values: TUserFormValues) => {
+  const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
       await update.run({
@@ -59,44 +44,26 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
       });
       setTheme(values.theme.theme as Theme);
       setLanguage(values.language);
-      setSavedFlash("user");
+      setSavedFlash(true);
     } catch (err) {
-      setError({
-        section: "user",
-        message: err instanceof Error ? err.message : t("settings.saveFailed"),
-      });
+      setError(err instanceof Error ? err.message : t("settings.saveFailed"));
     }
   };
 
-  const onCurrencySubmit = async (values: TCurrencySettings) => {
-    setError(null);
-    try {
-      await updateCurrency.run(values);
-      setSavedFlash("currency");
-    } catch (err) {
-      setError({
-        section: "currency",
-        message: err instanceof Error ? err.message : t("settings.saveFailed"),
-      });
-    }
-  };
-
-  const saveFooter = (section: TSection, dirty: boolean) => (
+  const saveFooter = (dirty: boolean) => (
     <div className="flex flex-wrap items-center gap-3">
       <Button type="submit" disabled={!dirty || busy} className="w-fit">
         {busy ? t("settings.submitting") : t("settings.submit")}
       </Button>
-      {error?.section === section ? (
-        <p className="text-sm text-destructive">{error.message}</p>
-      ) : null}
-      {savedFlash === section ? (
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {savedFlash ? (
         <p className="text-sm text-muted-foreground">{t("settings.saved")}</p>
       ) : null}
     </div>
   );
 
   /** Labels/options are translated here; the schema only knows enum values. */
-  const fieldConfig: FieldConfigMap<TUserFormValues> = {
+  const fieldConfig: FieldConfigMap<IUserPreferences> = {
     language: {
       type: "select",
       label: t("settings.appearance.language"),
@@ -152,19 +119,6 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
     },
   };
 
-  const currencyFieldConfig: FieldConfigMap<TCurrencySettings> = {
-    defaultCurrency: {
-      label: t("settings.currency.defaultCurrency"),
-      disabled: busy,
-    },
-    currencySymbol: {
-      label: t("settings.currency.currencySymbol"),
-      disabled: busy,
-    },
-  };
-
-  const { currency: _currency, billing: _billing, ...userPrefs } = serverPrefs;
-
   return (
     <>
       {isPending ? (
@@ -173,14 +127,14 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
 
       <SchemaForm
         // Remount on a server change so the form shows freshly saved values.
-        key={JSON.stringify(userPrefs)}
-        schema={USER_SCHEMA}
+        key={JSON.stringify(serverPrefs)}
+        schema={userPreferencesSchema}
         depth={1}
-        defaultValues={userPrefs}
+        defaultValues={serverPrefs}
         fieldConfig={fieldConfig}
         onSubmit={onSubmit}
         className="grid gap-6"
-        footer={({ form }) => saveFooter("user", form.formState.isDirty)}
+        footer={({ form }) => saveFooter(form.formState.isDirty)}
       >
         {({ fields }) => (
           <div className="grid gap-6 lg:grid-cols-2">
@@ -220,29 +174,6 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
           </div>
         )}
       </SchemaForm>
-
-      {showCurrency ? (
-        <SchemaForm
-          key={JSON.stringify(serverPrefs.currency)}
-          schema={currencySettingsSchema}
-          defaultValues={serverPrefs.currency}
-          fieldConfig={currencyFieldConfig}
-          onSubmit={onCurrencySubmit}
-        >
-          {({ fields, form }) => (
-            <CardPanel
-              title={t("settings.currency.title")}
-              description={t("settings.currency.description")}
-            >
-              <div className="grid gap-4">
-                {fields.defaultCurrency}
-                {fields.currencySymbol}
-                {saveFooter("currency", form.formState.isDirty)}
-              </div>
-            </CardPanel>
-          )}
-        </SchemaForm>
-      ) : null}
     </>
   );
 }

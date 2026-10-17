@@ -4,7 +4,7 @@
  * ```txt
  * blank-shell.tsx (all routes)
  *   auth/impersonate             "open business" new-tab landing (no guard)
- *   guest-guard → auth-shell     / (login), email-login, verify-otp,
+ *   guest-guard → auth-shell     / (login), email-login, verify-otp, two-factor,
  *                                forgot-password, reset-password
  *   auth-guard → level-guard → access-guard → portal-guard → app-shell   dashboard,
  *     platform-owner/…, owner/…, [feature-guard] admin/…, staff/…, client/…
@@ -41,6 +41,10 @@ export default [
         route(
           path(PUBLIC_ROUTES.VERIFY_OTP),
           "pages/public/auth/verify-otp.tsx",
+        ),
+        route(
+          path(PUBLIC_ROUTES.TWO_FACTOR),
+          "pages/public/auth/two-factor.tsx",
         ),
         route(
           path(PUBLIC_ROUTES.FORGOT_PASSWORD),

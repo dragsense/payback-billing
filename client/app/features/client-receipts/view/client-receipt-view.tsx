@@ -33,6 +33,7 @@ export function ClientReceiptView({
     loaded && (!opened || loaded.id === opened.id) ? loaded : opened;
   if (!doc) return null;
   const allocations = loaded?.id === doc.id ? (loaded.allocations ?? []) : null;
+  const refunds = loaded?.id === doc.id ? (loaded.refunds ?? []) : [];
   const amount = (value: number) => <Money value={value} currency={doc.currency} />;
 
   return (
@@ -162,6 +163,34 @@ export function ClientReceiptView({
           )}
         </div>
 
+        {refunds.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("clientReceipts.refund.listTitle")}
+            </p>
+            <div className="divide-y divide-border/70 rounded-xl border border-border/70">
+              {refunds.map((refund) => (
+                <div
+                  key={refund.id}
+                  className="flex items-center justify-between gap-3 px-4 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {refund.documentNo} · {formatDate(refund.refundDate)}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {refund.reason}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {amount(refund.amount)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <dl className="ml-auto grid max-w-xs gap-1 text-sm">
           <div className="flex items-center justify-between gap-4">
             <dt className="text-muted-foreground">
@@ -175,6 +204,14 @@ export function ClientReceiptView({
             </dt>
             <dd className="tabular-nums">{amount(doc.allocatedAmount)}</dd>
           </div>
+          {doc.refundedAmount > 0 ? (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {t("clientReceipts.refund.refunded")}
+              </dt>
+              <dd className="tabular-nums">{amount(doc.refundedAmount)}</dd>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-4 font-semibold">
             <dt>{t("clientReceipts.allocations.advance")}</dt>
             <dd className="tabular-nums">{amount(doc.unallocatedAmount)}</dd>

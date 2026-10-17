@@ -13,7 +13,6 @@ import {
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
-  ESubscriptionFeatures,
   activateClientSubscriptionSchema,
   clientSubscriptionListQuerySchema,
   type IClientSubscription,
@@ -23,14 +22,13 @@ import {
   type TActivateClientSubscriptionData,
   type TActivateClientSubscriptionResponse,
 } from "@payback-billing/contracts";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import { RequirePermissions } from "../../common/auth";
 import { Timezone } from "../../common/context";
 import { ZodValidationPipe } from "../../common/validation";
 import { ClientSubscriptionsService } from "./client-subscriptions.service";
 
 @ApiTags("Client Subscriptions")
 @ApiBearerAuth("access-token")
-@RequireFeatures(ESubscriptionFeatures.CLIENTSUBSCRIPTION)
 @Controller("client-subscriptions")
 export class ClientSubscriptionsController {
   constructor(

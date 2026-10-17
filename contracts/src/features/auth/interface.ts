@@ -4,6 +4,10 @@ import {
   csrfTokenResponseSchema,
   loginResponseSchema,
   otpChallengeSchema,
+  totpSetupResponseSchema,
+  twoFactorChallengeSchema,
+  twoFactorStatusSchema,
+  twoFactorUpdateResponseSchema,
 } from "./schema";
 
 /** Response / entity interfaces (value imports so `z.infer` stays resolvable). */
@@ -15,3 +19,15 @@ export interface IOtpChallenge extends z.infer<typeof otpChallengeSchema> {}
 
 export interface ICsrfTokenResponse
   extends z.infer<typeof csrfTokenResponseSchema> {}
+
+export interface ITwoFactorChallenge
+  extends z.infer<typeof twoFactorChallengeSchema> {}
+
+export interface ITwoFactorStatus
+  extends z.infer<typeof twoFactorStatusSchema> {}
+
+export interface ITotpSetupResponse
+  extends z.infer<typeof totpSetupResponseSchema> {}
+
+export interface ITwoFactorUpdateResponse
+  extends z.infer<typeof twoFactorUpdateResponseSchema> {}

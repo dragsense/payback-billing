@@ -17,15 +17,14 @@ const SUPER_ADMIN_PREM = [
   `${EResource.DASHBOARDS}:${EPermissionAction.READ}`,
   `${EResource.BILLINGS}:${EPermissionAction.READ}`,
   `${EResource.BUSINESS}:${EPermissionAction.READ}`,
+  `${EResource.BUSINESS_SUBSCRIPTIONS}:${EPermissionAction.READ}`,
   `${EResource.BUSINESS}:${EPermissionAction.UPDATE}`,
   // Their own business only — the service and the route levels see to that.
-  `${EResource.BUSINESS}:${EPermissionExtraAction.ACTIVATE}`,
-  `${EResource.BUSINESS}:${EPermissionExtraAction.DEACTIVATE}`,
+  // No activate / deactivate: switching a business on or off is the platform's.
   `${EResource.BUSINESS}:${EPermissionExtraAction.IMPERSONATE}`,
   `${EResource.COMPANY}:${EPermissionAction.READ}`,
   `${EResource.COMPANY}:${EPermissionAction.UPDATE}`,
   `${EResource.USERS}:${EPermissionAction.READ}`,
-  `${EResource.USERS}:${EPermissionAction.UPDATE}`,
   `${EResource.BUSINESS_INTEGRATIONS}:${EPermissionAction.MANAGE}`,
   `${EResource.PROFILES}:${EPermissionAction.MANAGE}`,
   `${EResource.CUSTOMIZATION}:${EPermissionAction.MANAGE}`,

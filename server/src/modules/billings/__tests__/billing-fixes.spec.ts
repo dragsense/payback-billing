@@ -7,6 +7,7 @@ import {
   EPaymentStatus,
   ENegativeStockPolicy,
   billingDisplayStatus,
+  describeBillingPayment,
   isOverdue,
   paymentStatusOf,
   resolveInventorySettings,
@@ -279,9 +280,34 @@ describe("payment status is worked out, never stored", () => {
 
   it("is the same rule in SQL", () => {
     const sql = billingPaymentSql("b");
-    expect(sql.paid).toContain(`COALESCE(b."paidAmount", 0) >= b."amount"`);
+    expect(sql.paid).toContain(`COALESCE(b."paidAmount", 0)`);
+    expect(sql.paid).toContain(`>= b."amount"`);
     expect(sql.overdue).toContain(`b."dueDate" < CURRENT_DATE`);
     expect(sql.stands).toContain("'CANCELLED'");
+    // A credit note is owed to the client — never counted as owing.
+    expect(sql.owing).toContain(`NOT b."type" = 'Credit Note'`);
+  });
+
+  it("treats a credit note as the client's credit, never as owed", () => {
+    const note = {
+      status: EBillingStatus.PENDING,
+      type: EBillingType.CREDIT_NOTE,
+      amount: 3000,
+      paidAmount: 0,
+      dueDate: "2020-01-01",
+    };
+    expect(describeBillingPayment(note)).toMatchObject({
+      paymentStatus: EPaymentStatus.UNPAID,
+      outstandingAmount: 0,
+      isOverdue: false,
+    });
+    expect(billingDisplayStatus(note)).toBe(EBillingStatus.PENDING);
+    expect(
+      billingDisplayStatus({ ...note, creditAppliedAmount: 3000 }),
+    ).toBe(EBillingStatus.PAID);
+    expect(
+      billingDisplayStatus({ ...note, creditAppliedAmount: 1000, paidAmount: 500 }),
+    ).toBe(EBillingStatus.PARTIALLY_PAID);
   });
 
   it("is not written when a payment is added", async () => {

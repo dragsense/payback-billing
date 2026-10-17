@@ -1,4 +1,4 @@
-import { Eye, Split } from "lucide-react";
+import { Banknote, Eye, Split } from "lucide-react";
 import {
   EBillingStatus,
   billingListQuerySchema,
@@ -53,6 +53,7 @@ export function SalesReturnList({
   const toRoute = useLevelRoute();
   const clients = useClientOptions(store);
   const applyOp = useOp(store, "applySalesReturnCredit");
+  const refundOp = useOp(store, "refundSalesReturnCredit");
 
   // The client filter's choices.
   useEffect(() => {
@@ -163,6 +164,17 @@ export function SalesReturnList({
                   {t("common.actions.view")}
                 </Link>
               </Button>
+              {standing && creditLeft(note) > 0 && refundOp.allowed ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => refundOp.open(note)}
+                >
+                  <Banknote className="size-3.5" />
+                  {t("salesReturns.refund.action")}
+                </Button>
+              ) : null}
               {canApply && applyOp.allowed ? (
                 <Button
                   type="button"
@@ -178,7 +190,7 @@ export function SalesReturnList({
         },
       },
     ],
-    [t, formatDate, toRoute, applyOp],
+    [t, formatDate, toRoute, applyOp, refundOp],
   );
 
   return (

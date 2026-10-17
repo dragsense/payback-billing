@@ -90,10 +90,13 @@ export class UsersController {
     return toAuthUser(await this.users.get(id));
   }
 
+  /** Always the signed-in user — no id is taken from the request. */
   @Patch("me")
   async updateMe(
     @CurrentUser() user: UserEntity,
-    @Body(new ZodValidationPipe(updateUserSchema)) body: TUpdateUserData,
+    // No `isActive`: a user cannot switch their own login off (or on).
+    @Body(new ZodValidationPipe(updateUserSchema.omit({ isActive: true })))
+    body: TUpdateUserData,
   ): Promise<IAuthUser> {
     const updated = await this.users.updateUser(user.id, body);
     return toAuthUser(updated);
@@ -119,6 +122,7 @@ export class UsersController {
    * `:id` route above them would swallow `me` and fail its uuid pipe.
    */
   @Patch(":id")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN)
   @RequirePermissions({
     resource: EResource.USERS,
     action: EPermissionAction.UPDATE,

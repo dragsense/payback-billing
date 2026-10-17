@@ -81,7 +81,7 @@ export function BusinessList({
         header: t("businesses.fields.domain"),
         meta: { className: "text-muted-foreground" },
         cell: ({ row }) =>
-          row.original.domain ?? t("businesses.noSubdomain"),
+          row.original.domain ?? t("businesses.noDomain"),
       },
       {
         id: "status",

@@ -3,12 +3,17 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   EPermissionAction,
   EResource,
+  EUserLevels,
   businessSubscriptionHistoryListQuerySchema,
   type IBusinessSubscriptionHistory,
   type IPaginatedResponse,
   type TBusinessSubscriptionHistoryListQuery,
 } from "@payback-billing/contracts";
-import { RequirePermissions, SkipBusinessAccess } from "../../../common/auth";
+import {
+  MaxUserLevel,
+  RequirePermissions,
+  SkipBusinessAccess,
+} from "../../../common/auth";
 import { ZodValidationPipe } from "../../../common/validation";
 import { BusinessSubscriptionHistoryService } from "../services/business-subscription-history.service";
 
@@ -16,6 +21,7 @@ import { BusinessSubscriptionHistoryService } from "../services/business-subscri
 @ApiBearerAuth("access-token")
 @Controller("business-subscription-history")
 @SkipBusinessAccess()
+@MaxUserLevel(EUserLevels.SUPER_ADMIN)
 export class BusinessSubscriptionHistoryController {
   constructor(private readonly history: BusinessSubscriptionHistoryService) {}
 

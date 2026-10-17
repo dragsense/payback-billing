@@ -106,7 +106,7 @@ export enum EPortalAccessReason {
 
 /**
  * `GET /business-subscriptions/me/portal-status` — whether the signed-in
- * business user's portal is open (resolved from the subdomain's business).
+ * business user's portal is open (resolved from the domain's business).
  */
 export const portalAccessStatusSchema = z.object({
   hasAccess: z.boolean(),

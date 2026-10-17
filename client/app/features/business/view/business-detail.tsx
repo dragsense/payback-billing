@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
-import type { IBusiness, ICompany } from "@payback-billing/contracts";
+import {
+  ESubscriptionFeatures,
+  EUserLevels,
+  type IBusiness,
+  type ICompany,
+} from "@payback-billing/contracts";
+import { useSession } from "~/features/auth";
 import { IntegrationsSection } from "~/features/business-integration";
 import { CompanySection } from "~/features/company";
 import { UserSummarySection } from "~/features/user";
-import { ActiveSubscriptionCard } from "~/features/business-subscription/view/active-subscription-card";
+import { ActiveSubscriptionCard } from "~/features/business-subscription";
 import { useI18n } from "~/hooks";
 import {
   OpsComponent,
@@ -18,6 +24,7 @@ import {
 } from "./business-detail-nav";
 import { BusinessDetailSidebar } from "./business-detail-sidebar";
 import { BusinessFeaturesSection } from "~/features/business-features";
+import { BusinessAdminSection } from "./sections/business-admin-section";
 
 export function BusinessDetail({
   data,
@@ -40,6 +47,17 @@ export function BusinessDetail({
   // Customization's own branding form, hosted in a modal on this page.
   const brandingOp = useOp(store, "getBranding");
   const [customizing, setCustomizing] = useState(false);
+  const session = useSession();
+  const isPlatformOwner = session?.user.level === EUserLevels.PLATFORM_OWNER;
+  // The platform owner may theme any business (the server checks its plan);
+  // a business owner only when their own plan includes customization.
+  const canCustomize =
+    isPlatformOwner ||
+    Boolean(
+      session?.user.subscriptionFeatures?.includes(
+        ESubscriptionFeatures.CUSTOMIZATION,
+      ),
+    );
 
   const business = (data as IBusiness) || undefined;
 
@@ -98,7 +116,7 @@ export function BusinessDetail({
         activate={activate}
         impersonate={impersonate.kind === "mutation" ? impersonate : undefined}
         onCustomize={
-          brandingOp.kind === "query" && brandingOp.allowed
+          canCustomize && brandingOp.kind === "query" && brandingOp.allowed
             ? () => {
                 brandingOp.setParams({ businessId: business.id });
                 setCustomizing(true);
@@ -106,11 +124,14 @@ export function BusinessDetail({
             : undefined
         }
       >
-        <BusinessFeaturesSection
-          store={store}
-          businessId={business.id}
-          title={t("businesses.detail.features")}
-        />
+        {/* Feature overrides are the platform owner's alone (server-side too). */}
+        {isPlatformOwner ? (
+          <BusinessFeaturesSection
+            store={store}
+            businessId={business.id}
+            title={t("businesses.detail.features")}
+          />
+        ) : null}
         {/* The page's sections are chosen here; their content sits on the right,
             under the owner. */}
         <BusinessDetailNav value={tab} onChange={setTab} />
@@ -163,6 +184,11 @@ export function BusinessDetail({
             title={t("businesses.detail.integrations")}
             emptyText={t("businesses.detail.noIntegrations")}
           />
+        ) : null}
+
+        {/* The business's ADMIN login — profile, password, two-step methods. */}
+        {tab === "admin" ? (
+          <BusinessAdminSection store={store} businessId={business.id} />
         ) : null}
 
         {/*

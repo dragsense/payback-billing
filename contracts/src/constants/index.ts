@@ -13,6 +13,5 @@ export {
 } from "./sale-types";
 export {
   DEFAULT_USER_PREFERENCES,
-  getDefaultUserPreferences,
   canSetCurrencySettings,
 } from "./user-preferences";

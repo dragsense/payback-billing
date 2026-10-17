@@ -1,9 +1,9 @@
 /**
  * Which brand the screen shows, decided by the host first:
  *
- *  - a business host (its subdomain, or a domain it owns) never shows the
+ *  - a business host (its domain) never shows the
  *    app's own name or logo. Its theme and name come from the server; while
- *    the server cannot be reached, the subdomain stands in as the title and
+ *    the server cannot be reached, the domain stands in as the title and
  *    its first letter as the logo.
  *  - the platform's own host shows the platform business's theme when the
  *    server sends one, and the app's name and logo otherwise.
@@ -39,7 +39,7 @@ function titleFromLabel(label: string): string {
 export type HostBrand = {
   /** False until it is known what the host shows — draw a placeholder. */
   resolved: boolean;
-  /** A business host (subdomain or custom domain). */
+  /** A business host (its domain). */
   isBusinessHost: boolean;
   title: string;
   logoLightUrl: string | null;

@@ -19,6 +19,7 @@ export function TotalsSection({
   totals,
   amount,
   paidAmount,
+  creditApplied,
   hasLineItems,
   currency,
   locale,
@@ -26,6 +27,11 @@ export function TotalsSection({
   totals: IBillingTotals | null | undefined;
   amount: number;
   paidAmount: number;
+  /**
+   * Set on a credit note: what of its credit was set against invoices. Its
+   * `paidAmount` is then what was paid back, and the rest is credit left.
+   */
+  creditApplied?: number;
   hasLineItems: boolean;
   currency: string | null | undefined;
   locale: string;
@@ -38,7 +44,9 @@ export function TotalsSection({
   const rate = (n: number) => ` (${Number(n.toFixed(2))}%)`;
 
   const payable = hasLineItems && totals ? totals.grandTotal : amount;
-  const balance = Math.max(0, Math.round((payable - paidAmount) * 100) / 100);
+  const isCredit = creditApplied !== undefined;
+  const used = paidAmount + (creditApplied ?? 0);
+  const balance = Math.max(0, Math.round((payable - used) * 100) / 100);
 
   return (
     <section id="totals" className="scroll-mt-20 space-y-3">
@@ -52,7 +60,27 @@ export function TotalsSection({
           <Row label={t("billings.totals.total")} value={money(amount)} final />
         )}
 
-        {paidAmount > 0 ? (
+        {isCredit ? (
+          <div className="mt-3 space-y-1.5 border-t border-dashed border-border pt-3">
+            {creditApplied! > 0 ? (
+              <Row
+                label={t("billings.fields.creditApplied")}
+                value={money(creditApplied!, "-")}
+              />
+            ) : null}
+            {paidAmount > 0 ? (
+              <Row
+                label={t("billings.fields.creditRefunded")}
+                value={money(paidAmount, "-")}
+              />
+            ) : null}
+            <Row
+              label={t("billings.fields.creditLeft")}
+              value={money(balance)}
+              strong
+            />
+          </div>
+        ) : paidAmount > 0 ? (
           <div className="mt-3 space-y-1.5 border-t border-dashed border-border pt-3">
             <Row
               label={t("billings.fields.paidAmount")}

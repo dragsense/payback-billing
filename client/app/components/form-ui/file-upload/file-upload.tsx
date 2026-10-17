@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { IFileUpload } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
+import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
 
 export type FileUploadValue = File | IFileUpload | null;
@@ -70,6 +71,7 @@ export function FileUpload({
   variant = "card",
   className,
 }: FileUploadProps) {
+  const { t } = useI18n();
   const inputId = useId();
   const [, startTransition] = useTransition();
   const [isDragOver, setIsDragOver] = useState(false);
@@ -107,26 +109,28 @@ export function FileUpload({
   const validateFile = (file: File): boolean => {
     if (acceptedTypes?.length) {
       const name = file.name.toLowerCase();
-      const hasExtensions = acceptedTypes.some((t) => t.startsWith("."));
+      const hasExtensions = acceptedTypes.some((type) => type.startsWith("."));
       if (hasExtensions) {
         if (
           !acceptedTypes.some(
-            (t) => t.startsWith(".") && name.endsWith(t.toLowerCase()),
+            (type) => type.startsWith(".") && name.endsWith(type.toLowerCase()),
           )
         ) {
           setError(
-            `Please upload: ${acceptedTypes.filter((t) => t.startsWith(".")).join(", ")}`,
+            t("common.fileUpload.invalidType", {
+              types: acceptedTypes.filter((type) => type.startsWith(".")).join(", "),
+            }),
           );
           return false;
         }
       } else if (!acceptedTypes.includes(file.type)) {
-        setError(`Please upload: ${acceptedTypes.join(", ")}`);
+        setError(t("common.fileUpload.invalidType", { types: acceptedTypes.join(", ") }));
         return false;
       }
     }
 
     if (file.size > maxSizeInMB * 1024 * 1024) {
-      setError(`File size must be less than ${maxSizeInMB}MB`);
+      setError(t("common.fileUpload.tooLarge", { size: String(maxSizeInMB) }));
       return false;
     }
 
@@ -262,9 +266,9 @@ export function FileUpload({
       >
         <Upload className="size-8 text-muted-foreground" />
         <div className="space-y-0.5">
-          <p className="text-sm font-medium">Drop a file here or click to browse</p>
+          <p className="text-sm font-medium">{t("common.fileUpload.drop")}</p>
           <p className="text-xs text-muted-foreground">
-            Max {maxSizeInMB}MB
+            {t("common.fileUpload.maxSize", { size: String(maxSizeInMB) })}
             {acceptedTypes?.length
               ? ` · ${acceptedTypes.join(", ")}`
               : null}

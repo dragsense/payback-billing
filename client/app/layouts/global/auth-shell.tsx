@@ -3,11 +3,13 @@ import { Link, Outlet } from "react-router";
 import {
   BrandLogo,
   LanguageToggle,
+  SupportContact,
   ThemeToggle,
   useBrandName,
 } from "~/components/layout-ui";
 import { ROOT_ROUTE } from "~/config";
 import { useI18n } from "~/hooks";
+import { hostBusinessLabel } from "~/lib/host-brand";
 import { cn } from "~/lib/utils";
 import { AppFooter } from "./footer";
 
@@ -49,6 +51,10 @@ export function AuthShell({ children, className }: AuthShellProps) {
           </p>
         </div>
         <div className="w-full max-w-md">{children}</div>
+        {/* Platform host only — a business portal (subdomain or custom domain) is its own brand. */}
+        {hostBusinessLabel() === null ? (
+          <SupportContact className="mt-6 justify-center" />
+        ) : null}
       </div>
       {name ? (
         <AppFooter className="px-6 py-4">

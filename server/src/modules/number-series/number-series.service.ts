@@ -13,6 +13,7 @@ export const NUMBER_SERIES = {
   PURCHASE_RETURN: { documentType: "purchase_return", prefix: "PR" },
   STOCK_ADJUSTMENT: { documentType: "stock_adjustment", prefix: "SA" },
   CLIENT_RECEIPT: { documentType: "client_receipt", prefix: "RC" },
+  CLIENT_REFUND: { documentType: "client_refund", prefix: "RF" },
 } as const;
 
 export type TNumberSeries = (typeof NUMBER_SERIES)[keyof typeof NUMBER_SERIES];

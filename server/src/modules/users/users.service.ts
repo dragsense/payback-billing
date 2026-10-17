@@ -6,13 +6,15 @@ import { In, IsNull, type EntityManager } from "typeorm";
 import {
   EResource,
   EUserLevels,
-  getDefaultUserPreferences,
+  DEFAULT_USER_PREFERENCES,
   type TCreateUserData,
   type TOwnerRefData,
   type TUpdateUserData,
 } from "@payback-billing/contracts";
 import { EntityService } from "../../common/database";
 import { ClientEntity } from "../clients/entities/client.entity";
+import { ClientSubscriptionEntity } from "../client-subscriptions/entities/client-subscription.entity";
+import { ScheduleService } from "../../common/schedule";
 import { RefreshTokenEntity } from "../auth/entities/refresh-token.entity";
 import {
   BaseSettingsService,
@@ -35,6 +37,7 @@ export class UsersService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly settings: BaseSettingsService,
     private readonly entityService: EntityService,
+    private readonly schedules: ScheduleService,
   ) { }
 
   async onModuleInit() {
@@ -110,10 +113,9 @@ export class UsersService implements OnModuleInit {
     return client ? "client" : null;
   }
 
-  /** Undo {@link remove}: restore the row and re-enable login. */
+  /** Undo {@link remove}: restore the row. Login stays off until activated. */
   async restore(id: string): Promise<{ message: string }> {
     await this.baseUsers.restore(id);
-    await this.baseUsers.setActive(id, true);
     this.logger.log(`User restored: ${id}`);
     return { message: "User restored" };
   }
@@ -207,13 +209,56 @@ export class UsersService implements OnModuleInit {
     return { user: created.user, password: created.password };
   }
 
+  /**
+   * `skipTenantScope`: a business admin edited from the platform side lives
+   * in the business's tenant, not the caller's — the caller checks reach.
+   */
   async updateUser(
     userId: string,
     input: TUpdateUserData,
+    opts: { skipTenantScope?: boolean } = {},
   ): Promise<UserEntity> {
-    const user = await this.baseUsers.updateUser(userId, input);
+    if (input.isActive === false) {
+      const target = await this.baseUsers.findById(userId, true);
+      if (target?.level === EUserLevels.PLATFORM_OWNER) {
+        throw new BadRequestException(
+          "The platform owner cannot be deactivated",
+        );
+      }
+    }
+    const user = await this.baseUsers.updateUser(userId, input, opts);
+    if (input.isActive === false) await this.cancelSchedulesOf(user);
     this.logger.log(`User updated: ${user.email}`);
     return user;
+  }
+
+  /**
+   * A switched-off login stops what runs on its behalf, as deactivating its
+   * client or business does: a client's subscription schedules, or every
+   * schedule in the businesses an owner holds.
+   */
+  private async cancelSchedulesOf(user: UserEntity): Promise<void> {
+    if (user.level === EUserLevels.CLIENT) {
+      const subscriptions = await this.entityService
+        .getRepository(ClientSubscriptionEntity)
+        .createQueryBuilder("subscription")
+        .innerJoin(ClientEntity, "client", "client.id = subscription.clientId")
+        .where("client.userId = :userId", { userId: user.id })
+        .select("subscription.id", "id")
+        .getRawMany<{ id: string }>();
+      await this.schedules.cancelActiveByEntities(
+        subscriptions.map((row) => row.id),
+      );
+    } else if (user.level === EUserLevels.SUPER_ADMIN) {
+      const businesses = await this.entityService
+        .getRepository(BusinessEntity)
+        .find({ where: { userId: user.id, deletedAt: IsNull() } });
+      for (const business of businesses) {
+        if (business.tenantId) {
+          await this.schedules.cancelActiveByTenant(business.tenantId);
+        }
+      }
+    }
   }
 
 
@@ -274,7 +319,7 @@ export class UsersService implements OnModuleInit {
     );
     await this.settings.saveSettings(
       user.id,
-      getDefaultUserPreferences(level),
+      DEFAULT_USER_PREFERENCES,
       "",
       manager,
       // The new user's tenant, not the creator's request context.

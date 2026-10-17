@@ -10,7 +10,7 @@ import { BaseBusinessService } from "../../base/business";
 import { SKIP_TENANT_KEY } from "../decorators/skip-tenant.decorator";
 
 type TenantRequest = {
-  subdomain?: string;
+  domain?: string;
   tenantId?: string;
   businessId?: string;
 };
@@ -31,21 +31,21 @@ export class TenantGuard implements CanActivate {
     if (skip) return true;
 
     const request = context.switchToHttp().getRequest<TenantRequest>();
-    const subdomain =
-      request.subdomain ?? RequestContext.get("subdomain");
+    const domain =
+      request.domain ?? RequestContext.get("domain");
     const tenantId = request.tenantId ?? RequestContext.get("tenantId");
 
     // Neither — the platform's own site: the platform business.
     const business =
       typeof tenantId === "string" && tenantId
         ? await this.businesses.findByTenantId(tenantId)
-        : typeof subdomain === "string" && subdomain
-          ? await this.businesses.findByDomain(subdomain)
+        : typeof domain === "string" && domain
+          ? await this.businesses.findByDomain(domain)
           : await this.businesses.findPlatform();
 
     if (!business || !business.tenantId) {
       throw new BadRequestException(
-        `Business not found for ${subdomain ?? tenantId}`,
+        `Business not found for ${domain ?? tenantId}`,
       );
     }
 
@@ -54,7 +54,7 @@ export class TenantGuard implements CanActivate {
     RequestContext.set("businessId", business.id);
     RequestContext.set("tenantId", business.tenantId);
     if (business.domain) {
-      RequestContext.set("subdomain", business.domain);
+      RequestContext.set("domain", business.domain);
     }
 
     return true;

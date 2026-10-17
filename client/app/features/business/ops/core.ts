@@ -5,6 +5,9 @@ import {
   type IImpersonationLink,
   type TCreateBusinessData,
   type TUpdateBusinessData,
+  type TOperatorTwoFactorData,
+  type TResetBusinessAdminPasswordData,
+  type TUpdateBusinessAdminData,
 } from "@payback-billing/contracts";
 import { Ban, Building2, CircleCheck } from "lucide-react";
 import {
@@ -26,6 +29,10 @@ import { BusinessDetail } from "../view/business-detail";
  * they need (`list.ts`, `detail.ts`). Core defines ops; it never picks another
  * module's. Cross-module composition happens in `detail.ts`.
  */
+const refetchAdmin = (_r: unknown, _v: unknown, ops: OpsBag) => {
+  refetchOp(ops, "getBusinessAdmin");
+};
+
 const onSuccess = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listBusinesses");
   invalidateQueriesKey(businessKeys.lists());
@@ -184,6 +191,11 @@ export const businessOpsCore = {
     },
     mutate: (vars: unknown) =>
       businessesService.restore((vars as { id: string }).id),
+    confirm: {
+      title: () => opT("businesses.restoreConfirm.title"),
+      description: () => opT("businesses.restoreConfirm.description"),
+      confirmLabel: () => opT("businesses.restoreConfirm.confirmLabel"),
+    },
     auto: false,
     onSuccess,
   },
@@ -235,5 +247,61 @@ export const businessOpsCore = {
     onError: (error: Error) => {
       console.error("[business.impersonateMyBusiness]", error.message);
     },
+  },
+  /** The business's ADMIN account — platform owner, or the business's owner. */
+  getBusinessAdmin: {
+    kind: "query" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.READ,
+    },
+    initialParams: { id: "" },
+    queryKey: (params: Record<string, unknown>) =>
+      businessKeys.admin(String(params.id ?? "")),
+    invalidateKey: businessKeys.all,
+    fetch: (params: Record<string, unknown>) => {
+      const id = typeof params.id === "string" ? params.id : "";
+      if (!id) return Promise.resolve(null);
+      return businessesService.getAdmin(id);
+    },
+    auto: false,
+  },
+  updateBusinessAdmin: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TUpdateBusinessAdminData;
+      return businessesService.updateAdmin(id, body);
+    },
+    auto: false,
+    onSuccess: refetchAdmin,
+  },
+  resetBusinessAdminPassword: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TResetBusinessAdminPasswordData;
+      return businessesService.resetAdminPassword(id, body);
+    },
+    auto: false,
+  },
+  setBusinessAdminTwoFactor: {
+    kind: "mutation" as const,
+    permission: {
+      resource: EResource.BUSINESS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, ...body } = vars as { id: string } & TOperatorTwoFactorData;
+      return businessesService.setAdminTwoFactor(id, body);
+    },
+    auto: false,
+    onSuccess: refetchAdmin,
   },
 } satisfies Record<string, OpConfig>;

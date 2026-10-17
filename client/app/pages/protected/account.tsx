@@ -1,6 +1,6 @@
 import { OpsProvider } from "~/ops";
 import { accountPageOps } from "~/features/account";
-import { LogoutAllCard } from "~/features/auth";
+import { LogoutAllCard, TwoFactorSettingsCard } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import { Page } from "~/layouts/page";
 
@@ -20,6 +20,7 @@ export default function AccountRoute() {
             {components.updateMyProfileDetails}
             {components.changePassword}
             <LogoutAllCard store={accountPageOps} />
+            <TwoFactorSettingsCard store={accountPageOps} />
           </div>
         )}
       </OpsProvider>

@@ -16,11 +16,6 @@ import { SettingEntity } from "./entities";
 
 export const SETTING_QUERY: EntityQueryConfig = {
   alias: "setting",
-  // A setting is identified by (entityId, key) across the whole table — that
-  // is its unique index. Scoping lookups by the request's tenant hides rows
-  // written under another context (e.g. defaults seeded by whoever created
-  // the user) and turns the next save into a duplicate insert.
-  skipTenantScope: true,
   sortable: ["createdAt", "key"],
   defaultSort: { field: "key", order: "ASC" },
   searchable: ["key", "description"],

@@ -5,7 +5,7 @@ import {
   EResource,
   EUserLevels,
   updateCurrencySettingsSchema,
-  type TCurrencySettings,
+  type ICurrencySettings,
   type TUpdateCurrencySettingsData,
 } from "@payback-billing/contracts";
 import { RequirePermissions, RequireUserLevels } from "../../../common/auth";
@@ -23,7 +23,7 @@ export class CurrencySettingsController {
     resource: EResource.SETTINGS,
     action: EPermissionAction.READ,
   })
-  get(): Promise<TCurrencySettings> {
+  get(): Promise<ICurrencySettings> {
     return this.currencySettings.get();
   }
 
@@ -37,7 +37,7 @@ export class CurrencySettingsController {
   update(
     @Body(new ZodValidationPipe(updateCurrencySettingsSchema))
     body: TUpdateCurrencySettingsData,
-  ): Promise<TCurrencySettings> {
+  ): Promise<ICurrencySettings> {
     return this.currencySettings.update(body);
   }
 }

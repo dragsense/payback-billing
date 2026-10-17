@@ -1,12 +1,13 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import {
   EResource,
+  EUserLevels,
   type IProfile,
   type TUpdateProfileData,
 } from "@payback-billing/contracts";
-import { IsNull } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
-import { PermissionsService } from "../../common/base";
+import { PermissionsService, UserEntity } from "../../common/base";
+import { USER_QUERY } from "../../common/base/users";
 import { EntityService, type IBoundEntityService } from "../../common/database";
 import type { EntityQueryConfig } from "../../common/query";
 import { ProfileEntity } from "./entities";
@@ -17,6 +18,11 @@ export const PROFILE_QUERY: EntityQueryConfig = {
   searchable: ["phoneNumber", "city", "state", "country"],
   sortable: ["createdAt", "updatedAt"],
   defaultSort: { field: "createdAt", order: "DESC" },
+  // A business owner or client reaches only their own profile.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN || userLevel === EUserLevels.CLIENT
+      ? { type: "eq", column: "userId", value: userId ?? null }
+      : [],
 };
 
 /**
@@ -27,12 +33,15 @@ export const PROFILE_QUERY: EntityQueryConfig = {
 @Injectable()
 export class ProfilesService implements OnModuleInit {
   private readonly entity: IBoundEntityService<ProfileEntity>;
+  /** Same reach as the users endpoints — tenant, and self for owner/client. */
+  private readonly users: IBoundEntityService<UserEntity>;
 
   constructor(
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
   ) {
     this.entity = this.entityService.bind(ProfileEntity, PROFILE_QUERY);
+    this.users = this.entityService.bind(UserEntity, USER_QUERY);
   }
 
   async onModuleInit() {
@@ -45,19 +54,12 @@ export class ProfilesService implements OnModuleInit {
   }
 
   /** The user's profile, creating the empty row the first time it is asked for. */
-  async ensureForUser(
-    userId: string,
-    tenantId: string | null = null,
-  ): Promise<IProfile> {
-    const repo = this.entity.getRepository();
-    const existing = await repo.findOne({
-      where: { userId, deletedAt: IsNull() },
-    });
+  async ensureForUser(userId: string): Promise<IProfile> {
+    // 404 unless the caller may reach this user — before a row is made for it.
+    await this.users.require(userId);
+    const existing = await this.entity.get({ userId });
     if (existing) return existing as unknown as IProfile;
-
-    return repo.save(
-      repo.create({ userId, tenantId }),
-    ) as unknown as Promise<IProfile>;
+    return this.entity.create({ userId }) as unknown as Promise<IProfile>;
   }
 
   /**
@@ -68,11 +70,9 @@ export class ProfilesService implements OnModuleInit {
   async updateForUser(
     userId: string,
     input: TUpdateProfileData,
-    tenantId: string | null = null,
   ): Promise<IProfile> {
-    const profile = await this.ensureForUser(userId, tenantId);
-    const repo = this.entity.getRepository();
-    await repo.update(profile.id, input);
-    return this.ensureForUser(userId, tenantId);
+    const profile = await this.ensureForUser(userId);
+    await this.entity.update(profile.id, input);
+    return this.ensureForUser(userId);
   }
 }

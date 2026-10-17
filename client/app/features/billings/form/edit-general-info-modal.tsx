@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
-import type { IBillingWithDetails } from "../api";
+import type { TBillingWithDetails } from "../api";
 import { ConversionRateHint } from "./conversion-rate-input";
 
 /** Only the general-info fields — title, description, dates, currency, refs, notes. */
@@ -28,7 +28,7 @@ const generalInfoSchema = updateBillingFormSchema.pick({
     ),
 });
 
-type Payload = Partial<IBillingWithDetails> & { id?: string };
+type Payload = Partial<TBillingWithDetails> & { id?: string };
 
 export function EditGeneralInfoModal({
   isOpen,

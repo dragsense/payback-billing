@@ -8,6 +8,7 @@ import {
   type TBillingListQuery,
   type TCreateBillingData,
   type TCreateBillingResponse,
+  type TRefundClientReceiptData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
 
@@ -63,6 +64,11 @@ class SalesReturnsService extends BaseService<IBilling> {
       undefined,
       `/${id}/apply-credit`,
     );
+  }
+
+  /** Pay a credit note's credit back to the client in cash. */
+  refundCredit(id: string, body: TRefundClientReceiptData) {
+    return this.post(body as never, undefined, `/${id}/refund-credit`) as Promise<IMessageResponse>;
   }
 }
 

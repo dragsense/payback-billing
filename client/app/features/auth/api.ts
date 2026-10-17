@@ -4,12 +4,23 @@ import type {
   ILoginResponse,
   IMessageResponse,
   IOtpChallenge,
+  ITotpSetupResponse,
+  ITwoFactorStatus,
+  ITwoFactorUpdateResponse,
+  TConfirmEmailOtpData,
+  TConfirmPasswordData,
+  TConfirmTotpData,
+  TDisableTwoFactorData,
   TEmailLoginData,
   TForgotPasswordData,
   TImpersonationExchangeData,
   TLoginData,
+  TLoginResult,
   TResetPasswordWithOtpData,
+  TSendTwoFactorEmailData,
+  TSetPreferredTwoFactorData,
   TVerifyOtpData,
+  TVerifyTwoFactorData,
   TResendOtpData,
 } from "@payback-billing/contracts";
 import { BaseService } from "../../lib/api";
@@ -22,8 +33,9 @@ class AuthService extends BaseService<
     super("/auth");
   }
 
+  /** A session — or, with two-factor on, the challenge for the second step. */
   login(body: TLoginData) {
-    return this.post<ILoginResponse>(body, undefined, "/login");
+    return this.post<TLoginResult>(body, undefined, "/login");
   }
 
   emailLogin(body: TEmailLoginData) {
@@ -46,8 +58,66 @@ class AuthService extends BaseService<
     return this.post<IMessageResponse>(body, undefined, "/reset-password");
   }
 
+  /** A session — or the app step, when the user has an authenticator on. */
   verifyOtp(body: TVerifyOtpData) {
-    return this.post<ILoginResponse>(body, undefined, "/verify-otp");
+    return this.post<TLoginResult>(body, undefined, "/verify-otp");
+  }
+
+  /** Email the code of an open two-factor sign-in (first send or resend). */
+  sendTwoFactorEmail(body: TSendTwoFactorEmailData) {
+    return this.post<IOtpChallenge>(body, undefined, "/2fa/email");
+  }
+
+  verifyTwoFactor(body: TVerifyTwoFactorData) {
+    return this.post<ILoginResponse>(body, undefined, "/2fa/verify");
+  }
+
+  twoFactorStatus() {
+    return this.getSingle<ITwoFactorStatus>(undefined, "/2fa");
+  }
+
+  setupTotp(body: TConfirmPasswordData) {
+    return this.post<ITotpSetupResponse>(body, undefined, "/2fa/totp/setup");
+  }
+
+  confirmTotp(body: TConfirmTotpData) {
+    return this.post<ITwoFactorUpdateResponse>(
+      body,
+      undefined,
+      "/2fa/totp/confirm",
+    );
+  }
+
+  setupEmailOtp(body: TConfirmPasswordData) {
+    return this.post<IOtpChallenge>(body, undefined, "/2fa/email/setup");
+  }
+
+  confirmEmailOtp(body: TConfirmEmailOtpData) {
+    return this.post<ITwoFactorUpdateResponse>(
+      body,
+      undefined,
+      "/2fa/email/confirm",
+    );
+  }
+
+  disableTwoFactor(body: TDisableTwoFactorData) {
+    return this.post<ITwoFactorStatus>(body, undefined, "/2fa/disable");
+  }
+
+  setPreferredTwoFactor(body: TSetPreferredTwoFactorData) {
+    return this.patch<ITwoFactorStatus, TSetPreferredTwoFactorData>(
+      body,
+      undefined,
+      "/2fa/preferred",
+    );
+  }
+
+  regenerateRecoveryCodes(body: TConfirmPasswordData) {
+    return this.post<ITwoFactorUpdateResponse>(
+      body,
+      undefined,
+      "/2fa/recovery-codes",
+    );
   }
 
   me() {

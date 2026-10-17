@@ -7,18 +7,18 @@ import { useI18n } from "~/hooks";
 import { useInventorySettings } from "~/features/inventory-settings";
 import { useProductOptions } from "~/features/products/hooks/use-product-options";
 import type { MutationOpComponentProps } from "~/ops";
-import type { IBillingWithDetails } from "../api";
+import type { TBillingWithDetails } from "../api";
 import {
   LineItemsInput,
   emptyLineItem,
   type LineItemDraft,
 } from "./line-items-input";
 
-type Payload = Partial<IBillingWithDetails> & { id?: string };
+type Payload = Partial<TBillingWithDetails> & { id?: string };
 
 /** Saved line items → draft rows the input can edit. */
 const toDraft = (
-  items: IBillingWithDetails["lineItems"],
+  items: TBillingWithDetails["lineItems"],
 ): LineItemDraft[] => {
   if (!items?.length) return [emptyLineItem()];
   return items.map((item) => ({

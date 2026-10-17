@@ -5,7 +5,7 @@ export type EventContextData = {
   tenantId?: string;
   businessId?: string;
   userId?: string;
-  subdomain?: string;
+  domain?: string;
 };
 
 export async function runWithEventContext<T>(
@@ -25,8 +25,8 @@ export async function runWithEventContext<T>(
     if (typeof data.userId === "string" && data.userId) {
       RequestContext.set("userId", data.userId);
     }
-    if (typeof data.subdomain === "string" && data.subdomain) {
-      RequestContext.set("subdomain", data.subdomain);
+    if (typeof data.domain === "string" && data.domain) {
+      RequestContext.set("domain", data.domain);
     }
     return fn();
   });
@@ -41,6 +41,6 @@ export function eventContextFromPayload(
     businessId:
       typeof data.businessId === "string" ? data.businessId : undefined,
     userId: typeof data.userId === "string" ? data.userId : undefined,
-    subdomain: typeof data.subdomain === "string" ? data.subdomain : undefined,
+    domain: typeof data.domain === "string" ? data.domain : undefined,
   };
 }

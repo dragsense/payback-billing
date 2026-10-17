@@ -5,11 +5,10 @@ import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
 import { taxLookupFields } from "~/features/lookups";
 import type { MutationOpComponentProps } from "~/ops";
-import type { IBillingWithDetails } from "../api";
+import type { TBillingWithDetails } from "../api";
 
 /** Tax-rate and filing-detail fields only. */
 const taxAmountsSchema = updateBillingFormSchema.pick({
-  type: true,
   taxRate: true,
   bedTax: true,
   extraTax: true,
@@ -24,7 +23,7 @@ const taxAmountsSchema = updateBillingFormSchema.pick({
   itemNo: true,
 });
 
-type Payload = Partial<IBillingWithDetails> & { id?: string };
+type Payload = Partial<TBillingWithDetails> & { id?: string };
 
 export function EditTaxAmountsModal({
   isOpen,
@@ -77,7 +76,6 @@ export function EditTaxAmountsModal({
         id="edit-tax-amounts-form"
         schema={taxAmountsSchema}
         defaultValues={{
-          type: row.type,
           taxRate: (row.taxRate != null
             ? String(Number(row.taxRate))
             : "") as unknown as number,
@@ -98,7 +96,6 @@ export function EditTaxAmountsModal({
         }}
         fieldConfig={{
           ...taxLookupFields(store, t),
-          type: { label: t("common.fields.type") },
           taxRate: { label: t("invoiceTax.taxRate") },
           bedTax: { label: t("invoiceTax.bedTax") },
           extraTax: { label: t("invoiceTax.extraTax") },
@@ -115,7 +112,6 @@ export function EditTaxAmountsModal({
       >
         {({ fields }) => (
           <>
-            {fields.type}
             {fields.taxRate}
             {fields.bedTax}
             {fields.extraTax}

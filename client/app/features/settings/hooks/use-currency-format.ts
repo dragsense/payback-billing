@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { formatCurrency, formatCurrencyCompact } from "~/lib/currency-format";
-import { useSettings } from "./use-settings";
+import { useCurrencySettings } from "./use-currency-settings";
 
 /**
- * Money rendering bound to the signed-in user's `currency` preference
+ * Money rendering bound to the business's currency settings
  * (defaultCurrency/currencySymbol) — use this instead of raw `toFixed(2)`/`$`
  * anywhere an amount is displayed, so it reflects Settings.
  */
 export function useCurrencyFormat() {
-  const { currency } = useSettings();
+  const currency = useCurrencySettings();
 
   return useMemo(
     () => ({

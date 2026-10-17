@@ -19,10 +19,11 @@ export enum ESubscriptionFrequency {
 export enum ESubscriptionFeatures {
   ROLES = EResource.ROLES,
   CUSTOMIZATION = EResource.CUSTOMIZATION,
-  CLIENTSUBSCRIPTION = EResource.CLIENT_SUBSCRIPTIONS,
   STAFF = EResource.STAFF,
   /** Products, purchases and stock movements. */
   PRODUCTS = EResource.PRODUCTS,
+  /** Business API keys (clients and billings endpoints). */
+  API_KEYS = EResource.API_KEYS,
 }
 
 /** Matches DB `subscriptions_billingcurrency_enum`. */

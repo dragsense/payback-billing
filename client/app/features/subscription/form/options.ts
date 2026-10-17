@@ -15,15 +15,15 @@ export const FEATURE_OPTIONS: {
     value: ESubscriptionFeatures.CUSTOMIZATION,
     labelKey: "subscriptions.features.customization",
   },
-  {
-    value: ESubscriptionFeatures.CLIENTSUBSCRIPTION,
-    labelKey: "subscriptions.features.clientSubscriptions",
-  },
   { value: ESubscriptionFeatures.STAFF, labelKey: "subscriptions.features.staff" },
   { value: ESubscriptionFeatures.ROLES, labelKey: "subscriptions.features.roles" },
   {
     value: ESubscriptionFeatures.PRODUCTS,
     labelKey: "subscriptions.features.products",
+  },
+  {
+    value: ESubscriptionFeatures.API_KEYS,
+    labelKey: "subscriptions.features.apiKeys",
   },
 ];
 

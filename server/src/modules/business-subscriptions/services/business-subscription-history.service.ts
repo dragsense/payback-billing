@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   ESubscriptionStatus,
+  EUserLevels,
   type IPaginatedResponse,
   type TBusinessSubscriptionHistoryListQuery,
 } from "@payback-billing/contracts";
@@ -26,6 +27,18 @@ export const BUSINESS_SUBSCRIPTION_HISTORY_QUERY: EntityQueryConfig = {
     businessId: { type: "eq", column: "businessSubscription.businessId" },
     status: { type: "eq", column: "status" },
   },
+  // A business owner sees only the history of businesses they own.
+  access: (userLevel: number, userId?: string) =>
+    userLevel === EUserLevels.SUPER_ADMIN
+      ? {
+          type: "custom",
+          apply: (qb, alias) =>
+            qb.andWhere(
+              `"${alias}"."businessSubscriptionId" IN (SELECT bs."id" FROM "business_subscriptions" bs JOIN "businesses" b ON b."id" = bs."businessId" WHERE b."userId" = :ownerUserId)`,
+              { ownerUserId: userId },
+            ),
+        }
+      : [],
 };
 
 @Injectable()
@@ -42,7 +55,7 @@ export class BusinessSubscriptionHistoryService {
   list(
     query: TBusinessSubscriptionHistoryListQuery,
   ): Promise<IPaginatedResponse<BusinessSubscriptionHistoryEntity>> {
-    return this.entity.list(query, { access: [] });
+    return this.entity.list(query);
   }
 
   async append(input: {

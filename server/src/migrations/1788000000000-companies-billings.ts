@@ -185,9 +185,12 @@ export class Companies1787100000000 implements MigrationInterface {
 
     // A business's company: the one owned by its owner. Business owners carry no
     // tenant, which is why their NTN is unique globally rather than per tenant.
+    // The link carries no tenant either, like the company: the platform-business
+    // migration later moves both into the platform's tenant. Only client
+    // companies sit in a business's tenant.
     await queryRunner.query(`
       INSERT INTO "business_company" ("businessId", "companyId", "tenantId")
-      SELECT b."id", c."id", b."tenantId"
+      SELECT b."id", c."id", NULL
       FROM "businesses" b
       JOIN "companies" c ON c."userId" = b."userId" AND c."deletedAt" IS NULL
       WHERE b."deletedAt" IS NULL

@@ -2,6 +2,8 @@ import { appHref, getSiteConfig } from "./site.config";
 
 export const SITE_ROUTES = {
   HOME: "/",
+  TERMS: "/terms",
+  PRIVACY: "/privacy",
 } as const;
 
 export type SiteRoute = (typeof SITE_ROUTES)[keyof typeof SITE_ROUTES];

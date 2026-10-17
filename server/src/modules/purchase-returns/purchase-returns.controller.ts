@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
+  EUserLevels,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
@@ -32,13 +33,15 @@ import {
   type TPurchaseReturnListQuery,
   type TUpdatePurchaseReturnData,
 } from "@payback-billing/contracts";
-import { RequireFeatures, RequirePermissions } from "../../common/auth";
+import { RequireFeatures, RequirePermissions , RequireUserLevels } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { PurchaseReturnsService } from "./purchase-returns.service";
 
 @ApiTags("Purchase returns")
 @ApiBearerAuth("access-token")
 @RequireFeatures(ESubscriptionFeatures.PRODUCTS)
+// Inside the business only — a business owner or client never reaches it.
+@RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
 @Controller("purchase-returns")
 export class PurchaseReturnsController {
   constructor(private readonly returns: PurchaseReturnsService) {}

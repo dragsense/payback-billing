@@ -15,12 +15,12 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import {
+  EUserLevels,
   EIntegrationType,
   EPermissionAction,
   EPermissionExtraAction,
   EResource,
   applyBillingCreditSchema,
-  billingCollectedQuerySchema,
   billingHistoryListQuerySchema,
   billingListQuerySchema,
   billingStatusChangeSchema,
@@ -38,18 +38,18 @@ import {
   type IBillingReturnableLine,
   type IOutstandingBilling,
   type TApplyBillingCreditData,
+  refundClientReceiptSchema,
+  type TRefundClientReceiptData,
   type TOutstandingBillingsQuery,
   type TOutstandingBillingsPageQuery,
   type TSendBillingIntegrationData,
   type TSendBillingIntegrationResponse,
-  type IBillingCollectedSummary,
   type IBillingHistory,
   type IBillingOutstandingSummary,
   type IInvoiceNumberPreview,
   type IMessageResponse,
   type IListStats,
   type IPaginatedResponse,
-  type TBillingCollectedQuery,
   type TBillingHistoryListQuery,
   type TBillingListQuery,
   type TBillingStatusChangeData,
@@ -61,7 +61,7 @@ import {
   type TUpdateBillingLineItemsData,
   type TUpdateBillingNotesData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { AllowApiKey, RequirePermissions, RequireUserLevels } from "../../common/auth";
 import { RequestContext } from "../../common/context";
 import { SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
@@ -75,6 +75,7 @@ import {
 
 @ApiTags("Billings")
 @ApiBearerAuth("access-token")
+@AllowApiKey()
 @Controller("billings")
 export class BillingsController {
   constructor(
@@ -113,6 +114,7 @@ export class BillingsController {
   /** Static paths must stay above `:id` — that param is UUID-parsed. */
   /** Tax authorities a new billing can be filed with. */
   @Get("integrations")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -122,6 +124,7 @@ export class BillingsController {
   }
 
   @Get("preview-invoice-number")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -152,34 +155,6 @@ export class BillingsController {
     return this.billings.getOutstandingSummary(userId);
   }
 
-  @Get("collected/me")
-  @RequirePermissions({
-    resource: EResource.BILLINGS,
-    action: EPermissionAction.READ,
-  })
-  myCollected(
-    @Query(new ZodValidationPipe(billingCollectedQuerySchema))
-    query: TBillingCollectedQuery,
-  ): Promise<IBillingCollectedSummary> {
-    return this.history.getCollectedSummary(
-      RequestContext.get("userId") ?? "",
-      query,
-    );
-  }
-
-  @Get("collected/user/:userId")
-  @RequirePermissions({
-    resource: EResource.BILLINGS,
-    action: EPermissionAction.READ,
-  })
-  userCollected(
-    @Param("userId", ParseUUIDPipe) userId: string,
-    @Query(new ZodValidationPipe(billingCollectedQuerySchema))
-    query: TBillingCollectedQuery,
-  ): Promise<IBillingCollectedSummary> {
-    return this.history.getCollectedSummary(userId, query);
-  }
-
   /** Receivable-aging report for one recipient, streamed as `.xlsx`. */
   @Get("user/:userId/export/receivable-aging")
   @SkipEncryption()
@@ -208,6 +183,7 @@ export class BillingsController {
 
   /** The days a client is given to pay — the invoice form sets the due date from it. */
   @Get("payment-terms")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -220,6 +196,7 @@ export class BillingsController {
 
   /** A client's invoices that are not fully paid — what a receipt or a credit settles. */
   @Get("outstanding")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -233,6 +210,7 @@ export class BillingsController {
 
   /** The same, ten at a time, with a search box — for picking among many. */
   @Get("outstanding/page")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
@@ -268,6 +246,20 @@ export class BillingsController {
     body: TApplyBillingCreditData,
   ): Promise<IMessageResponse> {
     return this.billings.applyCredit(id, body);
+  }
+
+  /** Paying a credit note's credit back to the client in cash — the refund grant. */
+  @Post(":id/refund-credit")
+  @RequirePermissions({
+    resource: EResource.BILLINGS,
+    action: EPermissionExtraAction.REFUND,
+  })
+  refundCredit(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(refundClientReceiptSchema))
+    body: TRefundClientReceiptData,
+  ): Promise<IMessageResponse> {
+    return this.billings.refundCredit(id, body);
   }
 
   @Get(":id")

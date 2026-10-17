@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { IBillingCollectedSummary } from "@payback-billing/contracts";
+import type { IClientReceiptCollectedSummary } from "@payback-billing/contracts";
 import { DetailStat, Money } from "~/components/layout-ui";
 import {
   Select,
@@ -12,8 +12,8 @@ import { formatMoney } from "~/features/billings/format";
 import { useI18n } from "~/hooks";
 
 /**
- * `GET /billings/collected/user/:userId` — `getBillingsCollected` in billings
- * `ops/core.ts`, an independent op (not bundled onto the staff
+ * `GET /client-receipts/collected/user/:userId` — `getClientReceiptsCollected`
+ * in client-receipts `ops/core.ts`, an independent op (not bundled onto the staff
  * entity), same convention as `BillingsSection` below it.
  *
  * One currency at a time, picked from those they collected in — amounts in
@@ -24,7 +24,7 @@ export function CollectedSection({
   isPending,
   defaultCurrency,
 }: {
-  summary: IBillingCollectedSummary | null | undefined;
+  summary: IClientReceiptCollectedSummary | null | undefined;
   isPending: boolean;
   /** Shown first when they collected in it — the staff member's own currency. */
   defaultCurrency?: string;

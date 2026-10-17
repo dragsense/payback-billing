@@ -6,7 +6,7 @@ import {
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
-import { IsNull, MoreThanOrEqual } from "typeorm";
+import { In, IsNull, LessThan } from "typeorm";
 import {
   EResource,
   EScheduleFrequency,
@@ -354,13 +354,30 @@ export class ScheduleService implements OnModuleInit {
     return matched.length;
   }
 
+  /** Cancel every active schedule of these entities (a client's subscriptions). */
+  async cancelActiveByEntities(entityIds: string[]): Promise<number> {
+    if (!entityIds.length) return 0;
+    const result = await this.entity
+      .getRepository()
+      .update(
+        {
+          entityId: In(entityIds),
+          status: EScheduleStatus.ACTIVE,
+          deletedAt: IsNull(),
+        },
+        { status: EScheduleStatus.CANCELLED },
+      );
+    return result.affected ?? 0;
+  }
+
+  /** Active schedules due today or overdue (a missed midnight catches up). */
   async getTodaysSchedules(): Promise<ScheduleEntity[]> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const startOfTomorrow = new Date();
+    startOfTomorrow.setHours(24, 0, 0, 0);
     return this.entity.getRepository().find({
       where: {
         status: EScheduleStatus.ACTIVE,
-        nextRunDate: MoreThanOrEqual(today),
+        nextRunDate: LessThan(startOfTomorrow),
         deletedAt: IsNull(),
       },
       order: { timeOfDay: "ASC" },
@@ -397,12 +414,18 @@ export class ScheduleService implements OnModuleInit {
     });
   }
 
-  async executeAndUpdateNext(id: string): Promise<ScheduleEntity> {
-    const schedule = await this.entity.require(id);
+  /**
+   * Advance a schedule past the run just queued. Called by the executor, which
+   * may run outside any tenant (the midnight pass), so it reads the row by id
+   * across tenants.
+   */
+  async executeAndUpdateNext(id: string): Promise<void> {
+    const repo = this.entity.getRepository();
+    const schedule = await repo.findOne({ where: { id, deletedAt: IsNull() } });
+    if (!schedule) return;
 
-    const patch: Partial<ScheduleEntity> = {
-      lastRunAt: new Date(),
-    };
+    // `lastRunAt` is written by `trackExecution` when the run actually happens.
+    const patch: Partial<Pick<ScheduleEntity, "status" | "nextRunDate">> = {};
 
     if (schedule.frequency === EScheduleFrequency.ONCE) {
       patch.status = EScheduleStatus.COMPLETED;
@@ -419,7 +442,7 @@ export class ScheduleService implements OnModuleInit {
       }
     }
 
-    return this.entity.update(id, patch);
+    await repo.update(id, patch);
   }
 
   private validateScheduleConfig(

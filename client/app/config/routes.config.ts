@@ -25,6 +25,8 @@ export const PUBLIC_ROUTES = {
   LOGIN: ROOT_ROUTE,
   EMAIL_LOGIN: "/email-login",
   VERIFY_OTP: "/verify-otp",
+  /** Second step of a sign-in (authenticator app, email code or backup code). */
+  TWO_FACTOR: "/two-factor",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password",
   /** "Open business" new-tab landing — mirrors server `IMPERSONATE_PAGE_PATH`. */
@@ -80,11 +82,16 @@ export const APP_ROUTES = {
   SALES_SETTINGS: "/sales-settings",
   /** Cash and bank accounts, and the book of each. */
   CASH_ACCOUNTS: "/cash-accounts",
+  /** Default currency and symbol for billing amounts. */
+  CURRENCY_SETTINGS: "/currency-settings",
   TICKETS: "/tickets",
   TICKET_DETAIL: "/tickets/:id",
+  /** Website leads from the public "get access" form. */
+  CONTACTS: "/contacts",
   SCHEDULES: "/schedules",
   ACTIVITY_LOGS: "/activity-logs",
   FILES: "/files",
+  API_DOCS: "/api-docs",
   NOTIFICATIONS: "/notifications",
   ACCOUNT: "/account",
   SETTINGS: "/settings",
@@ -101,6 +108,7 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [PUBLIC_ROUTES.LOGIN]: "routes.login",
   [PUBLIC_ROUTES.EMAIL_LOGIN]: "routes.emailLogin",
   [PUBLIC_ROUTES.VERIFY_OTP]: "routes.verifyOtp",
+  [PUBLIC_ROUTES.TWO_FACTOR]: "routes.twoFactor",
   [PUBLIC_ROUTES.FORGOT_PASSWORD]: "routes.forgotPassword",
   [PUBLIC_ROUTES.RESET_PASSWORD]: "routes.resetPassword",
   [APP_ROUTES.DASHBOARD]: "routes.dashboard",
@@ -134,10 +142,13 @@ export const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   [APP_ROUTES.SALES_RETURNS]: "routes.salesReturns",
   [APP_ROUTES.SALES_SETTINGS]: "routes.salesSettings",
   [APP_ROUTES.CASH_ACCOUNTS]: "routes.cashAccounts",
+  [APP_ROUTES.CURRENCY_SETTINGS]: "routes.currencySettings",
   [APP_ROUTES.TICKETS]: "routes.tickets",
+  [APP_ROUTES.CONTACTS]: "routes.contacts",
   [APP_ROUTES.SCHEDULES]: "routes.schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "routes.activityLogs",
   [APP_ROUTES.FILES]: "routes.files",
+  [APP_ROUTES.API_DOCS]: "routes.apiDocs",
   [APP_ROUTES.NOTIFICATIONS]: "routes.notifications",
   [APP_ROUTES.ACCOUNT]: "routes.account",
   [APP_ROUTES.SETTINGS]: "routes.settings",
@@ -155,6 +166,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   [PUBLIC_ROUTES.LOGIN]: "Login",
   [PUBLIC_ROUTES.EMAIL_LOGIN]: "Email login",
   [PUBLIC_ROUTES.VERIFY_OTP]: "Verify OTP",
+  [PUBLIC_ROUTES.TWO_FACTOR]: "Two-step verification",
   [PUBLIC_ROUTES.FORGOT_PASSWORD]: "Forgot password",
   [PUBLIC_ROUTES.RESET_PASSWORD]: "Reset password",
   [APP_ROUTES.DASHBOARD]: "Dashboard",
@@ -188,10 +200,13 @@ export const ROUTE_TITLES: Record<string, string> = {
   [APP_ROUTES.SALES_RETURNS]: "Sales returns",
   [APP_ROUTES.SALES_SETTINGS]: "Sales settings",
   [APP_ROUTES.CASH_ACCOUNTS]: "Cash and bank",
+  [APP_ROUTES.CURRENCY_SETTINGS]: "Currency settings",
   [APP_ROUTES.TICKETS]: "Support tickets",
+  [APP_ROUTES.CONTACTS]: "Website leads",
   [APP_ROUTES.SCHEDULES]: "Schedules",
   [APP_ROUTES.ACTIVITY_LOGS]: "Activity logs",
   [APP_ROUTES.FILES]: "Files",
+  [APP_ROUTES.API_DOCS]: "API docs",
   [APP_ROUTES.NOTIFICATIONS]: "Notifications",
   [APP_ROUTES.ACCOUNT]: "Account",
   [APP_ROUTES.SETTINGS]: "Settings",
@@ -268,6 +283,8 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   SALES_RETURNS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
   SALES_SETTINGS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
   CASH_ACCOUNTS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN, EUserLevels.STAFF],
+  // Same levels as `canSetCurrencySettings`: whoever issues billings.
+  CURRENCY_SETTINGS: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
   LOOKUPS: [
     EUserLevels.PLATFORM_OWNER,
   ],
@@ -301,7 +318,11 @@ export const ROUTE_ACCESS: Partial<Record<keyof typeof APP_ROUTES, EUserLevels[]
   // Support tickets: a business owner raises them, the platform works them.
   TICKETS: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
   TICKET_DETAIL: [EUserLevels.PLATFORM_OWNER, EUserLevels.SUPER_ADMIN],
+  // Website leads belong to the platform; only its owner works them.
+  CONTACTS: [EUserLevels.PLATFORM_OWNER],
   FILES: [EUserLevels.PLATFORM_OWNER, EUserLevels.ADMIN],
+  // API keys are issued to a business admin account and only it can use one.
+  API_DOCS: [EUserLevels.ADMIN],
 };
 
 /**
@@ -314,10 +335,8 @@ export const ROUTE_FEATURE_ACCESS: Partial<
 > = {
   STAFF: ESubscriptionFeatures.STAFF,
   STAFF_DETAIL: ESubscriptionFeatures.STAFF,
+  API_DOCS: ESubscriptionFeatures.API_KEYS,
   ROLES: ESubscriptionFeatures.ROLES,
-  // For a business this page is its client plans; the platform owner's
-  // own plans page is the same route and is never feature-checked.
-  SUBSCRIPTIONS: ESubscriptionFeatures.CLIENTSUBSCRIPTION,
   PRODUCTS: ESubscriptionFeatures.PRODUCTS,
   SUPPLIERS: ESubscriptionFeatures.PRODUCTS,
   OPENING_STOCKS: ESubscriptionFeatures.PRODUCTS,
@@ -406,9 +425,4 @@ export function getRouteTitleKey(
 
 export function getRouteTitle(pathname: string): string | undefined {
   return ROUTE_TITLES[stripLevelSegment(pathname)];
-}
-
-/** Route-level access — omit a path to allow every signed-in user. */
-export function canAccessRoute(_pathname: string, _user?: unknown): boolean {
-  return true;
 }

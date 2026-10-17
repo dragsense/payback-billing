@@ -129,3 +129,4 @@ export { TrashToggle } from "./trash-toggle";
 export { RestoreRowButton } from "./restore-row-button";
 export { DeleteRowButton, type RowActionProps } from "./delete-row-button";
 export { EditRowButton, type EditRowButtonProps } from "./edit-row-button";
+export { SupportContact, type SupportContactProps } from "./support-contact";

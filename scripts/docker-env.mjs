@@ -142,6 +142,8 @@ function expandServices(raw, envBlock, selectedApps, composeRel, composeServices
     if (!appBlock(envBlock, app)) {
       throw new Error(`App "${app}" is not defined in this environment`);
     }
+    // Static apps are built into files the gateway serves — no container.
+    if (appBlock(envBlock, app).static) continue;
     addName(app);
   }
   if (appBlock(envBlock, "gateway") && selectedApps.length) {
@@ -354,6 +356,9 @@ export function loadDockerEnvironment(name = "local", opts = {}) {
     gatewayRestart: appBlock(envBlock, "gateway")?.restart || "unless-stopped",
     clientMode: client?.clientMode || "nginx",
     projectName: dockerVars.COMPOSE_PROJECT_NAME,
+    staticApps: definedApps.filter((a) => appBlock(envBlock, a).static),
+    static: raw.static || {},
+    migrate: server?.migrate || null,
   };
 }
 
@@ -387,8 +392,8 @@ export function composeProcessEnv(cfg, extra = {}) {
     WEBSITE_ENV_FILE: cfg.websiteEnv || "",
     MCP_ENV_FILE: cfg.mcpEnv || "",
     GATEWAY_NGINX_TEMPLATE: gatewayNginxTemplate(isLocal, clientMode),
-    GATEWAY_CLIENT_STATIC: "../client/build/client",
-    GATEWAY_WEBSITE_STATIC: "../website/dist",
+    GATEWAY_CLIENT_STATIC: `../${cfg.static.client.to}`,
+    GATEWAY_WEBSITE_STATIC: `../${cfg.static.website.to}`,
     CLIENT_STATIC_DIR: isLocal ? "" : "/app/client-static",
     GATEWAY_APP_UPSTREAM:
       clientMode === "nest"
@@ -431,6 +436,27 @@ export function composeArgs(cfg) {
     "-f",
     publishFile,
   ];
+}
+
+/**
+ * Env files an environment reads, each paired with the example it is
+ * created from (`<file>.example`, e.g. env/staging/server.env.example).
+ */
+export function listEnvFiles(envName) {
+  const raw = readConfig();
+  const name = envName === "prod" ? "production" : envName;
+  const block = raw.environments?.[name];
+  if (!block) throw new Error(`Unknown environment: ${name}`);
+  const files = [
+    block.dockerEnv,
+    ...raw.apps.map((app) => appBlock(block, app)?.env),
+  ].filter(Boolean);
+  return files.map((file) => ({ file, example: `${file}.example` }));
+}
+
+/** Cache folders per app (`cache` in environments.json). */
+export function listCacheDirs() {
+  return readConfig().cache || {};
 }
 
 export function listDockerEnvironments() {

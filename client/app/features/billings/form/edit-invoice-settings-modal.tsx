@@ -4,10 +4,10 @@ import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
-import type { IBillingWithDetails } from "../api";
+import type { TBillingWithDetails } from "../api";
 import { InvoiceSettingsInput } from "./invoice-options-input";
 
-type Payload = Partial<IBillingWithDetails> & { id?: string };
+type Payload = Partial<TBillingWithDetails> & { id?: string };
 
 export function EditInvoiceSettingsModal({
   isOpen,
