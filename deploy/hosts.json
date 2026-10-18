@@ -1,7 +1,7 @@
 {
   "user": "ubuntu",
   "path": "/opt/projects/payback-billing",
-  "sshKey": "~/.ssh/id_ed25519",
+  "sshKey": "~/.ssh/staging-payback.pem",
   "githubSshKey": "~/.ssh/github-work",
   "gitUrl": "git@github.com:dragsense/payback-billing.git",
   "forwardAgent": true,
@@ -10,7 +10,6 @@
     "staging": {
       "env": "staging",
       "host": "18.223.54.170",
-      "sshKey": "~/.ssh/staging-payback.pem",
       "branch": "staging"
     },
     "production": {
