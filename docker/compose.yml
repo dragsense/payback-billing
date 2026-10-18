@@ -240,6 +240,9 @@ volumes:
     name: ${REDIS_VOLUME_NAME}
   server_logs:
     name: ${LOGS_VOLUME_NAME}
+  # Optional — falls back to <project>_server_uploads when unset.
+  server_uploads:
+    name: ${UPLOADS_VOLUME_NAME:-${COMPOSE_PROJECT_NAME}_server_uploads}
 
 networks:
   app:

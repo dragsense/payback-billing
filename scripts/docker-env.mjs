@@ -256,7 +256,7 @@ function volumeSlots(cfg) {
 
   return {
     server: padVolumes(
-      [serverEnv.volume, "server_logs:/app/logs"],
+      [serverEnv.volume, "server_logs:/app/logs", "server_uploads:/app/public/uploads"],
       11,
       pad,
     ),
