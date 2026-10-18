@@ -589,6 +589,10 @@ function runHost(args) {
       dc("up", "-d", "--no-deps", "--force-recreate", ...own);
       if (args.migrate && cfg.apps.includes("server")) migrate(cfg);
       console.log(`✓ released ${cfg.apps.join(", ")}`);
+      // Each build leaves the previous images untagged, and the build cache
+      // only grows — clear both, keeping recent cache so builds stay fast.
+      run("docker", ["image", "prune", "-f"]);
+      run("docker", ["builder", "prune", "-f", "--filter", "until=72h"]);
       return;
     }
 

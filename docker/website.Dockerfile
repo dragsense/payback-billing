@@ -8,8 +8,7 @@ FROM base AS deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* .npmrc ./
 COPY website/package.json ./website/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --filter @payback-billing/website --frozen-lockfile || \
-    pnpm install --filter @payback-billing/website
+    pnpm install --filter @payback-billing/website --frozen-lockfile
 
 FROM base AS dev
 ENV NODE_ENV=development
@@ -22,7 +21,11 @@ ARG WEBSITE_ENV_FILE=env/website.env
 ENV ENV_FILE=/app/${WEBSITE_ENV_FILE}
 ENV NODE_ENV=production
 COPY website ./website
-COPY env ./env
+# Only this build's env file — the rest of env/ holds other apps' secrets.
+COPY ${WEBSITE_ENV_FILE} ./${WEBSITE_ENV_FILE}
 RUN pnpm --filter @payback-billing/website build
 
-FROM build AS runtime
+# The built files only. `release` copies them out for the gateway (with
+# `sh`, `find` and `cp`, which busybox has); nothing runs this image.
+FROM busybox:1.36 AS runtime
+COPY --from=build /app/website/dist /app/website/dist
