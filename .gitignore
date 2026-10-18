@@ -26,6 +26,8 @@ coverage
 .astro
 docker/.compose-publish.yml
 plans/
+# Database / volume backups pulled from hosts — never commit.
+backups/
 
 # Local uploads
 server/public/
