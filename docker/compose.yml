@@ -46,7 +46,9 @@ services:
     expose:
       - "${MAILPIT_SMTP_INTERNAL}"
       - "${MAILPIT_UI_INTERNAL}"
-    command: ["--webroot", "/mailpit"]
+    # Env, not --webroot: the image's `mailpit readyz` healthcheck reads it too.
+    environment:
+      MP_WEBROOT: /mailpit
     restart: ${RESTART_POLICY}
     networks:
       - app
