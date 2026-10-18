@@ -179,6 +179,19 @@ export class BusinessSubscriptionsService implements OnModuleInit {
       { businessId: input.businessId },
       { access: [], _relations: ["subscription"] },
     );
+    const isActive = existing?.status === ESubscriptionAssignmentStatus.ACTIVE;
+    const sameFrequency =
+      (existing?.selectedFrequency ?? null) === (input.selectedFrequency ?? null);
+    // Re-activating the same active plan would bill and schedule it twice.
+    // A frequency-only change mid-period isn't prorated: cancel and
+    // reactivate instead.
+    if (isActive && existing.subscriptionId === plan.id) {
+      throw new BadRequestException(
+        sameFrequency
+          ? "Business already has this plan active"
+          : "To change the billing frequency, cancel the subscription and reactivate it",
+      );
+    }
     const includeIntegrationFee = input.includeIntegrationFee ?? false;
     const fields = {
       subscriptionId: plan.id,
@@ -195,9 +208,9 @@ export class BusinessSubscriptionsService implements OnModuleInit {
           trialEndsAt: this.trialEnd(plan),
         });
 
-    const isUpgrade =
-      existing?.status === ESubscriptionAssignmentStatus.ACTIVE &&
-      existing.subscriptionId !== plan.id;
+    // A plan change on an active row replaces its schedule and credits
+    // unused time; anything else is a fresh activation.
+    const isUpgrade = isActive;
 
     // Enable the plan's integration types, disable the ones it excludes.
     await this.integrations.syncWithPlan(
@@ -231,6 +244,8 @@ export class BusinessSubscriptionsService implements OnModuleInit {
         currentUserId: RequestContext.get("userId"),
         businessId: input.businessId,
         includeIntegrationFee,
+        // An earlier cancelled/suspended row brought back — the notice says so.
+        reactivated: Boolean(existing) && !isUpgrade,
         ...(isUpgrade && {
           oldSubscriptionId: existing.subscriptionId,
           oldPrice: existing.subscription?.price ?? null,

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   activateBusinessSubscriptionSchema,
+  ESubscriptionAssignmentStatus,
   type IBusiness,
+  type IBusinessSubscription,
   type IPaginatedResponse,
   type ISubscription,
   type TActivateBusinessSubscriptionData,
@@ -11,6 +13,7 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { useDateFormat } from "~/features/settings";
 import { FREQUENCY_LABEL_KEYS, FREQUENCY_OPTIONS } from "~/features/subscription";
 import {
   OpsComponent,
@@ -48,6 +51,8 @@ export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
 
   // Plain object lookup, so an absent op is a branch rather than a throw.
   const hasBusinessList = Boolean(store.config.ops[BUSINESS_LIST_OP]);
+  /** Set by the form when the choice matches the plan already active. */
+  const [blocked, setBlocked] = useState(false);
 
   if (!isOpen) return null;
 
@@ -74,7 +79,7 @@ export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
             <Button
               type="submit"
               form="activate-sub-form"
-              disabled={props.isPending}
+              disabled={props.isPending || blocked}
             >
               {props.isPending
                 ? t("businessSubscriptions.activate.submitting")
@@ -85,9 +90,9 @@ export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
       }
     >
       {businessId ? (
-        <ActivateForm {...props} businessId={businessId} />
+        <ActivateForm {...props} businessId={businessId} onBlockedChange={setBlocked} />
       ) : hasBusinessList ? (
-        <ActivateFormWithBusinessPicker {...props} />
+        <ActivateFormWithBusinessPicker {...props} onBlockedChange={setBlocked} />
       ) : (
         <p className="text-sm text-destructive">
           {t("businessSubscriptions.activate.noBusinessContext")}
@@ -102,7 +107,9 @@ export function ActivateSubscriptionModal(props: MutationOpComponentProps) {
  * store, so `useOp` — which throws on an unknown op — is safe here. Keeping the
  * lookup in a child is what lets the parent branch without a conditional hook.
  */
-function ActivateFormWithBusinessPicker(props: MutationOpComponentProps) {
+function ActivateFormWithBusinessPicker(
+  props: MutationOpComponentProps & { onBlockedChange: (blocked: boolean) => void },
+) {
   const listOp = useOp(props.store, BUSINESS_LIST_OP);
 
   useEffect(() => {
@@ -134,13 +141,19 @@ function ActivateForm({
   close,
   businessId,
   businessOptions,
+  onBlockedChange,
 }: MutationOpComponentProps & {
   businessId: string;
   /** Present only when the business is chosen here rather than supplied. */
   businessOptions?: BusinessOption[];
+  onBlockedChange: (blocked: boolean) => void;
 }) {
   const { t } = useI18n();
-  const currentPlanId = (payload as TActivateBusinessSubscriptionData | null)?.subscriptionId;
+  const opened = payload as
+    | (TActivateBusinessSubscriptionData & { current?: IBusinessSubscription })
+    | null;
+  const currentPlanId = opened?.subscriptionId;
+  const current = opened?.current;
   /** Handed over by the plans op's picker; only the integration fee is read. */
   const [selectedPlan, setSelectedPlan] = useState<ISubscription | null>(null);
 
@@ -151,7 +164,8 @@ function ActivateForm({
       defaultValues={{
         businessId,
         subscriptionId: currentPlanId ?? "",
-        selectedFrequency: FREQUENCY_OPTIONS[0] ?? null,
+        selectedFrequency:
+          opened?.selectedFrequency ?? FREQUENCY_OPTIONS[0] ?? null,
         includeIntegrationFee: true,
       }}
       fieldConfig={{
@@ -208,6 +222,14 @@ function ActivateForm({
             {fields.subscriptionId}
             {/* Timezone comes from the browser via the X-Timezone header. */}
             {fields.selectedFrequency}
+            {current ? (
+              <PlanChangeNotice
+                current={current}
+                subscriptionId={form.watch("subscriptionId")}
+                selectedFrequency={form.watch("selectedFrequency") ?? null}
+                onBlockedChange={onBlockedChange}
+              />
+            ) : null}
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeIntegrationFee)}
@@ -227,5 +249,61 @@ function ActivateForm({
         );
       }}
     </SchemaForm>
+  );
+}
+
+/**
+ * What activating does to the business's existing subscription: the same
+ * active plan is refused (a no-op would bill twice; a frequency-only change
+ * is done by cancelling and reactivating), and a plan change credits the
+ * unused paid time.
+ */
+function PlanChangeNotice({
+  current,
+  subscriptionId,
+  selectedFrequency,
+  onBlockedChange,
+}: {
+  current: IBusinessSubscription;
+  subscriptionId: string;
+  selectedFrequency: string | null;
+  onBlockedChange: (blocked: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const { formatDate } = useDateFormat();
+  const isActive = current.status === ESubscriptionAssignmentStatus.ACTIVE;
+  const blocked = isActive && subscriptionId === current.subscriptionId;
+  const sameFrequency = selectedFrequency === (current.selectedFrequency ?? null);
+
+  useEffect(() => {
+    onBlockedChange(blocked);
+    return () => onBlockedChange(false);
+  }, [blocked, onBlockedChange]);
+
+  if (blocked) {
+    return (
+      <p className="text-sm text-destructive">
+        {t(
+          sameFrequency
+            ? "businessSubscriptions.activate.samePlanActive"
+            : "businessSubscriptions.activate.frequencyChangeBlocked",
+        )}
+      </p>
+    );
+  }
+
+  if (!current.accessUntil) return null;
+  if (new Date(current.accessUntil).getTime() <= Date.now()) return null;
+  // Active → plan change credits the unused time; cancelled → billing
+  // resumes once the paid time runs out.
+  return (
+    <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+      {t(
+        isActive
+          ? "businessSubscriptions.activate.changeCredit"
+          : "businessSubscriptions.activate.resumesAfterPaid",
+        { date: formatDate(current.accessUntil) },
+      )}
+    </p>
   );
 }

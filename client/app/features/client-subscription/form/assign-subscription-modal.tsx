@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { useDateFormat } from "~/features/settings";
 import { OpsComponent, useOp, type MutationOpComponentProps } from "~/ops";
 
 /** Supplies the client dropdown when the caller has no `clientId`. */
@@ -26,6 +27,10 @@ type AssignPayload = {
   clientId?: string;
   /** Pre-selected plan when re-activating an existing subscription. */
   clientSubscriptionId?: string;
+  /** Plan change: the active subscription (row id) being replaced. */
+  replacesId?: string;
+  /** That subscription's paid-through date — credited on a change, billing resumes after it on a reactivation. */
+  accessUntil?: string | Date | null;
 };
 
 type ClientOption = { label: string; value: string };
@@ -43,6 +48,9 @@ export function AssignSubscriptionModal(props: MutationOpComponentProps) {
   const { t } = useI18n();
   const { isOpen, payload, isError, error, close, store } = props;
   const clientId = (payload as AssignPayload | null)?.clientId ?? "";
+  const isChange = Boolean((payload as AssignPayload | null)?.replacesId);
+  /** Set by the form while the chosen plan is the one being replaced. */
+  const [blocked, setBlocked] = useState(false);
 
   // Plain object lookup, so an absent op is a branch rather than a throw.
   const hasClientList = Boolean(store.config.ops[CLIENT_LIST_OP]);
@@ -52,8 +60,12 @@ export function AssignSubscriptionModal(props: MutationOpComponentProps) {
   return (
     <Modal
       open={isOpen}
-      title={t("clientSubscriptions.assign.title")}
-      description={t("clientSubscriptions.assign.description")}
+      title={t(isChange ? "clientSubscriptions.upgrade.title" : "clientSubscriptions.assign.title")}
+      description={t(
+        isChange
+          ? "clientSubscriptions.upgrade.description"
+          : "clientSubscriptions.assign.description",
+      )}
       onClose={close}
       className={MODAL_LARGE_CLASS}
       error={
@@ -72,20 +84,20 @@ export function AssignSubscriptionModal(props: MutationOpComponentProps) {
             <Button
               type="submit"
               form="assign-sub-form"
-              disabled={props.isPending}
+              disabled={props.isPending || blocked}
             >
               {props.isPending
-                ? t("clientSubscriptions.assign.submitting")
-                : t("clientSubscriptions.assign.submit")}
+                ? t(isChange ? "clientSubscriptions.upgrade.submitting" : "clientSubscriptions.assign.submitting")
+                : t(isChange ? "clientSubscriptions.upgrade.submit" : "clientSubscriptions.assign.submit")}
             </Button>
           </>
         ) : null
       }
     >
       {clientId ? (
-        <AssignForm {...props} clientId={clientId} />
+        <AssignForm {...props} clientId={clientId} onBlockedChange={setBlocked} />
       ) : hasClientList ? (
-        <AssignFormWithClientPicker {...props} />
+        <AssignFormWithClientPicker {...props} onBlockedChange={setBlocked} />
       ) : (
         <p className="text-sm text-destructive">
           {t("clientSubscriptions.assign.noClientContext")}
@@ -100,7 +112,9 @@ export function AssignSubscriptionModal(props: MutationOpComponentProps) {
  * so `useOp` — which throws on an unknown op — is safe here. Keeping the lookup
  * in a child is what lets the parent branch without a conditional hook.
  */
-function AssignFormWithClientPicker(props: MutationOpComponentProps) {
+function AssignFormWithClientPicker(
+  props: MutationOpComponentProps & { onBlockedChange: (blocked: boolean) => void },
+) {
   const listOp = useOp(props.store, CLIENT_LIST_OP);
 
   useEffect(() => {
@@ -131,12 +145,20 @@ function AssignForm({
   close,
   clientId,
   clientOptions,
+  onBlockedChange,
 }: MutationOpComponentProps & {
   clientId: string;
   /** Present only when the client is chosen here rather than supplied. */
   clientOptions?: ClientOption[];
+  onBlockedChange: (blocked: boolean) => void;
 }) {
   const { t } = useI18n();
+  const { formatDate } = useDateFormat();
+  const opened = payload as AssignPayload | null;
+  const paidUntil =
+    opened?.accessUntil && new Date(opened.accessUntil).getTime() > Date.now()
+      ? opened.accessUntil
+      : null;
   /** Handed over by the plans op's picker; only the signup fee is read. */
   const [selectedPlan, setSelectedPlan] =
     useState<IClientSubscriptionPlan | null>(null);
@@ -149,6 +171,7 @@ function AssignForm({
         clientId,
         clientSubscriptionId:
           (payload as AssignPayload | null)?.clientSubscriptionId ?? "",
+        replacesId: opened?.replacesId,
         includeSignupFee: false,
       }}
       fieldConfig={{
@@ -195,6 +218,12 @@ function AssignForm({
             {fields.clientId}
             {fields.clientSubscriptionId}
             {/* Timezone comes from the browser via the X-Timezone header. */}
+            <AssignNotice
+              opened={opened}
+              planId={form.watch("clientSubscriptionId")}
+              paidUntil={paidUntil ? formatDate(paidUntil) : null}
+              onBlockedChange={onBlockedChange}
+            />
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={Boolean(includeSignupFee)}
@@ -214,5 +243,53 @@ function AssignForm({
         );
       }}
     </SchemaForm>
+  );
+}
+
+/**
+ * What submitting does to the subscription the modal was opened from:
+ * - plan change → the plan being replaced can't be picked again; otherwise
+ *   its unused paid time is credited on the new plan's first invoice.
+ * - reactivation with paid time left → billing resumes once it runs out.
+ */
+function AssignNotice({
+  opened,
+  planId,
+  paidUntil,
+  onBlockedChange,
+}: {
+  opened: AssignPayload | null;
+  planId: string;
+  /** Formatted paid-through date, when it is still in the future. */
+  paidUntil: string | null;
+  onBlockedChange: (blocked: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const isChange = Boolean(opened?.replacesId);
+  const samePlan = Boolean(planId) && planId === opened?.clientSubscriptionId;
+  const blocked = isChange && samePlan;
+
+  useEffect(() => {
+    onBlockedChange(blocked);
+    return () => onBlockedChange(false);
+  }, [blocked, onBlockedChange]);
+
+  if (blocked) {
+    return (
+      <p className="text-sm text-destructive">
+        {t("clientSubscriptions.upgrade.samePlan")}
+      </p>
+    );
+  }
+  if (!paidUntil || (!isChange && !samePlan)) return null;
+  return (
+    <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+      {t(
+        isChange
+          ? "clientSubscriptions.upgrade.credit"
+          : "clientSubscriptions.assign.resumesAfterPaid",
+        { date: paidUntil },
+      )}
+    </p>
   );
 }

@@ -136,7 +136,7 @@ export class ClientSubscriptionsService implements OnModuleInit {
       events: {
         endpoint: "/api/client-subscriptions",
         source: "clientsubscription",
-        operations: ["activated", "cancelled", "suspended"],
+        operations: ["activated", "upgraded", "cancelled", "suspended"],
       },
     });
   }
@@ -172,6 +172,9 @@ export class ClientSubscriptionsService implements OnModuleInit {
     timezone = "UTC",
   ): Promise<TActivateClientSubscriptionResponse> {
     const plan = await this.requireEnabledPlan(input.clientSubscriptionId);
+    const replaced = input.replacesId
+      ? await this.requireReplaceable(input.replacesId, input.clientId, plan.id)
+      : null;
     const existing = await this.entity.get(
       { clientId: input.clientId, clientSubscriptionId: plan.id },
       { access: [] },
@@ -196,11 +199,21 @@ export class ClientSubscriptionsService implements OnModuleInit {
           trialEndsAt: this.trialEnd(plan),
         });
 
+    // Plan change: the old subscription ends now — its unused paid time is
+    // credited on the new plan's first invoice (see `upgraded` below), so
+    // access isn't kept until its `accessUntil`. Done after the new row is
+    // saved, so a failure above leaves the client on the old plan.
+    if (replaced) await this.endReplaced(replaced, plan.title);
+
     await this.history.append({
       clientClientSubscriptionId: row.id,
       status: EClientSubscriptionStatus.ACTIVE,
-      source: "CLIENT_SUBSCRIPTION_ACTIVATION",
-      message: "Client subscription activated",
+      source: replaced
+        ? "CLIENT_SUBSCRIPTION_UPGRADED"
+        : "CLIENT_SUBSCRIPTION_ACTIVATION",
+      message: replaced
+        ? `Switched from "${replaced.clientSubscription?.title ?? replaced.clientSubscriptionId}" to "${plan.title}"`
+        : "Client subscription activated",
       metadata: {
         clientId: input.clientId,
         clientSubscriptionId: plan.id,
@@ -212,7 +225,8 @@ export class ClientSubscriptionsService implements OnModuleInit {
 
     this.events.emitEntity({
       source: "clientsubscription",
-      operation: "activated",
+      // `upgraded` bills the new plan with the old plan's unused time credited.
+      operation: replaced ? "upgraded" : "activated",
       entityId: row.id,
       tableName: "client_clientSubscriptions",
       data: {
@@ -220,6 +234,18 @@ export class ClientSubscriptionsService implements OnModuleInit {
         clientId: input.clientId,
         clientSubscriptionId: plan.id,
         includeSignupFee,
+        // An earlier cancelled/suspended row brought back — the notice says so.
+        reactivated: Boolean(existing) && !replaced,
+        ...(replaced && {
+          replacedId: replaced.id,
+          oldClientSubscriptionId: replaced.clientSubscriptionId,
+          oldPrice: replaced.clientSubscription?.price ?? null,
+          oldBillingFrequency:
+            replaced.clientSubscription?.billingFrequency ?? null,
+          oldAccessUntil: replaced.accessUntil
+            ? new Date(replaced.accessUntil).toISOString()
+            : null,
+        }),
       },
     });
 
@@ -318,6 +344,52 @@ export class ClientSubscriptionsService implements OnModuleInit {
 
     this.logger.log(`Client subscription ${operation}: ${id}`);
     return { message: `Client subscription ${operation} successfully` };
+  }
+
+  /** The client's own active subscription, on a different plan than `planId`. */
+  private async requireReplaceable(
+    id: string,
+    clientId: string,
+    planId: string,
+  ): Promise<ClientSubscriptionEntity> {
+    const row = await this.get(id);
+    if (row.clientId !== clientId) {
+      throw new NotFoundException("Client subscription not found");
+    }
+    if (row.status !== ESubscriptionAssignmentStatus.ACTIVE) {
+      throw new BadRequestException("Only an active subscription can change plan");
+    }
+    if (row.clientSubscriptionId === planId) {
+      throw new BadRequestException("Client is already on this plan");
+    }
+    return row;
+  }
+
+  /**
+   * Ends the subscription being replaced: no access kept (its unused time is
+   * credited instead) and no further invoices. No `cancelled` event — this is
+   * a plan change, not a cancellation, so no cancellation notice goes out.
+   */
+  private async endReplaced(
+    row: ClientSubscriptionEntity,
+    newPlanTitle: string,
+  ): Promise<void> {
+    await this.entity.update(
+      row.id,
+      { status: ESubscriptionAssignmentStatus.CANCELLED, accessUntil: new Date() },
+      undefined,
+      { access: [] },
+    );
+    await this.schedules.cancelActiveByEntityActions(row.id, [
+      PROCESS_CLIENT_SUBSCRIPTION_BILLING,
+    ]);
+    await this.history.append({
+      clientClientSubscriptionId: row.id,
+      status: EClientSubscriptionStatus.CANCELLED,
+      source: "CLIENT_SUBSCRIPTION_REPLACED",
+      message: `Replaced by "${newPlanTitle}"`,
+      startDate: new Date(),
+    });
   }
 
   private async requireEnabledPlan(

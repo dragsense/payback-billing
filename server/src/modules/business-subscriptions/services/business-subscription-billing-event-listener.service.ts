@@ -245,11 +245,23 @@ export class BusinessSubscriptionBillingEventListener
       : null;
     const trialActive = Boolean(trialEndsAt && trialEndsAt.getTime() > now.getTime());
 
+    // Reactivated with paid time left (cancelled before `accessUntil`): that
+    // time is already paid for, so the first charge waits until it runs out.
+    const paidUntil = businessSubscription.accessUntil
+      ? new Date(businessSubscription.accessUntil)
+      : null;
+    const deferTo =
+      trialActive && trialEndsAt
+        ? trialEndsAt
+        : paidUntil && paidUntil.getTime() > now.getTime()
+          ? paidUntil
+          : null;
+
     let billingStartDate: Date;
-    if (trialActive && trialEndsAt) {
-      billingStartDate = trialEndsAt;
+    if (deferTo) {
+      billingStartDate = deferTo;
       this.logger.log(
-        `Trial active for ${businessSubscription.id}; first billing at ${billingStartDate.toISOString()}`,
+        `${trialActive ? "Trial active" : "Paid time left"} for ${businessSubscription.id}; first billing at ${billingStartDate.toISOString()}`,
       );
     } else {
       // No trial — invoice immediately, then recur from next period.
@@ -265,8 +277,8 @@ export class BusinessSubscriptionBillingEventListener
       frequency,
       billingStartDate,
       currentUserId,
-      // First scheduled run may still be the initial charge (trial case).
-      trialActive ? includeIntegrationFee : false,
+      // First scheduled run may still be the initial charge (deferred case).
+      deferTo ? includeIntegrationFee : false,
     );
   }
 

@@ -46,6 +46,15 @@ export const activateClientSubscriptionSchema = z.object({
     required: true,
     order: 2,
   }),
+  /**
+   * Plan change: the client's active subscription (row id) this one replaces.
+   * It ends now and its unused paid time is credited on the new plan's first
+   * invoice. Omit to add the plan alongside the client's others.
+   */
+  replacesId: field(z.string().uuid().optional(), {
+    type: "hidden",
+    order: 3,
+  }),
   // No `timezone`: the server takes it from the `X-Timezone` header.
   /** Include plan signupFee on the first invoice (Payback). */
   includeSignupFee: field(z.boolean().optional().default(false), {

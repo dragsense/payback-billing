@@ -106,10 +106,30 @@ export function ClientSubscriptionsCard({
                   activate.open({
                     clientId,
                     clientSubscriptionId: row.original.clientSubscriptionId,
+                    accessUntil: row.original.accessUntil,
                   })
                 }
               >
                 {t("clientSubscriptions.card.assign")}
+              </Button>
+            ) : null}
+            {row.original.status === ESubscriptionAssignmentStatus.ACTIVE &&
+            activate.kind === "mutation" &&
+            activate.allowed ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  activate.open({
+                    clientId,
+                    clientSubscriptionId: row.original.clientSubscriptionId,
+                    replacesId: row.original.id,
+                    accessUntil: row.original.accessUntil,
+                  })
+                }
+              >
+                {t("clientSubscriptions.card.changePlan")}
               </Button>
             ) : null}
             {canEnd &&

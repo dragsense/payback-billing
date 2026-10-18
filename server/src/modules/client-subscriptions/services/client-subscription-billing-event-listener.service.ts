@@ -285,11 +285,21 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       trialEndsAt && trialEndsAt.getTime() > now.getTime(),
     );
 
+    // Reactivated with paid time left (cancelled before `accessUntil`): that
+    // time is already paid for, so the first charge waits until it runs out.
+    const paidUntil = row.accessUntil ? new Date(row.accessUntil) : null;
+    const deferTo =
+      trialActive && trialEndsAt
+        ? trialEndsAt
+        : paidUntil && paidUntil.getTime() > now.getTime()
+          ? paidUntil
+          : null;
+
     let billingStartDate: Date;
-    if (trialActive && trialEndsAt) {
-      billingStartDate = trialEndsAt;
+    if (deferTo) {
+      billingStartDate = deferTo;
       this.logger.log(
-        `Trial active for ${row.id}; first billing at ${billingStartDate.toISOString()}`,
+        `${trialActive ? "Trial active" : "Paid time left"} for ${row.id}; first billing at ${billingStartDate.toISOString()}`,
       );
     } else {
       await this.createSubscriptionInvoice(row, {
@@ -304,8 +314,8 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
       plan,
       billingStartDate,
       currentUserId,
-      // First scheduled run may still be the initial charge (trial case).
-      trialActive ? includeSignupFee : false,
+      // First scheduled run may still be the initial charge (deferred case).
+      deferTo ? includeSignupFee : false,
     );
   }
 

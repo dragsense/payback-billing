@@ -37,7 +37,7 @@ export class BusinessSubscriptionEventListener {
    */
   private async notifyBusiness(
     row: BusinessSubscriptionEntity,
-    kind: "activated" | "upgraded" | "cancelled" | "suspended",
+    kind: "activated" | "reactivated" | "upgraded" | "cancelled" | "suspended",
   ): Promise<void> {
     const business = row.business;
     if (!business) return;
@@ -46,6 +46,12 @@ export class BusinessSubscriptionEventListener {
       activated: {
         title: "Plan active",
         message: `${business.name} is now on the "${plan}" plan.`,
+        type: ENotificationType.SUCCESS,
+        priority: ENotificationPriority.NORMAL,
+      },
+      reactivated: {
+        title: "Plan reactivated",
+        message: `${business.name} is back on the "${plan}" plan.`,
         type: ENotificationType.SUCCESS,
         priority: ENotificationPriority.NORMAL,
       },
@@ -109,7 +115,10 @@ export class BusinessSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
-        await this.notifyBusiness(row, "activated");
+        await this.notifyBusiness(
+          row,
+          payload.data?.reactivated === true ? "reactivated" : "activated",
+        );
         await this.sendFor(row, "activated");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

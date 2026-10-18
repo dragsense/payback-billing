@@ -38,7 +38,7 @@ export class ClientSubscriptionEventListener {
    */
   private async notifyClient(
     row: ClientSubscriptionEntity,
-    kind: "activated" | "cancelled" | "suspended",
+    kind: "activated" | "reactivated" | "upgraded" | "cancelled" | "suspended",
   ): Promise<void> {
     const plan = row.clientSubscription?.title ?? "a plan";
     const who = row.client?.user?.fullName ?? "A client";
@@ -48,6 +48,18 @@ export class ClientSubscriptionEventListener {
         title: "Subscription active",
         client: `Your subscription to "${plan}" is now active.`,
         admins: `${who} is now subscribed to "${plan}".`,
+        type: ENotificationType.SUCCESS,
+      },
+      reactivated: {
+        title: "Subscription reactivated",
+        client: `Your subscription to "${plan}" is active again.`,
+        admins: `${who}'s subscription to "${plan}" was reactivated.`,
+        type: ENotificationType.SUCCESS,
+      },
+      upgraded: {
+        title: "Plan changed",
+        client: `Your subscription has moved to "${plan}". Unused time on your previous plan is credited.`,
+        admins: `${who} has moved to "${plan}".`,
         type: ENotificationType.SUCCESS,
       },
       cancelled: {
@@ -93,6 +105,15 @@ export class ClientSubscriptionEventListener {
     });
   }
 
+  @OnEvent("clientsubscription.upgraded")
+  async onUpgraded(payload: EventPayload): Promise<void> {
+    await runWithEventContext(payload, async () => {
+      if (!payload.entityId) return;
+      const row = await this.resolveRow(payload);
+      if (row) await this.notifyClient(row, "upgraded");
+    });
+  }
+
   @OnEvent("clientsubscription.activated")
   async onActivated(payload: EventPayload): Promise<void> {
     await runWithEventContext(payload, async () => {
@@ -100,7 +121,10 @@ export class ClientSubscriptionEventListener {
       try {
         const row = await this.resolveRow(payload);
         if (!row) return;
-        await this.notifyClient(row, "activated");
+        await this.notifyClient(
+          row,
+          payload.data?.reactivated === true ? "reactivated" : "activated",
+        );
         await this.sendFor(row, "activated");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
