@@ -13,7 +13,7 @@ const ACTIONS = [
   { label: "Upload env", cmd: "env", apps: true, detail: "env/<env>/*.env → host, then reload." },
   { label: "Download env", cmd: "pull-env", detail: "Host env files → env/<env>/." },
   { label: "Pull", cmd: "pull", detail: "git sync only (env/ kept)." },
-  { label: "Backup", cmd: "backup", detail: "Database dump + volumes → backups/<host>-<timestamp>/ here." },
+  { label: "Backup", cmd: "backup", detail: "Pick database / uploads / redis / logs → backups/<host>-<timestamp>/ here." },
   { label: "Clean", cmd: "clean", apps: true, detail: "Remove picked containers (--images / --volumes to go further)." },
 ].map((a, i) => ({ ...a, key: String(i + 1) }));
 
@@ -22,7 +22,7 @@ const ACTIONS = [
  * The work happens in scripts/remote.mjs (laptop side + SSH re-exec).
  */
 export async function remoteCmd(argv = []) {
-  const { listHosts } = await import("../../scripts/remote.mjs");
+  const { listHosts, BACKUP_PARTS } = await import("../../scripts/remote.mjs");
   const { listEnvApps } = await import("../../scripts/docker-env.mjs");
   const hosts = listHosts();
   if (!hosts.length) throw new Error("deploy/hosts.json has no hosts");
@@ -53,6 +53,9 @@ export async function remoteCmd(argv = []) {
   let apps = words;
   if (action.apps && !apps.length && !flags.includes("--all")) {
     apps = await pickApps(`Which apps on ${host} (${envName})?`, listEnvApps(envName));
+  }
+  if (action.cmd === "backup" && !apps.length && !flags.includes("--all")) {
+    apps = await pickApps(`What to back up from ${host}?`, BACKUP_PARTS);
   }
   if (
     action.cmd === "deploy" &&

@@ -45,6 +45,8 @@ const hostsPath = resolve(root, "deploy/hosts.json");
 const HOST_ACTIONS = ["status", "start", "reload", "stop", "logs", "clean", "migrate", "release"];
 /** Run on the laptop (git / scp / orchestration). */
 const LAPTOP_ACTIONS = ["deploy", "pull", "env", "pull-env", "backup"];
+/** What `backup` can take — pick any, or --all. */
+export const BACKUP_PARTS = ["database", "uploads", "redis", "logs"];
 /** Change or remove what is running — asked first on hosts with "confirm". */
 const RISKY = new Set(["deploy", "env", "stop", "clean", "migrate"]);
 /** hosts.json keys a host inherits from the top level. */
@@ -66,7 +68,7 @@ Laptop actions (--host):
   pull       git sync only (reset --hard origin/<branch>; env/ kept)
   env        upload env files → reload (--no-reload to skip)
   pull-env   download the host's env files into env/<env>/
-  backup     database dump + volumes → backups/<host>-<timestamp>/ (read-only on the host)
+  backup     <database|uploads|redis|logs…|--all> → backups/<host>-<timestamp>/ (read-only on the host)
 
 Host actions (--host runs them over SSH, --env runs them here):
   status | start | reload | stop | logs | clean | migrate
@@ -367,19 +369,26 @@ function stamp() {
  * tarred read-only with the postgres image already there. The postgres volume
  * itself is not tarred — the dump is the consistent copy.
  */
-function backup(h) {
+function backup(h, args) {
+  const unknown = args.apps.filter((p) => !BACKUP_PARTS.includes(p));
+  if (unknown.length) die(`Not a backup part: ${unknown.join(", ")} (have: ${BACKUP_PARTS.join(", ")})`);
+  if (!args.all && !args.apps.length) die(`Pick what to back up (${BACKUP_PARTS.join("|")}) or --all`);
+  const parts = new Set(args.all ? BACKUP_PARTS : args.apps);
+
   const v = loadDockerEnvironment(h.env, { apps: listEnvApps(h.env) }).dockerVars;
   const pgVolume = v.POSTGRES_VOLUME_NAME;
   const volumes = [
-    v.REDIS_VOLUME_NAME,
-    v.LOGS_VOLUME_NAME,
-    v.UPLOADS_VOLUME_NAME || `${v.COMPOSE_PROJECT_NAME}_server_uploads`,
-  ];
+    parts.has("uploads") && (v.UPLOADS_VOLUME_NAME || `${v.COMPOSE_PROJECT_NAME}_server_uploads`),
+    parts.has("redis") && v.REDIS_VOLUME_NAME,
+    parts.has("logs") && v.LOGS_VOLUME_NAME,
+  ].filter(Boolean);
 
   const probe = sshCapture(h, `docker ps -q --filter volume=${q(pgVolume)} | head -1`);
   if (probe.status !== 0) die(`Cannot reach ${h.user}@${h.host}: ${probe.err || "ssh failed"}`);
   const pg = probe.out;
-  if (!pg) die(`No running container mounts ${pgVolume} on ${h.name} — is postgres up?`);
+  if (parts.has("database") && !pg) {
+    die(`No running container mounts ${pgVolume} on ${h.name} — is postgres up?`);
+  }
   const present = new Set(
     sshCapture(h, "docker volume ls -q").out.split(/\s+/).filter(Boolean),
   );
@@ -388,11 +397,13 @@ function backup(h) {
   mkdirSync(dir, { recursive: true });
   console.log(`\n▸ Backup ${h.name} (${h.host}) → ${dir}`);
 
-  const pgUser = q(v.POSTGRES_USER);
-  sshToFile(h, `docker exec ${q(pg)} pg_dump -U ${pgUser} -Fc ${q(v.POSTGRES_DB)}`, `${dir}/${v.POSTGRES_DB}.dump`);
-  console.log(`✓ database ${v.POSTGRES_DB} → ${v.POSTGRES_DB}.dump`);
-  sshToFile(h, `docker exec ${q(pg)} pg_dumpall -U ${pgUser} --globals-only`, `${dir}/globals.sql`);
-  console.log("✓ roles → globals.sql");
+  if (parts.has("database")) {
+    const pgUser = q(v.POSTGRES_USER);
+    sshToFile(h, `docker exec ${q(pg)} pg_dump -U ${pgUser} -Fc ${q(v.POSTGRES_DB)}`, `${dir}/${v.POSTGRES_DB}.dump`);
+    console.log(`✓ database ${v.POSTGRES_DB} → ${v.POSTGRES_DB}.dump`);
+    sshToFile(h, `docker exec ${q(pg)} pg_dumpall -U ${pgUser} --globals-only`, `${dir}/globals.sql`);
+    console.log("✓ roles → globals.sql");
+  }
 
   for (const vol of volumes) {
     if (!present.has(vol)) {
@@ -495,7 +506,7 @@ async function runLaptop(args) {
       pullEnv(h);
       return;
     case "backup":
-      backup(h);
+      backup(h, args);
       return;
     default: {
       assertProjectOnHost(h);
