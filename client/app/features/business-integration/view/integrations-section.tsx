@@ -61,6 +61,11 @@ export function IntegrationsSection({
         meta: { className: "font-medium" },
       },
       {
+        accessorKey: "currency",
+        header: t("businesses.integrate.currency"),
+        meta: { className: "text-muted-foreground" },
+      },
+      {
         accessorKey: "companyName",
         header: t("businesses.integrate.fields.companyName"),
         meta: { className: "text-muted-foreground" },

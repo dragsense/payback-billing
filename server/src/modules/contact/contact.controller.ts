@@ -25,6 +25,7 @@ import {
   type TUpdateContactData,
 } from "@payback-billing/contracts";
 import { Public, RequireUserLevels } from "../../common/auth";
+import { RateLimit } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { ContactService } from "./contact.service";
 
@@ -36,6 +37,7 @@ export class ContactController {
 
   @Public()
   @Post()
+  @RateLimit({ limit: 5, windowSec: 3600, by: "ip" })
   @HttpCode(200)
   submit(
     @Body(new ZodValidationPipe(createContactSchema)) body: TCreateContactData,

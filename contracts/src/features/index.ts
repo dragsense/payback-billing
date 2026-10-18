@@ -57,6 +57,11 @@ export {
   setPreferredTwoFactorSchema,
   disableTwoFactorSchema,
   operatorTwoFactorSchema,
+  TRUSTED_DEVICE_DAY_OPTIONS,
+  DEFAULT_TRUSTED_DEVICE_DAYS,
+  trustedDeviceSchema,
+  trustedDevicesResponseSchema,
+  trustedDeviceSettingsSchema,
 } from "./auth/index";
 export type {
   IAuthUser,
@@ -74,6 +79,8 @@ export type {
   ITwoFactorStatus,
   ITotpSetupResponse,
   ITwoFactorUpdateResponse,
+  ITrustedDevice,
+  ITrustedDevicesResponse,
   TSendTwoFactorEmailData,
   TVerifyTwoFactorData,
   TConfirmPasswordData,
@@ -82,6 +89,7 @@ export type {
   TSetPreferredTwoFactorData,
   TDisableTwoFactorData,
   TOperatorTwoFactorData,
+  TTrustedDeviceSettingsData,
   TTwoFactorLoginMethod,
   TLoginResult,
 } from "./auth/index";
@@ -432,6 +440,7 @@ export {
   updateBillingNotesSchema,
   updateBillingDocumentsSchema,
   sendBillingIntegrationSchema,
+  taxFilingRateSchema,
   billingIntegrationOptionSchema,
 } from "./billing/index";
 export type {
@@ -456,6 +465,7 @@ export type {
   TUpdateBillingDocumentsData,
   TBillingStatusChangeData,
   TSendBillingIntegrationData,
+  TTaxFilingRate,
   TSendBillingIntegrationResponse,
   IBillingIntegrationOption,
   TBillingImportData,
@@ -474,8 +484,8 @@ export {
   createBusinessIntegrationFormSchema,
   updateBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
-  billingIntegrationStatusSchema,
-  billingIntegrationStatusListQuerySchema,
+  billingTaxFilingSchema,
+  billingTaxFilingListQuerySchema,
 } from "./integration/index";
 export type {
   IBusinessIntegration,
@@ -487,8 +497,8 @@ export type {
   TUpdateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
-  IBillingIntegrationStatus,
-  TBillingIntegrationStatusListQuery,
+  IBillingTaxFiling,
+  TBillingTaxFilingListQuery,
 } from "./integration/index";
 
 export {

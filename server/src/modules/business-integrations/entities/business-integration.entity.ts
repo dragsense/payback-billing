@@ -5,7 +5,10 @@ import {
   JoinColumn,
   ManyToOne,
 } from "typeorm";
-import { EIntegrationType } from "@payback-billing/contracts";
+import {
+  EIntegrationType,
+  ESubscriptionBillingCurrency,
+} from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
 import type { CompanyEntity } from "../../companies/entities/company.entity";
@@ -30,6 +33,15 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
     enumName: "business_integrations_type_enum",
   })
   type!: EIntegrationType;
+
+  /** The currency amounts are filed in with this authority. */
+  @Column({
+    type: "enum",
+    enum: ESubscriptionBillingCurrency,
+    enumName: "business_integrations_currency_enum",
+    default: ESubscriptionBillingCurrency.USD,
+  })
+  currency!: ESubscriptionBillingCurrency;
 
   @Column({ type: "boolean", default: true })
   isEnabled!: boolean;

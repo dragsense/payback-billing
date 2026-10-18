@@ -21,6 +21,7 @@ import type {
   TDisableTwoFactorData,
   TSendTwoFactorEmailData,
   TSetPreferredTwoFactorData,
+  TTrustedDeviceSettingsData,
   TVerifyTwoFactorData,
 } from "@payback-billing/contracts";
 import { markRefreshUnavailable, setCsrfToken } from "~/lib/api";
@@ -79,6 +80,10 @@ export function applyImpersonationSession(response: ILoginResponse) {
 
 function refetchTwoFactor(_r: unknown, _v: unknown, ops: OpsBag) {
   refetchOp(ops, "twoFactorStatus");
+}
+
+function refetchTrustedDevices(_r: unknown, _v: unknown, ops: OpsBag) {
+  refetchOp(ops, "trustedDevices");
 }
 
 export const authOpsCore = {
@@ -244,6 +249,35 @@ export const authOpsCore = {
       authService.regenerateRecoveryCodes(vars as TConfirmPasswordData),
     auto: false,
     onSuccess: refetchTwoFactor,
+  },
+  /** Browsers that may skip the second step, and how long they stay remembered. */
+  trustedDevices: {
+    kind: "query" as const,
+    fetch: () => authService.trustedDevices(),
+    queryKey: () => authKeys.trustedDevices(),
+    invalidateKey: authKeys.trustedDevices(),
+  },
+  setTrustedDeviceSettings: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      authService.setTrustedDeviceSettings(vars as TTrustedDeviceSettingsData),
+    auto: false,
+    onSuccess: refetchTrustedDevices,
+  },
+  removeTrustedDevice: {
+    kind: "mutation" as const,
+    mutate: (vars: unknown) =>
+      authService.removeTrustedDevice((vars as { id: string }).id),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: refetchTrustedDevices,
+  },
+  removeAllTrustedDevices: {
+    kind: "mutation" as const,
+    mutate: () => authService.removeAllTrustedDevices(),
+    confirm: { tone: "destructive" as const },
+    auto: false,
+    onSuccess: refetchTrustedDevices,
   },
   /** Sign out everywhere, then drop this browser's session. */
   logoutAll: {

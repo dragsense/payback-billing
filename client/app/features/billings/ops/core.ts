@@ -9,6 +9,7 @@ import {
   type TCreateBillingData,
   type TDuplicateBillingData,
   type TSendBillingIntegrationData,
+  type TTaxFilingRate,
   type TUpdateBillingDocumentsData,
   type TUpdateBillingData,
   type TUpdateBillingLineItemsData,
@@ -179,18 +180,21 @@ export const billingsOpsCore = {
         createClient,
         integrationType,
         integrationTypes,
+        taxFilingRates,
       } = vars as {
         file: File;
         companyId?: string;
         createClient?: boolean;
         integrationType?: string;
         integrationTypes?: string[];
+        taxFilingRates?: TTaxFilingRate[];
       };
       return billingsService.importExcel(file, {
         companyId,
         createClient,
         integrationType,
         integrationTypes,
+        taxFilingRates,
       });
     },
     component: ImportBillingsModal,

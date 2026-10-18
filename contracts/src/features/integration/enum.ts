@@ -5,7 +5,7 @@ export enum EIntegrationType {
   PRA = ETaxAuthority.PRA,
 }
 
-/** Submit outcome — lives only on billing_integration_statuses, never on billings. */
+/** Submit outcome — lives only on billing_tax_filings, never on billings. */
 export enum EIntegrationSubmissionStatus {
   SUBMITTED = "SUBMITTED",
   SKIPPED = "SKIPPED",

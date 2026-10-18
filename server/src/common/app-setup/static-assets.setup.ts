@@ -5,6 +5,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { AppConfig } from "../../config";
 import type { StorageConfig } from "../../config/storage.config";
 import type { AppLoggerService } from "../logging";
+import { PUBLIC_UPLOAD_FOLDERS } from "../file-upload/storage/interfaces/storage-provider.interface";
 
 /** Optional SPA under `/app` when Nest serves the built client. */
 export function setupStaticAssets(
@@ -42,6 +43,24 @@ function setupPublicUploads(
     : resolve(process.cwd(), localRoot);
   mkdirSync(join(publicRoot, "uploads"), { recursive: true });
 
-  app.useStaticAssets(publicRoot, { index: false });
-  logger.log(`Public files ${publicRoot} at /uploads`, "AppSetup");
+  // Only the public folders; private files go through `/files/:id/content`.
+  for (const folder of PUBLIC_UPLOAD_FOLDERS) {
+    app.useStaticAssets(join(publicRoot, "uploads", folder), {
+      prefix: `/uploads/${folder}`,
+      index: false,
+      dotfiles: "deny",
+      setHeaders: (res) => {
+        // Opened directly, a file runs nothing (an old SVG logo included);
+        // shown in an <img> it is unaffected.
+        res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        // Names are random and never reused.
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    });
+  }
+  logger.log(
+    `Public files ${publicRoot}/uploads/{${PUBLIC_UPLOAD_FOLDERS.join(",")}}`,
+    "AppSetup",
+  );
 }

@@ -164,6 +164,8 @@ export const billingInvoiceSettingsSchema = z.object({
   hideStWithheld: z.boolean().optional(),
   /** The grand total spelled out under the totals. */
   hideAmountInWords: z.boolean().optional(),
+  /** The conversion rate and the grand total in the converted currency. */
+  hideConversion: z.boolean().optional(),
 
   /** Space above the invoice in px, 0–200. Defaults to 72. */
   topSpacing: z.coerce.number().min(0).max(200).optional(),
@@ -207,6 +209,11 @@ export const billingSchema = z.object({
   externalRef: z.string().nullable().optional(),
   otherType: z.string().nullable().optional(),
   conversionRate: z.number().nullable().optional(),
+  /**
+   * What `conversionRate` converts into — the business's default currency
+   * when the rate was saved, so a later change of default leaves it right.
+   */
+  conversionCurrency: z.nativeEnum(ESubscriptionBillingCurrency).nullable().optional(),
   notes: z.string().nullable().optional(),
   /** Filing fields — sent to the tax authority with the invoice. */
   hsCode: z.string().nullable().optional(),
@@ -336,6 +343,15 @@ export const billingListQuerySchema = querySchema.extend({
   }),
 });
 
+/**
+ * The rate one tax authority files a billing at: billing currency → that
+ * authority's currency. Fixed on the billing's filing row before it is sent.
+ */
+export const taxFilingRateSchema = z.object({
+  type: z.nativeEnum(EIntegrationType),
+  conversionRate: z.coerce.number().positive(),
+});
+
 export const createBillingSchema = z.object({
   title: z.string().min(1).max(255),
   /**
@@ -343,6 +359,11 @@ export const createBillingSchema = z.object({
    * ones ticked on the form. Empty or omitted files nowhere.
    */
   integrationTypes: z.array(z.nativeEnum(EIntegrationType)).optional(),
+  /**
+   * One rate per ticked authority whose currency differs from the billing's.
+   * Required for those; ignored for the rest.
+   */
+  taxFilingRates: z.array(taxFilingRateSchema).optional(),
   description: z.string().nullable().optional(),
   /** Source-system document number (Excel import dedup key). */
   externalRef: z.string().max(100).nullable().optional(),
@@ -448,9 +469,9 @@ export const createBillingFormSchema = z.object({
     },
   ),
   /**
-   * Exchange rate at the time of billing, `billingCurrency` → PKR (Payback's
-   * `conversionRate`). Tax authorities are filed in PKR, so a billing in any
-   * other currency needs it; a PKR billing leaves it empty.
+   * Today's rate, `billingCurrency` → the business's default currency — the
+   * commercial invoice's rate. Each tax authority's own rate is asked for, and
+   * kept, separately when the billing is filed with it.
    */
   conversionRate: field(
     z.preprocess(
@@ -459,7 +480,7 @@ export const createBillingFormSchema = z.object({
     ),
     {
       type: "number",
-      label: "Conversion rate (to PKR)",
+      label: "Conversion rate",
       order: 6,
     },
   ),
@@ -724,6 +745,11 @@ export const billingStatusChangeSchema = z.object({
  */
 export const sendBillingIntegrationSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
+  /**
+   * Billing currency → the authority's currency, when they differ. Replaces
+   * the rate saved on the filing; omitted, the saved rate is used.
+   */
+  conversionRate: z.coerce.number().positive().optional(),
 });
 
 /**
@@ -736,6 +762,10 @@ export const sendBillingIntegrationSchema = z.object({
  */
 export const billingIntegrationOptionSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
+  /** The currency this authority is filed in. */
+  currency: z.nativeEnum(ESubscriptionBillingCurrency),
+  /** The rate saved on this billing's filing; `null` before there is one. */
+  conversionRate: z.number().nullable(),
   companyName: z.string().nullable(),
   ntn: z.string().nullable(),
   /** `null` = never sent. */
@@ -780,6 +810,15 @@ export const billingImportSchema = z.object({
         ? v.split(",").map((type) => type.trim()).filter(Boolean)
         : v,
     z.array(z.nativeEnum(EIntegrationType)).optional(),
+  ),
+  /**
+   * Rates for the ticked authorities whose currency differs from the
+   * business's default currency — every row is imported in that currency.
+   * JSON, as multipart sends it.
+   */
+  taxFilingRates: z.preprocess(
+    (v) => (typeof v === "string" && v ? JSON.parse(v) : v),
+    z.array(taxFilingRateSchema).optional(),
   ),
 });
 

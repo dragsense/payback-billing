@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import {
   changePasswordSchema,
   type TChangePasswordData,
@@ -6,6 +7,8 @@ import {
 import { CardPanel } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
+import { PUBLIC_ROUTES } from "~/config";
+import { clearAuthCache } from "~/features/auth";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
 
@@ -16,6 +19,7 @@ export function ChangePasswordForm({
   error,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [done, setDone] = useState(false);
   const [formKey, setFormKey] = useState(0);
 
@@ -44,6 +48,9 @@ export function ChangePasswordForm({
             onSuccess: () => {
               setDone(true);
               setFormKey((k) => k + 1);
+              // The server ended every session, this one too.
+              clearAuthCache();
+              void navigate(PUBLIC_ROUTES.LOGIN, { replace: true });
             },
           });
         }}

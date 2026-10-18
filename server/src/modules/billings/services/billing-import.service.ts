@@ -13,7 +13,6 @@ import {
   EDataImportType,
   EIntegrationType,
   ENotificationType,
-  ESubscriptionBillingCurrency,
   type IBillingImportResult,
   type IMessageResponse,
   type TBillingImportData,
@@ -426,6 +425,9 @@ export class BillingImportService {
     const linesTaxable = (
       await this.businessIntegrations.listEnabledTypesForTenant(tenantId)
     ).includes(EIntegrationType.FBR);
+    // Every row bills in the business's default currency; the dialog's rates
+    // cover the authorities filed in another one.
+    const billingCurrency = await this.billings.defaultCurrency();
 
     for (let rowNumber = from; rowNumber <= to; rowNumber++) {
       const row = worksheet.getRow(rowNumber);
@@ -496,7 +498,7 @@ export class BillingImportService {
           type: isKnownType
             ? (docType as EBillingType)
             : EBillingType.SALE_INVOICE,
-          billingCurrency: ESubscriptionBillingCurrency.PKR,
+          billingCurrency,
           companyId,
           hsCode,
           uoM: cell(row, COL.uom),
@@ -508,6 +510,7 @@ export class BillingImportService {
           stWithheldAtSource: toSafeNumber(cell(row, COL.stWithheldAtSource)),
           // The dialog's ticked authorities — every row is filed with them.
           integrationTypes: body.integrationTypes ?? [],
+          taxFilingRates: body.taxFilingRates ?? [],
           lineItems:
             saleValue > 0
               ? [

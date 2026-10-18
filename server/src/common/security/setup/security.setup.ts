@@ -20,7 +20,10 @@ export function setupSecurity(
   configService: ConfigService,
 ): void {
   const httpAdapter = app.getHttpAdapter().getInstance();
-  httpAdapter.set?.("trust proxy", true);
+  // Count the proxies in front (the gateway = 1; add one per CDN/load
+  // balancer). `true` would believe any X-Forwarded-For a client sends,
+  // letting it pick its own IP for rate limits and logs.
+  httpAdapter.set?.("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
   const appConfig = configService.getOrThrow<AppConfig>("app");
   const auth = configService.getOrThrow<AuthConfig>("auth");

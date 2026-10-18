@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_INITIAL?: string;
   /** Technical support address shown on sign-in and the business portal. */
   readonly VITE_SUPPORT_EMAIL?: string;
+  readonly VITE_IDLE_LOGOUT_MINUTES?: string;
 }
 
 interface ImportMeta {

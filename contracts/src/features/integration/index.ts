@@ -6,12 +6,12 @@ export {
   createBusinessIntegrationFormSchema,
   updateBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
-  billingIntegrationStatusSchema,
-  billingIntegrationStatusListQuerySchema,
+  billingTaxFilingSchema,
+  billingTaxFilingListQuerySchema,
 } from "./schema";
 export type {
   IBusinessIntegration,
-  IBillingIntegrationStatus,
+  IBillingTaxFiling,
 } from "./interface";
 export type {
   TCreateBusinessIntegrationData,
@@ -22,5 +22,5 @@ export type {
   TUpdateBusinessIntegrationFormData,
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationResponse,
-  TBillingIntegrationStatusListQuery,
+  TBillingTaxFilingListQuery,
 } from "./types";

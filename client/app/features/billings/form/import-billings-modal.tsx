@@ -15,9 +15,16 @@ import {
 } from "~/features/data-imports";
 import { FieldShell } from "~/lib/form";
 import { useI18n } from "~/hooks";
+import { useCurrencyFormat } from "~/features/settings";
 import type { MutationOpComponentProps } from "~/ops";
 import { billingDownloadUrls } from "../api";
 import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
+import {
+  TaxFilingRatesInput,
+  authoritiesNeedingRate,
+  toTaxFilingRates,
+  type TaxFilingRateDrafts,
+} from "./tax-filing-rates";
 
 /**
  * `POST /billings/import/excel` — multipart upload, so this stays a
@@ -50,6 +57,15 @@ export function ImportBillingsModal({
     useState<EIntegrationType[]>([]);
   const integrations = useEnabledIntegrations(isOpen);
   const [queued, setQueued] = useState(false);
+  // Every row is billed in the default currency, so that is what converts.
+  const { currency: defaultCurrency } = useCurrencyFormat();
+  const [rateDrafts, setRateDrafts] = useState<TaxFilingRateDrafts>({});
+  const rateAuthorities = authoritiesNeedingRate(
+    integrations.options,
+    integrationTypes,
+    defaultCurrency,
+  );
+  const taxFilingRates = toTaxFilingRates(rateAuthorities, rateDrafts);
 
   if (!isOpen) return null;
 
@@ -58,6 +74,7 @@ export function ImportBillingsModal({
     setFileError(null);
     setCreateClient(false);
     setIntegrationTypes([]);
+    setRateDrafts({});
     setQueued(false);
     close();
   };
@@ -83,7 +100,9 @@ export function ImportBillingsModal({
           </Button>
           <Button
             type="button"
-            disabled={!file || Boolean(fileError) || isPending}
+            disabled={
+              !file || Boolean(fileError) || isPending || !taxFilingRates
+            }
             onClick={() =>
               void submit({
                 file,
@@ -91,6 +110,7 @@ export function ImportBillingsModal({
                 // A pinned company never creates new clients.
                 createClient: pinned.companyId ? false : createClient,
                 integrationTypes,
+                taxFilingRates: taxFilingRates ?? [],
               })
                 .then(() => setQueued(true))
                 .catch(() => {})
@@ -176,6 +196,25 @@ export function ImportBillingsModal({
           onChange={setIntegrationTypes}
           noneHint={t("billings.import.filingNoneHint")}
         />
+
+        <p className="text-xs text-muted-foreground">
+          {t("billings.import.currencyNote", { currency: defaultCurrency })}
+        </p>
+
+        {rateAuthorities.length ? (
+          <div className="grid gap-2 rounded-lg border border-border/70 p-3">
+            <TaxFilingRatesInput
+              authorities={rateAuthorities}
+              billingCurrency={defaultCurrency}
+              value={rateDrafts}
+              onChange={setRateDrafts}
+              disabled={isPending}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("billings.taxRates.importNote")}
+            </p>
+          </div>
+        ) : null}
 
         {/* The import runs in the background — its outcome arrives as a
             notification, not in this response. */}

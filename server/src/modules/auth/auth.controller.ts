@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -24,6 +27,9 @@ import {
   sendTwoFactorEmailSchema,
   setPreferredTwoFactorSchema,
   verifyTwoFactorSchema,
+  trustedDeviceSettingsSchema,
+  type ITrustedDevicesResponse,
+  type TTrustedDeviceSettingsData,
   type IOtpChallenge,
   type ITotpSetupResponse,
   type ITwoFactorChallenge,
@@ -57,13 +63,18 @@ import type { UserEntity } from "../../common/base";
 import {
   clearCsrfCookie,
   createCsrfToken,
+  RateLimit,
   readCsrfCookie,
   setCsrfCookie,
 } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { AuthService } from "./auth.service";
+import { TrustedDeviceService } from "./services/trusted-device.service";
 import { TwoFactorService } from "./services/two-factor.service";
 import type { AuthSession } from "./types";
+
+/** httpOnly token of a remembered browser (see `TrustedDeviceService`). */
+const TRUSTED_DEVICE_COOKIE = "trusted_device";
 
 @ApiTags("Auth")
 @ApiBearerAuth("access-token")
@@ -75,6 +86,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly twoFactor: TwoFactorService,
+    private readonly trustedDeviceService: TrustedDeviceService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
@@ -94,16 +106,27 @@ export class AuthController {
 
   @Public()
   @Post("login")
+  @RateLimit(
+    { limit: 10, windowSec: 900, by: "email" },
+    { limit: 30, windowSec: 900, by: "ip" },
+  )
   async login(
     @Body(new ZodValidationPipe(loginSchema)) body: TLoginData,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.sessionOrChallenge(res, await this.authService.login(body));
+    return this.sessionOrChallenge(
+      res,
+      await this.authService.login(body, this.readTrustedCookie(req)),
+    );
   }
 
   /** Email the code of an open two-factor sign-in (first send or resend). */
   @Public()
   @Post("2fa/email")
+  @RateLimit(
+    { limit: 10, windowSec: 900, by: "ip" },
+  )
   sendTwoFactorEmail(
     @Body(new ZodValidationPipe(sendTwoFactorEmailSchema))
     body: TSendTwoFactorEmailData,
@@ -114,12 +137,25 @@ export class AuthController {
   /** Second step of a sign-in — the only place it turns into a session. */
   @Public()
   @Post("2fa/verify")
+  @RateLimit(
+    { limit: 20, windowSec: 900, by: "ip" },
+  )
   async verifyTwoFactor(
     @Body(new ZodValidationPipe(verifyTwoFactorSchema))
     body: TVerifyTwoFactorData,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const session = await this.authService.verifyTwoFactor(body);
+    const { session, trusted } = await this.authService.verifyTwoFactor(body, {
+      userAgent: req.get("user-agent"),
+      ipAddress: req.ip,
+    });
+    if (trusted) {
+      res.cookie(TRUSTED_DEVICE_COOKIE, trusted.token, {
+        ...this.refreshCookieBase(),
+        maxAge: trusted.maxAgeMs,
+      });
+    }
     return this.sessionOrChallenge(res, session);
   }
 
@@ -195,8 +231,54 @@ export class AuthController {
     return this.twoFactor.regenerateRecoveryCodes(user, body.currentPassword);
   }
 
+  // ─── Remembered devices ────────────────────────────────────────────────
+
+  @SkipBusinessAccess()
+  @Get("trusted-devices")
+  trustedDevices(
+    @CurrentUser() user: UserEntity,
+    @Req() req: Request,
+  ): Promise<ITrustedDevicesResponse> {
+    return this.trustedDeviceService.list(user.id, this.readTrustedCookie(req));
+  }
+
+  @SkipBusinessAccess()
+  @Patch("trusted-devices/settings")
+  async setTrustedDeviceSettings(
+    @CurrentUser() user: UserEntity,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(trustedDeviceSettingsSchema))
+    body: TTrustedDeviceSettingsData,
+  ): Promise<ITrustedDevicesResponse> {
+    await this.trustedDeviceService.setRememberDays(user, body.rememberDays);
+    return this.trustedDeviceService.list(user.id, this.readTrustedCookie(req));
+  }
+
+  @SkipBusinessAccess()
+  @Delete("trusted-devices/:id")
+  removeTrustedDevice(
+    @CurrentUser() user: UserEntity,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<IMessageResponse> {
+    return this.trustedDeviceService.remove(user.id, id);
+  }
+
+  @SkipBusinessAccess()
+  @Delete("trusted-devices")
+  removeAllTrustedDevices(
+    @CurrentUser() user: UserEntity,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<IMessageResponse> {
+    res.clearCookie(TRUSTED_DEVICE_COOKIE, this.refreshCookieBase());
+    return this.trustedDeviceService.removeAll(user.id);
+  }
+
   @Public()
   @Post("email-login")
+  @RateLimit(
+    { limit: 5, windowSec: 900, by: "email" },
+    { limit: 20, windowSec: 3600, by: "ip" },
+  )
   emailLogin(
     @Body(new ZodValidationPipe(emailLoginSchema)) body: TEmailLoginData,
   ) {
@@ -205,6 +287,10 @@ export class AuthController {
 
   @Public()
   @Post("forgot-password")
+  @RateLimit(
+    { limit: 5, windowSec: 900, by: "email" },
+    { limit: 20, windowSec: 3600, by: "ip" },
+  )
   forgotPassword(
     @Body(new ZodValidationPipe(forgotPasswordSchema))
     body: TForgotPasswordData,
@@ -214,6 +300,9 @@ export class AuthController {
 
   @Public()
   @Post("reset-password")
+  @RateLimit(
+    { limit: 20, windowSec: 900, by: "ip" },
+  )
   resetPassword(
     @Body(new ZodValidationPipe(resetPasswordWithOtpSchema))
     body: TResetPasswordWithOtpData,
@@ -223,6 +312,9 @@ export class AuthController {
 
   @Public()
   @Post("resend-otp")
+  @RateLimit(
+    { limit: 10, windowSec: 900, by: "ip" },
+  )
   resendOtp(
     @Body(new ZodValidationPipe(resendOtpSchema)) body: TResendOtpData,
   ) {
@@ -231,15 +323,25 @@ export class AuthController {
 
   @Public()
   @Post("verify-otp")
+  @RateLimit(
+    { limit: 20, windowSec: 900, by: "ip" },
+  )
   async verifyOtp(
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: TVerifyOtpData,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.sessionOrChallenge(res, await this.authService.verifyOtp(body));
+    return this.sessionOrChallenge(
+      res,
+      await this.authService.verifyOtp(body, this.readTrustedCookie(req)),
+    );
   }
 
   @Public()
   @Post("refresh")
+  @RateLimit(
+    { limit: 60, windowSec: 60, by: "ip" },
+  )
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -265,6 +367,9 @@ export class AuthController {
    */
   @Public()
   @Post("impersonate/exchange")
+  @RateLimit(
+    { limit: 20, windowSec: 900, by: "ip" },
+  )
   async exchangeImpersonation(
     @Body(new ZodValidationPipe(impersonationExchangeSchema))
     body: TImpersonationExchangeData,
@@ -324,6 +429,11 @@ export class AuthController {
     const csrfToken = createCsrfToken();
     this.issueCsrf(res, csrfToken);
     return { ...result.response, csrfToken };
+  }
+
+  private readTrustedCookie(req: Request): string | undefined {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    return cookies?.[TRUSTED_DEVICE_COOKIE];
   }
 
   private readRefreshCookie(req: Request): string | undefined {

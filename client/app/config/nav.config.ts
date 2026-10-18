@@ -2,6 +2,7 @@ import {
   Activity,
   Bell,
   Boxes,
+  Briefcase,
   BookOpenText,
   Code2,
   Coins,
@@ -28,6 +29,7 @@ import {
   Settings,
   Scale,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
   Truck,
   Undo2,
@@ -35,6 +37,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -78,6 +81,10 @@ export type NavItem = {
 
 export type NavItemGroup = {
   groupTitleKey: TranslationKey;
+  /** Shown on nested groups (the sidebar's hover flyouts). */
+  icon?: LucideIcon;
+  /** Title to show instead of `groupTitleKey` for particular levels. */
+  levelTitleKeys?: Partial<Record<EUserLevels, TranslationKey>>;
   items: NavItem[];
   groups?: NavItemGroup[];
   when?: (flags: NavFlags) => boolean;
@@ -132,6 +139,11 @@ function buildNavItems(): NavItemGroup[] {
     },
     {
       groupTitleKey: "nav.groups.sales",
+      // Business owners and clients are the ones paying — it isn't "sales" to them.
+      levelTitleKeys: {
+        [EUserLevels.SUPER_ADMIN]: "nav.groups.billing",
+        [EUserLevels.CLIENT]: "nav.groups.billing",
+      },
       items: [
         {
           titleKey: "nav.items.billings",
@@ -151,6 +163,11 @@ function buildNavItems(): NavItemGroup[] {
       groups: [
         {
           groupTitleKey: "nav.groups.salesOperations",
+          icon: Briefcase,
+          levelTitleKeys: {
+            [EUserLevels.SUPER_ADMIN]: "nav.groups.billingOperations",
+            [EUserLevels.CLIENT]: "nav.groups.billingOperations",
+          },
           items: [
             {
               titleKey: "nav.items.companies",
@@ -208,6 +225,7 @@ function buildNavItems(): NavItemGroup[] {
       groups: [
         {
           groupTitleKey: "nav.groups.purchasing",
+          icon: ShoppingCart,
           when: ({ inventory }) => inventory.inventoryEnabled,
           items: [
             {
@@ -238,6 +256,7 @@ function buildNavItems(): NavItemGroup[] {
         },
         {
           groupTitleKey: "nav.groups.inventory",
+          icon: Warehouse,
           when: ({ inventory }) => inventory.inventoryEnabled,
           items: [
             {
@@ -534,6 +553,7 @@ export function getNavItems(
 
     const filteredGroup = {
       ...group,
+      groupTitleKey: group.levelTitleKeys?.[level] ?? group.groupTitleKey,
       items: group.items
         .filter((item) => allowedForUser(item, user, flags))
         .map((item) => withLevelUrl(item, level)),

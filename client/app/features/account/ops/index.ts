@@ -31,6 +31,10 @@ export const accountPageOps = createOps({
       "disableTwoFactor",
       "setPreferredTwoFactor",
       "regenerateRecoveryCodes",
+      "trustedDevices",
+      "setTrustedDeviceSettings",
+      "removeTrustedDevice",
+      "removeAllTrustedDevices",
     ]),
     // The session carries the user's name/email — refresh it after an edit.
     pickOps(accountOpsCore, {

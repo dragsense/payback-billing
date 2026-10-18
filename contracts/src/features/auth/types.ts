@@ -16,6 +16,7 @@ import type {
   disableTwoFactorSchema,
   operatorTwoFactorSchema,
   twoFactorLoginMethodSchema,
+  trustedDeviceSettingsSchema,
 } from "./schema";
 import type { ILoginResponse, ITwoFactorChallenge } from "./interface";
 
@@ -41,6 +42,9 @@ export type TSetPreferredTwoFactorData = z.infer<
 export type TDisableTwoFactorData = z.infer<typeof disableTwoFactorSchema>;
 export type TOperatorTwoFactorData = z.infer<typeof operatorTwoFactorSchema>;
 export type TTwoFactorLoginMethod = z.infer<typeof twoFactorLoginMethodSchema>;
+export type TTrustedDeviceSettingsData = z.infer<
+  typeof trustedDeviceSettingsSchema
+>;
 
 /** `POST /auth/login` — a session, or the second step when two-factor is on. */
 export type TLoginResult = ILoginResponse | ITwoFactorChallenge;

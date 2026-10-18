@@ -140,6 +140,8 @@ export const twoFactorChallengeSchema = z.object({
   expiresAt: z.string(),
   /** Masked inbox the email code goes to, e.g. `j***@acme.com`. */
   emailHint: z.string().nullable(),
+  /** Days "remember this device" lasts for this user — 0 hides the option. */
+  rememberDeviceDays: z.number().int(),
 });
 
 /** `POST /auth/2fa/email` — send (or resend) a challenge's email code. */
@@ -152,6 +154,8 @@ export const verifyTwoFactorSchema = z.object({
   challengeId: z.string().uuid("Invalid challenge"),
   method: z.nativeEnum(ETwoFactorMethod),
   code: z.string().trim().min(6, "Enter the code").max(20),
+  /** Skip the second step on this browser for the user's remember period. */
+  rememberDevice: z.boolean().optional(),
 });
 
 /** A user's two-factor settings — never the secret itself. */
@@ -222,4 +226,37 @@ export const disableTwoFactorSchema = confirmPasswordSchema.extend({
 export const operatorTwoFactorSchema = confirmPasswordSchema.extend({
   method: twoFactorLoginMethodSchema,
   enabled: z.boolean(),
+});
+
+/** How long "remember this device" lasts — 0 switches it off. */
+export const TRUSTED_DEVICE_DAY_OPTIONS = [0, 7, 14, 30, 60, 90] as const;
+export const DEFAULT_TRUSTED_DEVICE_DAYS = 30;
+
+/** A browser that may skip the second step until `expiresAt`. */
+export const trustedDeviceSchema = z.object({
+  id: z.string().uuid(),
+  deviceName: z.string().nullable(),
+  ipAddress: z.string().nullable(),
+  createdAt: z.string(),
+  lastUsedAt: z.string(),
+  expiresAt: z.string(),
+  /** The browser making this request. */
+  current: z.boolean(),
+});
+
+/** `GET /auth/trusted-devices`. */
+export const trustedDevicesResponseSchema = z.object({
+  rememberDays: z.number().int(),
+  devices: z.array(trustedDeviceSchema),
+});
+
+/** `PATCH /auth/trusted-devices/settings`. */
+export const trustedDeviceSettingsSchema = z.object({
+  rememberDays: z
+    .number()
+    .int()
+    .refine(
+      (days) => (TRUSTED_DEVICE_DAY_OPTIONS as readonly number[]).includes(days),
+      "Pick one of the offered periods",
+    ),
 });

@@ -22,6 +22,7 @@ export class RefreshTokenEntity extends GeneralBaseEntity {
   @Column({ type: "varchar" })
   token!: string;
 
+  /** "rotated" once spent by a refresh — a replay after that is theft. */
   @Column({ type: "varchar", nullable: true })
   lastToken!: string | null;
 

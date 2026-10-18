@@ -221,7 +221,18 @@ export function SubscriptionFormModal({
           // Always written, so the plan's invoices follow this choice.
           const body = {
             ...values,
-            settings: { ...(row?.settings ?? {}), integrationTypes: filingTypes },
+            settings: {
+              ...(row?.settings ?? {}),
+              // Only authorities filed in the plan's currency: its invoices
+              // are raised unattended, with no one to give a rate.
+              integrationTypes: filingTypes.filter((type) =>
+                integrations.options.some(
+                  (option) =>
+                    option.type === type &&
+                    option.currency === values.billingCurrency,
+                ),
+              ),
+            },
           };
           if (row) {
             await submit({ id: row.id, ...body } as TUpdateSubscriptionData & {
@@ -281,13 +292,22 @@ export function SubscriptionFormModal({
             {fields.supportsCustomDomain}
             {/* Where this plan's invoices are filed — the platform's own tax
                 authorities, kept in the plan's `settings`. */}
-            <FilingChoice
-              options={integrations.options}
-              loading={integrations.loading}
-              value={filingTypes}
-              onChange={setFilingTypes}
-              noneHint={t("clientSubscriptionPlans.filingNoneHint")}
-            />
+            <div className="grid gap-1">
+              <FilingChoice
+                options={integrations.options.filter(
+                  (option) => option.currency === form.watch("billingCurrency"),
+                )}
+                loading={integrations.loading}
+                value={filingTypes}
+                onChange={setFilingTypes}
+                noneHint={t("clientSubscriptionPlans.filingNoneHint")}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("clientSubscriptionPlans.filingCurrencyHint", {
+                  currency: form.watch("billingCurrency") ?? "",
+                })}
+              </p>
+            </div>
             {/* Split in two: the filing identifiers, and the rates that
                 seed every invoice this plan raises. */}
             <FormSection

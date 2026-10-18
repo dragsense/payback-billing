@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { ChevronDown, LogOutIcon } from "lucide-react";
+import { LogOutIcon } from "lucide-react";
 import { EUserLevels, type IAuthUser } from "@payback-billing/contracts";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
@@ -15,9 +15,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
 } from "~/components/ui/sidebar";
 import {
@@ -30,6 +27,7 @@ import { useLogout } from "~/features/auth/hooks";
 import { useHostBrand } from "~/lib/host-brand";
 import { useI18n } from "~/hooks";
 import { useNavigationFlags } from "~/layouts/navigation/use-navigation-flags";
+import { NavFlyoutGroup } from "./nav-flyout-group";
 
 /** A business portal's own branding (from `portal-bootstrap`) — overrides the app's. */
 export type SidebarBranding = {
@@ -49,13 +47,6 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
   const location = useLocation();
   const flags = useNavigationFlags();
   const navGroups = getNavItems(user, flags);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    "nav.groups.salesOperations": true,
-    "nav.groups.purchasing": true,
-    "nav.groups.inventory": true,
-  });
-  const toggleGroup = (key: string) =>
-    setOpenGroups((open) => ({ ...open, [key]: !open[key] }));
   // The host decides: a business host never shows the app's own brand.
   const host = useHostBrand();
   const brandTitle = branding?.title?.trim() || host.title;
@@ -74,13 +65,15 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
   const initials =
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
 
-  const renderItem = (item: NavItem, nested = false) => {
+  const isItemActive = (item: NavItem) =>
+    !item.external &&
+    (location.pathname === item.url ||
+      location.pathname.startsWith(`${item.url}/`));
+
+  const renderItem = (item: NavItem) => {
     const Icon = item.icon;
     const label = t(item.titleKey);
-    const isActive =
-      !item.external &&
-      (location.pathname === item.url ||
-        location.pathname.startsWith(`${item.url}/`));
+    const isActive = isItemActive(item);
     const link = item.external ? (
       <a href={item.url} target="_blank" rel="noreferrer">
         {Icon ? <Icon /> : null}
@@ -92,16 +85,6 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
         <span>{label}</span>
       </Link>
     );
-
-    if (nested) {
-      return (
-        <SidebarMenuSubItem key={`${item.titleKey}-${item.url}`}>
-          <SidebarMenuSubButton asChild isActive={isActive}>
-            {link}
-          </SidebarMenuSubButton>
-        </SidebarMenuSubItem>
-      );
-    }
 
     return (
       <SidebarMenuItem key={`${item.titleKey}-${item.url}`}>
@@ -183,33 +166,14 @@ export function AppSidebar({ user, branding }: AppSidebarProps) {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => renderItem(item))}
-                  {group.groups?.map((nestedGroup) => {
-                    const nestedIsOpen =
-                      openGroups[nestedGroup.groupTitleKey] ?? false;
-                    return (
-                      <SidebarMenuItem key={nestedGroup.groupTitleKey}>
-                        <SidebarMenuButton
-                          type="button"
-                          aria-expanded={nestedIsOpen}
-                          onClick={() =>
-                            toggleGroup(nestedGroup.groupTitleKey)
-                          }
-                        >
-                          <span>{t(nestedGroup.groupTitleKey)}</span>
-                          <ChevronDown
-                            className={`ms-auto transition-transform ${nestedIsOpen ? "rotate-180" : ""}`}
-                          />
-                        </SidebarMenuButton>
-                        {nestedIsOpen && nestedGroup.items.length > 0 ? (
-                          <SidebarMenuSub>
-                            {nestedGroup.items.map((item) =>
-                              renderItem(item, true),
-                            )}
-                          </SidebarMenuSub>
-                        ) : null}
-                      </SidebarMenuItem>
-                    );
-                  })}
+                  {group.groups?.map((nestedGroup) => (
+                    <NavFlyoutGroup
+                      key={nestedGroup.groupTitleKey}
+                      group={nestedGroup}
+                      isItemActive={isItemActive}
+                      sidebarSide={sidebarSide}
+                    />
+                  ))}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

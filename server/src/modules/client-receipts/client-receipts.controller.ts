@@ -42,6 +42,7 @@ import {
   type TUpdateClientReceiptData,
 } from "@payback-billing/contracts";
 import { RequirePermissions , RequireUserLevels } from "../../common/auth";
+import { sendPrintHtml } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { RequestContext } from "../../common/context";
 import { ClientReceiptsService } from "./client-receipts.service";
@@ -215,7 +216,7 @@ export class ClientReceiptsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Res() res: Response,
   ): Promise<void> {
-    res.type("html").send(await this.receipts.printHtml(id));
+    sendPrintHtml(res, await this.receipts.printHtml(id));
   }
 
   /** Emails the printed page to the other party. */

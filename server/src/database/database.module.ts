@@ -29,7 +29,7 @@ import {
 import { ClientSubscriptionBillingEntity } from "../modules/client-subscriptions/entities";
 import { BusinessThemeEntity } from "../modules/business-themes/entities";
 import {
-  BillingIntegrationStatusEntity,
+  BillingTaxFilingEntity,
   BusinessIntegrationEntity,
 } from "../modules/business-integrations/entities";
 import { SubscriptionEntity } from "../modules/subscriptions/entities";
@@ -49,6 +49,7 @@ import {
 import { ScheduleEntity } from "../common/schedule/entities";
 import { OtpCodeEntity } from "../modules/auth/entities/otp-code.entity";
 import { UserTwoFactorEntity } from "../modules/auth/entities/user-two-factor.entity";
+import { TrustedDeviceEntity } from "../modules/auth/entities/trusted-device.entity";
 import { RefreshTokenEntity } from "../modules/auth/entities/refresh-token.entity";
 import { ApiKeyEntity } from "../common/api-keys/entities/api-key.entity";
 import {
@@ -93,7 +94,7 @@ import {
             PurchaseItemEntity,
             InventoryMovementEntity,
             BusinessIntegrationEntity,
-            BillingIntegrationStatusEntity,
+            BillingTaxFilingEntity,
             BusinessSubscriptionBillingEntity,
             ClientEntity,
             ClientSubscriptionPlanEntity,
@@ -104,6 +105,7 @@ import {
             RefreshTokenEntity,
             OtpCodeEntity,
             UserTwoFactorEntity,
+            TrustedDeviceEntity,
             ApiKeyEntity,
             SettingEntity,
             Resource,

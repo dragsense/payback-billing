@@ -7,6 +7,7 @@ import {
 } from "@payback-billing/contracts";
 import { SurfaceCard } from "~/components/layout-ui";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { DEFAULT_HOME, PUBLIC_ROUTES } from "~/config";
@@ -35,6 +36,7 @@ export function TwoFactorForm({
     () => challenge?.preferredMethod ?? ETwoFactorMethod.TOTP,
   );
   const [code, setCode] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(false);
   // The server mails the code itself when email is the preferred method.
   const [secondsLeft, setSecondsLeft] = useState(() =>
     challenge?.preferredMethod === ETwoFactorMethod.EMAIL ? COOLDOWN_SECONDS : 0,
@@ -87,6 +89,7 @@ export function TwoFactorForm({
       challengeId: challenge.challengeId,
       method,
       code: code.trim(),
+      rememberDevice,
     };
     await submit(body, undefined, {
       onSuccess: () => {
@@ -193,6 +196,21 @@ export function TwoFactorForm({
                 ? t("auth.otp.resend")
                 : t("auth.twoFactor.sendEmail")}
           </Button>
+        ) : null}
+
+        {challenge.rememberDeviceDays > 0 ? (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="two-factor-remember"
+              checked={rememberDevice}
+              onCheckedChange={(checked) => setRememberDevice(checked === true)}
+            />
+            <Label htmlFor="two-factor-remember" className="font-normal">
+              {t("auth.twoFactor.rememberDevice", {
+                days: challenge.rememberDeviceDays,
+              })}
+            </Label>
+          </div>
         ) : null}
 
         {notice ? (

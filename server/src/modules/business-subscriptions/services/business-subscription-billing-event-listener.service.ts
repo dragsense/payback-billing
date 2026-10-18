@@ -425,6 +425,12 @@ export class BusinessSubscriptionBillingEventListener
     const creditNote = credit > 0 ? ` (upgrade, credited ${credit.toFixed(2)})` : "";
     const titleSuffix = opts.recurring ? " (Recurring)" : `${feeNote}${creditNote}`;
 
+    const billingCurrency =
+      subscription.billingCurrency ?? ESubscriptionBillingCurrency.USD;
+    const enabled = await this.billings.listEnabledIntegrations();
+    // Any enabled tax integration makes every subscription line taxable.
+    const isTaxable = enabled.length > 0;
+
     const created = await this.billings.create({
       title: `Business Subscription Payment - ${subscription.title}${titleSuffix}`,
       description: opts.recurring
@@ -433,13 +439,12 @@ export class BusinessSubscriptionBillingEventListener
       lineItems: this.buildLineItems(subscription, frequency, {
         ...opts,
         credit,
-      }),
+      }).map((item) => ({ ...item, isTaxable })),
       taxRate: Number(subscription.taxRate) || 0,
       issueDate: now,
       dueDate: due,
       type: EBillingType.SALE_INVOICE,
-      billingCurrency:
-        subscription.billingCurrency ?? ESubscriptionBillingCurrency.USD,
+      billingCurrency,
       companyId: company.id,
       saleType: subscription.saleType ?? "Services",
       uoM: subscription.uoM ?? "Numbers, pieces, units",
@@ -451,12 +456,16 @@ export class BusinessSubscriptionBillingEventListener
       extraTax: subscription.extraTax,
       fedPayable: subscription.fedPayable,
       // Where the invoice is filed is the plan's own setting. The platform is
-      // the seller here, so these are its authorities; none ticked files nowhere.
+      // the seller here, so these are its authorities; none ticked files
+      // nowhere. Only those filed in the invoice's own currency — it is raised
+      // unattended, with no one to give a conversion rate.
       integrationTypes: (Array.isArray(subscription.settings?.integrationTypes)
         ? subscription.settings.integrationTypes
         : []
       ).filter((type): type is EIntegrationType =>
-        Object.values(EIntegrationType).includes(type as EIntegrationType),
+        enabled.some(
+          (option) => option.type === type && option.currency === billingCurrency,
+        ),
       ),
     });
 

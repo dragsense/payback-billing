@@ -14,6 +14,7 @@ import type {
   TDuplicateBillingData,
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
+  TTaxFilingRate,
   TUpdateBillingDocumentsData,
   TUpdateBillingData,
   TUpdateBillingLineItemsData,
@@ -153,6 +154,8 @@ class BillingsService extends BaseService<IBilling> {
       integrationType?: string;
       /** File every imported row with these tax authorities. */
       integrationTypes?: string[];
+      /** Rates for the authorities filed in another currency. */
+      taxFilingRates?: TTaxFilingRate[];
     },
   ) {
     const form = new FormData();
@@ -162,6 +165,8 @@ class BillingsService extends BaseService<IBilling> {
     if (body.integrationType) form.append("integrationType", body.integrationType);
     if (body.integrationTypes?.length)
       form.append("integrationTypes", body.integrationTypes.join(","));
+    if (body.taxFilingRates?.length)
+      form.append("taxFilingRates", JSON.stringify(body.taxFilingRates));
     form.append("createClient", String(Boolean(body.createClient)));
     return apiRequest<IMessageResponse>("/billings/import/excel", {
       method: "POST",

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { IBusiness, ICompany } from "@payback-billing/contracts";
+import { CopyField } from "~/components/credential-modal";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { useI18n } from "~/hooks";
@@ -65,6 +66,14 @@ export function BusinessDetailSidebar({
           {t(isActive ? "businesses.status.active" : "businesses.status.inactive")}
         </Badge>
       </div>
+
+      {business.tenantId ? (
+        <CopyField
+          label={t("businesses.detail.tenantId")}
+          value={business.tenantId}
+          mono
+        />
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {editBusiness.allowed ? (

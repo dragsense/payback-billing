@@ -31,15 +31,19 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
   return raw === "true" || raw === "1";
 }
 
+/** Public origin + path the server is reached at, e.g. `https://app.com/server`. */
+export function uploadPublicBaseUrl(): string {
+  const port = process.env.GATEWAY_EXPOSE || process.env.PORT || "8088";
+  return (
+    process.env.UPLOAD_PUBLIC_BASE_URL || `http://localhost:${port}/server`
+  ).replace(/\/$/, "");
+}
+
 export default registerAs(
   "storage",
   (): StorageConfig => {
     const driver = parseDriver(process.env.STORAGE_DRIVER);
-    const port = process.env.GATEWAY_EXPOSE || process.env.PORT || "8088";
-    const publicBaseUrl = (
-      process.env.UPLOAD_PUBLIC_BASE_URL ||
-      `http://localhost:${port}/server`
-    ).replace(/\/$/, "");
+    const publicBaseUrl = uploadPublicBaseUrl();
 
     const config: StorageConfig = {
       driver,

@@ -1,3 +1,4 @@
+import { calculateBillingTotals } from "@payback-billing/contracts";
 import type { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
@@ -816,6 +817,72 @@ export class BillingsCompanyAndLineItems1787300000000
       CREATE INDEX IF NOT EXISTS "idx_billing_line_items_billingId"
         ON "billing_line_items" ("billingId")
     `);
+
+    // ── amount is the grand total, taxes included ─────────────────────────
+    // Payback stored the pre-tax sum, so a taxed invoice asked for less than
+    // its own detail page showed. Recompute with the one shared formula, then
+    // let what was paid decide the status against the corrected amount.
+    const billings: {
+      id: string;
+      status: string;
+      paidAmount: string | null;
+      taxRate: string | null;
+      bedTax: string | null;
+      fedPayable: string | null;
+      discount: string | null;
+      extraTax: string | null;
+      furtherTax: string | null;
+      stWithheldAtSource: string | null;
+      lineItems: { quantity: string; unitPrice: string; isTaxable: boolean }[];
+    }[] = await queryRunner.query(`
+      SELECT b."id", b."status", b."paidAmount", b."taxRate", b."bedTax",
+             b."fedPayable", b."discount", b."extraTax", b."furtherTax",
+             b."stWithheldAtSource",
+             json_agg(json_build_object(
+               'quantity', li."quantity",
+               'unitPrice', li."unitPrice",
+               'isTaxable', li."isTaxable"
+             )) AS "lineItems"
+      FROM "billings" b
+      JOIN "billing_line_items" li
+        ON li."billingId" = b."id" AND li."deletedAt" IS NULL
+      GROUP BY b."id"
+    `);
+    for (const billing of billings) {
+      const amount = calculateBillingTotals({
+        lineItems: billing.lineItems.map((item) => ({
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice),
+          isTaxable: item.isTaxable,
+        })),
+        taxRate: Number(billing.taxRate) || 0,
+        bedTax: billing.bedTax === null ? null : Number(billing.bedTax),
+        fedPayable: billing.fedPayable === null ? null : Number(billing.fedPayable),
+        discount: billing.discount === null ? null : Number(billing.discount),
+        extraTax: billing.extraTax === null ? null : Number(billing.extraTax),
+        furtherTax: billing.furtherTax === null ? null : Number(billing.furtherTax),
+        stWithheldAtSource:
+          billing.stWithheldAtSource === null
+            ? null
+            : Number(billing.stWithheldAtSource),
+      }).grandTotal;
+      // Only a recorded payment moves the status; cancelled, refunded and
+      // failed billings, and anything with nothing paid, keep theirs.
+      const paid = Number(billing.paidAmount) || 0;
+      const settles = ["PENDING", "OVERDUE", "PARTIALLY_PAID", "PAID"].includes(
+        billing.status,
+      );
+      const status =
+        !settles || paid <= 0
+          ? billing.status
+          : paid >= amount
+            ? "PAID"
+            : "PARTIALLY_PAID";
+      await queryRunner.query(
+        `UPDATE "billings" SET "amount" = $1, "status" = $2 WHERE "id" = $3`,
+        [amount, status, billing.id],
+      );
+    }
 
     // ── History records a status, not just a message ───────────────────────
     await queryRunner.query(`

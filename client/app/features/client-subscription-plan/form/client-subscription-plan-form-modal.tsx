@@ -217,8 +217,19 @@ export function ClientSubscriptionPlanFormModal({
         onSubmit={async (values) => {
           const body: Record<string, unknown> = {
             ...values,
-            // Always written, so the plan's invoices follow this choice.
-            settings: { ...(row?.settings ?? {}), integrationTypes },
+            // Always written, so the plan's invoices follow this choice —
+            // only authorities filed in the plan's currency, since its
+            // invoices are raised unattended, with no one to give a rate.
+            settings: {
+              ...(row?.settings ?? {}),
+              integrationTypes: integrationTypes.filter((type) =>
+                integrations.options.some(
+                  (option) =>
+                    option.type === type &&
+                    option.currency === values.billingCurrency,
+                ),
+              ),
+            },
           };
           for (const key of NULLABLE_TEXT) {
             if (body[key] === "") body[key] = null;
@@ -302,13 +313,23 @@ export function ClientSubscriptionPlanFormModal({
                 {fields.stWithheldAtSource}
               </FormSection>
 
-              <FilingChoice
-                options={integrations.options}
-                loading={integrations.loading}
-                value={integrationTypes}
-                onChange={setIntegrationTypes}
-                noneHint={t("clientSubscriptionPlans.filingNoneHint")}
-              />
+              <div className="grid gap-1">
+                <FilingChoice
+                  options={integrations.options.filter(
+                    (option) =>
+                      option.currency === form.watch("billingCurrency"),
+                  )}
+                  loading={integrations.loading}
+                  value={integrationTypes}
+                  onChange={setIntegrationTypes}
+                  noneHint={t("clientSubscriptionPlans.filingNoneHint")}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("clientSubscriptionPlans.filingCurrencyHint", {
+                    currency: form.watch("billingCurrency") ?? "",
+                  })}
+                </p>
+              </div>
 
               {fields.termsAndConditions}
             </>

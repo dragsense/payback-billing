@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { IMessageResponse } from "../../common/interface";
 import {
-  billingIntegrationStatusListQuerySchema,
+  billingTaxFilingListQuerySchema,
   businessIntegrationListQuerySchema,
   createBusinessIntegrationFormSchema,
   createBusinessIntegrationSchema,
@@ -37,6 +37,6 @@ export type TCreateBusinessIntegrationResponse = IMessageResponse & {
   id: string;
 };
 
-export type TBillingIntegrationStatusListQuery = z.infer<
-  typeof billingIntegrationStatusListQuerySchema
+export type TBillingTaxFilingListQuery = z.infer<
+  typeof billingTaxFilingListQuerySchema
 >;

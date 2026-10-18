@@ -15,6 +15,11 @@ import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
 import { useOp, type MutationOpComponentProps } from "~/ops";
+import {
+  TaxFilingRatesInput,
+  toTaxFilingRates,
+  type TaxFilingRateDrafts,
+} from "./tax-filing-rates";
 
 /** The options come from this module's own `getBillingIntegrations` op. */
 const OPTIONS_OP = "getBillingIntegrations";
@@ -54,6 +59,7 @@ function SendForm({
   const [result, setResult] = useState<TSendBillingIntegrationResponse | null>(
     null,
   );
+  const [rateDrafts, setRateDrafts] = useState<TaxFilingRateDrafts>({});
 
   useEffect(() => {
     if (optionsOp.kind === "query") optionsOp.setParams({ billingId: billing.id });
@@ -79,8 +85,25 @@ function SendForm({
     if (first) setSelected(first.type);
   }, [options, selected]);
 
+  // Each authority starts on the rate saved on its filing.
+  const optionsData = optionsOp.kind === "query" ? optionsOp.data : undefined;
+  useEffect(() => {
+    setRateDrafts(
+      Object.fromEntries(
+        options.map((option) => [option.type, option.conversionRate]),
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionsData]);
+
   const chosen = options.find((o) => o.type === selected);
   const alreadySent = chosen?.status === EIntegrationSubmissionStatus.SUBMITTED;
+  // Filed in another currency than the billing: the rate is confirmed here.
+  const rateAuthorities =
+    chosen && billing.billingCurrency && chosen.currency !== billing.billingCurrency
+      ? [chosen]
+      : [];
+  const rates = toTaxFilingRates(rateAuthorities, rateDrafts);
 
   const send = async () => {
     if (!selected) return;
@@ -88,6 +111,7 @@ function SendForm({
     const response = (await submit({
       id: billing.id,
       type: selected,
+      ...(rates?.[0] ? { conversionRate: rates[0].conversionRate } : {}),
     })) as TSendBillingIntegrationResponse;
     setResult(response);
     // Accepted by the authority — the same send-off a billing paid in full gets.
@@ -124,7 +148,7 @@ function SendForm({
           </Button>
           <Button
             type="button"
-            disabled={!selected || alreadySent || isPending}
+            disabled={!selected || alreadySent || isPending || !rates}
             onClick={() => void send().catch(() => {})}
           >
             {isPending
@@ -193,6 +217,21 @@ function SendForm({
             );
           })
         )}
+
+        {rateAuthorities.length && !alreadySent ? (
+          <div className="grid gap-2 rounded-lg border border-border/70 p-3">
+            <TaxFilingRatesInput
+              authorities={rateAuthorities}
+              billingCurrency={billing.billingCurrency ?? ""}
+              value={rateDrafts}
+              onChange={setRateDrafts}
+              disabled={isPending}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("billings.taxRates.sendNote")}
+            </p>
+          </div>
+        ) : null}
 
         {result ? (
           <p

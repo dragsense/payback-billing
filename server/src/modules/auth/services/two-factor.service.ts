@@ -32,6 +32,7 @@ import {
   sealSecret,
 } from "../utils/auth-crypto";
 import { OtpService } from "./otp.service";
+import { TrustedDeviceService } from "./trusted-device.service";
 
 const TOTP_PERIOD = 30;
 const TOTP_DIGITS = 6;
@@ -78,6 +79,7 @@ export class TwoFactorService {
     private readonly entityService: EntityService,
     private readonly otp: OtpService,
     private readonly users: BaseUsersService,
+    private readonly trustedDevices: TrustedDeviceService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
@@ -102,7 +104,13 @@ export class TwoFactorService {
       EOtpPurpose.TWO_FACTOR,
       { send: preferred === ETwoFactorMethod.EMAIL },
     );
-    return toChallenge(challenge, methods, preferred, user.email);
+    return toChallenge(
+      challenge,
+      methods,
+      preferred,
+      user.email,
+      await this.trustedDevices.rememberDays(user.id),
+    );
   }
 
   /**
@@ -124,6 +132,7 @@ export class TwoFactorService {
       [ETwoFactorMethod.TOTP],
       ETwoFactorMethod.TOTP,
       null,
+      await this.trustedDevices.rememberDays(user.id),
     );
   }
 
@@ -600,6 +609,7 @@ function toChallenge(
   methods: TTwoFactorLoginMethod[],
   preferredMethod: TTwoFactorLoginMethod | null,
   email: string | null,
+  rememberDeviceDays: number,
 ): ITwoFactorChallenge {
   return {
     twoFactorRequired: true,
@@ -609,5 +619,6 @@ function toChallenge(
     expiresAt: challenge.expiresAt,
     emailHint:
       email && methods.includes(ETwoFactorMethod.EMAIL) ? maskEmail(email) : null,
+    rememberDeviceDays,
   };
 }

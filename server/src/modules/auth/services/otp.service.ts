@@ -3,6 +3,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { randomUUID } from "node:crypto";
 import { EOtpPurpose, type IOtpChallenge } from "@payback-billing/contracts";
 import type { AuthConfig } from "../../../config";
 import { UserEntity } from "../../../common/base";
@@ -85,11 +86,29 @@ export class OtpService {
   }
 
   /**
+   * What a challenge for an email with no account looks like: the same shape
+   * and message, a random id no code will ever match. Answering differently
+   * would tell anyone which emails have accounts.
+   */
+  decoyChallenge(purpose: EOtpPurpose): IOtpChallenge {
+    return {
+      challengeId: randomUUID(),
+      purpose,
+      expiresAt: new Date(Date.now() + this.auth.otpTtlMs).toISOString(),
+      message: "If an account exists for that email, an OTP was sent.",
+    };
+  }
+
+  /**
    * Send a fresh code for an open challenge — the old challenge is closed and
    * a new one (new id, new expiry) replaces it. Throttled per challenge.
    */
   async resendChallenge(challengeId: string): Promise<IOtpChallenge> {
     const row = await this.loadOpen(challengeId);
+    // A decoy (see `decoyChallenge`) resends like a real one.
+    if (!row && !(await this.otps.get(challengeId, { access: [] }))) {
+      return this.decoyChallenge(EOtpPurpose.EMAIL_LOGIN);
+    }
     if (!row || IN_PLACE_PURPOSES.includes(row.purpose)) {
       throw new BadRequestException("This code can no longer be resent");
     }

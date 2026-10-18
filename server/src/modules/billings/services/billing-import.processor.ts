@@ -1,6 +1,7 @@
 import { OnQueueFailed, Process, Processor } from "@nestjs/bull";
 import { Injectable } from "@nestjs/common";
 import type { Job } from "bull";
+import { BaseBusinessService } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import { BILLING_QUEUE } from "./billing-backup.service";
 import {
@@ -18,7 +19,10 @@ import {
 @Processor(BILLING_QUEUE)
 @Injectable()
 export class BillingImportProcessor {
-  constructor(private readonly imports: BillingImportService) {}
+  constructor(
+    private readonly imports: BillingImportService,
+    private readonly businesses: BaseBusinessService,
+  ) {}
 
   @Process(PREPARE_BILLING_IMPORT_JOB)
   async handlePrepare(job: Job<BillingImportJobData>): Promise<void> {
@@ -54,8 +58,14 @@ export class BillingImportProcessor {
     data: BillingImportJobData,
     work: () => Promise<void>,
   ): Promise<void> {
+    // The business too, as a request has it: settings (currency, invoice
+    // defaults) are kept against the business, not the tenant.
+    const business = data.tenantId
+      ? await this.businesses.findByTenantId(data.tenantId)
+      : null;
     await RequestContext.run(async () => {
       if (data.tenantId) RequestContext.set("tenantId", data.tenantId);
+      if (business) RequestContext.set("businessId", business.id);
       if (data.userId) RequestContext.set("userId", data.userId);
       if (data.userLevel !== null) {
         RequestContext.set("userLevel", data.userLevel);

@@ -21,6 +21,7 @@ import { InvoiceReturnStatus1791700000000 } from "./1791700000000-invoice-return
 import { TwoFactor1791800000000 } from "./1791800000000-two-factor";
 import { Contacts1791900000000 } from "./1791900000000-contacts";
 import { SyncLevelPrivileges1792000000000 } from "./1792000000000-sync-level-privileges";
+import { TaxFilings1792100000000 } from "./1792100000000-tax-filings";
 
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
@@ -54,4 +55,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   TwoFactor1791800000000,
   Contacts1791900000000,
   SyncLevelPrivileges1792000000000,
+  TaxFilings1792100000000,
 ];

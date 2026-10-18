@@ -25,7 +25,7 @@ import {
   type TRequestReportExportResponse,
 } from "@payback-billing/contracts";
 import { RequirePermissions , RequireUserLevels } from "../../common/auth";
-import { SkipEncryption } from "../../common/security";
+import { sendPrintHtml, SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { InventoryReportExportService } from "./inventory-report-export.service";
 import { describeFilters } from "./inventory-reports.controller";
@@ -151,6 +151,6 @@ export class SalesReportsController {
     const data = await this.reports.run(report, query, GROUP, {
       limit: INLINE_EXPORT_ROWS,
     });
-    res.type("html").send(this.exports.toHtml(data, describeFilters(data, query)));
+    sendPrintHtml(res, this.exports.toHtml(data, describeFilters(data, query)));
   }
 }

@@ -6,6 +6,7 @@ import {
   type ICompany,
   type IPaginatedResponse,
   type TBillingInvoiceSettings,
+  type TCreateBillingData,
   type TCreateBillingLineItemData,
 } from "@payback-billing/contracts";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
@@ -16,6 +17,12 @@ import { useMaybeOp, useOp, type MutationOpComponentProps } from "~/ops";
 import type { TBillingWithDetails } from "../api";
 import { ConversionRateHint } from "./conversion-rate-input";
 import { FilingChoice, useEnabledIntegrations } from "./filing-choice";
+import {
+  TaxFilingRatesModal,
+  authoritiesNeedingRate,
+  toTaxFilingRates,
+  type TaxFilingRateDrafts,
+} from "./tax-filing-rates";
 import {
   LineItemsInput,
   emptyLineItem,
@@ -100,6 +107,30 @@ export function BillingFormModal({
   const [integrationTypes, setIntegrationTypes] =
     useState<EIntegrationType[]>([]);
   const integrations = useEnabledIntegrations(isOpen && !isEdit);
+  // A create ticked for authorities in another currency waits here while
+  // their rates are asked for.
+  const [pendingCreate, setPendingCreate] =
+    useState<TCreateBillingData | null>(null);
+  const [rateDrafts, setRateDrafts] = useState<TaxFilingRateDrafts>({});
+  const rateAuthorities = pendingCreate
+    ? authoritiesNeedingRate(
+        integrations.options,
+        integrationTypes,
+        pendingCreate.billingCurrency,
+      )
+    : [];
+
+  const confirmRates = () => {
+    const taxFilingRates = toTaxFilingRates(rateAuthorities, rateDrafts);
+    if (!pendingCreate || !taxFilingRates) return;
+    void submit({ ...pendingCreate, taxFilingRates })
+      .then(() => {
+        setPendingCreate(null);
+        close();
+      })
+      // Back to the form, where the error is shown.
+      .catch(() => setPendingCreate(null));
+  };
 
   useEffect(() => {
     if (!isOpen || isEdit) return;
@@ -136,6 +167,8 @@ export function BillingFormModal({
       isEdit ? (row.invoiceSettings ?? {}) : globalInvoiceSettings,
     );
     setIntegrationTypes([]);
+    setPendingCreate(null);
+    setRateDrafts({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, row.id, globalInvoiceSettings]);
 
@@ -232,10 +265,10 @@ export function BillingFormModal({
             furtherTax: { label: t("invoiceTax.furtherTax") },
             stWithheldAtSource: { label: t("invoiceTax.stWithheldAtSource") },
             billingCurrency: { label: t("common.fields.billingCurrency") },
-            // Only a billing outside PKR converts.
+            // Only a billing outside the default currency converts.
             conversionRate: {
               label: t("billings.fields.conversionRate"),
-              hidden: (values) => values.billingCurrency === "PKR",
+              hidden: (values) => values.billingCurrency === defaultCurrency,
             },
             title: { label: t("common.fields.title") },
             description: { label: t("common.fields.description") },
@@ -272,9 +305,10 @@ export function BillingFormModal({
                 additionalInformation,
               ),
               invoiceSettings,
-              // A PKR billing carries no rate, whatever the field last held.
+              // A billing in the default currency carries no rate, whatever
+              // the field last held.
               conversionRate:
-                values.billingCurrency === "PKR"
+                values.billingCurrency === defaultCurrency
                   ? null
                   : (values.conversionRate ?? null),
             };
@@ -293,12 +327,24 @@ export function BillingFormModal({
                 isTaxable: li.isTaxable,
                 ...(li.productId ? { productId: li.productId } : {}),
               }));
-            await submit({
+            const create = {
               ...values,
               ...extras,
               lineItems: items,
               integrationTypes,
-            });
+            } as TCreateBillingData;
+            // Authorities filed in another currency need their rate first.
+            if (
+              authoritiesNeedingRate(
+                integrations.options,
+                integrationTypes,
+                values.billingCurrency,
+              ).length
+            ) {
+              setPendingCreate(create);
+              return;
+            }
+            await submit(create);
             close();
           }}
         >
@@ -311,15 +357,17 @@ export function BillingFormModal({
                 <div className="sm:col-span-2">{fields.companyId}</div>
               )}
               <div className="sm:col-span-2">{fields.description}</div>
-              {/* Currency and its rate to PKR sit together, then the dates. The
-                  rate only exists for a billing outside PKR. */}
+              {/* Currency and its rate to the default currency sit together,
+                  then the dates. The rate only exists for a billing outside
+                  the default currency. */}
               <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-4">
                 {fields.billingCurrency}
-                {form.watch("billingCurrency") !== "PKR" ? (
+                {form.watch("billingCurrency") !== defaultCurrency ? (
                   <div>
                     {fields.conversionRate}
                     <ConversionRateHint
                       currency={form.watch("billingCurrency")}
+                      target={defaultCurrency}
                       value={form.watch("conversionRate")}
                       onUse={(rate) =>
                         form.setValue("conversionRate", rate, {
@@ -333,6 +381,14 @@ export function BillingFormModal({
                 ) : null}
                 {fields.issueDate}
                 {fields.dueDate}
+                {form.watch("billingCurrency") !== defaultCurrency ? (
+                  <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+                    {t("billings.create.conversion.note", {
+                      currency: form.watch("billingCurrency") ?? "",
+                      target: defaultCurrency,
+                    })}
+                  </p>
+                ) : null}
               </div>
 
               <FormSection
@@ -449,6 +505,16 @@ export function BillingFormModal({
           )}
         </SchemaForm>
       ) : null}
+      <TaxFilingRatesModal
+        open={pendingCreate !== null}
+        authorities={rateAuthorities}
+        billingCurrency={pendingCreate?.billingCurrency ?? ""}
+        value={rateDrafts}
+        onChange={setRateDrafts}
+        onConfirm={confirmRates}
+        onCancel={() => setPendingCreate(null)}
+        isPending={isPending}
+      />
     </Modal>
   );
 }

@@ -45,6 +45,7 @@ import {
   RequirePermissions,
 } from "../../common/auth";
 import type { UserEntity } from "../../common/base";
+import { sendPrintHtml } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { StaffSlipService } from "./staff-slip.service";
 import { StaffService } from "./staff.service";
@@ -119,7 +120,7 @@ export class StaffController {
     query: TStaffSlipQuery,
     @Res() res: Response,
   ): Promise<void> {
-    res.type("html").send(await this.slips.render(id, query));
+    sendPrintHtml(res, await this.slips.render(id, query));
   }
 
   @Post(":id/payments")

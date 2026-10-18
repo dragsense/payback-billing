@@ -18,7 +18,7 @@ import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
 import { FileUploadEntity } from "../../common/file-upload/entities/file-upload.entity";
-import { BillingIntegrationStatusEntity } from "../business-integrations/entities/billing-integration-status.entity";
+import { BillingTaxFilingEntity } from "../business-integrations/entities/billing-tax-filing.entity";
 import { BusinessIntegrationEntity } from "../business-integrations/entities/business-integration.entity";
 import { BusinessThemeEntity } from "../business-themes/entities";
 import { CompaniesService } from "../companies";
@@ -52,6 +52,9 @@ type TaxIdentity = {
 };
 
 type Branding = { accent: string; accent2: string };
+
+/** The billing's total in another currency, printed under the grand total. */
+type Conversion = { currency: string; rate: number };
 
 type Party = {
   name: string;
@@ -163,7 +166,39 @@ export class InvoiceService {
       tax,
       taxType: type,
       fbrInvoiceNo,
+      conversion: await this.conversion(details, type),
     });
+  }
+
+  /**
+   * What the total converts to: on a tax-authority copy, that filing's rate
+   * into the authority's currency; otherwise the billing's own rate into the
+   * currency it was saved against. None when there is no rate or nothing to
+   * convert.
+   */
+  private async conversion(
+    billing: BillingEntity,
+    type: EIntegrationType | null,
+  ): Promise<Conversion | null> {
+    const target = type
+      ? await this.entityService
+          .getRepository(BillingTaxFilingEntity)
+          .findOne({ where: { billingId: billing.id, type, deletedAt: IsNull() } })
+          .then((row) =>
+            row?.currency
+              ? { currency: row.currency, rate: Number(row.conversionRate) }
+              : null,
+          )
+      : billing.conversionCurrency
+        ? {
+            currency: billing.conversionCurrency,
+            rate: Number(billing.conversionRate),
+          }
+        : null;
+    if (!target || !target.rate || target.currency === billing.billingCurrency) {
+      return null;
+    }
+    return target;
   }
 
   private fbrInvoiceNumber(invoices: string[]): string | null {
@@ -196,7 +231,7 @@ export class InvoiceService {
     type: EIntegrationType,
   ): Promise<TaxIdentity | null> {
     const row = await this.entityService
-      .getRepository(BillingIntegrationStatusEntity)
+      .getRepository(BillingTaxFilingEntity)
       .findOne({
         where: {
           billingId,
@@ -250,6 +285,7 @@ export class InvoiceService {
       tax: TaxIdentity | null;
       taxType: EIntegrationType | null;
       fbrInvoiceNo: string | null;
+      conversion: Conversion | null;
     },
   ): string {
     // Buyer: the company the invoice names, and its owning portal user for the
@@ -275,6 +311,7 @@ export class InvoiceService {
       tax: opts.tax,
       taxType: opts.taxType,
       fbrInvoiceNo: opts.fbrInvoiceNo,
+      conversion: opts.conversion,
     });
   }
 
@@ -309,6 +346,7 @@ export class InvoiceService {
       tax: TaxIdentity | null;
       taxType: EIntegrationType | null;
       fbrInvoiceNo: string | null;
+      conversion: Conversion | null;
     },
   ): string {
     const {
@@ -320,6 +358,7 @@ export class InvoiceService {
       tax,
       taxType,
       fbrInvoiceNo,
+      conversion,
     } = context;
     const currency = billing.billingCurrency;
     const fmt = (value: number | string) => money(value, currency);
@@ -442,6 +481,15 @@ export class InvoiceService {
           totalBandHtml,
           discountRowHtml,
         ].join("");
+
+    // ── Conversion ──────────────────────────────────────────────────────────
+    const conversionRowsHtml =
+      conversion && !settings.hideConversion
+        ? [
+            `<div class="t-row"><span>Conversion Rate</span><span>1 ${esc(currency)} = ${esc(String(Number(conversion.rate.toFixed(6))))} ${esc(conversion.currency)}</span></div>`,
+            `<div class="t-row t-subtotal"><span>Grand Total (${esc(conversion.currency)})</span><span>${money(totals.grandTotal * conversion.rate, conversion.currency)}</span></div>`,
+          ].join("")
+        : "";
 
     // ── Invoice meta rows (right-hand panel) ────────────────────────────────
     const metaRows: [string, string][] = [
@@ -823,6 +871,7 @@ export class InvoiceService {
         ${paid > 0 ? `<div class="t-row t-paid"><span>Paid Amount</span><span>${fmt(paid)}</span></div>` : ""}
         ${remaining > 0 && paid > 0 ? `<div class="t-row t-remaining"><span>Remaining</span><span>${fmt(remaining)}</span></div>` : ""}
         <div class="t-row t-total"><span>Grand Total</span><span>${fmt(totals.grandTotal)}</span></div>
+        ${conversionRowsHtml}
         ${settings.hideAmountInWords ? "" : `<div class="t-words"><span>Amount (In Words)</span><strong>${esc(amountInWords(totals.grandTotal, currency))}</strong></div>`}
       </div>
     </div>

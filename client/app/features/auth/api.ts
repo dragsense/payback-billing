@@ -5,6 +5,7 @@ import type {
   IMessageResponse,
   IOtpChallenge,
   ITotpSetupResponse,
+  ITrustedDevicesResponse,
   ITwoFactorStatus,
   ITwoFactorUpdateResponse,
   TConfirmEmailOtpData,
@@ -19,6 +20,7 @@ import type {
   TResetPasswordWithOtpData,
   TSendTwoFactorEmailData,
   TSetPreferredTwoFactorData,
+  TTrustedDeviceSettingsData,
   TVerifyOtpData,
   TVerifyTwoFactorData,
   TResendOtpData,
@@ -118,6 +120,26 @@ class AuthService extends BaseService<
       undefined,
       "/2fa/recovery-codes",
     );
+  }
+
+  trustedDevices() {
+    return this.getSingle<ITrustedDevicesResponse>(undefined, "/trusted-devices");
+  }
+
+  setTrustedDeviceSettings(body: TTrustedDeviceSettingsData) {
+    return this.patch<ITrustedDevicesResponse, TTrustedDeviceSettingsData>(
+      body,
+      undefined,
+      "/trusted-devices/settings",
+    );
+  }
+
+  removeTrustedDevice(id: string) {
+    return this.delete<IMessageResponse>(undefined, `/trusted-devices/${id}`);
+  }
+
+  removeAllTrustedDevices() {
+    return this.delete<IMessageResponse>(undefined, "/trusted-devices");
   }
 
   me() {

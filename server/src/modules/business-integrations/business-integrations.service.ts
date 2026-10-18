@@ -20,6 +20,7 @@ import {
   type TCreateBusinessIntegrationResponse,
   type TUpdateBusinessIntegrationInput,
   ESubscriptionAssignmentStatus,
+  ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
 import { IsNull } from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
@@ -44,6 +45,8 @@ import { BusinessIntegrationEntity } from "./entities";
 export type IntegrationFiling = {
   /** The authority's API token — the submission refuses to file without one. */
   token: string | null;
+  /** The currency amounts are filed in. */
+  currency: ESubscriptionBillingCurrency;
   /** PRA's POS registration number. Unused by FBR. */
   posId: string | null;
   company: Pick<
@@ -188,6 +191,8 @@ export class BusinessIntegrationsService implements OnModuleInit {
         );
         return {
           type: integration.type,
+          currency: integration.currency,
+          conversionRate: null,
           companyName: info?.companyName ?? null,
           ntn: info?.ntn ?? null,
           status: null,
@@ -228,6 +233,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
 
     return {
       token: row.token,
+      currency: row.currency,
       posId: row.posId,
       // The integration's own seller company — never the business's.
       company: await this.companies.findForIntegration(row.companyId),
@@ -340,6 +346,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
       tenantId: await this.businesses.platformTenantId(),
       businessId: input.businessId,
       type: input.type as EIntegrationType,
+      currency: input.currency ?? ESubscriptionBillingCurrency.USD,
       // New integrations start on; only the platform owner turns one off.
       isEnabled: true,
       token: input.token ?? null,

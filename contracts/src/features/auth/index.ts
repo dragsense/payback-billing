@@ -24,6 +24,11 @@ export {
   setPreferredTwoFactorSchema,
   disableTwoFactorSchema,
   operatorTwoFactorSchema,
+  TRUSTED_DEVICE_DAY_OPTIONS,
+  DEFAULT_TRUSTED_DEVICE_DAYS,
+  trustedDeviceSchema,
+  trustedDevicesResponseSchema,
+  trustedDeviceSettingsSchema,
 } from "./schema";
 export type {
   IAuthUser,
@@ -34,6 +39,8 @@ export type {
   ITwoFactorStatus,
   ITotpSetupResponse,
   ITwoFactorUpdateResponse,
+  ITrustedDevice,
+  ITrustedDevicesResponse,
 } from "./interface";
 export type {
   TLoginData,
@@ -52,5 +59,6 @@ export type {
   TDisableTwoFactorData,
   TOperatorTwoFactorData,
   TTwoFactorLoginMethod,
+  TTrustedDeviceSettingsData,
   TLoginResult,
 } from "./types";

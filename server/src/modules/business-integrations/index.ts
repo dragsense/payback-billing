@@ -5,5 +5,5 @@ export {
 } from "./business-integrations.service";
 export {
   BusinessIntegrationEntity,
-  BillingIntegrationStatusEntity,
+  BillingTaxFilingEntity,
 } from "./entities";

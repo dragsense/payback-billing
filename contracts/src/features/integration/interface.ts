@@ -1,11 +1,11 @@
 import type { z } from "zod";
 import type {
-  billingIntegrationStatusSchema,
+  billingTaxFilingSchema,
   businessIntegrationSchema,
 } from "./schema";
 
 export interface IBusinessIntegration
   extends z.infer<typeof businessIntegrationSchema> {}
 
-export interface IBillingIntegrationStatus
-  extends z.infer<typeof billingIntegrationStatusSchema> {}
+export interface IBillingTaxFiling
+  extends z.infer<typeof billingTaxFilingSchema> {}

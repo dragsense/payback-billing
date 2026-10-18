@@ -4,7 +4,11 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { BullBoardModule } from "@bull-board/nestjs";
 import { BullAdapter } from "@bull-board/api/bullAdapter";
 import { isBullBoardEnabled } from "../../config/bull-board.config";
-import { BaseNotificationsModule, RolesModule } from "../../common/base";
+import {
+  BaseBusinessModule,
+  BaseNotificationsModule,
+  RolesModule,
+} from "../../common/base";
 import { FileUploadModule } from "../../common/file-upload";
 import { BackupsModule } from "../backups";
 import { DataImportRegistry } from "./data-import.registry";
@@ -31,6 +35,7 @@ import { DataImportEntity } from "./entities/data-import.entity";
         ]
       : []),
     RolesModule,
+    BaseBusinessModule,
     FileUploadModule,
     BaseNotificationsModule,
     BackupsModule,

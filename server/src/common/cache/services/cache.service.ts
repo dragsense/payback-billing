@@ -123,6 +123,33 @@ export class CacheService
     }
   }
 
+  /**
+   * Atomic counter: +1, and the window (`ttl` seconds) starts on the first
+   * hit. Returns the count and seconds left, or null when Redis is off.
+   */
+  async increment(
+    key: string,
+    ttl: number,
+    options?: CacheOptions,
+  ): Promise<{ count: number; ttl: number } | null> {
+    if (!this.isOperational() || !this.client) return null;
+    const full = this.key(key, options?.prefix);
+    try {
+      const result = await this.client
+        .multi()
+        .incr(full)
+        .expire(full, ttl, "NX")
+        .ttl(full)
+        .exec();
+      const count = Number(result?.[0]?.[1] ?? 0);
+      const left = Number(result?.[2]?.[1] ?? ttl);
+      return { count, ttl: left > 0 ? left : ttl };
+    } catch (error) {
+      this.logger.error(`Cache INCR ${full}`, error);
+      return null;
+    }
+  }
+
   async exists(key: string, options?: CacheOptions): Promise<boolean> {
     const value = await this.get(key, options);
     return value !== null;

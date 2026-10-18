@@ -66,6 +66,7 @@ export const INVOICE_SETTING_GROUPS = [
       "hideFurtherTax",
       "hideStWithheld",
       "hideAmountInWords",
+      "hideConversion",
     ],
   },
 ] as const satisfies readonly {

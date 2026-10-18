@@ -8,6 +8,8 @@ import {
   twoFactorChallengeSchema,
   twoFactorStatusSchema,
   twoFactorUpdateResponseSchema,
+  trustedDeviceSchema,
+  trustedDevicesResponseSchema,
 } from "./schema";
 
 /** Response / entity interfaces (value imports so `z.infer` stays resolvable). */
@@ -31,3 +33,8 @@ export interface ITotpSetupResponse
 
 export interface ITwoFactorUpdateResponse
   extends z.infer<typeof twoFactorUpdateResponseSchema> {}
+
+export interface ITrustedDevice extends z.infer<typeof trustedDeviceSchema> {}
+
+export interface ITrustedDevicesResponse
+  extends z.infer<typeof trustedDevicesResponseSchema> {}

@@ -6,8 +6,10 @@ const COPIED_SETTINGS_MARK = "Copied from the owner's user settings";
 /**
  * Currency, sales switches and invoice numbering move from each business
  * owner's user id onto the business (the platform owner's onto the platform
- * business). The owner is the business's `userId`, else its tenant's first
- * admin. Copies only: a key the business already has wins, and the old user
+ * business). Payback saved them under the admin user inside the business's
+ * tenant, which is usually not `businesses.userId` (the global login), so
+ * each key is taken from `userId` first, else the tenant's oldest admin that
+ * has it. Copies only: a key the business already has wins, and the old user
  * rows stay — nothing reads them any more.
  */
 export class BusinessSettings1791100000000 implements MigrationInterface {
@@ -19,23 +21,27 @@ export class BusinessSettings1791100000000 implements MigrationInterface {
         `
         WITH owners AS (
           SELECT b."id"::text AS "businessId", b."tenantId",
-            COALESCE(b."userId", (
-              SELECT u."id" FROM "users" u
-              WHERE u."tenantId" = b."tenantId" AND u."level" = 2
-                AND u."deletedAt" IS NULL
-              ORDER BY u."createdAt" ASC LIMIT 1
-            ))::text AS "ownerId"
+            b."userId"::text AS "ownerId", 0 AS "rank",
+            b."createdAt" AS "since"
           FROM "businesses" b
+          WHERE b."deletedAt" IS NULL AND b."userId" IS NOT NULL
+          UNION ALL
+          SELECT b."id"::text, b."tenantId", u."id"::text, 1, u."createdAt"
+          FROM "businesses" b
+          JOIN "users" u ON u."tenantId" = b."tenantId" AND u."level" = 2
+            AND u."deletedAt" IS NULL
           WHERE b."deletedAt" IS NULL
         )
         INSERT INTO "settings"
           ("entityId", "key", "value", "type", "description", "tenantId",
            "isPublic", "isEditable")
-        SELECT o."businessId", ${keyExpr}, s."value", s."type", $1,
+        SELECT DISTINCT ON (o."businessId", ${keyExpr})
+          o."businessId", ${keyExpr}, s."value", s."type", $1,
           o."tenantId", false, true
         FROM owners o
         JOIN "settings" s ON s."entityId" = o."ownerId"
         WHERE s."deletedAt" IS NULL AND ${where}
+        ORDER BY o."businessId", ${keyExpr}, o."rank", o."since"
         ON CONFLICT ("entityId", "key") DO NOTHING
       `,
         [COPIED_SETTINGS_MARK],

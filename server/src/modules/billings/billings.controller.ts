@@ -68,7 +68,7 @@ import {
   RequireUserLevels,
 } from "../../common/auth";
 import { RequestContext } from "../../common/context";
-import { SkipEncryption } from "../../common/security";
+import { sendPrintHtml, SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { BillingsService } from "./billings.service";
 import { InvoiceService, withInvoiceToolbar } from "./invoice.service";
@@ -429,7 +429,7 @@ export class BillingsController {
     @Body(new ZodValidationPipe(sendBillingIntegrationSchema))
     body: TSendBillingIntegrationData,
   ): Promise<TSendBillingIntegrationResponse> {
-    return this.submissions.send(id, body.type);
+    return this.submissions.send(id, body.type, body.conversionRate);
   }
 
   @Delete(":id")
@@ -480,6 +480,6 @@ export class BillingsController {
     );
     const html = await this.invoices.render(id, { integrationType });
     // Opened in a browser tab — give it the zoom and print bar.
-    res.type("html").send(withInvoiceToolbar(html));
+    sendPrintHtml(res, withInvoiceToolbar(html));
   }
 }

@@ -18,6 +18,8 @@ import { RefreshTokenEntity } from "../entities/refresh-token.entity";
 import { generateRefreshToken, hashToken } from "../utils/auth-crypto";
 import { IsNull } from "typeorm";
 import { toAuthUser, type AuthSession } from "../types";
+import { CacheService } from "../../../common/cache";
+import { markSessionsRevoked } from "../../../common/auth";
 
 const REFRESH_QUERY: EntityQueryConfig = {
   alias: "refresh",
@@ -29,6 +31,10 @@ const REFRESH_QUERY: EntityQueryConfig = {
 const IMPERSONATION_PURPOSE = "impersonation";
 /** Same 60s window as old Payback — only needs to survive the new-tab hop. */
 const IMPERSONATION_TTL_SECONDS = 60;
+/** A spent refresh token seen again within this is a race, not theft. */
+const REUSE_GRACE_MS = 30_000;
+/** `lastToken` of a refresh token spent by rotation (see `refresh`). */
+const ROTATED = "rotated";
 
 @Injectable()
 export class TokenService {
@@ -42,6 +48,7 @@ export class TokenService {
     private readonly businessSubscriptions: BusinessSubscriptionsService,
     private readonly businesses: BaseBusinessService,
     private readonly permissions: PermissionsService,
+    private readonly cache: CacheService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
     this.refreshTokens = entityService.bind(
@@ -184,6 +191,10 @@ export class TokenService {
       { access: [], _relations: ["user"] },
     );
 
+    if (stored?.revoked) {
+      await this.onRevokedTokenUsed(stored);
+      throw new UnauthorizedException("Invalid refresh token");
+    }
     if (!stored?.user || !stored.user.isActive || !stored.isValid()) {
       if (stored && !stored.revoked) {
         await this.refreshTokens.update(stored.id, { revoked: true });
@@ -191,8 +202,31 @@ export class TokenService {
       throw new UnauthorizedException("Invalid refresh token");
     }
 
-    await this.refreshTokens.update(stored.id, { revoked: true });
+    // Spend it atomically: of two requests racing with one token, only one
+    // gets a session.
+    const spent = await this.refreshTokens
+      .getRepository()
+      .update(
+        { id: stored.id, revoked: false },
+        { revoked: true, lastToken: ROTATED },
+      );
+    if (!spent.affected) throw new UnauthorizedException("Invalid refresh token");
     return this.issueSession(stored.user);
+  }
+
+  /**
+   * A spent refresh token came back. Long after it was spent, that is a
+   * copy being replayed — someone else has it — so every session of the
+   * user ends. Within a few seconds it is two tabs refreshing at once.
+   */
+  private async onRevokedTokenUsed(stored: RefreshTokenEntity): Promise<void> {
+    // Only rotation counts: a token ended by logout or a password change
+    // coming back is just a stale browser.
+    if (stored.lastToken !== ROTATED || !stored.userId) return;
+    const revokedAgoMs = Date.now() - stored.updatedAt.getTime();
+    if (revokedAgoMs > REUSE_GRACE_MS) {
+      await this.revokeAllForUser(stored.userId);
+    }
   }
 
   /** Sign a user out everywhere — every live refresh token is revoked. */
@@ -200,6 +234,8 @@ export class TokenService {
     await this.refreshTokens
       .getRepository()
       .update({ userId, revoked: false }, { revoked: true });
+    // Access tokens are stateless — refuse the ones already out there.
+    await markSessionsRevoked(this.cache, userId, this.auth.accessTtlSeconds);
   }
 
   async revokeByRawToken(rawRefreshToken?: string): Promise<void> {

@@ -7,4 +7,6 @@ export const authKeys = {
    * (`clearAuthCache`) drops them with the rest of the user's data.
    */
   twoFactor: () => ["two-factor", "me"] as const,
+  /** Own remembered devices — outside `all` for the same reason. */
+  trustedDevices: () => ["trusted-devices", "me"] as const,
 };

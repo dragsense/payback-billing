@@ -1,1 +1,5 @@
-export { FileUploadEntity } from "./file-upload.entity";
+export {
+  FileUploadEntity,
+  isStoredPrivately,
+  privateFileUrl,
+} from "./file-upload.entity";

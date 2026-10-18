@@ -18,7 +18,11 @@ import { EntityService } from "../../common/database";
 import { ClientEntity } from "../clients/entities/client.entity";
 import { ClientSubscriptionEntity } from "../client-subscriptions/entities/client-subscription.entity";
 import { ScheduleService } from "../../common/schedule";
+import { ConfigService } from "@nestjs/config";
 import { RefreshTokenEntity } from "../auth/entities/refresh-token.entity";
+import { markSessionsRevoked } from "../../common/auth";
+import { CacheService } from "../../common/cache";
+import type { AuthConfig } from "../../config";
 import { TwoFactorService } from "../auth/services/two-factor.service";
 import {
   BaseSettingsService,
@@ -43,6 +47,8 @@ export class UsersService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly schedules: ScheduleService,
     private readonly moduleRef: ModuleRef,
+    private readonly cache: CacheService,
+    private readonly config: ConfigService,
   ) { }
 
   /**
@@ -51,6 +57,19 @@ export class UsersService implements OnModuleInit {
    */
   private get twoFactor(): TwoFactorService {
     return this.moduleRef.get(TwoFactorService, { strict: false });
+  }
+
+  /**
+   * End every session of these users — refresh tokens revoked, live access
+   * tokens refused (see `markSessionsRevoked`). `TokenService.revokeAllForUser`
+   * does the same; its file can't be imported here (circular).
+   */
+  private async endSessions(userIds: string[]): Promise<void> {
+    await this.entityService
+      .getRepository(RefreshTokenEntity)
+      .update({ userId: In(userIds), revoked: false }, { revoked: true });
+    const ttl = this.config.getOrThrow<AuthConfig>("auth").accessTtlSeconds;
+    for (const id of userIds) await markSessionsRevoked(this.cache, id, ttl);
   }
 
   async onModuleInit() {
@@ -324,7 +343,11 @@ export class UsersService implements OnModuleInit {
       throw new UnauthorizedException("Current password is incorrect");
     }
 
-    return this.baseUsers.updatePassword(user.id, newPassword);
+    const updated = await this.baseUsers.updatePassword(user.id, newPassword);
+    // Whoever else holds a session (stolen or forgotten) loses it — this
+    // browser too; the client sends the user back to sign in.
+    await this.endSessions([user.id]);
+    return updated;
   }
 
   /**
@@ -345,9 +368,7 @@ export class UsersService implements OnModuleInit {
       user.id,
       newPassword,
     );
-    await this.entityService
-      .getRepository(RefreshTokenEntity)
-      .update({ userId: In(changed), revoked: false }, { revoked: true });
+    await this.endSessions(changed);
     return { message: "Password updated" };
   }
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { querySchema, timestampSchema } from "../../common/schema";
 import { field } from "../../lib/field-meta";
 import { companyFieldsSchema, companySchema } from "../company/schema";
+import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import {
   EIntegrationSubmissionStatus,
   EIntegrationType,
@@ -19,6 +20,8 @@ export const businessIntegrationSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
+  /** The currency amounts are filed in with this authority. */
+  currency: z.nativeEnum(ESubscriptionBillingCurrency),
   isEnabled: z.boolean(),
   /** PRA's POS registration number. Only PRA uses it. */
   posId: z.string().nullish(),
@@ -43,6 +46,8 @@ const posIdSchema = z
 export const createBusinessIntegrationSchema = z.object({
   businessId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
+  /** Defaults to USD. */
+  currency: z.nativeEnum(ESubscriptionBillingCurrency).optional(),
   token: z.string().min(1).max(512).optional(),
   posId: posIdSchema.nullable().optional(),
   /** The seller profile to file under. Omit to reuse the business's company. */
@@ -50,6 +55,7 @@ export const createBusinessIntegrationSchema = z.object({
 });
 
 export const updateBusinessIntegrationSchema = z.object({
+  currency: z.nativeEnum(ESubscriptionBillingCurrency).optional(),
   token: z.string().min(1).max(512).nullable().optional(),
   posId: posIdSchema.nullable().optional(),
   company: companyFieldsSchema.optional(),
@@ -71,10 +77,25 @@ export const updateBusinessIntegrationFormSchema = z.object({
       value,
     })),
   }),
+  currency: field(
+    z
+      .nativeEnum(ESubscriptionBillingCurrency)
+      .default(ESubscriptionBillingCurrency.USD),
+    {
+      type: "select",
+      label: "Tax currency",
+      required: true,
+      order: 3,
+      options: Object.values(ESubscriptionBillingCurrency).map((value) => ({
+        label: value,
+        value,
+      })),
+    },
+  ),
   token: field(z.string().max(512).optional(), {
     type: "password",
     label: "Token",
-    order: 3,
+    order: 4,
   }),
   posId: field(
     z
@@ -82,18 +103,17 @@ export const updateBusinessIntegrationFormSchema = z.object({
       .trim()
       .regex(/^\d{0,18}$/, "POS ID must be a number")
       .nullish(),
-    { type: "text", label: "POS ID", order: 4 },
+    { type: "text", label: "POS ID", order: 5 },
   ),
   company: companyFieldsSchema,
 });
 
-/** Integrate form — as the edit form, but a new integration needs a token. */
+/** Integrate form — as the edit form; the token can be added later. */
 export const createBusinessIntegrationFormSchema =
   updateBusinessIntegrationFormSchema.extend({
-    token: field(z.string().min(1).max(512), {
+    token: field(z.string().max(512).optional(), {
       type: "password",
       label: "Token",
-      required: true,
       order: 3,
     }),
   });
@@ -103,18 +123,27 @@ export const businessIntegrationListQuerySchema = querySchema.extend({
   type: z.nativeEnum(EIntegrationType).optional(),
 });
 
-export const billingIntegrationStatusSchema = z.object({
+/**
+ * One billing filed, or to be filed, with one authority. The row is written
+ * when the billing is created for that authority, so its rate is fixed before
+ * the first submission; `status` stays null until one is attempted.
+ */
+export const billingTaxFilingSchema = z.object({
   id: z.string().uuid(),
   billingId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
-  status: z.nativeEnum(EIntegrationSubmissionStatus),
+  status: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
+  /** The authority's currency when the rate was set. */
+  currency: z.nativeEnum(ESubscriptionBillingCurrency).nullable(),
+  /** Billing currency → `currency`. Null when the two are the same. */
+  conversionRate: z.coerce.number().nullable(),
   submittedAt: timestampSchema.nullable(),
   invoices: z.array(z.string()).nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
 
-export const billingIntegrationStatusListQuerySchema = querySchema.extend({
+export const billingTaxFilingListQuerySchema = querySchema.extend({
   billingId: z.string().uuid().optional(),
   type: z.nativeEnum(EIntegrationType).optional(),
   status: z.nativeEnum(EIntegrationSubmissionStatus).optional(),

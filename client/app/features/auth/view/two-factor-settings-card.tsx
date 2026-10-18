@@ -127,7 +127,6 @@ export function TwoFactorSettingsCard({ store }: { store: OpsStore }) {
       title={t("auth.security.title")}
       description={t("auth.security.description")}
       loading={statusOp.isPending && !status}
-      className="lg:col-span-2"
     >
       {status ? (
         <div className="space-y-4">

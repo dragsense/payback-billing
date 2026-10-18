@@ -8,21 +8,29 @@ import {
   FeatureAccessGuard,
   PermissionGuard,
 } from "../../common/auth";
-import { BaseBusinessModule, BaseUsersModule, RolesModule } from "../../common/base";
+import {
+  BaseBusinessModule,
+  BaseSettingsModule,
+  BaseUsersModule,
+  RolesModule,
+} from "../../common/base";
 import type { AuthConfig } from "../../config";
 import { ApiKeysModule } from "../../common/api-keys";
+import { RateLimitGuard } from "../../common/security";
 import { BusinessSubscriptionsModule } from "../business-subscriptions";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthMailService } from "./services/auth-mail.service";
 import { OtpService } from "./services/otp.service";
 import { TokenService } from "./services/tokens.service";
+import { TrustedDeviceService } from "./services/trusted-device.service";
 import { TwoFactorService } from "./services/two-factor.service";
 
 @Module({
   imports: [
     BaseUsersModule,
     BaseBusinessModule,
+    BaseSettingsModule,
     RolesModule,
     ApiKeysModule,
     BusinessSubscriptionsModule,
@@ -45,7 +53,10 @@ import { TwoFactorService } from "./services/two-factor.service";
     TokenService,
     OtpService,
     TwoFactorService,
+    TrustedDeviceService,
     AuthMailService,
+    // First: a flood is refused before any lookup is spent on it.
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: BusinessAccessGuard },

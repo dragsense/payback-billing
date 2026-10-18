@@ -232,6 +232,7 @@ export const en = {
     },
     twoFactor: {
       title: "Two-step verification",
+      rememberDevice: "Remember this device for {{days}} days",
       description: "Your password was right. Finish signing in with your second step.",
       chooseMethod: "Verification method",
       useApp: "Authenticator app",
@@ -283,6 +284,19 @@ export const en = {
       title: "Sessions",
       description: "Signed in somewhere you don't recognise? Sign out everywhere, including this browser.",
       action: "Sign out of all devices",
+    },
+    trustedDevices: {
+      title: "Remembered devices",
+      description: "Browsers that skip the second sign-in step. Remove any you don't recognise.",
+      rememberFor: "Remember a device for",
+      off: "Never remember",
+      days: "{{days}} days",
+      empty: "No remembered devices.",
+      unknown: "Unknown device",
+      thisDevice: "This device",
+      meta: "IP {{ip}} · last used {{lastUsed}} · expires {{expires}}",
+      remove: "Forget this device",
+      removeAll: "Forget all devices",
     },
     otp: {
       resend: "Resend code",
@@ -357,6 +371,8 @@ export const en = {
       overview: "Overview",
       business: "Business",
       sales: "Sales",
+      billing: "Billing",
+      billingOperations: "Billing Operations",
       finance: "Finance",
       purchasing: "Purchasing",
       inventory: "Stock",
@@ -938,6 +954,7 @@ export const en = {
       noCompanyInfo: "No company information on file.",
       plan: "Plan {{id}}…",
       editBusiness: "Business",
+      tenantId: "Tenant ID",
       editOwner: "Owner",
       editCompany: "Company",
       integrate: "Integrate",
@@ -1053,6 +1070,9 @@ export const en = {
       submitting: "Saving…",
       failed: "Integrate failed",
       tokenKeep: "Leave blank to keep the current token",
+      currency: "Tax currency",
+      currencyHint:
+        "Invoice amounts are converted to this currency when they are filed with this authority.",
       posId: "POS ID",
       posIdHint: "The POS registration number PRA issued for this business.",
       fields: {
@@ -1291,6 +1311,7 @@ export const en = {
 
   clientSubscriptionPlans: {
     filingNoneHint: "Invoices from this plan are created but not filed.",
+    filingCurrencyHint: "Only tax authorities filed in {{currency}} are offered — this plan's invoices are raised automatically, so no conversion rate can be asked for.",
     title: "Client plans",
     description: "Plans your business offers to its clients.",
     new: "New plan",
@@ -3241,8 +3262,9 @@ export const en = {
       title: "New billing",
       conversion: {
         placeholder: "PKR per 1 {{currency}}",
-        loading: "Fetching live PKR rate…",
-        suggested: "Live rate: 1 {{currency}} ≈ {{rate}} PKR",
+        loading: "Fetching live {{target}} rate…",
+        suggested: "Live rate: 1 {{currency}} ≈ {{rate}} {{target}}",
+        note: "This is today's {{currency}} → {{target}} rate, used on the commercial invoice. Each tax authority's rate is confirmed separately when the invoice is filed — keep it to file at today's rate, or change it then if the rate the authority expects has moved.",
         unavailable: "Could not fetch a live rate — enter one.",
         use: "Use live rate",
       },
@@ -3335,6 +3357,7 @@ export const en = {
         hideFurtherTax: "Hide further tax row",
         hideStWithheld: "Hide ST withheld row",
         hideAmountInWords: "Hide amount in words",
+        hideConversion: "Hide conversion rate and converted total",
         topSpacing: "Space above invoice (px)",
       },
     },
@@ -3437,7 +3460,18 @@ export const en = {
       submitting: "Saving…",
       failed: "Status update failed",
     },
+    taxRates: {
+      title: "Tax authority conversion rates",
+      description: "The ticked tax authorities file in another currency than this invoice.",
+      field: "{{type}} · {{from}} → {{to}}",
+      placeholder: "{{to}} per 1 {{from}}",
+      confirm: "Save and create",
+      note: "These are today's rates, saved with the invoice and used when it is filed — never fetched again. Choose the rate your tax authority expects. You can still change one when you send the invoice to that authority; leave it as it is to file at today's rate.",
+      sendNote: "The rate saved with this invoice. Change it only if the authority expects a different rate — it replaces the saved one for this authority only.",
+      importNote: "Every imported invoice is filed at these rates. Choose the rates your tax authorities expect.",
+    },
     import: {
+      currencyNote: "Billings are imported in your default currency ({{currency}}). Any currency column in the file is ignored.",
       filingNoneHint: "Import the billings only. They can be sent later.",
       title: "Import billings",
       description:
@@ -3833,7 +3867,7 @@ export const en = {
     },
     password: {
       title: "Password",
-      description: "Change your sign-in password.",
+      description: "Change your sign-in password. Every device, this one included, is signed out afterwards.",
       current: "Current password",
       new: "New password",
       confirm: "Confirm password",

@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { RequestHandler, Response } from "express";
 import helmet from "helmet";
 
 export type HelmetSetupOptions = {
@@ -8,8 +8,15 @@ export type HelmetSetupOptions = {
 };
 
 /**
- * Helmet with CSP + standard browser hardening headers.
- * Scalar `/docs` needs inline script/style; API JSON routes still get CSP.
+ * Pages that need inline script: the Scalar API reference (`/api/docs`) and
+ * the SPA when Nest serves it (`/app`). Everything else — JSON, files —
+ * gets a CSP with no inline script at all.
+ */
+const INLINE_SCRIPT_PATHS = /^\/(?:api\/docs|api\/docs-json|api\/swagger-docs|app)(?:\/|$)/;
+
+/**
+ * Helmet with CSP + standard browser hardening headers. Two policies: a
+ * strict one by default, and one allowing inline script for the paths above.
  */
 export function createHelmetMiddleware(
   options: HelmetSetupOptions,
@@ -25,49 +32,77 @@ export function createHelmetMiddleware(
     imgOrigins.push("http://localhost:*", "http://*.localhost:*");
   }
 
-  return helmet({
-    contentSecurityPolicy: {
-      useDefaults: true,
-      directives: {
-        defaultSrc: ["'self'"],
-        // Scalar loads @scalar/api-reference from jsDelivr
-        scriptSrc: [
-          "'self'",
-          "'unsafe-inline'",
-          "'unsafe-eval'",
-          "https://cdn.jsdelivr.net",
-        ],
-        // Printable documents (invoice, slips, reports) use inline handlers:
-        // the Print button and the logo's onerror fallback.
-        scriptSrcAttr: ["'unsafe-inline'"],
-        styleSrc: [
-          "'self'",
-          "'unsafe-inline'",
-          "https://fonts.googleapis.com",
-          "https://cdn.jsdelivr.net",
-        ],
-        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        imgSrc: ["'self'", "data:", "blob:", ...imgOrigins, "https://cdn.jsdelivr.net"],
-        connectSrc: [...connectSrc, "https://cdn.jsdelivr.net"],
-        frameSrc: ["'self'"],
-        frameAncestors: ["'none'"],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-        formAction: ["'self'"],
-        upgradeInsecureRequests: options.isProduction ? [] : null,
+  const build = (scriptSrc: string[], scriptSrcAttr: string[]) =>
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc,
+          scriptSrcAttr,
+          styleSrc: [
+            "'self'",
+            "'unsafe-inline'",
+            "https://fonts.googleapis.com",
+            "https://cdn.jsdelivr.net",
+          ],
+          fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+          imgSrc: ["'self'", "data:", "blob:", ...imgOrigins, "https://cdn.jsdelivr.net"],
+          connectSrc: [...connectSrc, "https://cdn.jsdelivr.net"],
+          frameSrc: ["'self'"],
+          frameAncestors: ["'none'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          upgradeInsecureRequests: options.isProduction ? [] : null,
+        },
       },
-    },
-    crossOriginEmbedderPolicy: false,
-    crossOriginResourcePolicy: { policy: "cross-origin" },
-    referrerPolicy: { policy: "no-referrer" },
-    hsts: options.isProduction
-      ? { maxAge: 31_536_000, includeSubDomains: true, preload: true }
-      : false,
-    hidePoweredBy: true,
-    frameguard: { action: "deny" },
-    noSniff: true,
-    xssFilter: true,
-  });
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      referrerPolicy: { policy: "no-referrer" },
+      hsts: options.isProduction
+        ? { maxAge: 31_536_000, includeSubDomains: true, preload: true }
+        : false,
+      hidePoweredBy: true,
+      frameguard: { action: "deny" },
+      noSniff: true,
+      xssFilter: true,
+    });
+
+  const strict = build(["'self'"], ["'none'"]);
+  // Scalar loads @scalar/api-reference from jsDelivr and runs inline.
+  const inline = build(
+    ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://cdn.jsdelivr.net"],
+    ["'unsafe-inline'"],
+  );
+
+  return (req, res, next) =>
+    (INLINE_SCRIPT_PATHS.test(req.path) ? inline : strict)(req, res, next);
+}
+
+/**
+ * Send a printable HTML page (invoice, receipt, slip, report). They carry
+ * a small inline script (zoom / Print button) and `onclick` / `onerror`
+ * handlers, so they get their own CSP: inline script allowed, but nothing
+ * loaded from elsewhere except images (the business logo). Everything
+ * printed on them is escaped server-side.
+ */
+export function sendPrintHtml(res: Response, html: string): void {
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'none'",
+      "script-src 'unsafe-inline'",
+      "script-src-attr 'unsafe-inline'",
+      "style-src 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https: http:",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  );
+  res.type("html").send(html);
 }
 
 /** Extra headers Helmet does not set by default. */

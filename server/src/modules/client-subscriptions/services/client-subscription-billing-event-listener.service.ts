@@ -437,23 +437,36 @@ export class ClientSubscriptionBillingEventListener implements OnModuleInit {
     // it was a list still carries the single `sendToIntegration`.
     const storedFiling =
       plan.settings?.integrationTypes ?? plan.settings?.sendToIntegration ?? [];
+    const billingCurrency =
+      plan.billingCurrency ?? ESubscriptionBillingCurrency.USD;
+    const enabled = await this.billings.listEnabledIntegrations();
+    // Only authorities filed in the invoice's own currency: a subscription
+    // invoice is raised unattended, with no one to give a conversion rate.
     const integrationTypes = (
       Array.isArray(storedFiling) ? storedFiling : [storedFiling]
     ).filter((type): type is EIntegrationType =>
-      Object.values(EIntegrationType).includes(type as EIntegrationType),
+      enabled.some(
+        (option) => option.type === type && option.currency === billingCurrency,
+      ),
     );
+
+    // Any enabled tax integration makes every subscription line taxable.
+    const isTaxable = enabled.length > 0;
 
     const created = await this.billings.create({
       title: `Client Subscription Payment - ${plan.title}${titleSuffix}`,
       description: opts.recurring
         ? `Recurring payment for ${plan.title} subscription`
         : `Initial payment for ${plan.title} subscription${feeNote}${creditNote}`,
-      lineItems: this.buildLineItems(plan, { ...opts, credit }),
+      lineItems: this.buildLineItems(plan, { ...opts, credit }).map((item) => ({
+        ...item,
+        isTaxable,
+      })),
       taxRate: Number(plan.taxRate) || 0,
       issueDate: now,
       dueDate: due,
       type: EBillingType.SALE_INVOICE,
-      billingCurrency: plan.billingCurrency ?? ESubscriptionBillingCurrency.USD,
+      billingCurrency,
       companyId: company.id,
       saleType: plan.saleType ?? "Services",
       uoM: plan.uoM ?? "Numbers, pieces, units",

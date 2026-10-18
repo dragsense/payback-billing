@@ -47,6 +47,7 @@ export {
   updateBillingNotesSchema,
   updateBillingDocumentsSchema,
   sendBillingIntegrationSchema,
+  taxFilingRateSchema,
   billingIntegrationOptionSchema,
 } from "./schema";
 export type {
@@ -76,6 +77,7 @@ export type {
   TUpdateBillingDocumentsData,
   TBillingStatusChangeData,
   TSendBillingIntegrationData,
+  TTaxFilingRate,
   TSendBillingIntegrationResponse,
   TBillingImportData,
   TBillingBackupListQuery,

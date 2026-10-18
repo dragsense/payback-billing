@@ -20,6 +20,8 @@ export type AppConfig = {
   supportEmail: string;
   /** The platform's own domain — any other host is a business's. */
   platformDomain: string;
+  /** Production builds sign out after this many idle minutes; 0 = never. */
+  idleLogoutMinutes: number;
 };
 
 export function getAppConfig(): AppConfig {
@@ -42,5 +44,6 @@ export function getAppConfig(): AppConfig {
     platformDomain: (import.meta.env.VITE_PLATFORM_DOMAIN ?? "localhost")
       .trim()
       .toLowerCase(),
+    idleLogoutMinutes: Number(import.meta.env.VITE_IDLE_LOGOUT_MINUTES ?? 15) || 0,
   };
 }

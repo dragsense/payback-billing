@@ -10,6 +10,7 @@ import {
   ECompanyType,
   EBillingStatus,
   EBillingType,
+  ESubscriptionBillingCurrency,
   billingListQuerySchema,
   filtersFromListSchema,
   EPermissionExtraAction,
@@ -66,10 +67,10 @@ import {
   type EntityQueryConfig,
 } from "../../common/query";
 import { BusinessIntegrationsService } from "../business-integrations";
-import { BillingIntegrationStatusEntity } from "../business-integrations/entities";
+import { BillingTaxFilingEntity } from "../business-integrations/entities";
 import { CompaniesService } from "../companies";
 import { dec, roundMoney, type TDecimalInput } from "../inventory-movements";
-import { SalesSettingsService } from "../settings";
+import { CurrencySettingsService, SalesSettingsService } from "../settings";
 import { CashAccountsService } from "../cash-accounts";
 import { BillingEntity, BillingLineItemEntity } from "./entities";
 // Direct file imports, not the `./services` barrel: the barrel also pulls in
@@ -162,6 +163,7 @@ export class BillingsService implements OnModuleInit {
     private readonly businessIntegrations: BusinessIntegrationsService,
     private readonly salesSettings: SalesSettingsService,
     private readonly cashAccounts: CashAccountsService,
+    private readonly currencySettings: CurrencySettingsService,
   ) {
     this.entity = this.entityService.bind(BillingEntity, BILLING_QUERY);
     this.lineItemEntity = this.entityService.bind(
@@ -236,7 +238,7 @@ export class BillingsService implements OnModuleInit {
   private async submittedAmong(ids: string[]): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
     const rows = await this.entityService
-      .getRepository(BillingIntegrationStatusEntity)
+      .getRepository(BillingTaxFilingEntity)
       .find({
         where: {
           billingId: In(ids),
@@ -367,9 +369,9 @@ export class BillingsService implements OnModuleInit {
     // totals per row. It is never taken from the caller — always the line
     // items' grand total (0 with none).
     const amount = this.resolveAmount(input);
-    const invoiceSettings =
-      input.invoiceSettings ??
-      (await this.salesSettings.get()).globalInvoiceSettings;
+    // Only what the caller sends. The global invoice settings are defaults the
+    // create form starts from, not something applied to every billing.
+    const invoiceSettings = input.invoiceSettings ?? null;
 
     this.assertValueOnlyCreditNote(input);
 
@@ -382,6 +384,10 @@ export class BillingsService implements OnModuleInit {
         : await this.stock.prepare(input.type, input.lineItems ?? []);
 
     const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef, options);
+    const taxFilings = await this.prepareTaxFilings(input);
+    const conversionCurrency = input.conversionRate
+      ? await this.defaultCurrency()
+      : null;
 
     const row = await this.entity.create({
       invoiceRef,
@@ -396,6 +402,7 @@ export class BillingsService implements OnModuleInit {
       type: input.type,
       billingCurrency: input.billingCurrency,
       conversionRate: input.conversionRate ?? null,
+      conversionCurrency,
       notes: input.notes ?? null,
       companyId: input.companyId,
       hsCode: input.hsCode ?? null,
@@ -414,6 +421,19 @@ export class BillingsService implements OnModuleInit {
       sourceBillingId: source?.id ?? null,
       creditStatus:
         input.type === EBillingType.CREDIT_NOTE ? ECreditNoteStatus.OPEN : null,
+    }, {
+      // In the billing's own transaction: each authority's rate is stored
+      // before the created event sends anything.
+      afterCreate: async (saved, manager) => {
+        for (const filing of taxFilings) {
+          await this.entityService.create(
+            BillingTaxFilingEntity,
+            { ...filing, billingId: saved.id, tenantId: saved.tenantId },
+            undefined,
+            manager,
+          );
+        }
+      },
     });
 
     const savedLines: BillingLineItemEntity[] = [];
@@ -521,10 +541,16 @@ export class BillingsService implements OnModuleInit {
       }
     }
 
+    const conversionCurrency = await this.conversionCurrencyFor(
+      id,
+      rest.conversionRate,
+    );
+
     const row = await this.entity.update(
       id,
       {
         ...rest,
+        ...(conversionCurrency !== undefined && { conversionCurrency }),
         ...(newInvoiceRef ? { invoiceRef: newInvoiceRef } : {}),
         ...(recomputed !== undefined && { amount: recomputed }),
         ...(taxRate !== undefined && { taxRate }),
@@ -1111,6 +1137,7 @@ export class BillingsService implements OnModuleInit {
       type: source.type,
       billingCurrency: source.billingCurrency,
       conversionRate: source.conversionRate,
+      conversionCurrency: source.conversionCurrency,
       notes: source.notes,
       companyId: source.companyId,
       hsCode: source.hsCode,
@@ -1188,6 +1215,68 @@ export class BillingsService implements OnModuleInit {
     }
   }
 
+  /**
+   * One filing per ticked authority the business has enabled, with the rate
+   * it files at. An authority in another currency than the billing needs its
+   * rate up front — it is never fetched live later. Authorities that are not
+   * enabled get no row; the send after creation reports them.
+   */
+  private async prepareTaxFilings(
+    input: TCreateBillingData,
+  ): Promise<
+    Pick<BillingTaxFilingEntity, "type" | "status" | "currency" | "conversionRate">[]
+  > {
+    const types = [...new Set(input.integrationTypes ?? [])];
+    if (!types.length) return [];
+    const enabled = await this.businessIntegrations.listEnabledForTenant(
+      RequestContext.get("tenantId") ?? null,
+    );
+    const filings: Pick<
+      BillingTaxFilingEntity,
+      "type" | "status" | "currency" | "conversionRate"
+    >[] = [];
+    for (const type of types) {
+      const integration = enabled.find((row) => row.type === type);
+      if (!integration) continue;
+      const converts = integration.currency !== input.billingCurrency;
+      const rate = input.taxFilingRates?.find(
+        (entry) => entry.type === type,
+      )?.conversionRate;
+      if (converts && !rate) {
+        throw new BadRequestException(
+          `Enter the ${input.billingCurrency} → ${integration.currency} conversion rate for ${type}`,
+        );
+      }
+      filings.push({
+        type,
+        status: null,
+        currency: integration.currency,
+        conversionRate: converts ? (rate ?? null) : null,
+      });
+    }
+    return filings;
+  }
+
+  /**
+   * The currency an edited rate converts into: the one the billing already
+   * converts into (the edit form shows it), else today's default currency.
+   * `undefined` leaves the column alone.
+   */
+  private async conversionCurrencyFor(
+    id: string,
+    rate: number | null | undefined,
+  ): Promise<ESubscriptionBillingCurrency | null | undefined> {
+    if (rate === undefined) return undefined;
+    if (!rate) return null;
+    const stored = await this.entity.require(id, { access: [] });
+    return stored.conversionCurrency ?? this.defaultCurrency();
+  }
+
+  /** The business's default currency — what imports bill in. */
+  async defaultCurrency(): Promise<ESubscriptionBillingCurrency> {
+    return (await this.currencySettings.get()).defaultCurrency;
+  }
+
   /** Tax authorities the current business can file a new billing with. */
   listEnabledIntegrations(): Promise<IBillingIntegrationOption[]> {
     return this.businessIntegrations.listEnabledOptions(
@@ -1205,7 +1294,7 @@ export class BillingsService implements OnModuleInit {
     const [options, statuses] = await Promise.all([
       this.businessIntegrations.listEnabledOptions(billing.tenantId),
       this.entityService
-        .getRepository(BillingIntegrationStatusEntity)
+        .getRepository(BillingTaxFilingEntity)
         .find({ where: { billingId, deletedAt: IsNull() } }),
     ]);
 
@@ -1213,6 +1302,8 @@ export class BillingsService implements OnModuleInit {
       const status = statuses.find((row) => row.type === option.type);
       return {
         ...option,
+        conversionRate:
+          status?.conversionRate != null ? Number(status.conversionRate) : null,
         status: status?.status ?? null,
         submittedAt: status?.submittedAt?.toISOString() ?? null,
         invoices: status?.invoices ?? null,

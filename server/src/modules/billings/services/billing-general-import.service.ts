@@ -4,7 +4,6 @@ import {
   ECompanyType,
   EDataImportFieldType,
   EDataImportType,
-  ESubscriptionBillingCurrency,
   type TCreateBillingData,
 } from "@payback-billing/contracts";
 import { ClientsService } from "../../clients";
@@ -36,7 +35,6 @@ const FIELDS: TImportFieldDef[] = [
   { key: "issueDate", label: "Issue date", type: DATE, hint: "Blank is today", example: "2026-01-15", aliases: ["date", "invoice date", "bill date"] },
   { key: "dueDate", label: "Due date", type: DATE, hint: "Blank is 7 days after the issue date", example: "2026-01-22" },
   { key: "type", label: "Document type", hint: Object.values(EBillingType).join(" / "), example: EBillingType.SALE_INVOICE, aliases: ["doc type", "invoice type"] },
-  { key: "currency", label: "Currency", hint: "Blank is PKR", example: "PKR" },
   { key: "itemDescription", label: "Item description", example: "Consulting — January", aliases: ["description", "item", "item name", "product", "particulars", "details"] },
   { key: "quantity", label: "Quantity", type: NUMBER, hint: "Blank is 1", example: "2", aliases: ["qty"] },
   { key: "unitPrice", label: "Unit price", type: NUMBER, required: true, example: "15000", aliases: ["price", "rate", "amount", "unit rate"] },
@@ -151,12 +149,8 @@ export class BillingGeneralImportService implements OnModuleInit {
         "document type",
         EBillingType.SALE_INVOICE,
       ),
-      billingCurrency: oneOf(
-        ESubscriptionBillingCurrency,
-        text(head.currency),
-        "currency",
-        ESubscriptionBillingCurrency.PKR,
-      ),
+      // Always the business's default currency, whatever the sheet says.
+      billingCurrency: await this.billings.defaultCurrency(),
       notes: text(head.notes),
       companyId: company.id,
       // Never filed from here — a billing can be sent to an authority later.

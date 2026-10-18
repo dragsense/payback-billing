@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
   ForbiddenException,
@@ -32,9 +33,14 @@ import {
   type EntityKey,
   type EntityQueryConfig,
 } from "../../query";
-import { FileUploadEntity } from "../entities";
+import {
+  FileUploadEntity,
+  isStoredPrivately,
+  privateFileUrl,
+} from "../entities";
 import {
   buildUploadKey,
+  isPublicUploadFolder,
   STORAGE_PROVIDER,
   type StorageProvider,
 } from "../storage/interfaces/storage-provider.interface";
@@ -100,12 +106,15 @@ export class FileUploadService implements OnModuleInit {
       : {};
 
     if (file) {
+      assertFitsFolder(folder, file);
       const relativePath = buildUploadKey(folder, file.originalname);
       if (saveFile) {
         await this.storage.upload(relativePath, file.buffer, file.mimetype);
       }
+      const id = randomUUID();
       return this.entity.create({
         ...owner,
+        id,
         name: input.name?.trim() || file.originalname,
         originalName: file.originalname,
         type: detectFileType(file.mimetype),
@@ -113,7 +122,7 @@ export class FileUploadService implements OnModuleInit {
         size: file.size,
         path: relativePath,
         folder,
-        url: this.storage.getPublicUrl(relativePath),
+        url: this.urlFor(id, folder, relativePath),
       });
     }
 
@@ -153,6 +162,7 @@ export class FileUploadService implements OnModuleInit {
     const patch: Partial<FileUploadEntity> = {};
 
     if (file) {
+      assertFitsFolder(existing.folder, file);
       if (saveFile && existing.path) {
         await this.deleteStoredFile(existing.path);
       }
@@ -169,7 +179,7 @@ export class FileUploadService implements OnModuleInit {
       patch.mimeType = file.mimetype;
       patch.size = file.size;
       patch.path = relativePath;
-      patch.url = this.storage.getPublicUrl(relativePath);
+      patch.url = this.urlFor(id, existing.folder, relativePath);
     } else {
       if (input.name !== undefined) patch.name = input.name.trim();
       if (input.type !== undefined) patch.type = input.type;
@@ -200,6 +210,22 @@ export class FileUploadService implements OnModuleInit {
       documents: countWhere(`"file"."type" = '${EFileType.DOCUMENT}'`),
       size: `COALESCE(SUM("file"."size"), 0)`,
     });
+  }
+
+  /** Where a stored file is fetched: a static url when public, else the signed-in route. */
+  private urlFor(id: string, folder: string, path: string): string {
+    return isStoredPrivately(folder, path)
+      ? privateFileUrl(id)
+      : this.storage.getPublicUrl(path);
+  }
+
+  /**
+   * A file's bytes for `GET /files/:id/content`: anyone signed in to the
+   * same business — the random id is what they need, and they only learn it
+   * from records they may already read.
+   */
+  getForContent(id: string): Promise<FileUploadEntity> {
+    return this.entity.require(id, { access: [] });
   }
 
   get(key: EntityKey): Promise<FileUploadEntity> {
@@ -318,5 +344,17 @@ export class FileUploadService implements OnModuleInit {
     } catch {
       /* ignore */
     }
+  }
+}
+
+/** Public folders are served to anyone, so they take raster images only. */
+function assertFitsFolder(folder: string, file: Express.Multer.File): void {
+  if (
+    isPublicUploadFolder(folder) &&
+    !/^image\/(png|jpeg|gif|webp)$/.test(file.mimetype)
+  ) {
+    throw new BadRequestException(
+      "This folder takes PNG, JPG, GIF or WebP images only",
+    );
   }
 }

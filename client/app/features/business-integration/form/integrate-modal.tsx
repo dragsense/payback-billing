@@ -3,6 +3,7 @@ import {
   updateBusinessIntegrationFormSchema,
   ESubscriptionAssignmentStatus,
   EIntegrationType,
+  ESubscriptionBillingCurrency,
   type IBusinessIntegration,
   type IBusinessSubscription,
   type ICompany,
@@ -155,6 +156,7 @@ function IntegrateForm({
       defaultValues={{
         businessId: row.businessId,
         type: row.type ?? allowedTypes?.[0],
+        currency: row.currency ?? ESubscriptionBillingCurrency.USD,
         token: "",
         posId: row.posId ?? "",
         company: {
@@ -182,6 +184,7 @@ function IntegrateForm({
               }
             : {}),
         },
+        currency: { label: t("businesses.integrate.currency") },
         token: {
           label: t("businesses.integrate.token"),
           placeholder: isEdit ? t("businesses.integrate.tokenKeep") : undefined,
@@ -219,13 +222,20 @@ function IntegrateForm({
       }}
       className="grid gap-4"
       onSubmit={async (values) => {
-        const { businessId, type, token, company } = values;
+        const { businessId, type, currency, token, company } = values;
         const posId =
           type === EIntegrationType.PRA ? values.posId?.trim() || null : null;
         await submit(
           isEdit
-            ? { id: row.id, company, posId, ...(token ? { token } : {}) }
-            : { businessId, type, token, posId, company },
+            ? { id: row.id, currency, company, posId, ...(token ? { token } : {}) }
+            : {
+                businessId,
+                type,
+                currency,
+                posId,
+                company,
+                ...(token ? { token } : {}),
+              },
         );
         close();
       }}
@@ -235,6 +245,12 @@ function IntegrateForm({
           {fields.businessId}
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.type}
+            <div>
+              {fields.currency}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("businesses.integrate.currencyHint")}
+              </p>
+            </div>
             {fields.token}
             {fields.posId}
             {fields["company.ntn"]}

@@ -79,7 +79,11 @@ export function OverviewSection({
         />
         <Field
           label={t("billings.fields.conversionRate")}
-          value={billing.conversionRate?.toString()}
+          value={
+            billing.conversionRate != null
+              ? `${billing.conversionRate}${billing.conversionCurrency ? ` ${billing.conversionCurrency}` : ""}`
+              : undefined
+          }
         />
       </div>
       {billing.description ? (

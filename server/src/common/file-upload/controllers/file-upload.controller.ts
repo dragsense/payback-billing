@@ -5,6 +5,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -152,16 +153,46 @@ export class FileUploadController {
     @Res() res: Response,
   ): Promise<void> {
     const file = await this.files.get(id);
+    await this.stream(res, file, "attachment");
+  }
+
+  /**
+   * A file's bytes for whoever is signed in to its business — how private
+   * files (everything outside `PUBLIC_UPLOAD_FOLDERS`) are reached; their
+   * `url` points here. Images open inline, anything else downloads.
+   */
+  @Get(":id/content")
+  @SkipEncryption()
+  async content(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const file = await this.files.getForContent(id);
+    const inline = /^image\/(png|jpe?g|gif|webp)$/.test(file.mimeType);
+    await this.stream(res, file, inline ? "inline" : "attachment");
+  }
+
+  private async stream(
+    res: Response,
+    file: FileUploadEntity,
+    disposition: "inline" | "attachment",
+  ): Promise<void> {
     try {
       const stream = await this.files.getFileReadStream(file);
       if (file.mimeType) res.setHeader("Content-Type", file.mimeType);
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${file.name}"`,
-      );
+      res.setHeader("Content-Disposition", contentDisposition(disposition, file.name));
+      // Even if a file is not what it claims, it runs nothing here.
+      res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+      res.setHeader("Cache-Control", "private, no-store");
       stream.pipe(res);
     } catch {
       throw new NotFoundException("File missing on server");
     }
   }
+}
+
+/** RFC 6266: an ASCII fallback plus the real (UTF-8) name — quotes and line breaks can't break the header. */
+function contentDisposition(type: "inline" | "attachment", name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_") || "file";
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }

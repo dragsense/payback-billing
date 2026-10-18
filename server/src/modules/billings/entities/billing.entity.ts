@@ -20,7 +20,7 @@ import {
 import { GeneralBaseEntity, numericTransformer } from "../../../common/entities";
 import { FileUploadEntity } from "../../../common/file-upload/entities/file-upload.entity";
 import { CompanyEntity } from "../../companies/entities";
-import type { BillingIntegrationStatusEntity } from "../../business-integrations/entities/billing-integration-status.entity";
+import type { BillingTaxFilingEntity } from "../../business-integrations/entities/billing-tax-filing.entity";
 
 /** Production `billings` table (Payback) — no FBR status columns. */
 @Entity("billings")
@@ -91,6 +91,19 @@ export class BillingEntity extends GeneralBaseEntity {
 
   @Column({ type: "decimal", precision: 18, scale: 6, nullable: true, transformer: numericTransformer })
   conversionRate!: number | null;
+
+  /**
+   * What `conversionRate` converts into: the business's default currency
+   * when the rate was saved. Kept, so changing the default later does not
+   * re-read old rates against the new one.
+   */
+  @Column({
+    type: "enum",
+    enum: ESubscriptionBillingCurrency,
+    enumName: "billings_billingcurrency_enum",
+    nullable: true,
+  })
+  conversionCurrency!: ESubscriptionBillingCurrency | null;
 
   @Column({ type: "text", nullable: true })
   notes!: string | null;
@@ -217,10 +230,10 @@ export class BillingEntity extends GeneralBaseEntity {
   returnStatus!: EReturnStatus | null;
 
   @OneToMany(
-    "BillingIntegrationStatusEntity",
-    (row: BillingIntegrationStatusEntity) => row.billing,
+    "BillingTaxFilingEntity",
+    (row: BillingTaxFilingEntity) => row.billing,
   )
-  integrationStatuses?: BillingIntegrationStatusEntity[];
+  taxFilings?: BillingTaxFilingEntity[];
 
   /** Supporting documents for this billing; payment proof belongs to receipts. */
   @ManyToMany(() => FileUploadEntity)

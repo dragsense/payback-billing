@@ -30,16 +30,12 @@ import {
 import { RequestContext } from "../../common/context";
 import { OtpService } from "./services/otp.service";
 import { TokenService } from "./services/tokens.service";
+import {
+  TrustedDeviceService,
+  type TDeviceInfo,
+} from "./services/trusted-device.service";
 import { TwoFactorService } from "./services/two-factor.service";
 import type { AuthSession } from "./types";
-
-const EMAIL_ACK: IMessageResponse = {
-  message: "If an account exists for that email, an OTP was sent.",
-};
-
-const FORGOT_ACK: IMessageResponse = {
-  message: "If an account exists for that email, an OTP was sent.",
-};
 
 @Injectable()
 export class AuthService {
@@ -50,13 +46,17 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly businesses: BaseBusinessService,
     private readonly twoFactor: TwoFactorService,
+    private readonly trustedDevices: TrustedDeviceService,
   ) {}
 
   /**
    * Password sign-in. With two-factor on, the password alone gets only a
    * challenge — no tokens until `verifyTwoFactor`.
    */
-  async login(input: TLoginData): Promise<AuthSession | ITwoFactorChallenge> {
+  async login(
+    input: TLoginData,
+    trustedToken?: string,
+  ): Promise<AuthSession | ITwoFactorChallenge> {
     const user = await this.resolveLoginUser(input.email);
     if (!user || !user.isActive) {
       throw new BadRequestException("Invalid email or password");
@@ -64,6 +64,10 @@ export class AuthService {
     const ok = await user.comparePassword(input.password);
     if (!ok) {
       throw new BadRequestException("Invalid email or password");
+    }
+    // A remembered browser has already passed the second step.
+    if (await this.trustedDevices.isTrusted(user.id, trustedToken)) {
+      return this.tokens.issueSession(user);
     }
     const challenge = await this.twoFactor.startLogin(user);
     return challenge ?? this.tokens.issueSession(user);
@@ -74,10 +78,22 @@ export class AuthService {
     return this.twoFactor.sendLoginEmail(input.challengeId);
   }
 
-  /** Second step of a sign-in — the session is issued only here. */
-  async verifyTwoFactor(input: TVerifyTwoFactorData): Promise<AuthSession> {
+  /**
+   * Second step of a sign-in — the session is issued only here. Asked to,
+   * it also remembers the browser (the token goes in a cookie).
+   */
+  async verifyTwoFactor(
+    input: TVerifyTwoFactorData,
+    device: TDeviceInfo,
+  ): Promise<{
+    session: AuthSession;
+    trusted: { token: string; maxAgeMs: number } | null;
+  }> {
     const user = await this.twoFactor.verifyLogin(input);
-    return this.tokens.issueSession(user);
+    const trusted = input.rememberDevice
+      ? await this.trustedDevices.trust(user.id, device)
+      : null;
+    return { session: await this.tokens.issueSession(user), trusted };
   }
 
   /**
@@ -110,7 +126,9 @@ export class AuthService {
     input: TEmailLoginData,
   ): Promise<IOtpChallenge | IMessageResponse> {
     const user = await this.resolveLoginUser(input.email);
-    if (!user || !user.isActive) return EMAIL_ACK;
+    if (!user || !user.isActive) {
+      return this.otp.decoyChallenge(EOtpPurpose.EMAIL_LOGIN);
+    }
     return this.otp.createChallenge(user, EOtpPurpose.EMAIL_LOGIN);
   }
 
@@ -122,7 +140,9 @@ export class AuthService {
     input: TForgotPasswordData,
   ): Promise<IOtpChallenge | IMessageResponse> {
     const user = await this.resolveLoginUser(input.email);
-    if (!user || !user.isActive) return FORGOT_ACK;
+    if (!user || !user.isActive) {
+      return this.otp.decoyChallenge(EOtpPurpose.PASSWORD_RESET);
+    }
     return this.otp.createChallenge(user, EOtpPurpose.PASSWORD_RESET);
   }
 
@@ -135,6 +155,10 @@ export class AuthService {
       expectedPurpose: EOtpPurpose.PASSWORD_RESET,
     });
     await this.users.updatePassword(user.id, input.password);
+    // A reset is a "my account may be compromised" moment — end every
+    // session and forget remembered browsers.
+    await this.tokens.revokeAllForUser(user.id);
+    await this.trustedDevices.removeAll(user.id);
     return { message: "Password updated. You can sign in now." };
   }
 
@@ -144,12 +168,16 @@ export class AuthService {
    */
   async verifyOtp(
     input: TVerifyOtpData,
+    trustedToken?: string,
   ): Promise<AuthSession | ITwoFactorChallenge> {
     const { user } = await this.otp.verifyChallenge({
       challengeId: input.challengeId,
       code: input.code,
       expectedPurpose: EOtpPurpose.EMAIL_LOGIN,
     });
+    if (await this.trustedDevices.isTrusted(user.id, trustedToken)) {
+      return this.tokens.issueSession(user);
+    }
     const challenge = await this.twoFactor.startLoginAfterEmail(user);
     return challenge ?? this.tokens.issueSession(user);
   }

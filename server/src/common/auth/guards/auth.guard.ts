@@ -21,11 +21,14 @@ import {
 } from "../decorators/auth.decorators";
 import type { AuthenticatedRequest } from "../types";
 import { looksLikeJwt } from "../utils/jwt-shape";
+import { isSessionRevoked } from "../utils/session-revocation";
+import { CacheService } from "../../cache";
 
 type AccessPayload = {
   sub: string;
   email: string;
   level: number;
+  iat?: number;
 };
 
 /**
@@ -49,6 +52,7 @@ export class AuthGuard implements CanActivate {
     private readonly jwt: JwtService,
     private readonly users: BaseUsersService,
     private readonly apiKeys: ApiKeysService,
+    private readonly cache: CacheService,
     config: ConfigService,
   ) {
     this.auth = config.getOrThrow<AuthConfig>("auth");
@@ -132,6 +136,10 @@ export class AuthGuard implements CanActivate {
       const payload = await this.jwt.verifyAsync<AccessPayload>(token);
       const user = await this.users.findByIdForAuth(payload.sub);
       if (!user || !user.isActive) {
+        throw new UnauthorizedException("Unauthorized");
+      }
+      // Issued before "sign out of all devices".
+      if (await isSessionRevoked(this.cache, user.id, payload.iat)) {
         throw new UnauthorizedException("Unauthorized");
       }
       this.attachUser(request, user, EAuthMethod.JWT);

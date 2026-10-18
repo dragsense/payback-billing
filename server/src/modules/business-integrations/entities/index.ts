@@ -1,2 +1,2 @@
 export { BusinessIntegrationEntity } from "./business-integration.entity";
-export { BillingIntegrationStatusEntity } from "./billing-integration-status.entity";
+export { BillingTaxFilingEntity } from "./billing-tax-filing.entity";

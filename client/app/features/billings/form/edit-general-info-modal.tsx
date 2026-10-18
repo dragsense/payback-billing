@@ -1,12 +1,10 @@
-import {
-  BASE_CURRENCY,
-  updateBillingFormSchema,
-} from "@payback-billing/contracts";
+import { updateBillingFormSchema } from "@payback-billing/contracts";
 import { z } from "zod";
 import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { useI18n } from "~/hooks";
+import { useCurrencyFormat } from "~/features/settings";
 import type { MutationOpComponentProps } from "~/ops";
 import type { TBillingWithDetails } from "../api";
 import { ConversionRateHint } from "./conversion-rate-input";
@@ -41,6 +39,10 @@ export function EditGeneralInfoModal({
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const row = (payload ?? {}) as Payload;
+  // The rate converts into the currency it was saved against; a billing
+  // without one yet converts into the default currency.
+  const { currency: defaultCurrency } = useCurrencyFormat();
+  const rateCurrency = row.conversionCurrency ?? defaultCurrency;
 
   if (!isOpen || !row.id) return null;
 
@@ -96,7 +98,7 @@ export function EditGeneralInfoModal({
           billingCurrency: { label: t("common.fields.billingCurrency") },
           conversionRate: {
             label: t("billings.fields.conversionRate"),
-            hidden: (values) => values.billingCurrency === BASE_CURRENCY,
+            hidden: (values) => values.billingCurrency === rateCurrency,
           },
           issueDate: { label: t("billings.fields.issuedAt") },
           dueDate: { label: t("billings.fields.dueDate") },
@@ -109,7 +111,7 @@ export function EditGeneralInfoModal({
             id: row.id,
             ...values,
             conversionRate:
-              values.billingCurrency === BASE_CURRENCY
+              values.billingCurrency === rateCurrency
                 ? null
                 : (values.conversionRate ?? null),
           });
@@ -121,11 +123,12 @@ export function EditGeneralInfoModal({
             <div className="sm:col-span-2">{fields.title}</div>
             <div className="sm:col-span-2">{fields.description}</div>
             {fields.billingCurrency}
-            {form.watch("billingCurrency") !== BASE_CURRENCY ? (
+            {form.watch("billingCurrency") !== rateCurrency ? (
               <div>
                 {fields.conversionRate}
                 <ConversionRateHint
                   currency={form.watch("billingCurrency") ?? ""}
+                  target={rateCurrency}
                   value={form.watch("conversionRate")}
                   onUse={(rate) =>
                     form.setValue("conversionRate", rate, {

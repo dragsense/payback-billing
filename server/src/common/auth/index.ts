@@ -26,3 +26,4 @@ export { PermissionGuard } from "./guards/permission.guard";
 export { BusinessAccessGuard } from "./guards/business-access.guard";
 export { FeatureAccessGuard } from "./guards/feature-access.guard";
 export type { AuthenticatedRequest } from "./types";
+export { markSessionsRevoked } from "./utils/session-revocation";

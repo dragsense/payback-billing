@@ -6,7 +6,7 @@ import { BusinessIntegrationsController } from "./business-integrations.controll
 import { CompaniesModule } from "../companies";
 import { BusinessIntegrationsService } from "./business-integrations.service";
 import {
-  BillingIntegrationStatusEntity,
+  BillingTaxFilingEntity,
   BusinessIntegrationEntity,
 } from "./entities";
 
@@ -14,7 +14,7 @@ import {
   imports: [
     TypeOrmModule.forFeature([
       BusinessIntegrationEntity,
-      BillingIntegrationStatusEntity,
+      BillingTaxFilingEntity,
     ]),
     RolesModule,
     BaseBusinessModule,

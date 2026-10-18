@@ -19,7 +19,7 @@ import {
   BusinessIntegrationsService,
   type IntegrationFiling,
 } from "../../../business-integrations";
-import { BillingIntegrationStatusEntity } from "../../../business-integrations/entities";
+import { BillingTaxFilingEntity } from "../../../business-integrations/entities";
 import { BillingsService } from "../../billings.service";
 import type { BillingEntity, BillingLineItemEntity } from "../../entities";
 import { BillingHistoryService } from "../billing-history.service";
@@ -39,6 +39,13 @@ type Party = {
   province: string;
   address: string;
   isRegistered: boolean;
+};
+
+/** What a filing's amounts are converted with — billing currency → `currency`. */
+type Conversion = {
+  currency: ESubscriptionBillingCurrency;
+  /** Null when the billing is already in `currency`. */
+  rate: number | null;
 };
 
 /** A submission attempt's outcome, before it is recorded. */
@@ -62,8 +69,12 @@ const toNumber = (value: unknown) => {
 /**
  * Sends a billing to a tax authority (FBR / PRA) through the seller's own
  * integration — the business's, or the platform's from env for a billing with
- * no tenant. Every attempt is recorded in `billing_integration_statuses` and
- * the billing history.
+ * no tenant. Every attempt is recorded on the billing's `billing_tax_filings`
+ * row and in the billing history.
+ *
+ * Amounts go in the authority's own currency, at the rate saved on that row —
+ * set when the billing was created, or replaced when the user sends it. A rate
+ * is never fetched live here.
  */
 @Injectable()
 export class BillingIntegrationSubmissionService {
@@ -85,6 +96,8 @@ export class BillingIntegrationSubmissionService {
   async send(
     billingId: string,
     type: EIntegrationType,
+    /** Replaces the saved rate; omitted, the saved one is used. */
+    conversionRate?: number,
   ): Promise<TSendBillingIntegrationResponse> {
     const billing = await this.requireBilling(billingId);
     const filing = await this.businessIntegrations.findFiling(
@@ -99,20 +112,37 @@ export class BillingIntegrationSubmissionService {
     }
 
     const existing = await this.entityService
-      .getRepository(BillingIntegrationStatusEntity)
+      .getRepository(BillingTaxFilingEntity)
       .findOne({ where: { billingId, type, deletedAt: IsNull() } });
     if (existing?.status === EIntegrationSubmissionStatus.SUBMITTED) {
       throw new ConflictException(`This billing was already sent to ${type}`);
     }
 
-    const outcome = await this.submit(type, billing, filing, token).catch(
+    const converts = billing.billingCurrency !== filing.currency;
+    const rate = converts
+      ? (conversionRate ?? toNumber(existing?.conversionRate) ?? 0)
+      : null;
+    if (converts && !rate) {
+      throw new BadRequestException(
+        `Enter the ${billing.billingCurrency} → ${filing.currency} conversion rate for ${type}`,
+      );
+    }
+    const conversion: Conversion = { currency: filing.currency, rate };
+
+    const outcome = await this.submit(
+      type,
+      billing,
+      filing,
+      token,
+      conversion,
+    ).catch(
       (error: unknown): Outcome => ({
         status: EIntegrationSubmissionStatus.FAILED,
         message: `${type} submission failed: ${error instanceof Error ? error.message : String(error)}`,
       }),
     );
 
-    await this.record(billing, type, outcome, existing);
+    await this.record(billing, type, outcome, existing, conversion);
     return { message: outcome.message, status: outcome.status };
   }
 
@@ -127,6 +157,7 @@ export class BillingIntegrationSubmissionService {
     billing: BillingWithItems,
     filing: IntegrationFiling,
     token: string,
+    conversion: Conversion,
   ): Promise<Outcome> {
     // Verification — shared by every authority.
     const sellerInfo = filing.company;
@@ -169,9 +200,9 @@ export class BillingIntegrationSubmissionService {
 
     switch (type) {
       case EIntegrationType.FBR:
-        return this.submitToFbr(billing, items, seller, buyer, token);
+        return this.submitToFbr(billing, items, seller, buyer, token, conversion);
       case EIntegrationType.PRA:
-        return this.submitToPra(billing, items, token, filing.posId);
+        return this.submitToPra(billing, items, token, filing.posId, conversion);
     }
   }
 
@@ -233,15 +264,9 @@ export class BillingIntegrationSubmissionService {
     seller: Party,
     buyer: Party,
     token: string,
+    conversion: Conversion,
   ): Promise<Outcome> {
-    const needsConversion =
-      billing.billingCurrency !== ESubscriptionBillingCurrency.PKR;
-    const rate = toNumber(billing.conversionRate);
-    if (needsConversion && !rate) {
-      return this.failed(
-        `FBR amounts must be in PKR — set a conversion rate for ${billing.billingCurrency}`,
-      );
-    }
+    const rate = conversion.rate;
 
     const payload = buildFbrInvoice({
       invoiceType: billing.type,
@@ -271,7 +296,7 @@ export class BillingIntegrationSubmissionService {
         return {
           description: clean(item.description),
           quantity: toNumber(item.quantity),
-          value: needsConversion ? Number((original * rate).toFixed(2)) : original,
+          value: rate ? Number((original * rate).toFixed(2)) : original,
         };
       }),
     });
@@ -334,20 +359,14 @@ export class BillingIntegrationSubmissionService {
     items: BillingLineItemEntity[],
     token: string,
     posId: string | null,
+    conversion: Conversion,
   ): Promise<Outcome> {
     const pos = Number(clean(posId));
     if (!clean(posId) || !Number.isSafeInteger(pos) || pos <= 0) {
       return this.failed("PRA integration has no POS ID");
     }
 
-    const needsConversion =
-      billing.billingCurrency !== ESubscriptionBillingCurrency.PKR;
-    const rate = toNumber(billing.conversionRate);
-    if (needsConversion && !rate) {
-      return this.failed(
-        `PRA amounts must be in PKR — set a conversion rate for ${billing.billingCurrency}`,
-      );
-    }
+    const rate = conversion.rate;
 
     const profile = billing.company;
     // `yyyy-MM-dd HH:mm:ss` in Pakistan time ("sv-SE" formats exactly so).
@@ -375,7 +394,7 @@ export class BillingIntegrationSubmissionService {
           code: item.productId ?? `ITEM-${index + 1}`,
           name: clean(item.description).slice(0, 150),
           quantity: toNumber(item.quantity),
-          value: needsConversion ? original * rate : original,
+          value: rate ? original * rate : original,
         };
       }),
     });
@@ -413,14 +432,15 @@ export class BillingIntegrationSubmissionService {
     };
   }
 
-  /** Upsert the per-type status row and append to the billing history. */
+  /** Upsert the filing row (with the rate used) and append to the history. */
   private async record(
     billing: BillingEntity,
     type: EIntegrationType,
     outcome: Outcome,
-    existing: BillingIntegrationStatusEntity | null,
+    existing: BillingTaxFilingEntity | null,
+    conversion: Conversion,
   ): Promise<void> {
-    const repo = this.entityService.getRepository(BillingIntegrationStatusEntity);
+    const repo = this.entityService.getRepository(BillingTaxFilingEntity);
     const submitted = outcome.status === EIntegrationSubmissionStatus.SUBMITTED;
     await repo.save({
       ...(existing ?? {}),
@@ -428,6 +448,8 @@ export class BillingIntegrationSubmissionService {
       type,
       tenantId: billing.tenantId,
       status: outcome.status,
+      currency: conversion.currency,
+      conversionRate: conversion.rate,
       submittedAt: submitted ? new Date() : (existing?.submittedAt ?? null),
       invoices: outcome.invoices ?? existing?.invoices ?? null,
     });
