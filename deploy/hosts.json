@@ -2,15 +2,16 @@
   "user": "ubuntu",
   "path": "/opt/projects/payback-billing",
   "sshKey": "~/.ssh/id_ed25519",
-  "githubSshKey": "~/.ssh/id_ed25519",
-  "gitUrl": "git@github.com:ORG/payback-billing.git",
+  "githubSshKey": "~/.ssh/github-work",
+  "gitUrl": "git@github.com:dragsense/payback-billing.git",
   "forwardAgent": true,
   "defaultHost": "staging",
   "hosts": {
     "staging": {
       "env": "staging",
-      "host": "${STAGING_HOST}",
-      "branch": "main"
+      "host": "18.223.54.170",
+      "sshKey": "~/.ssh/staging-payback.pem",
+      "branch": "staging"
     },
     "production": {
       "env": "production",

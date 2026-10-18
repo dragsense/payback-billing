@@ -37,7 +37,7 @@ class CurrencySettingsService extends BaseService<
     super("/settings/currency");
   }
 
-  get() {
+  getCurrent() {
     return this.getSingle<ICurrencySettings>();
   }
 

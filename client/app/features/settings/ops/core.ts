@@ -29,7 +29,7 @@ export async function fetchPreferences(): Promise<IUserPreferences> {
 
 export async function fetchCurrencySettings(): Promise<ICurrencySettings> {
   try {
-    return resolveCurrencySettings({ ...(await currencySettingsService.get()) });
+    return resolveCurrencySettings({ ...(await currencySettingsService.getCurrent()) });
   } catch {
     return resolveCurrencySettings(null);
   }

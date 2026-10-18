@@ -29,7 +29,7 @@ class ContactsService extends BaseService<IContact, never, TUpdateContactData> {
   }
 
   restore(id: string) {
-    return this.patch<IMessageResponse>({}, undefined, `/${id}/restore`);
+    return this.patch<IMessageResponse>({} as never, undefined, `/${id}/restore`);
   }
 }
 

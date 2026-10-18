@@ -3,6 +3,8 @@ import { useNavigate } from "react-router";
 import type { IAuthUser } from "@payback-billing/contracts";
 import { PUBLIC_ROUTES } from "~/config";
 import { useApiQueryKeyed } from "~/hooks";
+// Direct path: notifications' barrel imports auth, so the barrel would cycle.
+import { disableWebPush } from "~/features/notifications/lib/web-push";
 import { authService } from "../api";
 import {
   clearAuthCache,
@@ -39,6 +41,9 @@ export function useLogout() {
   const logout = useCallback(async () => {
     setIsLoading(true);
     try {
+      // While still signed in — otherwise the next user of this browser gets
+      // this user's pushes.
+      await disableWebPush().catch(() => undefined);
       await authService.logout();
     } catch {
       /* still clear locally */

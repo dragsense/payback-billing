@@ -13,3 +13,4 @@ export {
 } from "./ops";
 export { notificationKeys } from "./query-keys";
 export { NotificationBell } from "./view/notification-bell";
+export { useWebPushSync } from "./hooks/use-web-push-sync";

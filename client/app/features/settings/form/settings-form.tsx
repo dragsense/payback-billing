@@ -14,6 +14,11 @@ import { useI18n, useTheme, type Theme } from "~/hooks";
 import type { FieldConfigMap } from "~/lib/form";
 import { useOp, type QueryOpComponentProps } from "~/ops";
 import { resolvePreferences } from "../lib/preferences";
+// Direct path: notifications' barrel imports settings, so the barrel would cycle.
+import {
+  disableWebPush,
+  enableWebPush,
+} from "~/features/notifications/lib/web-push";
 
 
 export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) {
@@ -36,6 +41,18 @@ export function SettingsForm({ data, isPending, store }: QueryOpComponentProps) 
   const onSubmit = async (values: IUserPreferences) => {
     setError(null);
     try {
+      // Save is a click, so the browser lets us ask for permission here.
+      if (values.notifications.pushEnabled) {
+        const permission = await enableWebPush({ prompt: true }).catch(
+          () => Notification.permission,
+        );
+        if (permission === "denied") {
+          values.notifications.pushEnabled = false;
+          setError(t("settings.notifications.pushBlocked"));
+        }
+      } else {
+        await disableWebPush().catch(() => undefined);
+      }
       await update.run({
         language: values.language,
         theme: values.theme,

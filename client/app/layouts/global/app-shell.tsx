@@ -15,8 +15,9 @@ import { globalSearchOps } from "~/features/global-search";
 import {
   NotificationBell,
   notificationsBellOps,
+  useWebPushSync,
 } from "~/features/notifications";
-import { SettingsPrefsSync } from "~/features/settings";
+import { SettingsPrefsSync, useSettingsState } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { GlobalHeader, UserMenu } from "~/layouts/global/header";
 import { GlobalSearch } from "~/layouts/global/global-search";
@@ -37,6 +38,9 @@ export function AppShell({ user, children, className }: AppShellProps) {
   const host = useHostBrand();
   const footerName = portal?.title?.trim() || host.title;
   useIdleLogout();
+  const settings = useSettingsState();
+  // Only once the saved settings are in — the defaults say push is on.
+  useWebPushSync(settings.data ? settings.preferences.notifications.pushEnabled : false);
 
   return (
     <>
