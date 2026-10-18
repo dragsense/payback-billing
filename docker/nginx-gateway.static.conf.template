@@ -165,11 +165,15 @@ server {
         add_header Cache-Control "public, immutable";
     }
 
+    location = /404.html {
+        root /var/www/website;
+    }
+
     location / {
         root /var/www/website;
         index index.html;
-        # The website builds no 404 page — use the gateway's.
-        error_page 404 /errors/404.html;
+        # The website's own 404 (src/pages/404.astro).
+        error_page 404 /404.html;
         try_files $uri $uri/ =404;
     }
 }

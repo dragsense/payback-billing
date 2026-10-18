@@ -1,0 +1,22 @@
+---
+import Base from "../layouts/Base.astro";
+import SiteShell from "../layouts/global/site-shell.astro";
+import { buttonVariants } from "../components";
+import { SITE_ROUTES, getLoginUrl } from "../config/routes.config";
+---
+
+<Base title="Page not found" description="The page you are looking for does not exist.">
+  <SiteShell>
+    <section class="mx-auto flex max-w-xl flex-col items-center px-4 py-24 text-center">
+      <p class="text-sm font-semibold tracking-wide text-primary">404</p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Page not found</h1>
+      <p class="mt-4 text-muted-foreground">
+        The page you are looking for does not exist or has moved.
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href={SITE_ROUTES.HOME} class={buttonVariants()}>Back to home</a>
+        <a href={getLoginUrl()} class={buttonVariants({ variant: "outline" })}>Sign in</a>
+      </div>
+    </section>
+  </SiteShell>
+</Base>
