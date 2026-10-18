@@ -15,7 +15,15 @@
  * docker/environments.json, names + ports from that env's docker.env.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -36,7 +44,7 @@ const hostsPath = resolve(root, "deploy/hosts.json");
 /** Run on the host (re-exec over SSH). */
 const HOST_ACTIONS = ["status", "start", "reload", "stop", "logs", "clean", "migrate", "release"];
 /** Run on the laptop (git / scp / orchestration). */
-const LAPTOP_ACTIONS = ["deploy", "pull", "env", "pull-env"];
+const LAPTOP_ACTIONS = ["deploy", "pull", "env", "pull-env", "backup"];
 /** Change or remove what is running — asked first on hosts with "confirm". */
 const RISKY = new Set(["deploy", "env", "stop", "clean", "migrate"]);
 /** hosts.json keys a host inherits from the top level. */
@@ -58,6 +66,7 @@ Laptop actions (--host):
   pull       git sync only (reset --hard origin/<branch>; env/ kept)
   env        upload env files → reload (--no-reload to skip)
   pull-env   download the host's env files into env/<env>/
+  backup     database dump + volumes → backups/<host>-<timestamp>/ (read-only on the host)
 
 Host actions (--host runs them over SSH, --env runs them here):
   status | start | reload | stop | logs | clean | migrate
@@ -328,6 +337,79 @@ function pullEnv(h) {
   console.log(`✓ ${n} env file(s) downloaded`);
 }
 
+// ── backup (laptop) ───────────────────────────────────────────────────
+
+/** Runs `cmd` on the host and writes its stdout to `file` on the laptop. */
+function sshToFile(h, cmd, file) {
+  const fd = openSync(file, "w");
+  try {
+    const r = spawnSync("ssh", [...sshOpts(h), `${h.user}@${h.host}`, cmd], {
+      cwd: root,
+      stdio: ["ignore", fd, "inherit"],
+    });
+    if (r.signal === "SIGINT") process.exit(0);
+    if ((r.status ?? 1) !== 0) die(`backup of ${file} failed (exit ${r.status ?? 1})`);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+/**
+ * Database dump + the stack's other named volumes → backups/<host>-<timestamp>/.
+ * Names come from the host env's docker.env. Only reads on the host: the dump
+ * runs in whichever container mounts the postgres volume, and volumes are
+ * tarred read-only with the postgres image already there. The postgres volume
+ * itself is not tarred — the dump is the consistent copy.
+ */
+function backup(h) {
+  const v = loadDockerEnvironment(h.env, { apps: listEnvApps(h.env) }).dockerVars;
+  const pgVolume = v.POSTGRES_VOLUME_NAME;
+  const volumes = [
+    v.REDIS_VOLUME_NAME,
+    v.LOGS_VOLUME_NAME,
+    v.UPLOADS_VOLUME_NAME || `${v.COMPOSE_PROJECT_NAME}_server_uploads`,
+  ];
+
+  const probe = sshCapture(h, `docker ps -q --filter volume=${q(pgVolume)} | head -1`);
+  if (probe.status !== 0) die(`Cannot reach ${h.user}@${h.host}: ${probe.err || "ssh failed"}`);
+  const pg = probe.out;
+  if (!pg) die(`No running container mounts ${pgVolume} on ${h.name} — is postgres up?`);
+  const present = new Set(
+    sshCapture(h, "docker volume ls -q").out.split(/\s+/).filter(Boolean),
+  );
+
+  const dir = resolve(root, "backups", `${h.name}-${stamp()}`);
+  mkdirSync(dir, { recursive: true });
+  console.log(`\n▸ Backup ${h.name} (${h.host}) → ${dir}`);
+
+  const pgUser = q(v.POSTGRES_USER);
+  sshToFile(h, `docker exec ${q(pg)} pg_dump -U ${pgUser} -Fc ${q(v.POSTGRES_DB)}`, `${dir}/${v.POSTGRES_DB}.dump`);
+  console.log(`✓ database ${v.POSTGRES_DB} → ${v.POSTGRES_DB}.dump`);
+  sshToFile(h, `docker exec ${q(pg)} pg_dumpall -U ${pgUser} --globals-only`, `${dir}/globals.sql`);
+  console.log("✓ roles → globals.sql");
+
+  for (const vol of volumes) {
+    if (!present.has(vol)) {
+      console.log(`· ${vol}: not on host — skip`);
+      continue;
+    }
+    const file = `${dir}/${vol}.tar.gz`;
+    sshToFile(
+      h,
+      `docker run --rm -v ${q(`${vol}:/v:ro`)} --entrypoint tar ${q(v.POSTGRES_IMAGE)} czf - -C /v .`,
+      file,
+    );
+    console.log(`✓ ${vol} → ${vol}.tar.gz (${(statSync(file).size / 1024 / 1024).toFixed(1)} MB)`);
+  }
+  console.log(`\n✓ backup done: ${dir}`);
+}
+
 // ── host prep (laptop) ────────────────────────────────────────────────
 
 function gitSync(h) {
@@ -411,6 +493,9 @@ async function runLaptop(args) {
     case "pull-env":
       assertProjectOnHost(h);
       pullEnv(h);
+      return;
+    case "backup":
+      backup(h);
       return;
     default: {
       assertProjectOnHost(h);

@@ -13,6 +13,7 @@ const ACTIONS = [
   { label: "Upload env", cmd: "env", apps: true, detail: "env/<env>/*.env → host, then reload." },
   { label: "Download env", cmd: "pull-env", detail: "Host env files → env/<env>/." },
   { label: "Pull", cmd: "pull", detail: "git sync only (env/ kept)." },
+  { label: "Backup", cmd: "backup", detail: "Database dump + volumes → backups/<host>-<timestamp>/ here." },
   { label: "Clean", cmd: "clean", apps: true, detail: "Remove picked containers (--images / --volumes to go further)." },
 ].map((a, i) => ({ ...a, key: String(i + 1) }));
 
