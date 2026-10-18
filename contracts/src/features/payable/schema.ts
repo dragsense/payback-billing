@@ -106,6 +106,8 @@ export const payablesAgingRowSchema = z.object({
 export const payablesAgingSchema = z.object({
   /** The day the ages are counted to, `YYYY-MM-DD`. */
   asOf: z.string(),
+  /** The one currency every row is in — currencies are never shown together. */
+  currency: z.string(),
   rows: z.array(payablesAgingRowSchema),
   /** One total per currency. */
   totals: z.array(
@@ -119,4 +121,6 @@ export const payablesAgingSchema = z.object({
 
 export const payablesAgingQuerySchema = z.object({
   supplierId: z.string().uuid().optional(),
+  /** Blank is the business default currency. */
+  currency: z.string().length(3).optional(),
 });

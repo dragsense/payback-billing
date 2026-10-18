@@ -5,7 +5,7 @@ import {
   timestampSchema,
 } from "../../common/schema";
 import { field } from "../../lib/field-meta";
-import { EPaymentStatus, PAYMENT_FILTERS } from "../../lib/payment-status";
+import { EPaymentStatus } from "../../lib/payment-status";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import { companySchema } from "../company/schema";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../integration/enum";
 import {
   EBillingBackupStatus,
+  EBillingHistoryAction,
   EBillingStatus,
   EBillingType,
   ECreditNoteStatus,
@@ -266,27 +267,28 @@ export const billingListQuerySchema = querySchema.extend({
     placeholder: "Title, invoice ref, recipient",
     order: 1,
   }),
-  /** Whether the document stands: open, cancelled, refunded or failed. */
-  status: field(
-    z.enum([EBillingStatus.PENDING, EBillingStatus.CANCELLED, EBillingStatus.REFUNDED, EBillingStatus.FAILED]).optional(),
-    {
-      type: "select",
-      label: "Status",
-      filter: "eq",
-      order: 2,
-    },
-  ),
-  /** Worked out from the money and the due date, so it has no column to filter on. */
-  paymentStatus: field(z.enum(PAYMENT_FILTERS).optional(), {
+  /**
+   * The status a row shows (`billingDisplayStatus`): paid, partly paid and
+   * overdue come from the money and the due date, so the server matches it
+   * in SQL rather than on the `status` column.
+   */
+  status: field(z.nativeEnum(EBillingStatus).optional(), {
     type: "select",
-    label: "Payment",
-    order: 2.5,
+    label: "Status",
+    order: 2,
   }),
   type: field(z.nativeEnum(EBillingType).optional(), {
     type: "select",
     label: "Type",
     filter: "eq",
     order: 3,
+  }),
+  /** On credit notes: how much of their credit is used. */
+  creditStatus: field(z.nativeEnum(ECreditNoteStatus).optional(), {
+    type: "select",
+    label: "Credit",
+    filter: "eq",
+    order: 3.5,
   }),
   billingCurrency: field(z.nativeEnum(ESubscriptionBillingCurrency).optional(), {
     type: "select",
@@ -710,7 +712,7 @@ export const updateBillingDocumentsSchema = z.object({
 export const billingHistorySchema = z.object({
   id: z.string().uuid(),
   billingId: z.string().uuid(),
-  status: z.nativeEnum(EBillingStatus),
+  action: z.nativeEnum(EBillingHistoryAction),
   source: z.string(),
   message: z.string().nullable().optional(),
   metadata: z.record(z.unknown()).nullable().optional(),

@@ -4,13 +4,16 @@ import { Timeline, TimelineItem, toneForStatus, type TimelineVariant } from "./t
 /** Shape shared by every `*_history` table (billing, business/client subscription). */
 export type HistoryEntry = {
   id: string;
-  status: string;
+  /** Subscription history keeps a status per line; billing history an `action`. */
+  status?: string | null;
+  action?: string | null;
   source?: string | null;
   message?: string | null;
   occurredAt?: string | Date | null;
   startDate?: string | Date | null;
   endDate?: string | Date | null;
   createdAt?: string | Date | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 type DateInput = string | Date;
@@ -21,9 +24,11 @@ export type HistoryTimelineProps = {
   emptyText?: ReactNode;
   /** Pass the app's formatter (`useDateFormat().formatDate`) — keeps layout-ui feature-free. */
   formatDate: (value: DateInput) => string;
-  /** Status → label (translate / prettify). Defaults to `ACTIVE` → `Active`. */
+  /** Action or status → label (translate / prettify). Defaults to `ACTIVE` → `Active`. */
   statusLabel?: (status: string) => ReactNode;
   variant?: TimelineVariant;
+  /** Extra lines under an entry (e.g. a payment's amount and method), from its `metadata`. */
+  details?: (entry: HistoryEntry) => ReactNode;
 };
 
 const prettify = (value: string) =>
@@ -44,6 +49,7 @@ export function HistoryTimeline({
   formatDate,
   statusLabel = prettify,
   variant = "compact",
+  details,
 }: HistoryTimelineProps) {
   return (
     <Timeline
@@ -54,6 +60,8 @@ export function HistoryTimeline({
     >
       {items.map((entry) => {
         const when = entry.occurredAt ?? entry.createdAt ?? entry.startDate;
+        const label = entry.action ?? entry.status ?? "";
+        const extra = details?.(entry);
         const period =
           entry.startDate != null
             ? `${formatDate(entry.startDate)} → ${entry.endDate ? formatDate(entry.endDate) : "…"}`
@@ -61,15 +69,16 @@ export function HistoryTimeline({
         return (
           <TimelineItem
             key={entry.id}
-            tone={toneForStatus(entry.status)}
-            title={statusLabel(entry.status)}
+            tone={toneForStatus(label)}
+            title={statusLabel(label)}
             time={when ? formatDate(when) : undefined}
             subtitle={entry.source ? <code className="font-mono">{entry.source}</code> : undefined}
           >
-            {entry.message || period ? (
+            {entry.message || period || extra ? (
               <div className="grid gap-0.5">
                 {entry.message ? <span className="text-foreground/80">{entry.message}</span> : null}
                 {period ? <span>{period}</span> : null}
+                {extra}
               </div>
             ) : null}
           </TimelineItem>

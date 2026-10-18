@@ -411,6 +411,7 @@ export {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
+  EBillingHistoryAction,
   ECreditNoteStatus,
   EReturnStatus,
   EIntegrationType,
@@ -797,7 +798,6 @@ export {
   amountInWords,
   integerToWords,
   EPaymentStatus,
-  PAYMENT_FILTERS,
   describePayment,
   isOverdue,
   paymentStatusOf,
@@ -809,7 +809,7 @@ export {
   resolveHost,
   RESERVED_LABELS,
 } from "./lib/index";
-export type { TGetFormFieldsOptions, TPaymentFilter } from "./lib/index";
+export type { TGetFormFieldsOptions } from "./lib/index";
 export type { IBillingTotalsInput } from "./lib/index";
 export {
   BASE_CURRENCY,

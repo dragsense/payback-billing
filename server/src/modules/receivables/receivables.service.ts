@@ -18,6 +18,7 @@ import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
 import { BillingEntity } from "../billings";
 import { CompaniesService } from "../companies";
+import { CurrencySettingsService } from "../settings";
 import {
   agingBuckets,
   agingTotals,
@@ -43,7 +44,7 @@ const POSTED = `'${EClientReceiptStatus.POSTED}'`;
  */
 const PAID_ON = `COALESCE(
   (SELECT MAX(COALESCE(h."occurredAt", h."createdAt")) FROM "billing_history" h
-    WHERE h."billingId" = b."id" AND h."source" = 'pay'),
+    WHERE h."billingId" = b."id" AND h."action" = 'PAYMENT_RECEIVED'),
   b."updatedAt")`;
 
 /**
@@ -78,6 +79,7 @@ export class ReceivablesService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
     private readonly companies: CompaniesService,
+    private readonly currencySettings: CurrencySettingsService,
   ) {}
 
   async onModuleInit() {
@@ -247,6 +249,8 @@ export class ReceivablesService implements OnModuleInit {
    */
   async aging(query: TReceivablesAgingQuery): Promise<IReceivablesAging> {
     const tenantId = RequestContext.get("tenantId") ?? null;
+    const currency =
+      query.currency ?? (await this.currencySettings.get()).defaultCurrency;
 
     const rows = await this.rows<
       { id: string; name: string | null; currency: string } & Record<
@@ -309,9 +313,9 @@ export class ReceivablesService implements OnModuleInit {
          ON a."companyId" = k."companyId" AND a."currency" = k."currency"
        LEFT JOIN credits v
          ON v."companyId" = k."companyId" AND v."currency" = k."currency"
-       WHERE ($2::uuid IS NULL OR c."id" = $2)
-       ORDER BY c."companyName" ASC NULLS LAST, k."currency" ASC`,
-      [tenantId, query.companyId ?? null],
+       WHERE ($2::uuid IS NULL OR c."id" = $2) AND k."currency" = $3
+       ORDER BY c."companyName" ASC NULLS LAST`,
+      [tenantId, query.companyId ?? null, currency],
     );
 
     const result: IReceivablesAgingRow[] = rows.map((row) => ({
@@ -329,6 +333,7 @@ export class ReceivablesService implements OnModuleInit {
 
     return {
       asOf: new Date().toISOString().slice(0, 10),
+      currency,
       rows: result,
       totals: agingTotals(result),
     };

@@ -64,7 +64,3 @@ export function describePayment(input: {
     isOverdue: isOverdue(input, now),
   };
 }
-
-/** The payment filters a list offers: the three states, and overdue. */
-export const PAYMENT_FILTERS = ["UNPAID", "PARTIAL", "PAID", "OVERDUE"] as const;
-export type TPaymentFilter = (typeof PAYMENT_FILTERS)[number];

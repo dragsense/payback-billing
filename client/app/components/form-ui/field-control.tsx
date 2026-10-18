@@ -236,7 +236,9 @@ export function FieldControl<TFieldValues extends FieldValues>({
           control={control}
           render={({ field }) => (
             <Select
-              value={field.value != null && field.value !== "" ? String(field.value) : undefined}
+              // Always controlled: `undefined` would let Radix keep showing the
+              // last pick after a clear, so an empty value is passed as "".
+              value={field.value != null ? String(field.value) : ""}
               onValueChange={field.onChange}
               disabled={disabled}
             >

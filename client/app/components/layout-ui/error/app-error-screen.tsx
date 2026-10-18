@@ -5,9 +5,11 @@ import {
   RefreshCw,
   ShieldAlert,
   FileQuestion,
+  Home,
 } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { withAppBasename } from "~/lib/app-base";
+import { ROOT_ROUTE } from "~/config/routes.config";
 import { cn } from "~/lib/utils";
 import { opT } from "~/locales";
 
@@ -142,9 +144,15 @@ export function AppErrorScreen({ error, className }: AppErrorScreenProps) {
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
           <Button variant="outline" asChild className="gap-2">
-            <a href={withAppBasename("/")}>
-              <LogIn className="size-4" />
-              {opT("auth.login.submit")}
+            <a href={withAppBasename(ROOT_ROUTE)}>
+              {resolved.status === 404 ? (
+                <Home className="size-4" />
+              ) : (
+                <LogIn className="size-4" />
+              )}
+              {resolved.status === 404
+                ? opT("errors.notFound.goHome")
+                : opT("auth.login.submit")}
             </a>
           </Button>
           <Button

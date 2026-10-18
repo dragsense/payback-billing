@@ -2,6 +2,7 @@ export {
   EBillingBackupStatus,
   EBillingStatus,
   EBillingType,
+  EBillingHistoryAction,
   ECreditNoteStatus,
   EReturnStatus,
   ETaxAuthority,

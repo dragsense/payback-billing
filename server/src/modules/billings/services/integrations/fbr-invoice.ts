@@ -88,7 +88,10 @@ export function buildFbrInvoice(input: IFbrInvoiceInput) {
         quantity: item.quantity,
         totalValues: value,
         valueSalesExcludingST: value,
-        fixedNotifiedValueOrRetailPrice: value,
+        // Only 3rd Schedule goods are taxed on a retail price; FBR prints
+        // this field on the invoice, so it is 0 otherwise.
+        fixedNotifiedValueOrRetailPrice:
+          input.saleType === "3rd Schedule Goods" ? value : 0,
         salesTaxApplicable: usesFed ? 0 : appliedTaxAmount,
         // Withheld from the applied tax amount, not from the item value.
         salesTaxWithheldAtSource: Number(

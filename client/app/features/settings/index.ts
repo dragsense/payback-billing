@@ -16,4 +16,5 @@ export {
 export { useDateFormat } from "./hooks/use-date-format";
 export { useCurrencyFormat } from "./hooks/use-currency-format";
 export { SettingsPrefsSync } from "./components/settings-prefs-sync";
+export { CurrencyFilter } from "./components/currency-filter";
 export { parsePreferences, resolvePreferences, mergePreferences } from "./lib/preferences";

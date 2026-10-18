@@ -1,7 +1,7 @@
 import {
   EBillingStatus,
   EBillingType,
-  PAYMENT_FILTERS,
+  ECreditNoteStatus,
   billingDisplayStatus,
   billingListQuerySchema,
   type IBilling,
@@ -49,7 +49,6 @@ import { APP_ROUTES } from "~/config/routes.config";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { useSalesSettings } from "~/features/sales-settings";
-import type { TranslationKey } from "~/locales";
 import { InvoiceMenu } from "../view/invoice-menu";
 import { useLevelRoute } from "~/lib/level-route";
 import { cn } from "~/lib/utils";
@@ -60,6 +59,7 @@ import {
 } from "~/ops";
 import {
   BILLING_STATUS_KEYS,
+  CREDIT_NOTE_STATUS_KEYS,
   billingStatusKey,
   BILLING_STATUS_VARIANTS,
   BILLING_TYPE_KEYS,
@@ -112,8 +112,8 @@ export function BillingsList({
         names={[
           "search",
           "status",
-          "paymentStatus",
           "type",
+          "creditStatus",
           "billingCurrency",
           "amountMin",
           "amountMax",
@@ -129,25 +129,21 @@ export function BillingsList({
           status: {
             label: t("common.fields.status"),
             placeholder: t("billings.allStatuses"),
-            options: [
-              EBillingStatus.PENDING,
-              EBillingStatus.CANCELLED,
-              EBillingStatus.REFUNDED,
-              EBillingStatus.FAILED,
-            ].map((status) => ({
+            // The same statuses, and labels, as each row's badge.
+            options: Object.values(EBillingStatus).map((status) => ({
               label: t(BILLING_STATUS_KEYS[status]),
               value: status,
             })),
           },
-          paymentStatus: {
-            label: t("billings.filters.payment"),
-            placeholder: t("billings.filters.anyPayment"),
-            options: PAYMENT_FILTERS.map((value) => ({
-              label: t(`billings.filters.${value}` as TranslationKey),
+          type: { label: t("common.fields.type") },
+          creditStatus: {
+            label: t("billings.filters.credit"),
+            placeholder: t("billings.filters.anyCredit"),
+            options: Object.values(ECreditNoteStatus).map((value) => ({
+              label: t(CREDIT_NOTE_STATUS_KEYS[value]),
               value,
             })),
           },
-          type: { label: t("common.fields.type") },
           billingCurrency: { label: t("common.fields.currency") },
           amountMin: { label: t("billings.filters.amountMin") },
           amountMax: { label: t("billings.filters.amountMax") },

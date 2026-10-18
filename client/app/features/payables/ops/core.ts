@@ -19,7 +19,9 @@ export const payableOpsCore = {
     },
     queryKey: payableKeys.aging,
     invalidateKey: payableKeys.all,
-    fetch: () => payablesService.aging(),
+    initialParams: {},
+    fetch: (params: Record<string, unknown>) =>
+      payablesService.aging({ currency: dateOnly(params.currency) }),
     component: PayablesAgingList,
     auto: false,
   },

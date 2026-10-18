@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne } from "typeorm";
-import { EBillingStatus } from "@payback-billing/contracts";
+import { EBillingHistoryAction } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
 import { BillingEntity } from "./billing.entity";
 
@@ -13,12 +13,13 @@ export class BillingHistoryEntity extends GeneralBaseEntity {
   @JoinColumn({ name: "billingId" })
   billing?: BillingEntity;
 
+  /** What happened. `source` says who or what did it. */
   @Column({
     type: "enum",
-    enum: EBillingStatus,
-    enumName: "billing_history_status_enum",
+    enum: EBillingHistoryAction,
+    enumName: "billing_history_action_enum",
   })
-  status!: EBillingStatus;
+  action!: EBillingHistoryAction;
 
   @Column({ type: "varchar", length: 100 })
   source!: string;

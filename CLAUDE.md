@@ -3,7 +3,7 @@
 pnpm monorepo: `contracts` (shared zod + types), `server` (NestJS + TypeORM), `client` (React Router + React Query + Zustand ops), `website`, `mcp`. Dev runs in Docker via `pnpm start` (`cli/index.mjs`).
 
 ## Working rules
-- Commit straight to `main`; never create branches.
+- Commit straight to `staging`; never create branches.
 - No migrations or backfills unless asked.
 - Typecheck from a WSL shell (not Windows `tsc`, not `npx` — it hangs), in each of `contracts`, `server`, `client`:
   `node node_modules/typescript/bin/tsc --noEmit --incremental false` (client: run `./node_modules/.bin/react-router typegen` first).

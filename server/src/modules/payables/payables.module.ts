@@ -3,6 +3,7 @@ import { RolesModule } from "../../common/base";
 import { PurchasesModule } from "../purchases";
 import { SupplierPaymentsModule } from "../supplier-payments";
 import { SuppliersModule } from "../suppliers";
+import { SettingsModule } from "../settings";
 import { PayablesController } from "./payables.controller";
 import { PayablesService } from "./payables.service";
 
@@ -11,7 +12,13 @@ import { PayablesService } from "./payables.service";
  * are imported for their entities to be registered before the reports run.
  */
 @Module({
-  imports: [RolesModule, SuppliersModule, PurchasesModule, SupplierPaymentsModule],
+  imports: [
+    RolesModule,
+    SettingsModule,
+    SuppliersModule,
+    PurchasesModule,
+    SupplierPaymentsModule,
+  ],
   controllers: [PayablesController],
   providers: [PayablesService],
   exports: [PayablesService],

@@ -48,10 +48,10 @@ const TONE_DOT: Record<TimelineTone, string> = {
  */
 export function toneForStatus(status: string | null | undefined): TimelineTone {
   const s = (status ?? "").toLowerCase();
-  if (/(active|paid|success|complete|resolved|approved)/.test(s) && !s.includes("inactive")) {
+  if (/(active|paid|success|complete|resolved|approved|received|submitted|applied)/.test(s) && !s.includes("inactive")) {
     return "success";
   }
-  if (/(cancel|fail|overdue|error|reject|delet)/.test(s)) return "danger";
+  if (/(cancel|fail|overdue|error|reject|delet|revers)/.test(s)) return "danger";
   if (/(suspend|pending|partial|pause|warn)/.test(s)) return "warning";
   if (/(creat|schedul|open|upgrad)/.test(s)) return "info";
   return "neutral";

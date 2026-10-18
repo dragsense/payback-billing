@@ -16,6 +16,7 @@ import {
   EPermissionExtraAction,
   EResource,
   EUserLevels,
+  EBillingHistoryAction,
   EIntegrationSubmissionStatus,
   EPaymentStatus,
   billingDisplayStatus,
@@ -43,7 +44,7 @@ import {
   type IPaginatedResponse,
   type TBillingListQuery,
   type TOutstandingBillingsPageQuery,
-  type TPaymentFilter,
+
   type TBillingStatusChangeData,
   type TCreateBillingData,
   type TCreateBillingResponse,
@@ -52,7 +53,14 @@ import {
   type TUpdateBillingLineItemsData,
   type TUpdateBillingDocumentsData,
 } from "@payback-billing/contracts";
-import { In, IsNull, Not, type EntityManager } from "typeorm";
+import {
+  In,
+  IsNull,
+  Not,
+  type EntityManager,
+  type ObjectLiteral,
+  type SelectQueryBuilder,
+} from "typeorm";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import { PermissionsService } from "../../common/base";
 import { RequestContext } from "../../common/context";
@@ -139,6 +147,13 @@ const CHARGE_TYPES = [EBillingType.SALE_INVOICE, EBillingType.DEBIT_NOTE];
 /** A billing in one of these no longer stands — nothing is owed on it. */
 const DEAD_STATUSES = DEAD_BILLING_STATUSES;
 
+/** The history action each manual status change records. */
+const STATUS_ACTIONS: Partial<Record<EBillingStatus, EBillingHistoryAction>> = {
+  [EBillingStatus.CANCELLED]: EBillingHistoryAction.CANCELLED,
+  [EBillingStatus.REFUNDED]: EBillingHistoryAction.REFUNDED,
+  [EBillingStatus.FAILED]: EBillingHistoryAction.FAILED,
+};
+
 /** The event announced for each non-payment status change. */
 const STATUS_EVENTS: Partial<Record<EBillingStatus, string>> = {
   [EBillingStatus.FAILED]: "failed",
@@ -207,12 +222,8 @@ export class BillingsService implements OnModuleInit {
 
 
   async list(query: TBillingListQuery): Promise<IPaginatedResponse<IBilling>> {
-    const { paymentStatus, ...rest } = query as TBillingListQuery & {
-      paymentStatus?: TPaymentFilter;
-    };
-    const page = await this.entity.list(rest as TBillingListQuery, {
-      
-    });
+    const { rest, options } = this.computedFilters(query);
+    const page = await this.entity.list(rest, options);
     const filed = await this.submittedAmong(page.data.map((row) => row.id));
     return {
       ...page,
@@ -302,19 +313,38 @@ export class BillingsService implements OnModuleInit {
    * unpaid and overdue come from the money and the due date.
    */
   stats(query: TBillingListQuery) {
-    const { paymentStatus, ...rest } = query as TBillingListQuery & {
-      paymentStatus?: TPaymentFilter;
-    };
+    const { rest, options } = this.computedFilters(query);
     const sql = billingPaymentSql('"billing"');
     return this.entity.stats(
-      rest as TBillingListQuery,
+      rest,
       {
         paid: countWhere(sql.paid),
         pending: countWhere(`${sql.unpaid} OR ${sql.partial}`),
         overdue: countWhere(sql.overdue),
       },
-      { },
+      options,
     );
+  }
+
+  /**
+   * The status filter, as a `beforeQuery`: it matches the status a row shows
+   * (`billingPaymentSql(...).display`), since paid, partly paid and overdue
+   * come from the money and the due date — and older rows stored their
+   * payment in `status`, so the column alone would not tell.
+   */
+  private computedFilters(query: TBillingListQuery) {
+    const { status, ...rest } = query;
+    if (!status) return { rest: rest as TBillingListQuery, options: {} };
+    return {
+      rest: rest as TBillingListQuery,
+      options: {
+        beforeQuery: <Entity extends ObjectLiteral>(qb: SelectQueryBuilder<Entity>) => {
+          qb.andWhere(`${billingPaymentSql(`"${qb.alias}"`).display} = :displayStatus`, {
+            displayStatus: status,
+          });
+        },
+      },
+    };
   }
 
   /**
@@ -459,7 +489,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.CREATED,
       source: "create",
     });
 
@@ -568,7 +598,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.UPDATED,
       source: "update",
     });
     await this.emitLifecycle("updated", id);
@@ -639,7 +669,7 @@ export class BillingsService implements OnModuleInit {
     await this.syncReturnStatus(billing.sourceBillingId);
     await this.history.append({
       billingId: id,
-      status: billing.status,
+      action: EBillingHistoryAction.LINE_ITEMS_UPDATED,
       source: "update",
       message: "Line items updated",
     });
@@ -658,7 +688,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.NOTES_UPDATED,
       source: "notes",
     });
 
@@ -701,7 +731,7 @@ export class BillingsService implements OnModuleInit {
     const billing = await this.entity.require(id, { access: [] });
     await this.history.append({
       billingId: id,
-      status: billing.status,
+      action: EBillingHistoryAction.DOCUMENTS_UPDATED,
       source: "documents",
     });
     return { message: "Billing documents updated successfully" };
@@ -714,7 +744,7 @@ export class BillingsService implements OnModuleInit {
     await this.releaseCredit(row);
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.DELETED,
       source: "delete",
     });
     // Loaded before the delete — afterwards the row can no longer be read.
@@ -814,7 +844,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status,
+      action: STATUS_ACTIONS[status] ?? EBillingHistoryAction.UPDATED,
       source,
       message: input?.message ?? `Status manually updated to ${status}`,
       metadata: {
@@ -867,7 +897,7 @@ export class BillingsService implements OnModuleInit {
     await this.syncReturnStatus(row.sourceBillingId);
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.RESTORED,
       source: "restore",
     });
     return { message: "Billing restored successfully" };
@@ -1169,7 +1199,7 @@ export class BillingsService implements OnModuleInit {
 
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.DUPLICATED,
       source: "duplicate",
       metadata: { duplicatedFrom: id },
     });
@@ -1191,7 +1221,7 @@ export class BillingsService implements OnModuleInit {
     await this.emails.sendManual(row, invoiceHtml);
     await this.history.append({
       billingId: row.id,
-      status: row.status,
+      action: EBillingHistoryAction.EMAIL_SENT,
       source: "email",
     });
     return { message: "Invoice email sent successfully" };
@@ -1571,19 +1601,21 @@ export class BillingsService implements OnModuleInit {
       .getManager(BillingEntity)
       .transaction(async (manager) => {
         const target = await this.lockOne(manager, targetId);
-        if (target) await this.addPaid(manager, target, -applied);
+        if (target) {
+          await this.addPaid(manager, target, -applied);
+          await this.history.appendInTx(manager, {
+            billingId: targetId,
+            action: EBillingHistoryAction.CREDIT_REMOVED,
+            source: "credit",
+            message: `Credit of ${note.invoiceRef ?? "a credit note"} removed`,
+            metadata: { creditNoteId: note.id, amount: -applied },
+          });
+        }
         await manager
           .getRepository(BillingEntity)
           .update(note.id, { creditAppliedBillingId: null, creditAppliedAmount: 0 });
         await this.syncCreditStatus(manager, note.id);
       });
-    await this.history.append({
-      billingId: targetId,
-      status: (await this.entity.require(targetId, { access: [] })).status,
-      source: "credit",
-      message: `Credit of ${note.invoiceRef ?? "a credit note"} removed`,
-      metadata: { creditNoteId: note.id, amount: -applied },
-    });
   }
 
   /**
@@ -1636,7 +1668,7 @@ export class BillingsService implements OnModuleInit {
         await this.addPaid(manager, row, amount);
         await this.history.appendInTx(manager, {
           billingId: row.id,
-          status: row.status,
+          action: EBillingHistoryAction.CREDIT_REFUNDED,
           source: "pay",
           message: `Refunded to client: ${input.reason}`,
           occurredAt: input.refundDate ?? new Date(),
@@ -1717,6 +1749,13 @@ export class BillingsService implements OnModuleInit {
           outstanding.lt(available) ? outstanding : available,
         ).toNumber();
         await this.addPaid(manager, target, amount);
+        await this.history.appendInTx(manager, {
+          billingId: target.id,
+          action: EBillingHistoryAction.CREDIT_APPLIED,
+          source: "credit",
+          message: `Credit of ${note.invoiceRef ?? "a credit note"} applied`,
+          metadata: { creditNoteId: note.id, amount },
+        });
         await manager.getRepository(BillingEntity).update(row.id, {
           creditAppliedBillingId: target.id,
           creditAppliedAmount: amount,
@@ -1725,15 +1764,7 @@ export class BillingsService implements OnModuleInit {
         return { amount, targetId: target.id, invoiceRef: target.invoiceRef };
       });
 
-    const target = await this.entity.require(applied.targetId, { access: [] });
-    await this.history.append({
-      billingId: target.id,
-      status: target.status,
-      source: "credit",
-      message: `Credit of ${note.invoiceRef ?? "a credit note"} applied`,
-      metadata: { creditNoteId: note.id, amount: applied.amount },
-    });
-    await this.announceSettled([target.id]);
+    await this.announceSettled([applied.targetId]);
 
     this.logger.log(`Credit note ${id} applied to ${applied.targetId}`);
     return {
@@ -1933,19 +1964,51 @@ export class BillingsService implements OnModuleInit {
     delta: TDecimalInput,
     input: {
       source: "receipt";
-      reference: string;
+      /** The receipt the money came on — its details go on the history line. */
+      receipt: {
+        id: string;
+        documentNo: string;
+        receiptDate: Date | string;
+        method: string;
+        chequeNo: string | null;
+        chequeDate: string | null;
+        reference: string | null;
+        cashAccountId: string | null;
+      };
+      /** Set when a cancelled receipt takes its payment back: the reason. */
+      reversalReason?: string;
     },
   ): Promise<void> {
     await this.addPaid(manager, billing, delta);
+    const { receipt } = input;
     await this.history.appendInTx(manager, {
       billingId: billing.id,
-      status: billingDisplayStatus(billing),
+      action:
+        input.reversalReason !== undefined
+          ? EBillingHistoryAction.PAYMENT_REVERSED
+          : EBillingHistoryAction.PAYMENT_RECEIVED,
       source: input.source,
-      message: input.reference,
+      message: input.reversalReason !== undefined
+        ? `Receipt ${receipt.documentNo} cancelled: ${input.reversalReason}`
+        : `Paid on receipt ${receipt.documentNo}`,
       metadata: {
+        // Where the invoice stands after this payment.
+        status: billingDisplayStatus(billing),
         paidAmount: roundMoney(delta).toNumber(),
         billingPaidAmount: billing.paidAmount,
-        receiptDocNo: input.reference,
+        totalAmount: Number(billing.amount),
+        outstanding: roundMoney(
+          dec(billing.amount).minus(billing.paidAmount ?? 0),
+        ).toNumber(),
+        billingCurrency: billing.billingCurrency,
+        receiptId: receipt.id,
+        receiptDocNo: receipt.documentNo,
+        receiptDate: receipt.receiptDate,
+        method: receipt.method,
+        chequeNo: receipt.chequeNo,
+        chequeDate: receipt.chequeDate,
+        reference: receipt.reference,
+        cashAccountId: receipt.cashAccountId,
       },
     });
   }

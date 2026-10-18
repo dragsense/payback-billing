@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  EBillingHistoryAction,
   EIntegrationSubmissionStatus,
   EIntegrationType,
   ESubscriptionBillingCurrency,
@@ -58,6 +59,13 @@ type Outcome = {
 
 /** Invoice dates are filed in Pakistan time — both authorities are Pakistani. */
 const FILING_TIMEZONE = "Asia/Karachi";
+
+/** The history action each filing outcome records. */
+const TAX_ACTIONS: Record<EIntegrationSubmissionStatus, EBillingHistoryAction> = {
+  [EIntegrationSubmissionStatus.SUBMITTED]: EBillingHistoryAction.TAX_SUBMITTED,
+  [EIntegrationSubmissionStatus.FAILED]: EBillingHistoryAction.TAX_FAILED,
+  [EIntegrationSubmissionStatus.SKIPPED]: EBillingHistoryAction.TAX_SKIPPED,
+};
 
 const clean = (value: string | null | undefined) =>
   (value ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
@@ -455,8 +463,9 @@ export class BillingIntegrationSubmissionService {
     });
     await this.history.append({
       billingId: billing.id,
-      status: billing.status,
-      source: `${type}_${outcome.status}`,
+      action: TAX_ACTIONS[outcome.status],
+      // Which authority: FBR, PRA.
+      source: type,
       message: outcome.message,
       metadata: outcome.metadata,
     });

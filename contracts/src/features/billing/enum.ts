@@ -16,6 +16,37 @@ export enum EBillingStatus {
 }
 
 /**
+ * What a billing history line records (`billing_history.action`). `source`
+ * says who or what did it (a receipt, FBR, PRA, a user); this is the event.
+ */
+export enum EBillingHistoryAction {
+  CREATED = "CREATED",
+  UPDATED = "UPDATED",
+  LINE_ITEMS_UPDATED = "LINE_ITEMS_UPDATED",
+  NOTES_UPDATED = "NOTES_UPDATED",
+  DOCUMENTS_UPDATED = "DOCUMENTS_UPDATED",
+  DUPLICATED = "DUPLICATED",
+  DELETED = "DELETED",
+  RESTORED = "RESTORED",
+  EMAIL_SENT = "EMAIL_SENT",
+  CANCELLED = "CANCELLED",
+  REFUNDED = "REFUNDED",
+  FAILED = "FAILED",
+  /** Money came in on a receipt (or, before receipts, a manual payment). */
+  PAYMENT_RECEIVED = "PAYMENT_RECEIVED",
+  /** A cancelled receipt took its payment back. */
+  PAYMENT_REVERSED = "PAYMENT_REVERSED",
+  CREDIT_APPLIED = "CREDIT_APPLIED",
+  CREDIT_REMOVED = "CREDIT_REMOVED",
+  /** A credit note's credit paid back to the client. */
+  CREDIT_REFUNDED = "CREDIT_REFUNDED",
+  /** Filed with a tax authority — `source` names which (FBR, PRA). */
+  TAX_SUBMITTED = "TAX_SUBMITTED",
+  TAX_FAILED = "TAX_FAILED",
+  TAX_SKIPPED = "TAX_SKIPPED",
+}
+
+/**
  * How much of a credit note's credit is used — set against invoices or paid
  * back to the client. Only a credit note has one (`billings.creditStatus`).
  */

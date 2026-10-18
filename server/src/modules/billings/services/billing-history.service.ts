@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
-  EBillingStatus,
+  EBillingHistoryAction,
   EUserLevels,
   type IPaginatedResponse,
 } from "@payback-billing/contracts";
@@ -35,7 +35,7 @@ export const BILLING_HISTORY_QUERY: EntityQueryConfig = {
 export class BillingHistoryService {
   private readonly entity: IBoundEntityService<BillingHistoryEntity>;
 
-  constructor(entityService: EntityService) {
+  constructor(private readonly entityService: EntityService) {
     this.entity = entityService.bind(BillingHistoryEntity, BILLING_HISTORY_QUERY);
   }
 
@@ -49,7 +49,7 @@ export class BillingHistoryService {
 
   append(input: {
     billingId: string;
-    status: EBillingStatus;
+    action: EBillingHistoryAction;
     source: string;
     message?: string;
     metadata?: Record<string, unknown>;
@@ -57,7 +57,7 @@ export class BillingHistoryService {
   }): Promise<BillingHistoryEntity> {
     return this.entity.create({
       billingId: input.billingId,
-      status: input.status,
+      action: input.action,
       source: input.source,
       message: input.message ?? null,
       metadata: input.metadata ?? null,
@@ -68,27 +68,33 @@ export class BillingHistoryService {
   /**
    * Same as `append` but runs inside an existing transaction via `manager`.
    * Use this when the history row must commit or roll back with the payment.
+   * Goes through `entityService.create` so the row gets the request's tenant
+   * and user — a bare `manager.save` left them null, and the tenant-scoped
+   * history list then hid the row.
    */
   appendInTx(
     manager: import("typeorm").EntityManager,
     input: {
       billingId: string;
-      status: EBillingStatus;
+      action: EBillingHistoryAction;
       source: string;
       message?: string;
       metadata?: Record<string, unknown>;
       occurredAt?: Date;
     },
   ): Promise<BillingHistoryEntity> {
-    return manager.getRepository(BillingHistoryEntity).save(
-      manager.getRepository(BillingHistoryEntity).create({
+    return this.entityService.create(
+      BillingHistoryEntity,
+      {
         billingId: input.billingId,
-        status: input.status,
+        action: input.action,
         source: input.source,
         message: input.message ?? null,
         metadata: input.metadata ?? null,
         occurredAt: input.occurredAt ?? new Date(),
-      }),
+      },
+      undefined,
+      manager,
     );
   }
 

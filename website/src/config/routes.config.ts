@@ -10,16 +10,15 @@ export type SiteRoute = (typeof SITE_ROUTES)[keyof typeof SITE_ROUTES];
 
 /** Paths on the client app (under `PUBLIC_APP_URL`). Match client routes. */
 export const APP_ROUTES = {
-  LOGIN: "/",
-  HOME: "/home",
+  ROOT: "/",
 } as const;
 
 export type AppRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES];
 
 export function getLoginUrl(site = getSiteConfig()): string {
-  return appHref(APP_ROUTES.LOGIN, site);
+  return appHref(APP_ROUTES.ROOT, site);
 }
 
 export function getDashboardUrl(site = getSiteConfig()): string {
-  return appHref(APP_ROUTES.HOME, site);
+  return appHref(APP_ROUTES.ROOT, site);
 }

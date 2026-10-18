@@ -17,6 +17,7 @@ import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
 import { dec, roundMoney } from "../inventory-movements";
 import { PurchaseEntity } from "../purchases";
+import { CurrencySettingsService } from "../settings";
 import { SuppliersService } from "../suppliers";
 
 type TAgingBuckets = Omit<
@@ -69,6 +70,7 @@ export class PayablesService implements OnModuleInit {
     private readonly entityService: EntityService,
     private readonly permissions: PermissionsService,
     private readonly suppliers: SuppliersService,
+    private readonly currencySettings: CurrencySettingsService,
   ) {}
 
   async onModuleInit() {
@@ -245,7 +247,9 @@ export class PayablesService implements OnModuleInit {
    */
   async aging(query: TPayablesAgingQuery): Promise<IPayablesAging> {
     const tenantId = RequestContext.get("tenantId") ?? null;
-    const params = [tenantId, query.supplierId ?? null];
+    const currency =
+      query.currency ?? (await this.currencySettings.get()).defaultCurrency;
+    const params = [tenantId, query.supplierId ?? null, currency];
     const scope = (alias: string) =>
       `${alias}."tenantId" IS NOT DISTINCT FROM $1 AND ${alias}."deletedAt" IS NULL`;
 
@@ -323,7 +327,8 @@ export class PayablesService implements OnModuleInit {
          ON o."supplierId" = k."supplierId" AND o."currency" = k."currency"
        WHERE ${scope("s")}
          AND ($2::uuid IS NULL OR s."id" = $2)
-       ORDER BY s."name" ASC, k."currency" ASC`,
+         AND k."currency" = $3
+       ORDER BY s."name" ASC`,
       params,
     );
 
@@ -361,6 +366,7 @@ export class PayablesService implements OnModuleInit {
 
     return {
       asOf: new Date().toISOString().slice(0, 10),
+      currency,
       rows: result,
       totals: [...totals.values()].sort((a, b) =>
         a.currency.localeCompare(b.currency),

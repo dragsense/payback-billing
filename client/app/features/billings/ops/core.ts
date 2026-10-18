@@ -85,6 +85,7 @@ const listQuery = (params: Record<string, unknown>) => ({
   // The rest of the filter bar, passed through as the bar set them.
   ...pickDefined(params, [
     "type",
+    "creditStatus",
     "billingCurrency",
     "amountMin",
     "amountMax",
