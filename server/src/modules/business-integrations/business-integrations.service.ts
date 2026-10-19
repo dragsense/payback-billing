@@ -238,6 +238,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
           sandboxStatus: null,
           sandboxSubmittedAt: null,
           sandboxInvoices: null,
+          sandboxConversionRate: null,
           sandboxVerified: false,
           canVerify: Boolean(
             this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities")

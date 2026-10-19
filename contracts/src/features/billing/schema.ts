@@ -786,6 +786,8 @@ export const billingIntegrationOptionSchema = z.object({
   sandboxStatus: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
   sandboxSubmittedAt: timestampSchema.nullable(),
   sandboxInvoices: z.array(z.string()).nullable(),
+  /** The rate saved on the sandbox filing — never the production one. */
+  sandboxConversionRate: z.number().nullable(),
   /** The sandbox has checked and accepted this invoice. */
   sandboxVerified: z.boolean(),
   /** The authority offers a check — without one, there is nothing to verify. */

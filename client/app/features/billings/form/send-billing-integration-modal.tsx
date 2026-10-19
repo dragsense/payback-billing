@@ -115,16 +115,20 @@ function SendForm({
     if (first) setSelected(first.type);
   }, [shown, selected]);
 
-  // Each authority starts on the rate saved on its filing.
+  // Each authority starts on the rate saved on its filing for the chosen
+  // account — the sandbox never borrows the production rate, or the reverse.
   const optionsData = optionsOp.kind === "query" ? optionsOp.data : undefined;
   useEffect(() => {
     setRateDrafts(
       Object.fromEntries(
-        options.map((option) => [option.type, option.conversionRate]),
+        options.map((option) => [
+          option.type,
+          isSandbox ? option.sandboxConversionRate : option.conversionRate,
+        ]),
       ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsData]);
+  }, [optionsData, isSandbox]);
 
   const chosen = shown.find((o) => o.type === selected);
   // Only a live filing is final; the sandbox account can be tried again.

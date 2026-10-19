@@ -194,7 +194,7 @@ export class InvoiceService {
       tax,
       taxType: type,
       fbrInvoiceNo,
-      conversion: await this.conversion(details, type),
+      conversion: await this.conversion(details, type, environment),
     });
   }
 

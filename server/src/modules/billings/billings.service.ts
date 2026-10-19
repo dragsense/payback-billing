@@ -1361,6 +1361,8 @@ export class BillingsService implements OnModuleInit {
         sandboxStatus: sandbox?.status ?? null,
         sandboxSubmittedAt: sandbox?.submittedAt?.toISOString() ?? null,
         sandboxInvoices: sandbox?.invoices ?? null,
+        sandboxConversionRate:
+          sandbox?.conversionRate != null ? Number(sandbox.conversionRate) : null,
         sandboxVerified: sandbox?.verified ?? false,
       };
     });
