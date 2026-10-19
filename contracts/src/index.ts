@@ -799,6 +799,7 @@ export {
   getFilterFormFields,
   LIST_QUERY_INTERNAL_KEYS,
   calculateBillingTotals,
+  lineAmount,
   amountInWords,
   integerToWords,
   EPaymentStatus,

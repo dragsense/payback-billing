@@ -18,6 +18,8 @@ export type MoneyProps = MoneyUnit & {
   prefix?: string;
   /** Shown above the exact amount in the tooltip, e.g. "Collected". */
   label?: string;
+  /** Most decimals the exact figure shows (default 2) — 8 for a unit price. */
+  decimals?: number;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function Money({
   threshold,
   prefix = "",
   label,
+  decimals,
   className,
 }: MoneyProps) {
   const { intlLocale } = useI18n();
@@ -46,6 +49,7 @@ export function Money({
     { currency, symbol },
     intlLocale,
     threshold,
+    decimals,
   );
 
   if (!amount.isCompact) {

@@ -3369,6 +3369,7 @@ export const en = {
         taxableHint: "Include this line when the invoice is filed with the tax authority.",
         product: "Product",
         productPlaceholder: "No product — a free-text line",
+        required: "Add at least one line item.",
         productHint:
           "A stock item leaves stock when the invoice is created, and comes back on a credit note.",
         inStock: "{{quantity}} in stock",

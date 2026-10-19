@@ -7,6 +7,7 @@ import {
   type IBillingReturnableLine,
   type IPaginatedResponse,
   type TCreateBillingData,
+  lineAmount,
 } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
 import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
@@ -105,7 +106,7 @@ export function SalesReturnFormModal({
     ({ line, quantity }) => quantity > line.returnableQuantity,
   );
   const subtotal = returning.reduce(
-    (sum, { line, quantity }) => sum + quantity * line.unitPrice,
+    (sum, { line, quantity }) => sum + lineAmount(quantity, line.unitPrice),
     0,
   );
 

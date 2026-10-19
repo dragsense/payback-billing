@@ -50,6 +50,7 @@ export {
 } from "./payment-status";
 export {
   calculateBillingTotals,
+  lineAmount,
   type IBillingTotals,
   type IBillingTotalsInput,
 } from "./billing-totals";

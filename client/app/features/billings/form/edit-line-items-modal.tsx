@@ -10,7 +10,6 @@ import type { MutationOpComponentProps } from "~/ops";
 import type { TBillingWithDetails } from "../api";
 import {
   LineItemsInput,
-  emptyLineItem,
   type LineItemDraft,
 } from "./line-items-input";
 
@@ -20,7 +19,7 @@ type Payload = Partial<TBillingWithDetails> & { id?: string };
 const toDraft = (
   items: TBillingWithDetails["lineItems"],
 ): LineItemDraft[] => {
-  if (!items?.length) return [emptyLineItem()];
+  if (!items?.length) return [];
   return items.map((item) => ({
     description: item.description,
     quantity: String(item.quantity),
@@ -51,7 +50,7 @@ export function EditLineItemsModal({
   const row = (payload ?? {}) as Payload;
   const { inventoryEnabled } = useInventorySettings();
   const productOptions = useProductOptions(store);
-  const [lineItems, setLineItems] = useState<LineItemDraft[]>([emptyLineItem()]);
+  const [lineItems, setLineItems] = useState<LineItemDraft[]>([]);
 
   // Re-populate from the billing's saved line items every time the modal opens
   // for a (possibly different) billing. useState initializer only runs once

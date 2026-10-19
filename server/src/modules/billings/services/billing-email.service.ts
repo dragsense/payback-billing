@@ -4,7 +4,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { IBillingTotals } from '@payback-billing/contracts';
+import { lineAmount, type IBillingTotals } from '@payback-billing/contracts';
 import {
   BusinessEmailBrandingService,
   EmailService,
@@ -13,9 +13,10 @@ import {
 } from '../../../common/email';
 import type { BillingEntity, BillingLineItemEntity } from '../entities';
 
-function money(value: string | number, currency: string): string {
+/** `maxDecimals` above 2 shows a unit price in full (stored to 8). */
+function money(value: string | number, currency: string, maxDecimals = 2): string {
   const n = Number(value) || 0;
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals })} ${currency}`;
 }
 
 /** A billing with its line items and computed totals (`getWithDetails`). */
@@ -135,7 +136,7 @@ export class BillingEmailService {
         `Due date: ${due}`,
         ...(billing.lineItems ?? []).map(
           (item) =>
-            `- ${item.description}: ${item.quantity} x ${money(item.unitPrice, currency)}`,
+            `- ${item.description}: ${item.quantity} x ${money(item.unitPrice, currency, 8)}`,
         ),
       ]
         .filter(Boolean)
@@ -170,8 +171,8 @@ export class BillingEmailService {
           <tr>
             <td style="${cell}">${escapeHtml(item.description)}</td>
             <td style="${cell}text-align:right">${item.quantity}</td>
-            <td style="${cell}text-align:right">${escapeHtml(money(item.unitPrice, currency))}</td>
-            <td style="${cell}text-align:right">${escapeHtml(money(Number(item.quantity) * Number(item.unitPrice), currency))}</td>
+            <td style="${cell}text-align:right">${escapeHtml(money(item.unitPrice, currency, 8))}</td>
+            <td style="${cell}text-align:right">${escapeHtml(money(lineAmount(item.quantity, item.unitPrice), currency))}</td>
           </tr>`,
       )
       .join('');

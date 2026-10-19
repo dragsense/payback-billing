@@ -100,17 +100,60 @@ const num = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+/** Line quantity and unit price are stored as `numeric(24,8)`. */
+const LINE_DECIMALS = 8;
+
+/** `a / b` rounded half away from zero — how a `numeric` column rounds. */
+const divRound = (a: bigint, b: bigint): bigint =>
+  (a + (a < 0n ? -b : b) / 2n) / b;
+
+/**
+ * A decimal as a whole number of 10^-8 units, rounded the way the column
+ * stores it. Done on the digits as text with BigInt, so `0.1 × 3` and
+ * twelve-digit amounts come out exact.
+ */
+const toScaled = (value: unknown): bigint => {
+  const text =
+    typeof value === "string" && /^\s*-?\d*\.?\d*\s*$/.test(value)
+      ? value.trim()
+      : Number.isFinite(Number(value))
+        ? Number(value).toFixed(LINE_DECIMALS + 1)
+        : "0";
+  const negative = text.startsWith("-");
+  const [whole = "", fraction = ""] = text.replace("-", "").split(".");
+  const digits = BigInt(
+    (whole || "0") + fraction.padEnd(LINE_DECIMALS + 1, "0").slice(0, LINE_DECIMALS + 1),
+  );
+  const rounded = divRound(digits, 10n);
+  return negative ? -rounded : rounded;
+};
+
+/** Quantity × unit price in paisa, exact — rounded once, at the end. */
+const lineHundredths = (quantity: unknown, unitPrice: unknown): bigint =>
+  divRound(
+    toScaled(quantity) * toScaled(unitPrice),
+    10n ** BigInt(LINE_DECIMALS * 2 - 2),
+  );
+
+/** One line's amount — quantity × unit price, rounded to 2 decimals exactly. */
+export const lineAmount = (quantity: unknown, unitPrice: unknown): number =>
+  Number(lineHundredths(quantity, unitPrice)) / 100;
+
 export function calculateBillingTotals(
   input: IBillingTotalsInput,
 ): IBillingTotals {
-  let subtotal = 0;
-  let taxableSubtotal = 0;
+  // Summed in paisa so adding many lines never drifts.
+  let subtotalHundredths = 0n;
+  let taxableHundredths = 0n;
 
   for (const item of input.lineItems ?? []) {
-    const lineTotal = num(item?.quantity) * num(item?.unitPrice);
-    subtotal += lineTotal;
-    if (item?.isTaxable) taxableSubtotal += lineTotal;
+    const line = lineHundredths(item?.quantity, item?.unitPrice);
+    subtotalHundredths += line;
+    if (item?.isTaxable) taxableHundredths += line;
   }
+
+  const subtotal = Number(subtotalHundredths) / 100;
+  const taxableSubtotal = Number(taxableHundredths) / 100;
 
   // Taxes are charged on the taxable part; the discount comes off at the end.
   const base = subtotal;

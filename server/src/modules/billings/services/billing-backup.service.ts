@@ -4,6 +4,7 @@ import {
   createBillingBackupSchema,
   type IBackupPreview,
   type TCreateBillingBackupData,
+  lineAmount,
 } from "@payback-billing/contracts";
 import archiver from "archiver";
 import ExcelJS from "exceljs";
@@ -208,8 +209,7 @@ export class BillingBackupService implements OnModuleInit {
             ];
 
         for (const item of lineItems) {
-          const subtotal =
-            (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+          const subtotal = lineAmount(item.quantity, item.unitPrice);
           const row = worksheet.getRow(rowIndex);
           row.getCell(1).value = rowIndex - 1;
           row.getCell(2).value = company?.ntn ?? "";

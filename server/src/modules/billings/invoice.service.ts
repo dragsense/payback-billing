@@ -14,6 +14,7 @@ import {
   amountInWords,
   type IBillingTotals,
   type TBillingInvoiceSettings,
+  lineAmount,
 } from "@payback-billing/contracts";
 import * as QRCode from "qrcode";
 import { ConfigService } from "@nestjs/config";
@@ -442,8 +443,8 @@ export class InvoiceService {
               ${item.notes ? `<div class="item-notes">${esc(item.notes)}</div>` : ""}
             </td>
             <td class="c-center">${esc(String(Number(item.quantity) || 0))}</td>
-            <td class="c-right">${fmt(item.unitPrice)}</td>
-            <td class="c-right c-strong">${fmt((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}</td>
+            <td class="c-right">${money(item.unitPrice, currency, 8)}</td>
+            <td class="c-right c-strong">${fmt(lineAmount(item.quantity, item.unitPrice))}</td>
           </tr>`,
           )
           .join("")
@@ -968,9 +969,10 @@ function esc(value: string | null | undefined): string {
     .replaceAll('"', "&quot;");
 }
 
-function money(value: number | string, currency: string): string {
+/** `maxDecimals` above 2 shows a unit price in full (stored to 8). */
+function money(value: number | string, currency: string, maxDecimals = 2): string {
   const n = Number(value) || 0;
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals })} ${currency}`;
 }
 
 function dateStr(value: Date | string): string {

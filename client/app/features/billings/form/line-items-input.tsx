@@ -3,9 +3,10 @@ import { useState } from "react";
 import {
   EProductTrackingType,
   type IProduct,
+  lineAmount,
 } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
-import { Modal } from "~/components/layout-ui/modal";
+import { MODAL_LARGE_CLASS, Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -33,7 +34,7 @@ export const emptyLineItem = (): LineItemDraft => ({
 });
 
 const lineTotal = (item: LineItemDraft) =>
-  Number(item.quantity || 0) * Number(item.unitPrice || 0);
+  lineAmount(item.quantity, item.unitPrice);
 
 /**
  * Line items live in the billing form as a plain list — one row each, with
@@ -116,7 +117,7 @@ export function LineItemsInput({
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {t("billings.fields.quantity")} {item.quantity} ·{" "}
-                    {t("billings.fields.unitPrice")} {amount(Number(item.unitPrice || 0))}
+                    {t("billings.fields.unitPrice")} <Money value={Number(item.unitPrice || 0)} decimals={8} />
                     {item.isTaxable ? ` · ${t("billings.fields.taxable")}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                     {isLocked ? ` · ${t("billings.lineItems.locked")}` : ""}
@@ -191,6 +192,7 @@ export function LineItemsInput({
               : t("billings.create.lineItem.edit")
           }
           onClose={() => setEditing(null)}
+          className={MODAL_LARGE_CLASS}
           footer={
             <>
               <Button
@@ -277,7 +279,7 @@ export function LineItemsInput({
                 <Input
                   type="number"
                   min="0"
-                  step="0.01"
+                  step="any"
                   value={draft.quantity}
                   onChange={(e) =>
                     setDraft({ ...draft, quantity: e.target.value })
@@ -291,7 +293,7 @@ export function LineItemsInput({
                 <Input
                   type="number"
                   min="0"
-                  step="0.01"
+                  step="any"
                   value={draft.unitPrice}
                   onChange={(e) =>
                     setDraft({ ...draft, unitPrice: e.target.value })

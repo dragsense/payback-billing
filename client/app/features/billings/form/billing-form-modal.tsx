@@ -25,7 +25,6 @@ import {
 } from "./tax-filing-rates";
 import {
   LineItemsInput,
-  emptyLineItem,
   type LineItemDraft,
 } from "./line-items-input";
 import {
@@ -94,9 +93,8 @@ export function BillingFormModal({
   const { inventoryEnabled } = useInventorySettings();
   const { globalInvoiceSettings } = useSalesSettings();
   const productOptions = useProductOptions(store);
-  const [lineItems, setLineItems] = useState<LineItemDraft[]>([
-    emptyLineItem(),
-  ]);
+  const [lineItems, setLineItems] = useState<LineItemDraft[]>([]);
+  const [lineItemsError, setLineItemsError] = useState(false);
   // Edited outside SchemaForm: a list and a group of toggles, not flat fields.
   const [additionalInformation, setAdditionalInformation] = useState<
     AdditionalInformationDraft[]
@@ -161,7 +159,8 @@ export function BillingFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setLineItems([emptyLineItem()]);
+    setLineItems([]);
+    setLineItemsError(false);
     setAdditionalInformation(row.additionalInformation ?? []);
     setInvoiceSettings(
       isEdit ? (row.invoiceSettings ?? {}) : globalInvoiceSettings,
@@ -327,6 +326,10 @@ export function BillingFormModal({
                 isTaxable: li.isTaxable,
                 ...(li.productId ? { productId: li.productId } : {}),
               }));
+            if (!items.length) {
+              setLineItemsError(true);
+              return;
+            }
             const create = {
               ...values,
               ...extras,
@@ -444,6 +447,11 @@ export function BillingFormModal({
                     products={inventoryEnabled ? productOptions.products : undefined}
                     onProductSearch={productOptions.search}
                   />
+                  {lineItemsError && !lineItems.length ? (
+                    <p className="text-sm text-destructive">
+                      {t("billings.create.lineItem.required")}
+                    </p>
+                  ) : null}
                 </FormSection>
               )}
 

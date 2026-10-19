@@ -14,20 +14,21 @@ export type MoneyUnit = {
   symbol?: string | null;
 };
 
-/** The exact amount: grouped, two decimals at most. */
+/** The exact amount: grouped, two decimals unless `maxDecimals` allows more. */
 export function formatMoney(
   amount: number,
   currency: string | null | undefined,
   locale: string,
+  maxDecimals = 2,
 ) {
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: currency || "USD",
-      maximumFractionDigits: 2,
+      maximumFractionDigits: maxDecimals,
     }).format(amount);
   } catch {
-    return `${amount.toFixed(2)} ${currency || "USD"}`;
+    return `${amount.toFixed(maxDecimals)} ${currency || "USD"}`;
   }
 }
 
@@ -52,12 +53,17 @@ export function formatMoneyCompact(
 /** Amounts at or above this are shortened by `compactMoney`. */
 export const COMPACT_MONEY_THRESHOLD = 100_000;
 
-function grouped(amount: number, locale: string | undefined, compact: boolean) {
+function grouped(
+  amount: number,
+  locale: string | undefined,
+  compact: boolean,
+  maxDecimals = 2,
+) {
   return new Intl.NumberFormat(
     locale,
     compact
       ? { notation: "compact", maximumFractionDigits: 2 }
-      : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+      : { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals },
   ).format(amount);
 }
 
@@ -71,14 +77,16 @@ export function compactMoney(
   unit: MoneyUnit = {},
   locale = "en-US",
   threshold = COMPACT_MONEY_THRESHOLD,
+  /** Decimals the exact form may show — 8 for a unit price. */
+  maxDecimals = 2,
 ): { text: string; full: string; isCompact: boolean } {
   const value = Number.isFinite(amount) ? amount : 0;
   const withUnit = (compact: boolean) =>
     unit.currency
       ? compact
         ? formatMoneyCompact(value, unit.currency, locale)
-        : formatMoney(value, unit.currency, locale)
-      : `${unit.symbol ?? ""}${grouped(value, locale, compact)}`;
+        : formatMoney(value, unit.currency, locale, maxDecimals)
+      : `${unit.symbol ?? ""}${grouped(value, locale, compact, maxDecimals)}`;
 
   const full = withUnit(false);
   if (Math.abs(value) < threshold) {

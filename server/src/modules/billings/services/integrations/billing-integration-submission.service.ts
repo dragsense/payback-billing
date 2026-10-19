@@ -13,6 +13,7 @@ import {
   EIntegrationType,
   ESubscriptionBillingCurrency,
   type TSendBillingIntegrationResponse,
+  lineAmount,
 } from "@payback-billing/contracts";
 import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
@@ -491,7 +492,7 @@ export class BillingIntegrationSubmissionService {
       withholdingRate: toNumber(billing.stWithheldAtSource),
       discountRate: toNumber(billing.discount),
       items: items.map((item) => {
-        const original = toNumber(item.quantity) * toNumber(item.unitPrice);
+        const original = lineAmount(item.quantity, item.unitPrice);
         return {
           description: clean(item.description),
           quantity: toNumber(item.quantity),
@@ -549,7 +550,7 @@ export class BillingIntegrationSubmissionService {
       furtherTaxRate: toNumber(billing.furtherTax),
       discountRate: toNumber(billing.discount),
       items: items.map((item, index) => {
-        const original = toNumber(item.quantity) * toNumber(item.unitPrice);
+        const original = lineAmount(item.quantity, item.unitPrice);
         return {
           code: item.productId ?? `ITEM-${index + 1}`,
           name: clean(item.description).slice(0, 150),
