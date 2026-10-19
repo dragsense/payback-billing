@@ -140,6 +140,8 @@ export class BillingImportService {
   /** Bundled template in build output, with source and legacy dist fallbacks. */
   getTemplatePath(): string {
     const candidates = [
+      // Next to the bundled main.js in the built image.
+      join(__dirname, "assets", TEMPLATE_FILENAME),
       join(process.cwd(), "build", "assets", TEMPLATE_FILENAME),
       join(process.cwd(), "dist", "assets", TEMPLATE_FILENAME),
       join(process.cwd(), "src", "assets", TEMPLATE_FILENAME),

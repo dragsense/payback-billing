@@ -36,6 +36,8 @@ RUN mkdir -p /app/logs /app/env /app/client-static
 # At /app/node_modules — the migrate command runs /app/node_modules/typeorm/cli.js.
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /app/server/dist ./server/dist
+# Files read at runtime (FBR logo, import template) — not part of the bundle.
+COPY --from=build /app/server/src/assets ./server/dist/assets
 COPY --from=build /app/server/package.json ./server/package.json
 COPY --from=build /app/package.json ./package.json
 EXPOSE 3000

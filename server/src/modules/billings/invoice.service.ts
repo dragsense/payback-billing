@@ -207,6 +207,8 @@ export class InvoiceService {
   private async conversion(
     billing: BillingEntity,
     type: EIntegrationType | null,
+    /** The account whose copy is printed — its own filing holds the rate. */
+    environment: EIntegrationEnvironment,
   ): Promise<Conversion | null> {
     const target = type
       ? await this.entityService
@@ -215,7 +217,7 @@ export class InvoiceService {
             where: {
               billingId: billing.id,
               type,
-              environment: EIntegrationEnvironment.PRODUCTION,
+              environment,
               deletedAt: IsNull(),
             },
           })
@@ -952,6 +954,8 @@ let fbrLogoCache: string | null | undefined;
 function fbrLogoDataUrl(): string | null {
   if (fbrLogoCache !== undefined) return fbrLogoCache;
   const file = [
+    // Next to the bundled main.js in the built image.
+    join(__dirname, "assets", "fbr-logo.png"),
     join(process.cwd(), "build", "assets", "fbr-logo.png"),
     join(process.cwd(), "dist", "assets", "fbr-logo.png"),
     join(process.cwd(), "src", "assets", "fbr-logo.png"),
