@@ -44,6 +44,9 @@ export enum EBillingHistoryAction {
   TAX_SUBMITTED = "TAX_SUBMITTED",
   TAX_FAILED = "TAX_FAILED",
   TAX_SKIPPED = "TAX_SKIPPED",
+  /** Checked by the authority without being filed. */
+  TAX_VERIFIED = "TAX_VERIFIED",
+  TAX_VERIFY_FAILED = "TAX_VERIFY_FAILED",
 }
 
 /**

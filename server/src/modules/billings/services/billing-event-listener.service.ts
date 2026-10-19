@@ -1,5 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
-import type { EIntegrationType } from "@payback-billing/contracts";
+import {
+  EIntegrationEnvironment,
+  EIntegrationSendAction,
+  type EIntegrationType,
+} from "@payback-billing/contracts";
 import { OnEvent } from "@nestjs/event-emitter";
 import { runWithEventContext, type EventPayload } from "../../../common/events";
 import type { BillingEntity } from "../entities";
@@ -102,7 +106,13 @@ export class BillingEventListenerService {
         // Never throws out of the listener: the billing is already saved, and
         // the attempt is recorded against it for the integrations panel.
         await this.submissions
-          .send(billingId, type)
+          // Filed on create goes to the live account; testing is a manual send.
+          .send(
+            billingId,
+            type,
+            EIntegrationEnvironment.PRODUCTION,
+            EIntegrationSendAction.SUBMIT,
+          )
           .then((result) =>
             this.logger.log(
               `Billing ${billingId} sent to ${type}: ${result.status}`,

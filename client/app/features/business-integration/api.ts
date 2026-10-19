@@ -5,6 +5,7 @@ import type {
   TBusinessIntegrationListQuery,
   TCreateBusinessIntegrationData,
   TCreateBusinessIntegrationResponse,
+  TSetBusinessIntegrationTokenData,
   TUpdateBusinessIntegrationData,
 } from "@payback-billing/contracts";
 import { BaseService } from "~/lib/api";
@@ -33,6 +34,15 @@ class BusinessIntegrationsService extends BaseService<
 
   update(id: string, body: TUpdateBusinessIntegrationData) {
     return this.patch(body, undefined, `/${id}`) as Promise<IMessageResponse>;
+  }
+
+  /** The live or the sandbox token — never sent with the form. */
+  setToken(id: string, body: TSetBusinessIntegrationTokenData) {
+    return this.patch<IMessageResponse, TSetBusinessIntegrationTokenData>(
+      body,
+      undefined,
+      `/${id}/token`,
+    );
   }
 
   remove(id: string) {

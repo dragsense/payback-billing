@@ -79,5 +79,8 @@ export type TCreateBillingResponse = IMessageResponse & {
 };
 
 export type TSendBillingIntegrationResponse = IMessageResponse & {
-  status: EIntegrationSubmissionStatus;
+  /** The filing's status after the send — unchanged by a verify. */
+  status: EIntegrationSubmissionStatus | null;
+  /** Whether the authority accepted the invoice on its check. */
+  verified: boolean;
 };

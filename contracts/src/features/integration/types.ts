@@ -5,6 +5,7 @@ import {
   businessIntegrationListQuerySchema,
   createBusinessIntegrationFormSchema,
   createBusinessIntegrationSchema,
+  setBusinessIntegrationTokenSchema,
   updateBusinessIntegrationFormSchema,
   updateBusinessIntegrationSchema,
 } from "./schema";
@@ -39,4 +40,8 @@ export type TCreateBusinessIntegrationResponse = IMessageResponse & {
 
 export type TBillingTaxFilingListQuery = z.infer<
   typeof billingTaxFilingListQuerySchema
+>;
+
+export type TSetBusinessIntegrationTokenData = z.infer<
+  typeof setBusinessIntegrationTokenSchema
 >;

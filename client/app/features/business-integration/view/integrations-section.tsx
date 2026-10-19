@@ -1,15 +1,31 @@
-import type {
-  IBusinessIntegration,
-  IPaginatedResponse,
+import {
+  EIntegrationEnvironment,
+  type IBusinessIntegration,
+  type IPaginatedResponse,
 } from "@payback-billing/contracts";
 import { useMemo } from "react";
-import { Pencil, Plus, Power, PowerOff } from "lucide-react";
+import {
+  KeyRound,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+} from "lucide-react";
 import {
   DataTable,
   DetailBoolean,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { useI18n } from "~/hooks";
 import { useMaybeOp, useOp, type OpsStore } from "~/ops";
 
@@ -39,6 +55,8 @@ export function IntegrationsSection({
   const { t } = useI18n();
   const listOp = useOp(store, "listBusinessIntegrationsForBusiness");
   const edit = useOp(store, "updateBusinessIntegration");
+  // Tokens are set apart from the form, one account at a time.
+  const setToken = useMaybeOp(store, "setBusinessIntegrationToken");
   // Optional: a host that only lists (a client page) never picks it.
   const create = useMaybeOp(store, "createBusinessIntegration");
   // On / off is the platform owner's alone, so these are `allowed` only for
@@ -79,6 +97,20 @@ export function IntegrationsSection({
         cell: ({ row }) => row.original.company?.ntn ?? t("common.status.dash"),
       },
       {
+        id: "tokens",
+        header: t("businesses.integrate.tokens.column"),
+        cell: ({ row }) => (
+          <div className="flex flex-wrap gap-1">
+            <Badge variant={row.original.hasToken ? "success" : "outline"}>
+              {t("businesses.integrate.tokens.productionShort")}
+            </Badge>
+            <Badge variant={row.original.hasTestToken ? "success" : "outline"}>
+              {t("businesses.integrate.tokens.sandboxShort")}
+            </Badge>
+          </div>
+        ),
+      },
+      {
         id: "status",
         header: t("common.fields.status"),
         cell: ({ row }) => (
@@ -95,47 +127,83 @@ export function IntegrationsSection({
         meta: { align: "right" },
         cell: ({ row }) => {
           const toggle = row.original.isEnabled ? disable : enable;
+          const canToggle = toggle?.kind === "mutation" && toggle.allowed;
+          const canSetToken =
+            setToken?.kind === "mutation" && setToken.allowed;
+          const canEdit = edit.kind === "mutation" && edit.allowed;
+          if (!canToggle && !canSetToken && !canEdit) return null;
           return (
-            <div className="flex flex-wrap justify-end gap-2">
-              {toggle?.kind === "mutation" && toggle.allowed ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  size="sm"
-                  variant={row.original.isEnabled ? "destructive" : "outline"}
-                  disabled={toggle.isPending}
-                  onClick={() =>
-                    void toggle.run({ id: row.original.id }).catch(() => {})
-                  }
+                  variant="ghost"
+                  size="icon"
+                  title={t("common.actions.more")}
+                  aria-label={t("common.actions.more")}
                 >
-                  {row.original.isEnabled ? (
-                    <PowerOff className="size-3.5" />
-                  ) : (
-                    <Power className="size-3.5" />
-                  )}
-                  {t(
-                    row.original.isEnabled
-                      ? "businesses.integrate.disable"
-                      : "businesses.integrate.enable",
-                  )}
+                  <MoreHorizontal className="size-4" />
                 </Button>
-              ) : null}
-              {edit.kind === "mutation" && edit.allowed ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => edit.open(row.original)}
-                >
-                  <Pencil className="size-3.5" />
-                  {t("common.actions.edit")}
-                </Button>
-              ) : null}
-            </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {canEdit ? (
+                  <DropdownMenuItem onSelect={() => edit.open(row.original)}>
+                    <Pencil className="size-4" />
+                    {t("common.actions.edit")}
+                  </DropdownMenuItem>
+                ) : null}
+                {canSetToken
+                  ? [
+                      EIntegrationEnvironment.PRODUCTION,
+                      EIntegrationEnvironment.SANDBOX,
+                    ].map((environment) => (
+                      <DropdownMenuItem
+                        key={environment}
+                        onSelect={() =>
+                          setToken.open({ ...row.original, environment })
+                        }
+                      >
+                        <KeyRound className="size-4" />
+                        {t(
+                          environment === EIntegrationEnvironment.SANDBOX
+                            ? "businesses.integrate.tokens.sandbox"
+                            : "businesses.integrate.tokens.production",
+                        )}
+                      </DropdownMenuItem>
+                    ))
+                  : null}
+                {canToggle ? (
+                  <>
+                    {canEdit || canSetToken ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem
+                      disabled={toggle.isPending}
+                      className={
+                        row.original.isEnabled ? "text-destructive" : undefined
+                      }
+                      onSelect={() =>
+                        void toggle.run({ id: row.original.id }).catch(() => {})
+                      }
+                    >
+                      {row.original.isEnabled ? (
+                        <PowerOff className="size-4" />
+                      ) : (
+                        <Power className="size-4" />
+                      )}
+                      {t(
+                        row.original.isEnabled
+                          ? "businesses.integrate.disable"
+                          : "businesses.integrate.enable",
+                      )}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           );
         },
       },
     ],
-    [t, edit, enable, disable],
+    [t, edit, setToken, enable, disable],
   );
 
   return (

@@ -17,6 +17,7 @@ import {
   EUserLevels,
   businessIntegrationListQuerySchema,
   createBusinessIntegrationSchema,
+  setBusinessIntegrationTokenSchema,
   updateBusinessIntegrationSchema,
   type IBusinessIntegration,
   type IMessageResponse,
@@ -24,6 +25,7 @@ import {
   type TBusinessIntegrationListQuery,
   type TCreateBusinessIntegrationInput,
   type TCreateBusinessIntegrationResponse,
+  type TSetBusinessIntegrationTokenData,
   type TUpdateBusinessIntegrationInput,
 } from "@payback-billing/contracts";
 import {
@@ -80,6 +82,24 @@ export class BusinessIntegrationsController {
     body: TUpdateBusinessIntegrationInput,
   ): Promise<IMessageResponse> {
     return this.businessIntegrations.update(id, body);
+  }
+
+  /**
+   * The live or the sandbox token — never part of the integration form, and
+   * the platform owner's alone (not the business's owner).
+   */
+  @Patch(":id/token")
+  @RequireUserLevels(EUserLevels.PLATFORM_OWNER)
+  @RequirePermissions({
+    resource: EResource.BUSINESS_INTEGRATIONS,
+    action: EPermissionAction.UPDATE,
+  })
+  setToken(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(setBusinessIntegrationTokenSchema))
+    body: TSetBusinessIntegrationTokenData,
+  ): Promise<IMessageResponse> {
+    return this.businessIntegrations.setToken(id, body);
   }
 
   @Delete(":id")

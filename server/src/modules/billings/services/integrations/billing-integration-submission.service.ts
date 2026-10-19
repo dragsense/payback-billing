@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import {
   EBillingHistoryAction,
+  EIntegrationEnvironment,
+  EIntegrationSendAction,
   EIntegrationSubmissionStatus,
   EIntegrationType,
   ESubscriptionBillingCurrency,
@@ -49,12 +51,27 @@ type Conversion = {
   rate: number | null;
 };
 
+/** One authority's request, and how to read its answers to it. */
+type Prepared = {
+  payload: unknown;
+  /** Accepted or not, the numbers issued, and the authority's reason if not. */
+  parse: (text: string) => { ok: boolean; invoices: string[]; reason: unknown };
+};
+
+/** Which account a submission goes to, with that account's token. */
+type Account = {
+  environment: EIntegrationEnvironment;
+  token: string;
+};
+
 /** A submission attempt's outcome, before it is recorded. */
 type Outcome = {
   status: EIntegrationSubmissionStatus;
   message: string;
   invoices?: string[];
   metadata?: Record<string, unknown>;
+  /** The authority's check accepted the invoice. */
+  verified?: boolean;
 };
 
 /** Invoice dates are filed in Pakistan time — both authorities are Pakistani. */
@@ -69,6 +86,8 @@ const TAX_ACTIONS: Record<EIntegrationSubmissionStatus, EBillingHistoryAction> =
 
 const clean = (value: string | null | undefined) =>
   (value ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+const reasonText = (reason: unknown) =>
+  typeof reason === "string" ? reason : JSON.stringify(reason);
 const toNumber = (value: unknown) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
@@ -76,9 +95,10 @@ const toNumber = (value: unknown) => {
 
 /**
  * Sends a billing to a tax authority (FBR / PRA) through the seller's own
- * integration — the business's, or the platform's from env for a billing with
- * no tenant. Every attempt is recorded on the billing's `billing_tax_filings`
- * row and in the billing history.
+ * integration — to the authority's sandbox account or its live one, each with its
+ * own token. Every attempt is recorded on the billing's `billing_tax_filings`
+ * row for that account (a sandbox row never marks the billing filed) and in the
+ * billing history.
  *
  * Amounts go in the authority's own currency, at the rate saved on that row —
  * set when the billing was created, or replaced when the user sends it. A rate
@@ -96,7 +116,7 @@ export class BillingIntegrationSubmissionService {
     private readonly config: ConfigService,
   ) {}
 
-  /** The authorities' endpoints — sandbox unless the environment says otherwise. */
+  /** Every authority's endpoints, keyed by its type. */
   private get endpoints(): TaxAuthoritiesConfig {
     return this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities");
   }
@@ -104,31 +124,78 @@ export class BillingIntegrationSubmissionService {
   async send(
     billingId: string,
     type: EIntegrationType,
+    environment: EIntegrationEnvironment,
+    /** `VERIFY` only has the authority check the invoice; nothing is filed. */
+    action: EIntegrationSendAction,
     /** Replaces the saved rate; omitted, the saved one is used. */
     conversionRate?: number,
   ): Promise<TSendBillingIntegrationResponse> {
+    const isSandbox = environment === EIntegrationEnvironment.SANDBOX;
+    const isVerify = action === EIntegrationSendAction.VERIFY;
+    const authority = this.endpoints.authorities[type];
+    if (isVerify && !isSandbox) {
+      throw new BadRequestException(
+        `Verify only is available on the ${type} sandbox — production always submits`,
+      );
+    }
+    if (isVerify && !authority.validateApi) {
+      throw new BadRequestException(
+        `There is no verification action available for ${type}`,
+      );
+    }
+    // Filing for real is only possible from a production server.
+    if (!isSandbox && !this.endpoints.productionAllowed) {
+      throw new BadRequestException(
+        `${type} production submissions are only allowed on the production server — send to the ${type} sandbox instead`,
+      );
+    }
+    // The URLs this send needs come from the env; a missing one is a config
+    // error, raised here rather than at startup.
+    const missing = [
+      authority.validateApi,
+      isVerify ? null : authority.postApi[environment],
+    ].find((endpoint) => endpoint && !endpoint.url);
+    if (missing) {
+      throw new BadRequestException(
+        `${type} is not configured on this server: ${missing.env} is not set`,
+      );
+    }
     const billing = await this.requireBilling(billingId);
     const filing = await this.businessIntegrations.findFiling(
       billing.tenantId,
       type,
+      environment,
     );
     const token = filing?.token;
     if (!filing || !token) {
       throw new BadRequestException(
-        `${type} integration is not configured for this seller`,
+        `${type} ${environment.toLowerCase()} token is not set for this seller`,
       );
     }
 
-    const existing = await this.entityService
+    const rows = await this.entityService
       .getRepository(BillingTaxFilingEntity)
-      .findOne({ where: { billingId, type, deletedAt: IsNull() } });
-    if (existing?.status === EIntegrationSubmissionStatus.SUBMITTED) {
+      .find({ where: { billingId, type, deletedAt: IsNull() } });
+    const existing = rows.find((row) => row.environment === environment) ?? null;
+    const live = rows.find(
+      (row) => row.environment === EIntegrationEnvironment.PRODUCTION,
+    );
+    // Once filed for real, the sandbox has nothing left to try for this authority.
+    if (isSandbox && live?.status === EIntegrationSubmissionStatus.SUBMITTED) {
+      throw new ConflictException(
+        `This billing is already filed with ${type} in production — it can no longer be sent to the ${type} sandbox`,
+      );
+    }
+    // Only a live filing is final; the sandbox account can be tried again.
+    if (!isSandbox && existing?.status === EIntegrationSubmissionStatus.SUBMITTED) {
       throw new ConflictException(`This billing was already sent to ${type}`);
     }
 
     const converts = billing.billingCurrency !== filing.currency;
+    // Each account uses its own rate — the one sent now, or the one saved on
+    // its own row. Never borrowed from the other account; none is an error.
     const rate = converts
-      ? (conversionRate ?? toNumber(existing?.conversionRate) ?? 0)
+      ? conversionRate || toNumber(existing?.conversionRate)
       : null;
     if (converts && !rate) {
       throw new BadRequestException(
@@ -137,21 +204,27 @@ export class BillingIntegrationSubmissionService {
     }
     const conversion: Conversion = { currency: filing.currency, rate };
 
-    const outcome = await this.submit(
+    const outcome = await this.file(
       type,
       billing,
       filing,
-      token,
+      { environment, token },
       conversion,
+      isVerify,
     ).catch(
       (error: unknown): Outcome => ({
         status: EIntegrationSubmissionStatus.FAILED,
-        message: `${type} submission failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `${type} ${isVerify ? "verification" : "submission"} failed: ${error instanceof Error ? error.message : String(error)}`,
       }),
     );
 
-    await this.record(billing, type, outcome, existing, conversion);
-    return { message: outcome.message, status: outcome.status };
+    await this.record(billing, type, environment, outcome, existing, conversion, isVerify);
+    return {
+      message: outcome.message,
+      // A verify leaves the filing's status as it was.
+      status: isVerify ? (existing?.status ?? null) : outcome.status,
+      verified: outcome.verified ?? false,
+    };
   }
 
   private async requireBilling(id: string): Promise<BillingWithItems> {
@@ -160,14 +233,21 @@ export class BillingIntegrationSubmissionService {
     return billing;
   }
 
-  private async submit(
+  /**
+   * Checks the invoice (where the authority offers a check, always on its
+   * sandbox validate URL) and, unless only verifying, posts it to the chosen
+   * account. Everything authority-specific comes from `prepare` and the
+   * authority's config.
+   */
+  private async file(
     type: EIntegrationType,
     billing: BillingWithItems,
     filing: IntegrationFiling,
-    token: string,
+    account: Account,
     conversion: Conversion,
+    verifyOnly: boolean,
   ): Promise<Outcome> {
-    // Verification — shared by every authority.
+    // Checks shared by every authority.
     const sellerInfo = filing.company;
     if (!sellerInfo) {
       return this.failed(`${type} integration has no company information`);
@@ -206,11 +286,112 @@ export class BillingIntegrationSubmissionService {
       return this.failed("This billing names no company");
     }
 
+    const prepared = await this.prepare(
+      type,
+      billing,
+      items,
+      seller,
+      buyer,
+      filing,
+      conversion,
+    );
+    if ("status" in prepared) return prepared;
+
+    const authority = this.endpoints.authorities[type];
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${account.token}`,
+    };
+    const body = JSON.stringify(prepared.payload);
+
+    // `send` has already refused a send whose URLs are not configured.
+    const validateUrl = authority.validateApi?.url;
+    const postUrl = authority.postApi[account.environment].url;
+
+    let verified = false;
+    if (validateUrl) {
+      const check = await fetch(validateUrl, {
+        method: "POST",
+        headers,
+        body,
+      });
+      const text = await check.text();
+      const result = check.ok ? prepared.parse(text) : null;
+      if (!result?.ok) {
+        return this.failed(
+          `${type} verification failed: ${result ? reasonText(result.reason) : `${check.status} ${text}`}`,
+          { request: prepared.payload, response: result?.reason ?? text },
+        );
+      }
+      verified = true;
+    }
+    if (verifyOnly) {
+      return {
+        // Unused for a verify — the filing keeps its status.
+        status: EIntegrationSubmissionStatus.SKIPPED,
+        verified,
+        message: `${type} verified the invoice`,
+      };
+    }
+
+    if (!postUrl) {
+      return this.failed(
+        `${type} is not configured on this server: ${authority.postApi[account.environment].env} is not set`,
+      );
+    }
+    const response = await fetch(postUrl, {
+      method: "POST",
+      headers,
+      body,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      return {
+        ...this.failed(`${type} API error ${response.status}: ${text}`, {
+          request: prepared.payload,
+          response: text,
+        }),
+        verified,
+      };
+    }
+    const result = prepared.parse(text);
+    if (!result.ok) {
+      return {
+        ...this.failed(
+          `${type} rejected the invoice: ${reasonText(result.reason)}`,
+          { request: prepared.payload, response: result.reason },
+        ),
+        verified,
+      };
+    }
+
+    const invoices = result.invoices;
+    return {
+      status: EIntegrationSubmissionStatus.SUBMITTED,
+      // Accepted and filed — verified too, whether or not the authority
+      // offers a separate check.
+      verified: true,
+      message: `Sent to ${type}${invoices.length ? ` (${invoices.join(", ")})` : ""}`,
+      invoices,
+      metadata: { invoices },
+    };
+  }
+
+  /** The authority's own request body, and how to read its answers. */
+  private async prepare(
+    type: EIntegrationType,
+    billing: BillingWithItems,
+    items: BillingLineItemEntity[],
+    seller: Party,
+    buyer: Party,
+    filing: IntegrationFiling,
+    conversion: Conversion,
+  ): Promise<Prepared | Outcome> {
     switch (type) {
       case EIntegrationType.FBR:
-        return this.submitToFbr(billing, items, seller, buyer, token, conversion);
+        return this.prepareFbr(billing, items, seller, buyer, conversion);
       case EIntegrationType.PRA:
-        return this.submitToPra(billing, items, token, filing.posId, conversion);
+        return this.preparePra(billing, items, filing.posId, conversion);
     }
   }
 
@@ -262,20 +443,15 @@ export class BillingIntegrationSubmissionService {
     return serial;
   }
 
-  /**
-   * FBR Digital Invoicing — the invoice is validated first outside production
-   * (as Payback did), then posted; FBR answers with one invoice number per item.
-   */
-  private async submitToFbr(
+  /** FBR Digital Invoicing — FBR answers with one invoice number per item. */
+  private async prepareFbr(
     billing: BillingWithItems,
     items: BillingLineItemEntity[],
     seller: Party,
     buyer: Party,
-    token: string,
     conversion: Conversion,
-  ): Promise<Outcome> {
+  ): Promise<Prepared> {
     const rate = conversion.rate;
-
     const payload = buildFbrInvoice({
       invoiceType: billing.type,
       invoiceDate: new Intl.DateTimeFormat("en-CA", {
@@ -308,74 +484,35 @@ export class BillingIntegrationSubmissionService {
         };
       }),
     });
-
-    const headers = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    };
-
-    // Sandbox pre-check outside production, as Payback did.
-    if (process.env.NODE_ENV !== "production") {
-      const check = await fetch(this.endpoints.fbr.validateApi, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!check.ok) {
-        return this.failed(`FBR validation failed: ${await check.text()}`, {
-          request: payload,
-        });
-      }
-    }
-
-    const response = await fetch(this.endpoints.fbr.postApi, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    const text = await response.text();
-
-    if (!response.ok) {
-      return this.failed(`FBR API error ${response.status}: ${text}`, {
-        request: payload,
-        response: text,
-      });
-    }
-    const result = parseFbrResponse(text);
-    if (!result.ok) {
-      return this.failed(
-        `FBR rejected the invoice: ${JSON.stringify(result.validation)}`,
-        { request: payload, response: result.validation },
-      );
-    }
-
-    const invoices = result.invoiceNumbers;
     return {
-      status: EIntegrationSubmissionStatus.SUBMITTED,
-      message: `Sent to FBR${invoices.length ? ` (${invoices.join(", ")})` : ""}`,
-      invoices,
-      metadata: { invoices },
+      payload,
+      parse: (text) => {
+        const result = parseFbrResponse(text);
+        return {
+          ok: result.ok,
+          invoices: result.invoiceNumbers,
+          reason: result.validation,
+        };
+      },
     };
   }
 
   /**
-   * PRA invoice monitoring — one POST of the whole invoice with the POS's
+   * PRA invoice monitoring — the whole invoice in one POST with the POS's
    * bearer token; PRA answers with the fiscal invoice number to print.
    */
-  private async submitToPra(
+  private async preparePra(
     billing: BillingWithItems,
     items: BillingLineItemEntity[],
-    token: string,
     posId: string | null,
     conversion: Conversion,
-  ): Promise<Outcome> {
+  ): Promise<Prepared | Outcome> {
     const pos = Number(clean(posId));
     if (!clean(posId) || !Number.isSafeInteger(pos) || pos <= 0) {
-      return this.failed("PRA integration has no POS ID");
+      return this.failed(`${EIntegrationType.PRA} integration has no POS ID`);
     }
 
     const rate = conversion.rate;
-
     const profile = billing.company;
     // `yyyy-MM-dd HH:mm:ss` in Pakistan time ("sv-SE" formats exactly so).
     const dateTime = new Intl.DateTimeFormat("sv-SE", {
@@ -406,70 +543,75 @@ export class BillingIntegrationSubmissionService {
         };
       }),
     });
-
-    const response = await fetch(this.endpoints.pra.postApi, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const text = await response.text();
-
-    if (!response.ok) {
-      return this.failed(`PRA API error ${response.status}: ${text}`, {
-        request: payload,
-        response: text,
-      });
-    }
-    const result = parsePraResponse(text);
-    if (!result.ok || !result.invoiceNumber) {
-      return this.failed(
-        `PRA rejected the invoice: ${result.message ?? text}`,
-        { request: payload, response: text },
-      );
-    }
-
-    const invoices = [result.invoiceNumber];
     return {
-      status: EIntegrationSubmissionStatus.SUBMITTED,
-      message: `Sent to PRA (${result.invoiceNumber})`,
-      invoices,
-      metadata: { invoices },
+      payload,
+      parse: (text) => {
+        const result = parsePraResponse(text);
+        return {
+          ok: result.ok && Boolean(result.invoiceNumber),
+          invoices: result.invoiceNumber ? [result.invoiceNumber] : [],
+          reason: result.message ?? text,
+        };
+      },
     };
   }
 
-  /** Upsert the filing row (with the rate used) and append to the history. */
+  /**
+   * Upsert this account's filing row (with the rate used) and append to the
+   * history. A sandbox attempt has its own row, so the live one — what marks a
+   * billing filed and what its invoice prints — is never touched by it. A
+   * verify only sets `verified`; the filing's status stays as it was.
+   */
   private async record(
     billing: BillingEntity,
     type: EIntegrationType,
+    environment: EIntegrationEnvironment,
     outcome: Outcome,
     existing: BillingTaxFilingEntity | null,
     conversion: Conversion,
+    verifyOnly: boolean,
   ): Promise<void> {
     const repo = this.entityService.getRepository(BillingTaxFilingEntity);
-    const submitted = outcome.status === EIntegrationSubmissionStatus.SUBMITTED;
+    const isSandbox = environment === EIntegrationEnvironment.SANDBOX;
+    const verified = outcome.verified ?? false;
+    const submitted =
+      !verifyOnly && outcome.status === EIntegrationSubmissionStatus.SUBMITTED;
     await repo.save({
       ...(existing ?? {}),
       billingId: billing.id,
       type,
+      environment,
       tenantId: billing.tenantId,
-      status: outcome.status,
       currency: conversion.currency,
       conversionRate: conversion.rate,
-      submittedAt: submitted ? new Date() : (existing?.submittedAt ?? null),
-      invoices: outcome.invoices ?? existing?.invoices ?? null,
+      verified,
+      ...(verifyOnly
+        ? { status: existing?.status ?? null }
+        : {
+            status: outcome.status,
+            submittedAt: submitted
+              ? new Date()
+              : (existing?.submittedAt ?? null),
+            invoices: outcome.invoices ?? existing?.invoices ?? null,
+          }),
     });
     await this.history.append({
       billingId: billing.id,
-      action: TAX_ACTIONS[outcome.status],
+      action: verifyOnly
+        ? verified
+          ? EBillingHistoryAction.TAX_VERIFIED
+          : EBillingHistoryAction.TAX_VERIFY_FAILED
+        : TAX_ACTIONS[outcome.status],
       // Which authority: FBR, PRA.
       source: type,
-      message: outcome.message,
-      metadata: outcome.metadata,
+      message: isSandbox
+        ? `[${type} sandbox] ${outcome.message}`
+        : outcome.message,
+      metadata: { ...outcome.metadata, environment, verifyOnly },
     });
-    if (!submitted) this.logger.warn(`${billing.id}: ${outcome.message}`);
+    if (!submitted && !(verifyOnly && verified)) {
+      this.logger.warn(`${billing.id}: ${outcome.message}`);
+    }
   }
 
   private failed(message: string, metadata?: Record<string, unknown>): Outcome {

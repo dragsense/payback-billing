@@ -9,6 +9,8 @@ import { EPaymentStatus } from "../../lib/payment-status";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import { companySchema } from "../company/schema";
 import {
+  EIntegrationEnvironment,
+  EIntegrationSendAction,
   EIntegrationSubmissionStatus,
   EIntegrationType,
 } from "../integration/enum";
@@ -747,6 +749,12 @@ export const billingStatusChangeSchema = z.object({
  */
 export const sendBillingIntegrationSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
+  /** The authority's sandbox account or its live one — each has its own token. */
+  environment: z.nativeEnum(EIntegrationEnvironment),
+  /** Only check the invoice (sandbox), or check and file it. */
+  action: z
+    .nativeEnum(EIntegrationSendAction)
+    .default(EIntegrationSendAction.SUBMIT),
   /**
    * Billing currency → the authority's currency, when they differ. Replaces
    * the rate saved on the filing; omitted, the saved rate is used.
@@ -774,6 +782,14 @@ export const billingIntegrationOptionSchema = z.object({
   status: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
   submittedAt: timestampSchema.nullable(),
   invoices: z.array(z.string()).nullable(),
+  /** The sandbox account's latest result — kept apart from the live one. */
+  sandboxStatus: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
+  sandboxSubmittedAt: timestampSchema.nullable(),
+  sandboxInvoices: z.array(z.string()).nullable(),
+  /** The sandbox has checked and accepted this invoice. */
+  sandboxVerified: z.boolean(),
+  /** The authority offers a check — without one, there is nothing to verify. */
+  canVerify: z.boolean(),
 });
 
 /** `GET /billings/preview-invoice-number` — next number, nothing persisted. */

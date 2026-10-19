@@ -94,7 +94,7 @@ export class OwnerDashboardService implements OnModuleInit {
     };
   }
 
-  /** How many integrations are switched on, and how many have a token saved. */
+  /** How many integrations are switched on, and how many have a production token saved (the sandbox token does not count). */
   private async integrationSummary(
     businessIds: string[],
   ): Promise<IOwnerDashboardStats["integrations"]> {

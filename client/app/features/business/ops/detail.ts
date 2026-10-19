@@ -136,6 +136,7 @@ export const businessDetailOps = createOps({
       "listBusinessIntegrationsForBusiness",
       "createBusinessIntegration",
       "updateBusinessIntegration",
+      "setBusinessIntegrationToken",
       "enableBusinessIntegration",
       "disableBusinessIntegration",
     ]),

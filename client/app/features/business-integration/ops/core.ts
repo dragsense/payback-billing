@@ -3,6 +3,7 @@ import {
   EResource,
   EUserLevels,
   type TCreateBusinessIntegrationData,
+  type TSetBusinessIntegrationTokenData,
   type TUpdateBusinessIntegrationData,
 } from "@payback-billing/contracts";
 import {
@@ -14,6 +15,7 @@ import {
 import { businessIntegrationsService } from "../api";
 import { businessIntegrationKeys } from "../query-keys";
 import { IntegrateModal } from "../form/integrate-modal";
+import { IntegrationTokenModal } from "../form/integration-token-modal";
 
 const refreshIntegrations = (_r: unknown, _v: unknown, ops: OpsBag) => {
   refetchOp(ops, "listBusinessIntegrationsForBusiness");
@@ -78,6 +80,25 @@ export const businessIntegrationOpsCore = {
       return businessIntegrationsService.update(id, body);
     },
     component: IntegrateModal,
+    auto: true,
+    onSuccess: refreshIntegrations,
+  },
+  /** Opened with `{ ...row, environment }` — sets that account's token. */
+  setBusinessIntegrationToken: {
+    kind: "mutation" as const,
+    // Tokens are the platform owner's alone; the server checks it as well.
+    allowedUserLevels: [EUserLevels.PLATFORM_OWNER],
+    permission: {
+      resource: EResource.BUSINESS_INTEGRATIONS,
+      action: EPermissionAction.UPDATE,
+    },
+    mutate: (vars: unknown) => {
+      const { id, environment, token } = vars as TSetBusinessIntegrationTokenData & {
+        id: string;
+      };
+      return businessIntegrationsService.setToken(id, { environment, token });
+    },
+    component: IntegrationTokenModal,
     auto: true,
     onSuccess: refreshIntegrations,
   },

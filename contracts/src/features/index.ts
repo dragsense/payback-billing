@@ -479,9 +479,12 @@ export type {
 export {
   EIntegrationType,
   EIntegrationSubmissionStatus,
+  EIntegrationEnvironment,
+  EIntegrationSendAction,
   businessIntegrationSchema,
   createBusinessIntegrationSchema,
   updateBusinessIntegrationSchema,
+  setBusinessIntegrationTokenSchema,
   createBusinessIntegrationFormSchema,
   updateBusinessIntegrationFormSchema,
   businessIntegrationListQuerySchema,
@@ -500,6 +503,7 @@ export type {
   TCreateBusinessIntegrationResponse,
   IBillingTaxFiling,
   TBillingTaxFilingListQuery,
+  TSetBusinessIntegrationTokenData,
 } from "./integration/index";
 
 export {

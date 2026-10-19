@@ -6,6 +6,7 @@ import {
   ManyToOne,
 } from "typeorm";
 import {
+  EIntegrationEnvironment,
   EIntegrationSubmissionStatus,
   EIntegrationType,
   ESubscriptionBillingCurrency,
@@ -21,7 +22,7 @@ import { BillingEntity } from "../../billings/entities/billing.entity";
  * attempted. Later sends reuse the saved rate unless the user replaces it.
  */
 @Entity("billing_tax_filings")
-@Index(["billingId", "type"], { unique: true })
+@Index(["billingId", "type", "environment"], { unique: true })
 export class BillingTaxFilingEntity extends GeneralBaseEntity {
   @Column({ type: "uuid" })
   billingId!: string;
@@ -32,6 +33,18 @@ export class BillingTaxFilingEntity extends GeneralBaseEntity {
     enumName: "business_integrations_type_enum",
   })
   type!: EIntegrationType;
+
+  /**
+   * The authority's live account, or its sandbox one. A sandbox row never marks the
+   * billing filed and its numbers are only printed on a sandbox copy.
+   */
+  @Column({
+    type: "enum",
+    enum: EIntegrationEnvironment,
+    enumName: "billing_tax_filings_environment_enum",
+    default: EIntegrationEnvironment.PRODUCTION,
+  })
+  environment!: EIntegrationEnvironment;
 
   /** Null until a submission has been attempted. */
   @Column({
@@ -60,6 +73,10 @@ export class BillingTaxFilingEntity extends GeneralBaseEntity {
 
   @Column({ type: "jsonb", nullable: true })
   invoices!: string[] | null;
+
+  /** The authority checked this invoice and accepted it. Reset on any edit. */
+  @Column({ type: "boolean", default: false })
+  verified!: boolean;
 
   @ManyToOne(() => BillingEntity, (billing) => billing.taxFilings, {
     onDelete: "CASCADE",

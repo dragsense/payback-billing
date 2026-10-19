@@ -4,6 +4,7 @@ import { field } from "../../lib/field-meta";
 import { companyFieldsSchema, companySchema } from "../company/schema";
 import { ESubscriptionBillingCurrency } from "../subscription/enum";
 import {
+  EIntegrationEnvironment,
   EIntegrationSubmissionStatus,
   EIntegrationType,
 } from "./enum";
@@ -25,6 +26,9 @@ export const businessIntegrationSchema = z.object({
   isEnabled: z.boolean(),
   /** PRA's POS registration number. Only PRA uses it. */
   posId: z.string().nullish(),
+  /** Whether each token is saved — the tokens themselves are never returned. */
+  hasToken: z.boolean().optional(),
+  hasTestToken: z.boolean().optional(),
   companyId: z.string().uuid().nullable(),
   /** The seller profile itself, when the caller asked for it. */
   company: companySchema.nullish(),
@@ -48,7 +52,6 @@ export const createBusinessIntegrationSchema = z.object({
   type: z.nativeEnum(EIntegrationType),
   /** Defaults to USD. */
   currency: z.nativeEnum(ESubscriptionBillingCurrency).optional(),
-  token: z.string().min(1).max(512).optional(),
   posId: posIdSchema.nullable().optional(),
   /** The seller profile to file under. Omit to reuse the business's company. */
   company: companyFieldsSchema.optional(),
@@ -56,14 +59,22 @@ export const createBusinessIntegrationSchema = z.object({
 
 export const updateBusinessIntegrationSchema = z.object({
   currency: z.nativeEnum(ESubscriptionBillingCurrency).optional(),
-  token: z.string().min(1).max(512).nullable().optional(),
   posId: posIdSchema.nullable().optional(),
   company: companyFieldsSchema.optional(),
 });
 
 /**
- * Edit-integration form — provider, token, for PRA the POS ID, and the seller
- * company it files under. A blank token keeps the stored one.
+ * `PATCH /business-integrations/:id/token` — sets, or with `null` clears, one
+ * of the integration's two tokens. Tokens are never part of the form.
+ */
+export const setBusinessIntegrationTokenSchema = z.object({
+  environment: z.nativeEnum(EIntegrationEnvironment),
+  token: z.string().trim().min(1).max(512).nullable(),
+});
+
+/**
+ * Edit-integration form — provider, for PRA the POS ID, and the seller company
+ * it files under. Tokens are set through their own action.
  */
 export const updateBusinessIntegrationFormSchema = z.object({
   businessId: field(z.string().uuid(), { type: "hidden", order: 1 }),
@@ -92,11 +103,6 @@ export const updateBusinessIntegrationFormSchema = z.object({
       })),
     },
   ),
-  token: field(z.string().max(512).optional(), {
-    type: "password",
-    label: "Token",
-    order: 4,
-  }),
   posId: field(
     z
       .string()
@@ -108,15 +114,9 @@ export const updateBusinessIntegrationFormSchema = z.object({
   company: companyFieldsSchema,
 });
 
-/** Integrate form — as the edit form; the token can be added later. */
+/** Integrate form — the same fields; tokens are added afterwards. */
 export const createBusinessIntegrationFormSchema =
-  updateBusinessIntegrationFormSchema.extend({
-    token: field(z.string().max(512).optional(), {
-      type: "password",
-      label: "Token",
-      order: 3,
-    }),
-  });
+  updateBusinessIntegrationFormSchema;
 
 export const businessIntegrationListQuerySchema = querySchema.extend({
   businessId: z.string().uuid().optional(),
@@ -132,6 +132,8 @@ export const billingTaxFilingSchema = z.object({
   id: z.string().uuid(),
   billingId: z.string().uuid(),
   type: z.nativeEnum(EIntegrationType),
+  /** Which of the authority's accounts this row is for — one row each. */
+  environment: z.nativeEnum(EIntegrationEnvironment),
   status: z.nativeEnum(EIntegrationSubmissionStatus).nullable(),
   /** The authority's currency when the rate was set. */
   currency: z.nativeEnum(ESubscriptionBillingCurrency).nullable(),
@@ -139,6 +141,8 @@ export const billingTaxFilingSchema = z.object({
   conversionRate: z.coerce.number().nullable(),
   submittedAt: timestampSchema.nullable(),
   invoices: z.array(z.string()).nullable(),
+  /** The authority checked this invoice and accepted it. Reset on any edit. */
+  verified: z.boolean(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });

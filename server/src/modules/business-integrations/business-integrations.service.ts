@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import {
   ECompanyType,
+  EIntegrationEnvironment,
   EIntegrationType,
   EResource,
   EUserLevels,
@@ -18,11 +19,14 @@ import {
   type TBusinessIntegrationListQuery,
   type TCreateBusinessIntegrationInput,
   type TCreateBusinessIntegrationResponse,
+  type TSetBusinessIntegrationTokenData,
   type TUpdateBusinessIntegrationInput,
   ESubscriptionAssignmentStatus,
   ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
+import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
+import type { TaxAuthoritiesConfig } from "../../config";
 import { ActivityLogRegistry } from "../../common/activity-logs";
 import {
   BaseBusinessService,
@@ -43,7 +47,10 @@ import { BusinessIntegrationEntity } from "./entities";
 
 /** What a billing is filed with: the seller's credentials and tax profile. */
 export type IntegrationFiling = {
-  /** The authority's API token — the submission refuses to file without one. */
+  /**
+   * The token of the account being filed with (sandbox or live) — the submission
+   * refuses to file without one.
+   */
   token: string | null;
   /** The currency amounts are filed in. */
   currency: ESubscriptionBillingCurrency;
@@ -93,6 +100,7 @@ export class BusinessIntegrationsService implements OnModuleInit {
     private readonly permissions: PermissionsService,
     private readonly businesses: BaseBusinessService,
     private readonly companies: CompaniesService,
+    private readonly config: ConfigService,
   ) {
     this.entity = this.entityService.bind(
       BusinessIntegrationEntity,
@@ -113,15 +121,44 @@ export class BusinessIntegrationsService implements OnModuleInit {
     });
   }
 
-  list(
+  async list(
     query: TBusinessIntegrationListQuery,
   ): Promise<IPaginatedResponse<IBusinessIntegration>> {
-    return this.entity.list(
+    const page = await this.entity.list(
       {
         ...query,
         _relations: query._relations ?? ["business", "company"],
       },
     );
+    return { ...page, data: await this.withTokenFlags(page.data) };
+  }
+
+  /**
+   * Whether each row has its tokens saved. The tokens are `select: false`, so
+   * they are only tested for presence here — never returned.
+   */
+  private async withTokenFlags<T extends { id: string }>(
+    rows: T[],
+  ): Promise<(T & { hasToken: boolean; hasTestToken: boolean })[]> {
+    if (!rows.length) return [];
+    const flags: { id: string; hasToken: boolean; hasTestToken: boolean }[] =
+      await this.entity
+        .getRepository()
+        .createQueryBuilder("integration")
+        .select("integration.id", "id")
+        .addSelect("integration.token IS NOT NULL", "hasToken")
+        .addSelect('integration."testToken" IS NOT NULL', "hasTestToken")
+        .where("integration.id IN (:...ids)", { ids: rows.map((row) => row.id) })
+        .withDeleted()
+        .getRawMany();
+    return rows.map((row) => {
+      const flag = flags.find((f) => f.id === row.id);
+      return {
+        ...row,
+        hasToken: Boolean(flag?.hasToken),
+        hasTestToken: Boolean(flag?.hasTestToken),
+      };
+    });
   }
 
   /**
@@ -198,22 +235,32 @@ export class BusinessIntegrationsService implements OnModuleInit {
           status: null,
           submittedAt: null,
           invoices: null,
+          sandboxStatus: null,
+          sandboxSubmittedAt: null,
+          sandboxInvoices: null,
+          sandboxVerified: false,
+          canVerify: Boolean(
+            this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities")
+              .authorities[integration.type].validateApi,
+          ),
         };
       }),
     );
   }
 
   /**
-   * What a billing is filed with for one authority: the seller's token, POS and
-   * tax profile. Null when the seller has no enabled integration of that type.
+   * What a billing is filed with for one authority: the token of the chosen
+   * account (sandbox or live), POS and tax profile. Null when the seller has no
+   * enabled integration of that type.
    *
    * The business's row, read directly by type — `(businessId, type)` is unique.
-   * Token is `select: false` on the entity, so it is selected here and nowhere
-   * else.
+   * Tokens are `select: false` on the entity, so they are selected here and
+   * nowhere else.
    */
   async findFiling(
     tenantId: string | null,
     type: EIntegrationType,
+    environment: EIntegrationEnvironment,
   ): Promise<IntegrationFiling | null> {
     if (!tenantId) return null;
 
@@ -222,7 +269,11 @@ export class BusinessIntegrationsService implements OnModuleInit {
     const row = await this.entity
       .getRepository()
       .createQueryBuilder("integration")
-      .addSelect("integration.token")
+      .addSelect(
+        environment === EIntegrationEnvironment.SANDBOX
+          ? "integration.testToken"
+          : "integration.token",
+      )
       .where("integration.businessId = :businessId", { businessId: business.id })
       .andWhere("integration.type = :type", { type })
       .andWhere("integration.isEnabled = true")
@@ -230,9 +281,9 @@ export class BusinessIntegrationsService implements OnModuleInit {
       .getOne();
     if (!row) return null;
 
-
     return {
-      token: row.token,
+      token:
+        environment === EIntegrationEnvironment.SANDBOX ? row.testToken : row.token,
       currency: row.currency,
       posId: row.posId,
       // The integration's own seller company — never the business's.
@@ -278,7 +329,8 @@ export class BusinessIntegrationsService implements OnModuleInit {
       _relations: ["business", "company"],
     });
     if (!row) throw new NotFoundException("Business integration not found");
-    return row;
+    const [withFlags] = await this.withTokenFlags([row]);
+    return withFlags;
   }
 
   async create(
@@ -349,7 +401,6 @@ export class BusinessIntegrationsService implements OnModuleInit {
       currency: input.currency ?? ESubscriptionBillingCurrency.USD,
       // New integrations start on; only the platform owner turns one off.
       isEnabled: true,
-      token: input.token ?? null,
       posId: input.posId ?? null,
       companyId: company?.id ?? null,
     });
@@ -392,6 +443,28 @@ export class BusinessIntegrationsService implements OnModuleInit {
     );
     this.logger.log(`Business integration updated: ${id}`);
     return { message: "Business integration updated successfully" };
+  }
+
+  /**
+   * Set or clear the live or the sandbox token — its own action, so a token is
+   * never sent with the integration form.
+   */
+  async setToken(
+    id: string,
+    input: TSetBusinessIntegrationTokenData,
+  ): Promise<IMessageResponse> {
+    await this.get(id);
+    const column =
+      input.environment === EIntegrationEnvironment.SANDBOX ? "testToken" : "token";
+    await this.entity.update(id, { [column]: input.token });
+    const which =
+      input.environment === EIntegrationEnvironment.SANDBOX ? "Sandbox" : "Production";
+    this.logger.log(`Business integration ${which.toLowerCase()} token set: ${id}`);
+    return {
+      message: input.token
+        ? `${which} token saved`
+        : `${which} token removed`,
+    };
   }
 
   /**

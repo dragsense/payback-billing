@@ -486,16 +486,26 @@ export class EnvironmentVariables {
   @IsString()
   FIREBASE_PRIVATE_KEY?: string;
 
-  // ─── Tax authorities (sandbox when unset) ─────────────────────────────────
+  // ─── Tax authorities (no defaults; a send needing a missing URL fails) ────
+
+  /** `true` only on the real production server — lets it file for real. */
+  @IsOptional()
+  @IsString()
+  TAX_PRODUCTION_ENABLED?: string;
+
+  @IsOptional()
+  @IsString()
+  FBR_SANDBOX_POST_API?: string;
+
+  @IsOptional()
+  @IsString()
+  FBR_SANDBOX_VALIDATE_API?: string;
 
   @IsOptional()
   @IsString()
   FBR_POST_API?: string;
 
-  @IsOptional()
-  @IsString()
-  FBR_VALIDATE_API?: string;
-
+  /** One URL for PRA's sandbox and live accounts — the token decides. */
   @IsOptional()
   @IsString()
   PRA_POST_API?: string;

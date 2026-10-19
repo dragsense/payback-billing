@@ -332,7 +332,10 @@ function BillingRow({
           ) : null}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {billing.invoiceRef ? (
-              <span className="font-mono">#{billing.invoiceRef}</span>
+              <span>
+                {t("billings.invoiceNo")}:{" "}
+                <span className="font-mono">#{billing.invoiceRef}</span>
+              </span>
             ) : null}
             <span>
               {t("billings.fields.currency")}: {currency}

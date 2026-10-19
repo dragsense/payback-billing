@@ -17,6 +17,7 @@ import {
   EResource,
   EUserLevels,
   EBillingHistoryAction,
+  EIntegrationEnvironment,
   EIntegrationSubmissionStatus,
   EPaymentStatus,
   billingDisplayStatus,
@@ -245,6 +246,13 @@ export class BillingsService implements OnModuleInit {
     };
   }
 
+  /** An edited invoice is no longer the one the authority checked. */
+  private async resetVerification(billingId: string): Promise<void> {
+    await this.entityService
+      .getRepository(BillingTaxFilingEntity)
+      .update({ billingId, verified: true }, { verified: false });
+  }
+
   /** Which of these billings have been filed with a tax authority. */
   private async submittedAmong(ids: string[]): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
@@ -253,6 +261,8 @@ export class BillingsService implements OnModuleInit {
       .find({
         where: {
           billingId: In(ids),
+          // A sandbox submission never counts as filed.
+          environment: EIntegrationEnvironment.PRODUCTION,
           status: EIntegrationSubmissionStatus.SUBMITTED,
           deletedAt: IsNull(),
         },
@@ -596,6 +606,7 @@ export class BillingsService implements OnModuleInit {
       await this.syncCreditStatus(this.entityService.getManager(BillingEntity), id);
     }
 
+    await this.resetVerification(id);
     await this.history.append({
       billingId: row.id,
       action: EBillingHistoryAction.UPDATED,
@@ -667,6 +678,7 @@ export class BillingsService implements OnModuleInit {
       });
 
     await this.syncReturnStatus(billing.sourceBillingId);
+    await this.resetVerification(id);
     await this.history.append({
       billingId: id,
       action: EBillingHistoryAction.LINE_ITEMS_UPDATED,
@@ -1329,7 +1341,16 @@ export class BillingsService implements OnModuleInit {
     ]);
 
     return options.map((option) => {
-      const status = statuses.find((row) => row.type === option.type);
+      const status = statuses.find(
+        (row) =>
+          row.type === option.type &&
+          row.environment === EIntegrationEnvironment.PRODUCTION,
+      );
+      const sandbox = statuses.find(
+        (row) =>
+          row.type === option.type &&
+          row.environment === EIntegrationEnvironment.SANDBOX,
+      );
       return {
         ...option,
         conversionRate:
@@ -1337,6 +1358,10 @@ export class BillingsService implements OnModuleInit {
         status: status?.status ?? null,
         submittedAt: status?.submittedAt?.toISOString() ?? null,
         invoices: status?.invoices ?? null,
+        sandboxStatus: sandbox?.status ?? null,
+        sandboxSubmittedAt: sandbox?.submittedAt?.toISOString() ?? null,
+        sandboxInvoices: sandbox?.invoices ?? null,
+        sandboxVerified: sandbox?.verified ?? false,
       };
     });
   }

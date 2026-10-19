@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import {
   EBillingStatus,
   billingDisplayStatus,
+  EIntegrationEnvironment,
   EIntegrationSubmissionStatus,
   EIntegrationType,
   amountInWords,
@@ -49,6 +55,8 @@ type TaxIdentity = {
   qrDataUrl: string | null;
   /** The authority's logo (data URL) — only FBR has one. */
   logoDataUrl: string | null;
+  /** Numbers from the authority's sandbox account — labelled as such. */
+  isSandbox: boolean;
 };
 
 type Branding = { accent: string; accent2: string };
@@ -88,10 +96,17 @@ export class InvoiceService {
    * seller becomes the identity the business files under with it, and the
    * authority's invoice numbers, QR code and logo are printed. A billing that
    * was never filed there renders as the plain invoice.
+   *
+   * `environment: SANDBOX` prints the numbers the authority's sandbox account issued
+   * instead, labelled as sandbox numbers. The plain invoice only ever shows live
+   * ones.
    */
   async render(
     billingId: string,
-    options?: { integrationType?: EIntegrationType | null },
+    options?: {
+      integrationType?: EIntegrationType | null;
+      environment?: EIntegrationEnvironment | null;
+    },
   ): Promise<string> {
     const details = await this.billings.getWithDetails(billingId);
     if (!details) throw new NotFoundException("Billing not found");
@@ -106,11 +121,24 @@ export class InvoiceService {
         ? await this.businesses.findById(contextBusinessId)
         : null;
     const type = options?.integrationType ?? null;
-    const tax = type ? await this.taxIdentity(details.id, type) : null;
+    // Sandbox numbers only on a tax-authority copy that asked for them.
+    const environment =
+      type && options?.environment === EIntegrationEnvironment.SANDBOX
+        ? EIntegrationEnvironment.SANDBOX
+        : EIntegrationEnvironment.PRODUCTION;
+    const tax = type
+      ? await this.taxIdentity(details.id, type, environment)
+      : null;
+    // A tax copy exists only once that account has accepted the invoice.
+    if (type && !tax) {
+      throw new BadRequestException(
+        `This billing has not been submitted to ${type} (${environment.toLowerCase()}) — there is no ${type} tax invoice for it yet`,
+      );
+    }
     const fbrIdentity =
       type === EIntegrationType.FBR
         ? tax
-        : await this.taxIdentity(details.id, EIntegrationType.FBR);
+        : await this.taxIdentity(details.id, EIntegrationType.FBR, environment);
     const fbrInvoiceNo = this.fbrInvoiceNumber(fbrIdentity?.invoices ?? []);
 
     // Seller: the business's own company — or, on a tax-authority copy, the
@@ -183,7 +211,14 @@ export class InvoiceService {
     const target = type
       ? await this.entityService
           .getRepository(BillingTaxFilingEntity)
-          .findOne({ where: { billingId: billing.id, type, deletedAt: IsNull() } })
+          .findOne({
+            where: {
+              billingId: billing.id,
+              type,
+              environment: EIntegrationEnvironment.PRODUCTION,
+              deletedAt: IsNull(),
+            },
+          })
           .then((row) =>
             row?.currency
               ? { currency: row.currency, rate: Number(row.conversionRate) }
@@ -224,18 +259,22 @@ export class InvoiceService {
 
   /**
    * The filing of this billing with one authority, if it went through: the
-   * numbers it issued, and Payback's QR code of them.
+   * numbers it issued, and Payback's QR code of them — from the live account,
+   * or from the sandbox one when that is asked for.
    */
   private async taxIdentity(
     billingId: string,
     type: EIntegrationType,
+    environment: EIntegrationEnvironment,
   ): Promise<TaxIdentity | null> {
+    const isSandbox = environment === EIntegrationEnvironment.SANDBOX;
     const row = await this.entityService
       .getRepository(BillingTaxFilingEntity)
       .findOne({
         where: {
           billingId,
           type,
+          environment,
           status: EIntegrationSubmissionStatus.SUBMITTED,
           deletedAt: IsNull(),
         },
@@ -245,16 +284,14 @@ export class InvoiceService {
 
     let qrDataUrl: string | null = null;
     try {
-      // PRA's QR opens its verification page for the invoice; FBR's carries
-      // the invoice numbers themselves.
-      const qrText =
-        type === EIntegrationType.PRA
-          ? praVerifyLink(
-              this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities").pra
-                .verifyUrl,
-              invoices[0],
-            )
-          : JSON.stringify(invoices);
+      // An authority with a verification page gets a QR that opens it for the
+      // invoice; otherwise the QR carries the invoice numbers themselves.
+      const verifyUrl =
+        this.config.getOrThrow<TaxAuthoritiesConfig>("taxAuthorities")
+          .authorities[type].verifyUrl;
+      const qrText = verifyUrl
+        ? praVerifyLink(verifyUrl, invoices[0])
+        : JSON.stringify(invoices);
       qrDataUrl = await QRCode.toDataURL(qrText, {
         width: 96,
         margin: 1,
@@ -269,6 +306,7 @@ export class InvoiceService {
       invoices,
       qrDataUrl,
       logoDataUrl: type === EIntegrationType.FBR ? fbrLogoDataUrl() : null,
+      isSandbox,
     };
   }
 
@@ -495,16 +533,19 @@ export class InvoiceService {
     const metaRows: [string, string][] = [
       ["Invoice No", invoiceNo],
       ...(fbrInvoiceNo
-        ? [["FBR Invoice No", fbrInvoiceNo] as [string, string]]
+        ? [
+            [
+              tax?.isSandbox ? "FBR Invoice No (Sandbox)" : "FBR Invoice No",
+              fbrInvoiceNo,
+            ] as [string, string],
+          ]
         : []),
       // The numbers the tax authority issued, on its copy of the invoice.
       ...(tax && tax.type !== EIntegrationType.FBR
         ? tax.invoices.map(
             (number, index) =>
               [
-                tax.invoices.length > 1
-                  ? `${tax.type} Invoice No ${index + 1}`
-                  : `${tax.type} Invoice No`,
+                `${tax.type} Invoice No${tax.invoices.length > 1 ? ` ${index + 1}` : ""}${tax.isSandbox ? " (Sandbox)" : ""}`,
                 number,
               ] as [string, string],
           )
@@ -771,6 +812,14 @@ export class InvoiceService {
     }
     /* Zero page margin leaves the browser no room to print its own header/footer
        (date, page title, URL, page numbers); spacing comes from body padding. */
+    /* A sandbox copy is never a real tax invoice — say so across the page. */
+    .sandbox-watermark {
+      position: fixed; inset: 0; display: flex; align-items: center;
+      justify-content: center; pointer-events: none; z-index: 50;
+      font-size: 120px; font-weight: 800; letter-spacing: 12px;
+      color: rgba(220, 38, 38, 0.12); transform: rotate(-30deg);
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
     @page { size: A4; margin: 0; }
     @media print {
       body { background: #fff; padding: 12mm; }
@@ -780,6 +829,7 @@ export class InvoiceService {
   </style>
 </head>
 <body>
+  ${tax?.isSandbox ? '<div class="sandbox-watermark">SANDBOX</div>' : ""}
   <div class="invoice">
     <!-- Letterhead -->
     <div class="letterhead">

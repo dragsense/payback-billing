@@ -765,7 +765,7 @@ export const en = {
         total: "Integrations",
         totalHint: "Switched on across your businesses",
         configured: "Configured",
-        configuredHint: "Have a token saved and can file",
+        configuredHint: "Have a production token saved and can file",
         configuredCount: "{{count}} configured",
       },
       stats: {
@@ -1074,7 +1074,22 @@ export const en = {
       submit: "Attach",
       submitting: "Saving…",
       failed: "Integrate failed",
-      tokenKeep: "Leave blank to keep the current token",
+      tokens: {
+        column: "Tokens",
+        productionShort: "Production",
+        sandboxShort: "Sandbox",
+        production: "Production token",
+        sandbox: "Sandbox token",
+        productionTitle: "{{type}} production token",
+        sandboxTitle: "{{type}} sandbox token",
+        productionDescription:
+          "Used when an invoice is sent to the authority's live account.",
+        sandboxDescription:
+          "Used when an invoice is sent to the authority's sandbox account to try it out.",
+        replaceHint: "A token is saved — enter a new one to replace it",
+        remove: "Remove token",
+        failed: "Could not save the token",
+      },
       currency: "Tax currency",
       currencyHint:
         "Invoice amounts are converted to this currency when they are filed with this authority.",
@@ -3102,10 +3117,12 @@ export const en = {
       locked: "Locked",
       lockedHint: "Payment has been received on this invoice, so its existing items can't be changed. You can still add new ones.",
     },
+    invoiceNo: "Invoice No",
     invoiceMenu: {
       title: "Which invoice?",
       standard: "Commercial invoice",
       tax: "{{type}} tax invoice",
+      taxSandbox: "{{type}} tax invoice (sandbox)",
     },
     integrations: {
       title: "Send to tax authority",
@@ -3113,9 +3130,24 @@ export const en = {
       loading: "Loading integrations…",
       loadFailed: "Could not load integrations.",
       none: "The active subscription has no enabled integration for this business.",
+      allFiled:
+        "This invoice is already filed in production with every authority, so it can no longer be sent to the sandbox.",
       send: "Send",
+      verifyOnly: "Verify only",
+      verified: "Verified",
+      notVerified:
+        "This invoice has not been verified in the {{type}} sandbox. Switch to Sandbox and verify it first — you can still submit without it.",
       sending: "Sending…",
       failed: "Could not send the invoice.",
+      environment: {
+        label: "Send to",
+        PRODUCTION: "Production (live)",
+        SANDBOX: "Sandbox account",
+        productionHint:
+          "This invoice will be filed in production. It cannot be sent again.",
+        sandboxHint:
+          "This invoice will be filed in the sandbox.",
+      },
       celebrate: {
         title: "🎉 Submitted to {{type}} — congratulations!",
         description: "“{{title}}” is now filed with the tax authority.",
@@ -3253,6 +3285,8 @@ export const en = {
         TAX_SUBMITTED: "Submitted to tax authority",
         TAX_FAILED: "Tax submission failed",
         TAX_SKIPPED: "Tax submission skipped",
+        TAX_VERIFIED: "Verified by tax authority",
+        TAX_VERIFY_FAILED: "Tax verification failed",
       },
     },
     actions: {

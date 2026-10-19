@@ -9,7 +9,7 @@ import { EBillingType } from "@payback-billing/contracts";
 
 /**
  * The link PRA asks to be printed as the invoice's QR code (spec, FAQ 4):
- * its verification page (`taxAuthorities.pra.verifyUrl`) for that invoice.
+ * its verification page (`taxAuthorities.pra[environment].verifyUrl`) for that invoice.
  */
 export const praVerifyLink = (verifyUrl: string, invoiceNumber: string) =>
   `${verifyUrl}?PRAInvNo=${encodeURIComponent(invoiceNumber)}`;

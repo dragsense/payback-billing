@@ -183,7 +183,7 @@ export class PlatformOwnerDashboardService implements OnModuleInit {
         .select('COUNT(DISTINCT bi."businessId")', "count")
         .getRawOne<{ count: string }>(),
 
-      // The token column is never selected — only counted.
+      // The production token is never selected — only counted; the sandbox token does not count.
       this.integrations.query(
         `
         SELECT

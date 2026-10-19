@@ -157,7 +157,6 @@ function IntegrateForm({
         businessId: row.businessId,
         type: row.type ?? allowedTypes?.[0],
         currency: row.currency ?? ESubscriptionBillingCurrency.USD,
-        token: "",
         posId: row.posId ?? "",
         company: {
           ntn: row.company?.ntn ?? null,
@@ -185,10 +184,6 @@ function IntegrateForm({
             : {}),
         },
         currency: { label: t("businesses.integrate.currency") },
-        token: {
-          label: t("businesses.integrate.token"),
-          placeholder: isEdit ? t("businesses.integrate.tokenKeep") : undefined,
-        },
         // PRA files under a POS registration number; FBR has none.
         posId: {
           label: t("businesses.integrate.posId"),
@@ -222,20 +217,13 @@ function IntegrateForm({
       }}
       className="grid gap-4"
       onSubmit={async (values) => {
-        const { businessId, type, currency, token, company } = values;
+        const { businessId, type, currency, company } = values;
         const posId =
           type === EIntegrationType.PRA ? values.posId?.trim() || null : null;
         await submit(
           isEdit
-            ? { id: row.id, currency, company, posId, ...(token ? { token } : {}) }
-            : {
-                businessId,
-                type,
-                currency,
-                posId,
-                company,
-                ...(token ? { token } : {}),
-              },
+            ? { id: row.id, currency, company, posId }
+            : { businessId, type, currency, posId, company },
         );
         close();
       }}
@@ -251,7 +239,6 @@ function IntegrateForm({
                 {t("businesses.integrate.currencyHint")}
               </p>
             </div>
-            {fields.token}
             {fields.posId}
             {fields["company.ntn"]}
             {fields["company.strn"]}

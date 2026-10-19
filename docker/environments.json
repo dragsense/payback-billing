@@ -129,7 +129,7 @@
           "mailpit"
         ],
         "buildTarget": "runtime",
-        "nodeEnv": "production",
+        "nodeEnv": "staging",
         "restart": "unless-stopped",
         "migrate": {
           "workdir": "/app/server",

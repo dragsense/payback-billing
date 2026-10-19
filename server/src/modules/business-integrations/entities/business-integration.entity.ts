@@ -49,6 +49,10 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 512, nullable: true, select: false })
   token!: string | null;
 
+  /** The token of the authority's sandbox account. */
+  @Column({ type: "varchar", length: 512, nullable: true, select: false })
+  testToken!: string | null;
+
   /** PRA's POS registration number, sent on every PRA invoice. Unused by FBR. */
   @Column({ type: "varchar", length: 32, nullable: true })
   posId!: string | null;

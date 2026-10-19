@@ -52,11 +52,9 @@ export default registerAs(
       csrfEnabled: process.env.CSRF_ENABLED !== "false",
       otpTtlMs: Number(process.env.OTP_TTL_MS || 300_000),
       otpMaxAttempts: Number(process.env.OTP_MAX_ATTEMPTS || 5),
-      twoFactorEncryptionKey:
-        process.env.TWO_FACTOR_ENCRYPTION_KEY ||
-        (process.env.NODE_ENV === "production"
-          ? ""
-          : "dev-two-factor-key-change-me-32chars!!"),
+      // Required in every environment (env validation enforces it) — there is
+      // no built-in key, so a missing one fails at startup.
+      twoFactorEncryptionKey: process.env.TWO_FACTOR_ENCRYPTION_KEY ?? "",
       twoFactorIssuer:
         process.env.TWO_FACTOR_ISSUER || process.env.APP_NAME || "Payback Billing",
       apiKeyEnabled: parseBool(process.env.AUTH_API_KEY_ENABLED, true),

@@ -16,6 +16,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import {
   EUserLevels,
+  EIntegrationEnvironment,
   EIntegrationType,
   EPermissionAction,
   EPermissionExtraAction,
@@ -429,7 +430,13 @@ export class BillingsController {
     @Body(new ZodValidationPipe(sendBillingIntegrationSchema))
     body: TSendBillingIntegrationData,
   ): Promise<TSendBillingIntegrationResponse> {
-    return this.submissions.send(id, body.type, body.conversionRate);
+    return this.submissions.send(
+      id,
+      body.type,
+      body.environment,
+      body.action,
+      body.conversionRate,
+    );
   }
 
   @Delete(":id")
@@ -474,11 +481,18 @@ export class BillingsController {
     @Res() res: Response,
     /** `?type=FBR` — the copy filed with that tax authority. */
     @Query("type") type?: string,
+    /** `?environment=SANDBOX` — that copy with the sandbox account's numbers. */
+    @Query("environment") environment?: string,
   ): Promise<void> {
     const integrationType = Object.values(EIntegrationType).find(
       (value) => value === String(type ?? "").toUpperCase(),
     );
-    const html = await this.invoices.render(id, { integrationType });
+    const html = await this.invoices.render(id, {
+      integrationType,
+      environment: Object.values(EIntegrationEnvironment).find(
+        (value) => value === String(environment ?? "").toUpperCase(),
+      ),
+    });
     // Opened in a browser tab — give it the zoom and print bar.
     sendPrintHtml(res, withInvoiceToolbar(html));
   }
