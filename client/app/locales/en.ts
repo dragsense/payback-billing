@@ -3137,6 +3137,7 @@ export const en = {
       sandboxResend:
         "Already sent to the {{type}} sandbox. Change the line items or taxes to send it again.",
       verified: "Verified",
+      unverified: "Not verified",
       notVerified:
         "This invoice has not been verified in the {{type}} sandbox. Switch to Sandbox and verify it first — you can still submit without it.",
       sending: "Sending…",

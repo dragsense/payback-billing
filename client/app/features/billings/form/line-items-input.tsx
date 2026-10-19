@@ -280,7 +280,7 @@ export function LineItemsInput({
                 <Input
                   type="number"
                   min="0"
-                  step="any"
+                  step="0.01"
                   value={draft.quantity}
                   onChange={(e) =>
                     setDraft({ ...draft, quantity: e.target.value })

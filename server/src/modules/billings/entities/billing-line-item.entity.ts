@@ -21,8 +21,8 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 500 })
   description!: string;
 
-  /** `numeric(24,8)` (via 1792500000000) — decimal quantities such as weights. */
-  @Column({ type: "decimal", precision: 24, scale: 8, transformer: numericTransformer })
+  /** `numeric(20,2)` (via 1782600000000) — decimal quantities such as weights. */
+  @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
   quantity!: number;
 
   /** `numeric(24,8)` (via 1792500000000) — prices such as 65.216024 are kept whole. */

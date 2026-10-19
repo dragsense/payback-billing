@@ -26,7 +26,6 @@ import { BillingHistoryAction1792200000000 } from "./1792200000000-billing-histo
 import { IntegrationTestAccount1792300000000 } from "./1792300000000-integration-test-account";
 import { TaxFilingVerified1792400000000 } from "./1792400000000-tax-filing-verified";
 import { LineItemDecimals1792500000000 } from "./1792500000000-line-item-decimals";
-
 /**
  * `Initial1777750285459` is Payback's squashed initial, copied byte for byte and
  * **never edited**. Every existing database — production included — already has
@@ -63,5 +62,4 @@ export const migrations: (new () => MigrationInterface)[] = [
   BillingHistoryAction1792200000000,
   IntegrationTestAccount1792300000000,
   TaxFilingVerified1792400000000,
-  LineItemDecimals1792500000000,
-];
+  LineItemDecimals1792500000000,];

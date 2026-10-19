@@ -100,7 +100,10 @@ const num = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-/** Line quantity and unit price are stored as `numeric(24,8)`. */
+/**
+ * Unit price is stored as `numeric(24,8)`; quantity as `numeric(20,2)`, which
+ * this scale holds exactly too.
+ */
 const LINE_DECIMALS = 8;
 
 /** `a / b` rounded half away from zero — how a `numeric` column rounds. */
@@ -139,9 +142,9 @@ const lineHundredths = (quantity: unknown, unitPrice: unknown): bigint =>
 export const lineAmount = (quantity: unknown, unitPrice: unknown): number =>
   Number(lineHundredths(quantity, unitPrice)) / 100;
 
-/** A line quantity for display — grouped ("1,750,260"), up to 8 decimals. */
+/** A line quantity for display — grouped ("1,750,260"), up to 2 decimals. */
 export const formatQuantity = (value: unknown, locale?: string): string =>
-  new Intl.NumberFormat(locale, { maximumFractionDigits: LINE_DECIMALS }).format(
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
     Number(value) || 0,
   );
 

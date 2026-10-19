@@ -52,6 +52,23 @@ const resultFor = (
       };
 
 /**
+ * An authority's answer split into our lead line ("FBR verification failed")
+ * and its response, shown as sent — pretty-printed when it parses as JSON.
+ */
+const describeResult = (message: string) => {
+  const start = message.search(/[{[]/);
+  if (start < 0) return { lead: message, response: "" };
+  const response = message.slice(start).trim();
+  let pretty = response;
+  try {
+    pretty = JSON.stringify(JSON.parse(response), null, 2);
+  } catch {
+    // Not valid JSON (FBR leaves trailing commas) — shown as it came.
+  }
+  return { lead: message.slice(0, start).replace(/[\s:]+$/, ""), response: pretty };
+};
+
+/**
  * Send a billing to a tax authority — to its sandbox account to try the invoice
  * out, or to production to file it. Lists what the business's active plan
  * allows and it has enabled; the server re-checks both before submitting.
@@ -80,9 +97,16 @@ function SendForm({
     EIntegrationEnvironment.PRODUCTION,
   );
   const isSandbox = environment === EIntegrationEnvironment.SANDBOX;
-  const [result, setResult] = useState<TSendBillingIntegrationResponse | null>(
-    null,
-  );
+  const [result, setResult] = useState<
+    (TSendBillingIntegrationResponse & { action: EIntegrationSendAction }) | null
+  >(null);
+  // A verify answers with the filing's old status, so its own outcome is
+  // `verified` — never a SUBMITTED left over from an earlier send.
+  const resultOk = result
+    ? result.action === EIntegrationSendAction.VERIFY
+      ? result.verified
+      : result.status === EIntegrationSubmissionStatus.SUBMITTED
+    : false;
   const [rateDrafts, setRateDrafts] = useState<TaxFilingRateDrafts>({});
 
   useEffect(() => {
@@ -154,7 +178,7 @@ function SendForm({
       action,
       ...(rates?.[0] ? { conversionRate: rates[0].conversionRate } : {}),
     })) as TSendBillingIntegrationResponse;
-    setResult(response);
+    setResult({ ...response, action });
     // Filed for real — the same send-off a billing paid in full gets.
     if (!isSandbox && response.status === EIntegrationSubmissionStatus.SUBMITTED) {
       celebrate({
@@ -267,6 +291,9 @@ function SendForm({
           shown.map((option) => {
             const isSelected = option.type === selected;
             const sent = resultFor(option, environment);
+            const isVerified = isSandbox
+              ? option.sandboxVerified
+              : option.status === EIntegrationSubmissionStatus.SUBMITTED;
             // Everything about sending to this authority sits in its own card:
             // its verified state, its rate and the last result.
             // Verified shows as the badge above; only a missing check is said here.
@@ -310,10 +337,17 @@ function SendForm({
                           {t("billings.integrations.status.NOT_SENT")}
                         </Badge>
                       )}
-                      {/* Verified in the sandbox — shown on both tabs. */}
-                      {option.sandboxVerified ? (
+                      {/* The verify state sits beside the status on both tabs.
+                          Sandbox: its own check, which an edit clears.
+                          Production: verified only once filed — a filed
+                          invoice is locked, so it never goes back. */}
+                      {isVerified ? (
                         <Badge variant="success">
                           {t("billings.integrations.verified")}
+                        </Badge>
+                      ) : !isSandbox || option.canVerify ? (
+                        <Badge variant="warning">
+                          {t("billings.integrations.unverified")}
                         </Badge>
                       ) : null}
                       {isSelected ? (
@@ -374,18 +408,7 @@ function SendForm({
                     ) : null}
 
                     {isSelected && result ? (
-                      <p
-                        className={cn(
-                          "rounded-md border p-2.5 text-sm",
-                          result.status ===
-                            EIntegrationSubmissionStatus.SUBMITTED ||
-                            result.verified
-                            ? "border-emerald-500/40 text-emerald-600"
-                            : "border-destructive/40 text-destructive",
-                        )}
-                      >
-                        {result.message}
-                      </p>
+                      <ResultMessage message={result.message} ok={resultOk} />
                     ) : null}
                   </div>
                 ) : null}
@@ -395,5 +418,28 @@ function SendForm({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The authority's answer — green when it went through, red otherwise. */
+function ResultMessage({ message, ok }: { message: string; ok: boolean }) {
+  const { lead, response } = describeResult(message);
+  return (
+    <div
+      role={ok ? "status" : "alert"}
+      className={cn(
+        "grid min-w-0 gap-1.5 rounded-md border p-2.5 text-sm",
+        ok
+          ? "border-emerald-500/40 bg-emerald-500/5 text-emerald-600"
+          : "border-destructive/40 bg-destructive/5 text-destructive",
+      )}
+    >
+      <p className="font-medium break-words">{lead}</p>
+      {response ? (
+        <pre className="max-h-64 max-w-full overflow-auto rounded bg-background/60 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+          {response}
+        </pre>
+      ) : null}
+    </div>
   );
 }
