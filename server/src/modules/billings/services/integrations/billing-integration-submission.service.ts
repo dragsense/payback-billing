@@ -150,10 +150,11 @@ export class BillingIntegrationSubmissionService {
       );
     }
     // The URLs this send needs come from the env; a missing one is a config
-    // error, raised here rather than at startup.
+    // error, raised here rather than at startup. Verify needs the validate
+    // URL; submit needs only the post URL — without a validate URL it skips
+    // the check, as for an authority that has none.
     const missing = [
-      authority.validateApi,
-      isVerify ? null : authority.postApi[environment],
+      isVerify ? authority.validateApi : authority.postApi[environment],
     ].find((endpoint) => endpoint && !endpoint.url);
     if (missing) {
       throw new BadRequestException(
@@ -304,7 +305,8 @@ export class BillingIntegrationSubmissionService {
     };
     const body = JSON.stringify(prepared.payload);
 
-    // `send` has already refused a send whose URLs are not configured.
+    // `send` has already refused a send whose URLs are not configured. No
+    // validate URL (none offered, or none set) means no check before posting.
     const validateUrl = authority.validateApi?.url;
     const postUrl = authority.postApi[account.environment].url;
 
