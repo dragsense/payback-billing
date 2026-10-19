@@ -45,9 +45,6 @@ const fromEnv = (env: string): TaxAuthorityUrl => ({
 });
 
 export default registerAs("taxAuthorities", (): TaxAuthoritiesConfig => {
-  // PRA posts the sandbox and the live account to the same URL; the token
-  // decides which one an invoice lands in.
-  const praPostApi = fromEnv("PRA_POST_API");
   return {
     productionAllowed: process.env.TAX_PRODUCTION_ENABLED === "true",
     authorities: {
@@ -61,8 +58,8 @@ export default registerAs("taxAuthorities", (): TaxAuthoritiesConfig => {
       },
       [EIntegrationType.PRA]: {
         postApi: {
-          [EIntegrationEnvironment.SANDBOX]: praPostApi,
-          [EIntegrationEnvironment.PRODUCTION]: praPostApi,
+          [EIntegrationEnvironment.SANDBOX]: fromEnv("PRA_SANDBOX_POST_API"),
+          [EIntegrationEnvironment.PRODUCTION]: fromEnv("PRA_POST_API"),
         },
         // PRA publishes no validate API — only posting.
         validateApi: null,

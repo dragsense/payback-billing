@@ -505,7 +505,10 @@ export class EnvironmentVariables {
   @IsString()
   FBR_POST_API?: string;
 
-  /** One URL for PRA's sandbox and live accounts — the token decides. */
+  @IsOptional()
+  @IsString()
+  PRA_SANDBOX_POST_API?: string;
+
   @IsOptional()
   @IsString()
   PRA_POST_API?: string;
