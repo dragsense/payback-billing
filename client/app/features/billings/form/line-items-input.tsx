@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   EProductTrackingType,
   type IProduct,
+  formatQuantity,
   lineAmount,
 } from "@payback-billing/contracts";
 import { Combobox, Money } from "~/components/layout-ui";
@@ -116,7 +117,7 @@ export function LineItemsInput({
                     {item.description}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {t("billings.fields.quantity")} {item.quantity} ·{" "}
+                    {t("billings.fields.quantity")} {formatQuantity(item.quantity, intlLocale)} ·{" "}
                     {t("billings.fields.unitPrice")} <Money value={Number(item.unitPrice || 0)} decimals={8} />
                     {item.isTaxable ? ` · ${t("billings.fields.taxable")}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}

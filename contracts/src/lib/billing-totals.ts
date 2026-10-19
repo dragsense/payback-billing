@@ -139,6 +139,12 @@ const lineHundredths = (quantity: unknown, unitPrice: unknown): bigint =>
 export const lineAmount = (quantity: unknown, unitPrice: unknown): number =>
   Number(lineHundredths(quantity, unitPrice)) / 100;
 
+/** A line quantity for display — grouped ("1,750,260"), up to 8 decimals. */
+export const formatQuantity = (value: unknown, locale?: string): string =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: LINE_DECIMALS }).format(
+    Number(value) || 0,
+  );
+
 export function calculateBillingTotals(
   input: IBillingTotalsInput,
 ): IBillingTotals {

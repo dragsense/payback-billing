@@ -1,4 +1,4 @@
-import { lineAmount, type IBillingLineItem } from "@payback-billing/contracts";
+import { formatQuantity, lineAmount, type IBillingLineItem } from "@payback-billing/contracts";
 import { useMemo, type ReactNode } from "react";
 import { DataTable, type TableColumnDef, Money } from "~/components/layout-ui";
 import { useI18n } from "~/hooks";
@@ -27,9 +27,10 @@ export function LineItemsSection({
         cell: ({ row }) => row.original.description,
       },
       {
-        accessorKey: "quantity",
+        id: "quantity",
         header: t("billings.fields.quantity"),
         meta: { className: "text-muted-foreground" },
+        cell: ({ row }) => formatQuantity(row.original.quantity, locale),
       },
       {
         id: "unitPrice",

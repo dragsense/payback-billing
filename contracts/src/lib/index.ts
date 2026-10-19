@@ -51,6 +51,7 @@ export {
 export {
   calculateBillingTotals,
   lineAmount,
+  formatQuantity,
   type IBillingTotals,
   type IBillingTotalsInput,
 } from "./billing-totals";

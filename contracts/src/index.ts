@@ -800,6 +800,7 @@ export {
   LIST_QUERY_INTERNAL_KEYS,
   calculateBillingTotals,
   lineAmount,
+  formatQuantity,
   amountInWords,
   integerToWords,
   EPaymentStatus,

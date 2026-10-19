@@ -4,7 +4,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { lineAmount, type IBillingTotals } from '@payback-billing/contracts';
+import { formatQuantity, lineAmount, type IBillingTotals } from '@payback-billing/contracts';
 import {
   BusinessEmailBrandingService,
   EmailService,
@@ -136,7 +136,7 @@ export class BillingEmailService {
         `Due date: ${due}`,
         ...(billing.lineItems ?? []).map(
           (item) =>
-            `- ${item.description}: ${item.quantity} x ${money(item.unitPrice, currency, 8)}`,
+            `- ${item.description}: ${formatQuantity(item.quantity)} x ${money(item.unitPrice, currency, 8)}`,
         ),
       ]
         .filter(Boolean)
@@ -170,7 +170,7 @@ export class BillingEmailService {
         (item) => `
           <tr>
             <td style="${cell}">${escapeHtml(item.description)}</td>
-            <td style="${cell}text-align:right">${item.quantity}</td>
+            <td style="${cell}text-align:right">${formatQuantity(item.quantity)}</td>
             <td style="${cell}text-align:right">${escapeHtml(money(item.unitPrice, currency, 8))}</td>
             <td style="${cell}text-align:right">${escapeHtml(money(lineAmount(item.quantity, item.unitPrice), currency))}</td>
           </tr>`,

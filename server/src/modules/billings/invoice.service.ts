@@ -14,6 +14,7 @@ import {
   amountInWords,
   type IBillingTotals,
   type TBillingInvoiceSettings,
+  formatQuantity,
   lineAmount,
 } from "@payback-billing/contracts";
 import * as QRCode from "qrcode";
@@ -442,7 +443,7 @@ export class InvoiceService {
               <div class="item-desc">${esc(item.description) || "-"}</div>
               ${item.notes ? `<div class="item-notes">${esc(item.notes)}</div>` : ""}
             </td>
-            <td class="c-center">${esc(String(Number(item.quantity) || 0))}</td>
+            <td class="c-center">${esc(formatQuantity(item.quantity))}</td>
             <td class="c-right">${money(item.unitPrice, currency, 8)}</td>
             <td class="c-right c-strong">${fmt(lineAmount(item.quantity, item.unitPrice))}</td>
           </tr>`,
