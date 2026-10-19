@@ -25,7 +25,7 @@ export class BillingLineItemEntity extends GeneralBaseEntity {
   @Column({ type: "decimal", precision: 20, scale: 2, transformer: numericTransformer })
   quantity!: number;
 
-  /** `numeric(24,8)` (via 1792500000000) — prices such as 65.216024 are kept whole. */
+  /** `numeric(24,8)` (initial migration) — prices such as 65.216024 are kept whole. */
   @Column({ type: "decimal", precision: 24, scale: 8, transformer: numericTransformer })
   unitPrice!: number;
 
