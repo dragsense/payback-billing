@@ -21,7 +21,7 @@ import {
 import type { Queue } from "bull";
 import ExcelJS from "exceljs";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { assetPath } from "../../../common/assets";
 import { NotificationDispatcher } from "../../../common/base";
 import { RequestContext } from "../../../common/context";
 import {
@@ -137,21 +137,13 @@ export class BillingImportService {
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
-  /** Bundled template in build output, with source and legacy dist fallbacks. */
+  /** The template, from the assets `nest build` copies into the output. */
   getTemplatePath(): string {
-    const candidates = [
-      // Next to the bundled main.js in the built image.
-      join(__dirname, "assets", TEMPLATE_FILENAME),
-      join(process.cwd(), "build", "assets", TEMPLATE_FILENAME),
-      join(process.cwd(), "dist", "assets", TEMPLATE_FILENAME),
-      join(process.cwd(), "src", "assets", TEMPLATE_FILENAME),
-      join(__dirname, "..", "..", "..", "assets", TEMPLATE_FILENAME),
-    ];
-    const found = candidates.find((candidate) => existsSync(candidate));
-    if (!found) {
+    const file = assetPath(TEMPLATE_FILENAME);
+    if (!existsSync(file)) {
       throw new NotFoundException("Billing import template file not found");
     }
-    return found;
+    return file;
   }
 
   /**

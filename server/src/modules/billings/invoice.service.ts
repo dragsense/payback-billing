@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   BadRequestException,
   Injectable,
@@ -20,6 +19,7 @@ import * as QRCode from "qrcode";
 import { ConfigService } from "@nestjs/config";
 import { IsNull } from "typeorm";
 import type { TaxAuthoritiesConfig } from "../../config";
+import { assetPath } from "../../common/assets";
 import { BaseBusinessService } from "../../common/base";
 import { RequestContext } from "../../common/context";
 import { EntityService } from "../../common/database";
@@ -953,15 +953,8 @@ let fbrLogoCache: string | null | undefined;
 /** The FBR logo as a data URL, so the invoice needs no second request. */
 function fbrLogoDataUrl(): string | null {
   if (fbrLogoCache !== undefined) return fbrLogoCache;
-  const file = [
-    // Next to the bundled main.js in the built image.
-    join(__dirname, "assets", "fbr-logo.png"),
-    join(process.cwd(), "build", "assets", "fbr-logo.png"),
-    join(process.cwd(), "dist", "assets", "fbr-logo.png"),
-    join(process.cwd(), "src", "assets", "fbr-logo.png"),
-    join(__dirname, "..", "..", "assets", "fbr-logo.png"),
-  ].find((candidate) => existsSync(candidate));
-  fbrLogoCache = file
+  const file = assetPath("fbr-logo.png");
+  fbrLogoCache = existsSync(file)
     ? `data:image/png;base64,${readFileSync(file).toString("base64")}`
     : null;
   return fbrLogoCache;
