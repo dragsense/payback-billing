@@ -3134,6 +3134,8 @@ export const en = {
         "This invoice is already filed in production with every authority, so it can no longer be sent to the sandbox.",
       send: "Send",
       verifyOnly: "Verify only",
+      sandboxResend:
+        "Already sent to the {{type}} sandbox. Change the line items or taxes to send it again.",
       verified: "Verified",
       notVerified:
         "This invoice has not been verified in the {{type}} sandbox. Switch to Sandbox and verify it first — you can still submit without it.",

@@ -187,9 +187,22 @@ export class BillingIntegrationSubmissionService {
         `This billing is already filed with ${type} in production — it can no longer be sent to the ${type} sandbox`,
       );
     }
-    // Only a live filing is final; the sandbox account can be tried again.
+    // Only a live filing is final.
     if (!isSandbox && existing?.status === EIntegrationSubmissionStatus.SUBMITTED) {
       throw new ConflictException(`This billing was already sent to ${type}`);
+    }
+    // The sandbox takes the same invoice once: submitted and still verified
+    // means nothing changed since. An edit resets `verified`, so it can be
+    // sent again; a verify alone never blocks the submit that follows it.
+    if (
+      isSandbox &&
+      !isVerify &&
+      existing?.status === EIntegrationSubmissionStatus.SUBMITTED &&
+      existing.verified
+    ) {
+      throw new ConflictException(
+        `This billing was already sent to the ${type} sandbox — change its line items or taxes to send it again`,
+      );
     }
 
     const converts = billing.billingCurrency !== filing.currency;

@@ -131,9 +131,12 @@ function SendForm({
   }, [optionsData, isSandbox]);
 
   const chosen = shown.find((o) => o.type === selected);
-  // Only a live filing is final; the sandbox account can be tried again.
-  const alreadySent =
-    !isSandbox && chosen?.status === EIntegrationSubmissionStatus.SUBMITTED;
+  // A live filing is final. The sandbox takes the same invoice once: sent and
+  // still verified means nothing changed since — an edit resets it.
+  const alreadySent = isSandbox
+    ? chosen?.sandboxStatus === EIntegrationSubmissionStatus.SUBMITTED &&
+      Boolean(chosen.sandboxVerified)
+    : chosen?.status === EIntegrationSubmissionStatus.SUBMITTED;
   // Filed in another currency than the billing: the rate is confirmed here.
   const rateAuthorities =
     chosen && billing.billingCurrency && chosen.currency !== billing.billingCurrency
@@ -275,6 +278,7 @@ function SendForm({
               !alreadySent;
             const showRate =
               isSelected && rateAuthorities.length > 0 && !alreadySent;
+            const showResendHint = isSelected && isSandbox && alreadySent;
             return (
               <div
                 key={option.type}
@@ -333,8 +337,18 @@ function SendForm({
                   ) : null}
                 </button>
 
-                {showVerified || showRate || (isSelected && result) ? (
+                {showVerified ||
+                showRate ||
+                showResendHint ||
+                (isSelected && result) ? (
                   <div className="grid gap-2 border-t border-primary/20 p-3">
+                    {showResendHint ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t("billings.integrations.sandboxResend", {
+                          type: option.type,
+                        })}
+                      </p>
+                    ) : null}
                     {/* Production may still be sent unverified — this only says so. */}
                     {showVerified ? (
                       <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">

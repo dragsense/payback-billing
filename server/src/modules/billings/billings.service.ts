@@ -162,6 +162,29 @@ const STATUS_EVENTS: Partial<Record<EBillingStatus, string>> = {
   [EBillingStatus.REFUNDED]: "refunded",
 };
 
+/**
+ * Billing fields that go into a tax filing — the buyer, dates, references,
+ * classification and every rate. Changing one resets the authorities' check;
+ * a title or notes edit does not. Line item edits always reset it.
+ */
+const FILED_FIELDS = [
+  "companyId",
+  "issueDate",
+  "invoiceRef",
+  "billingCurrency",
+  "saleType",
+  "hsCode",
+  "uoM",
+  "sroNo",
+  "itemNo",
+  "taxRate",
+  "fedPayable",
+  "discount",
+  "extraTax",
+  "furtherTax",
+  "stWithheldAtSource",
+] as const;
+
 @Injectable()
 export class BillingsService implements OnModuleInit {
   private readonly logger = new Logger(BillingsService.name);
@@ -246,7 +269,11 @@ export class BillingsService implements OnModuleInit {
     };
   }
 
-  /** An edited invoice is no longer the one the authority checked. */
+  /**
+   * An edited invoice is no longer the one the authorities checked — every
+   * filing of it (each authority, sandbox and production) goes back to
+   * unverified, so the sandbox can be sent to again.
+   */
   private async resetVerification(billingId: string): Promise<void> {
     await this.entityService
       .getRepository(BillingTaxFilingEntity)
@@ -606,7 +633,11 @@ export class BillingsService implements OnModuleInit {
       await this.syncCreditStatus(this.entityService.getManager(BillingEntity), id);
     }
 
-    await this.resetVerification(id);
+    // Only a change to what is filed makes the authorities' check stale.
+    const filedChanged = FILED_FIELDS.some(
+      (field) => (input as Record<string, unknown>)[field] !== undefined,
+    );
+    if (filedChanged) await this.resetVerification(id);
     await this.history.append({
       billingId: row.id,
       action: EBillingHistoryAction.UPDATED,
