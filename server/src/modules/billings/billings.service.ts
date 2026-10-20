@@ -439,9 +439,12 @@ export class BillingsService implements OnModuleInit {
     // totals per row. It is never taken from the caller — always the line
     // items' grand total (0 with none).
     const amount = this.resolveAmount(input);
-    // Only what the caller sends. The global invoice settings are defaults the
-    // create form starts from, not something applied to every billing.
-    const invoiceSettings = input.invoiceSettings ?? null;
+    // What the caller sends; a caller that sends none (import, API, MCP) gets
+    // a copy of the global invoice settings, as the create form starts from.
+    const invoiceSettings =
+      input.invoiceSettings ??
+      (await this.salesSettings.get()).globalInvoiceSettings ??
+      null;
 
     this.assertValueOnlyCreditNote(input);
 
