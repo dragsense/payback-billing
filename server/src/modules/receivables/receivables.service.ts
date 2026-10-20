@@ -21,7 +21,6 @@ import { CompaniesService } from "../companies";
 import { CurrencySettingsService } from "../settings";
 import {
   agingBuckets,
-  agingTotals,
   runLedger,
   type TLedgerLine,
 } from "./lib/client-ledger";
@@ -252,11 +251,19 @@ export class ReceivablesService implements OnModuleInit {
     const currency =
       query.currency ?? (await this.currencySettings.get()).defaultCurrency;
 
+    const { page, limit } = query;
+    const search = query.search?.trim() || null;
+
+    type TAmounts = Record<
+      "notDue" | "d30" | "d60" | "d90" | "over" | "advances",
+      string
+    >;
+    // One row per client on the page, each carrying the count the search
+    // matches and, on the first page, the totals over every client. A page past the end still
+    // gets one row — with no client — so the totals always come back.
     const rows = await this.rows<
-      { id: string; name: string | null; currency: string } & Record<
-        "notDue" | "d30" | "d60" | "d90" | "over" | "advances",
-        string
-      >
+      { id: string | null; name: string | null; matched: string } & TAmounts &
+        Record<`t_${keyof TAmounts}` | "clients", string>
     >(
       `WITH invoices AS (
          SELECT b."companyId", b."billingCurrency"::text AS "currency",
@@ -264,6 +271,7 @@ export class ReceivablesService implements OnModuleInit {
                 CURRENT_DATE - b."dueDate"::date AS age
          FROM "billings" b
          WHERE ${this.scope("b")} AND b."companyId" IS NOT NULL
+           AND b."billingCurrency"::text = $3
            AND ${CHARGES}
            AND b."amount" > COALESCE(b."paidAmount", 0)
        ),
@@ -283,6 +291,7 @@ export class ReceivablesService implements OnModuleInit {
            SELECT r."companyId", r."currency", r."unallocatedAmount" AS "amount"
            FROM "client_receipts" r
            WHERE ${this.scope("r")} AND r."status" = ${POSTED}
+             AND r."currency" = $3
            UNION ALL
            -- A credit note is the client's credit until it is set against an
            -- invoice or paid back to them.
@@ -291,6 +300,7 @@ export class ReceivablesService implements OnModuleInit {
                     - b."creditAppliedAmount" AS "amount"
            FROM "billings" b
            WHERE ${this.scope("b")} AND b."companyId" IS NOT NULL
+             AND b."billingCurrency"::text = $3
              AND ${CREDIT_NOTES}
          ) held
          GROUP BY held."companyId", held."currency"
@@ -299,43 +309,102 @@ export class ReceivablesService implements OnModuleInit {
        pairs AS (
          SELECT "companyId", "currency" FROM aged
          UNION SELECT "companyId", "currency" FROM credits
+       ),
+       clients AS (
+         SELECT c."id", c."companyName" AS "name",
+                COALESCE(a."notDue", 0) AS "notDue",
+                COALESCE(a."d30", 0) AS "d30",
+                COALESCE(a."d60", 0) AS "d60",
+                COALESCE(a."d90", 0) AS "d90",
+                COALESCE(a."over", 0) AS "over",
+                COALESCE(v."advances", 0) AS "advances"
+         FROM pairs k
+         JOIN "companies" c ON c."id" = k."companyId"
+         LEFT JOIN aged a
+           ON a."companyId" = k."companyId" AND a."currency" = k."currency"
+         LEFT JOIN credits v
+           ON v."companyId" = k."companyId" AND v."currency" = k."currency"
+         WHERE ($2::uuid IS NULL OR c."id" = $2)
+       ),
+       matched AS (
+         SELECT * FROM clients
+         WHERE $4::text IS NULL
+            OR strpos(lower(COALESCE("name", '')), lower($4::text)) > 0
+       ),
+       -- Summed on the first page only; later pages keep the first's.
+       sums AS (
+         SELECT COUNT(*) AS "clients",
+                COALESCE(SUM("notDue"), 0) AS "t_notDue",
+                COALESCE(SUM("d30"), 0) AS "t_d30",
+                COALESCE(SUM("d60"), 0) AS "t_d60",
+                COALESCE(SUM("d90"), 0) AS "t_d90",
+                COALESCE(SUM("over"), 0) AS "t_over",
+                COALESCE(SUM("advances"), 0) AS "t_advances"
+         FROM clients
+         WHERE $7::boolean
        )
-       SELECT c."id", c."companyName" AS "name", k."currency",
-              COALESCE(a."notDue", 0) AS "notDue",
-              COALESCE(a."d30", 0) AS "d30",
-              COALESCE(a."d60", 0) AS "d60",
-              COALESCE(a."d90", 0) AS "d90",
-              COALESCE(a."over", 0) AS "over",
-              COALESCE(v."advances", 0) AS "advances"
-       FROM pairs k
-       JOIN "companies" c ON c."id" = k."companyId"
-       LEFT JOIN aged a
-         ON a."companyId" = k."companyId" AND a."currency" = k."currency"
-       LEFT JOIN credits v
-         ON v."companyId" = k."companyId" AND v."currency" = k."currency"
-       WHERE ($2::uuid IS NULL OR c."id" = $2) AND k."currency" = $3
-       ORDER BY c."companyName" ASC NULLS LAST`,
-      [tenantId, query.companyId ?? null, currency],
+       SELECT s.*, p.*, (SELECT COUNT(*) FROM matched) AS "matched"
+       FROM sums s
+       LEFT JOIN (
+         SELECT * FROM matched
+         ORDER BY "name" ASC NULLS LAST, "id"
+         LIMIT $5 OFFSET $6
+       ) p ON true
+       ORDER BY p."name" ASC NULLS LAST, p."id"`,
+      [
+        tenantId,
+        query.companyId ?? null,
+        currency,
+        search,
+        limit,
+        (page - 1) * limit,
+        page === 1,
+      ],
     );
 
-    const result: IReceivablesAgingRow[] = rows.map((row) => ({
-      companyId: row.id,
-      companyName: row.name ?? "",
-      ...agingBuckets(row.currency, {
-        notDue: num(row.notDue),
-        days0To30: num(row.d30),
-        days31To60: num(row.d60),
-        days61To90: num(row.d90),
-        daysOver90: num(row.over),
-        advances: num(row.advances),
-      }),
-    }));
+    const first = rows[0];
+    const total = num(first?.matched);
+    const lastPage = Math.ceil(total / limit);
+    const result: IReceivablesAgingRow[] = rows
+      .filter((row) => row.id)
+      .map((row) => ({
+        companyId: row.id as string,
+        companyName: row.name ?? "",
+        ...agingBuckets(currency, {
+          notDue: num(row.notDue),
+          days0To30: num(row.d30),
+          days31To60: num(row.d60),
+          days61To90: num(row.d90),
+          daysOver90: num(row.over),
+          advances: num(row.advances),
+        }),
+      }));
 
     return {
       asOf: new Date().toISOString().slice(0, 10),
       currency,
       rows: result,
-      totals: agingTotals(result),
+      totals:
+        page > 1
+          ? null
+          : first && num(first.clients) > 0
+          ? [
+              agingBuckets(currency, {
+                notDue: num(first.t_notDue),
+                days0To30: num(first.t_d30),
+                days31To60: num(first.t_d60),
+                days61To90: num(first.t_d90),
+                daysOver90: num(first.t_over),
+                advances: num(first.t_advances),
+              }),
+            ]
+          : [],
+      total,
+      page,
+      limit,
+      lastPage,
+      hasNextPage: page < lastPage,
+      hasPrevPage: page > 1,
     };
   }
 }

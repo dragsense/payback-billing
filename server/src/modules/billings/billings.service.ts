@@ -51,6 +51,7 @@ import {
   type TCreateBillingResponse,
   type TDuplicateBillingData,
   type TUpdateBillingData,
+  type TSendBillingEmailData,
   type TUpdateBillingLineItemsData,
   type TUpdateBillingDocumentsData,
 } from "@payback-billing/contracts";
@@ -1256,18 +1257,22 @@ export class BillingsService implements OnModuleInit {
   /** Admin-triggered send, regardless of billing status. */
   async sendEmailManually(
     id: string,
+    input: TSendBillingEmailData,
     /** Rendered invoice, attached to the email (rendered by the caller —
      * `InvoiceService` depends on this service, so it can't be injected here). */
     invoiceHtml?: string,
   ): Promise<IMessageResponse> {
-    // Loads `company.user` (not eager) — the owner the invoice is sent to.
+    // Loads `company.user` (not eager) — the owner the invoice goes to unless
+    // another address is given.
     const row = await this.getWithDetails(id);
     if (!row) throw new NotFoundException("Billing not found");
-    await this.emails.sendManual(row, invoiceHtml);
+    const to = await this.emails.sendManual(row, input, invoiceHtml);
     await this.history.append({
       billingId: row.id,
       action: EBillingHistoryAction.EMAIL_SENT,
       source: "email",
+      message: input.message ?? undefined,
+      metadata: { to },
     });
     return { message: "Invoice email sent successfully" };
   }

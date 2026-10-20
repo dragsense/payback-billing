@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { timestampSchema } from "../../common/schema";
+import {
+  paginationMetaSchema,
+  querySchema,
+  timestampSchema,
+} from "../../common/schema";
 
 const dateOnly = z
   .string()
@@ -23,8 +27,8 @@ export const outstandingBillingSchema = z.object({
 export const outstandingBillingsQuerySchema = z.object({
   companyId: z.string().uuid(),
   /** Only invoices in this currency — a receipt settles its own currency. */
-  currency: z.string().length(3).optional(),
-});
+    currency: z.string().length(3).optional(),
+  });
 
 /** One page of a client's unpaid invoices, narrowed by a search box. */
 export const outstandingBillingsPageQuerySchema =
@@ -116,20 +120,30 @@ export const receivablesAgingRowSchema = z.object({
   net: z.number(),
 });
 
-export const receivablesAgingSchema = z.object({
+/** One page of clients; `total` counts the clients the search matches. */
+export const receivablesAgingSchema = paginationMetaSchema.extend({
   /** The day the ages are counted to, `YYYY-MM-DD`. */
   asOf: z.string(),
   /** The one currency every row is in — currencies are never shown together. */
   currency: z.string(),
   rows: z.array(receivablesAgingRowSchema),
-  /** One total per currency. */
-  totals: z.array(
-    receivablesAgingRowSchema.omit({ companyId: true, companyName: true }),
-  ),
+  /**
+   * Over every client, whatever the page or search. Empty when none owe.
+   * Worked out on the first page only — `null` on later ones.
+   */
+  totals: z
+    .array(
+      receivablesAgingRowSchema.omit({ companyId: true, companyName: true }),
+    )
+    .nullable(),
 });
 
-export const receivablesAgingQuerySchema = z.object({
-  companyId: z.string().uuid().optional(),
-  /** Blank is the business default currency. */
+export const receivablesAgingQuerySchema = querySchema
+  .pick({ page: true, search: true })
+  .extend({
+    /** Clients per page. */
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    companyId: z.string().uuid().optional(),
+    /** Blank is the business default currency. */
   currency: z.string().length(3).optional(),
 });

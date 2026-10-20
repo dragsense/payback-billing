@@ -15,6 +15,7 @@ import type {
   createBillingSchema,
   duplicateBillingSchema,
   applyBillingCreditSchema,
+  sendBillingEmailSchema,
   sendBillingIntegrationSchema,
   taxFilingRateSchema,
   updateBillingDocumentsSchema,
@@ -57,6 +58,7 @@ export type TBillingHistoryListQuery = z.infer<
 export type TBillingStatusChangeData = z.infer<
   typeof billingStatusChangeSchema
 >;
+export type TSendBillingEmailData = z.infer<typeof sendBillingEmailSchema>;
 export type TTaxFilingRate = z.infer<typeof taxFilingRateSchema>;
 export type TSendBillingIntegrationData = z.infer<
   typeof sendBillingIntegrationSchema

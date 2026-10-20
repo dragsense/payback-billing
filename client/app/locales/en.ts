@@ -17,6 +17,7 @@ export const en = {
   },
 
   common: {
+    searchPages: "Search pages…",
     validation: {
       required: "This field is required",
       invalidDate: "Enter a valid date",
@@ -54,6 +55,7 @@ export const en = {
       any: "Any",
     },
     actions: {
+      print: "Print",
       save: "Save",
       cancel: "Cancel",
       back: "Back",
@@ -3473,8 +3475,16 @@ export const en = {
       failed: "Update failed",
     },
     email: {
-      sent: "Invoice email sent to the company owner",
+      sent: "Invoice email sent",
       failed: "Failed to send the invoice email",
+      title: "Email invoice",
+      to: "Send to",
+      owner: "Owner",
+      company: "Company",
+      message: "Message",
+      messagePlaceholder: "Optional — added above the invoice summary",
+      send: "Send email",
+      sending: "Sending…",
     },
     duplicate: {
       title: "Duplicate billing",
@@ -3609,21 +3619,6 @@ export const en = {
       title: "Outstanding",
       balance: "Outstanding balance",
       empty: "Nothing outstanding.",
-    },
-  },
-
-  globalSearch: {
-    placeholder: "Search businesses, clients, invoices…",
-    loading: "Searching…",
-    empty: "No results",
-    minChars: "Type at least 2 characters",
-    groups: {
-      business: "Businesses",
-      clients: "Clients",
-      staff: "Staff",
-      subscriptions: "Subscription plans",
-      billings: "Billings",
-      clientSubscriptions: "Client subscriptions",
     },
   },
 
@@ -4086,10 +4081,11 @@ export const en = {
     loadFailed: "Failed to load receivables",
     empty: "No client owes anything.",
     totalIn: "Total ({{currency}})",
+    overallTotalIn: "Overall total ({{currency}})",
     asOf: "As of {{date}}",
     advanceAvailable: "Advance available",
     fields: {
-      client: "Client",
+      client: "Clients",
       advances: "Credit held",
       net: "Net owed",
     },
@@ -4132,9 +4128,6 @@ export const en = {
         advance_refund: "Advance refund",
       },
     },
-    searchPlaceholder: "Search a client",
-    showing: "Showing {{shown}} of {{total}} clients",
-    showMore: "Show more",
   },
 
   salesDocuments: {
@@ -4345,6 +4338,11 @@ export const en = {
   },
 
   cashAccounts: {
+    sections: {
+      account: "Account",
+      bank: "Bank details",
+      balance: "Opening balance",
+    },
     title: "Cash and bank",
     description: "The cash and bank accounts money is received into and paid from, and what is in each",
     new: "New account",

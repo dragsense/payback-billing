@@ -12,6 +12,7 @@ import type {
   TCreateBillingData,
   TCreateBillingResponse,
   TDuplicateBillingData,
+  TSendBillingEmailData,
   TSendBillingIntegrationData,
   TSendBillingIntegrationResponse,
   TTaxFilingRate,
@@ -97,8 +98,8 @@ class BillingsService extends BaseService<IBilling> {
     );
   }
 
-  sendEmail(id: string) {
-    return this.post({}, undefined, `/${id}/send-email`) as Promise<IMessageResponse>;
+  sendEmail(id: string, body: TSendBillingEmailData) {
+    return this.post(body, undefined, `/${id}/send-email`) as Promise<IMessageResponse>;
   }
 
   remove(id: string) {

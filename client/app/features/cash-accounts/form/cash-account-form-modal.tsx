@@ -4,8 +4,8 @@ import {
   type ICashAccount,
 } from "@payback-billing/contracts";
 import { Button } from "~/components/ui/button";
-import { Modal } from "~/components/layout-ui/modal";
-import { SchemaForm } from "~/components/form-ui";
+import { Modal, MODAL_LARGE_CLASS } from "~/components/layout-ui/modal";
+import { FormSection, SchemaForm } from "~/components/form-ui";
 import { useCurrencyFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import type { MutationOpComponentProps } from "~/ops";
@@ -41,6 +41,7 @@ export function CashAccountFormModal({
       title={t(row ? "cashAccounts.edit.title" : "cashAccounts.create.title")}
       description={t("cashAccounts.create.description")}
       onClose={close}
+      className={MODAL_LARGE_CLASS}
       error={
         isError
           ? error instanceof Error
@@ -107,7 +108,45 @@ export function CashAccountFormModal({
           await submit(row ? { id: row.id, ...values } : values);
           close();
         }}
-      />
+      >
+        {({ fields, form }) => (
+          <>
+            <FormSection
+              title={t("cashAccounts.sections.account")}
+              form={form}
+              names={["name", "type", "isActive"]}
+              defaultOpen
+            >
+              {fields.name}
+              {fields.type}
+              {fields.isActive}
+            </FormSection>
+
+            {/* Only a bank account has a bank and a number. */}
+            {form.watch("type") === ECashAccountType.BANK ? (
+              <FormSection
+                title={t("cashAccounts.sections.bank")}
+                form={form}
+                names={["bankName", "accountNo"]}
+                defaultOpen
+              >
+                {fields.bankName}
+                {fields.accountNo}
+              </FormSection>
+            ) : null}
+
+            <FormSection
+              title={t("cashAccounts.sections.balance")}
+              form={form}
+              names={["currency", "openingBalance"]}
+              defaultOpen
+            >
+              {fields.currency}
+              {fields.openingBalance}
+            </FormSection>
+          </>
+        )}
+      </SchemaForm>
     </Modal>
   );
 }

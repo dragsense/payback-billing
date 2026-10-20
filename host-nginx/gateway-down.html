@@ -133,25 +133,13 @@
   </head>
   <body>
     <main>
-      <div class="badge">502 · gateway down</div>
+      <div class="badge">502 · unavailable</div>
       <div class="icon" aria-hidden="true">⬡</div>
-      <h1>Edge gateway is not running</h1>
-      <p>
-        The Docker nginx gateway did not respond. The whole stack behind
-        <code>/</code>, <code>/app</code>, <code>/server</code>, and
-        <code>/mcp</code> is unreachable until it comes back.
-      </p>
-      <p>On the host, start (or restart) the gateway:</p>
-      <p><code>pnpm start gateway</code></p>
-      <p>Or bring the local stack up:</p>
-      <p><code>pnpm start all</code></p>
+      <h1>We'll be right back</h1>
+      <p>Payback Billing is temporarily unavailable. Please try again in a few moments.</p>
       <div class="actions">
         <a class="button primary" href="javascript:location.reload()">Try again</a>
       </div>
-      <p class="hint">
-        Check container status with <code>docker compose ps gateway</code>
-        and logs with <code>pnpm logs gateway</code>.
-      </p>
     </main>
   </body>
 </html>

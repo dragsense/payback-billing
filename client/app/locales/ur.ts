@@ -15,6 +15,7 @@ export const ur: EnDict = {
   },
 
   common: {
+    searchPages: "صفحات تلاش کریں…",
     validation: {
       required: "یہ خانہ ضروری ہے",
       invalidDate: "درست تاریخ درج کریں",
@@ -52,6 +53,7 @@ export const ur: EnDict = {
       any: "کوئی بھی",
     },
     actions: {
+      print: "پرنٹ",
       save: "محفوظ کریں",
       cancel: "منسوخ",
       back: "واپس",
@@ -3459,8 +3461,16 @@ export const ur: EnDict = {
       failed: "اپ ڈیٹ ناکام",
     },
     email: {
-      sent: "انوائس ای میل کمپنی کے مالک کو بھیج دی گئی",
+      sent: "انوائس ای میل بھیج دی گئی",
       failed: "انوائس ای میل نہیں بھیجی جا سکی",
+      title: "انوائس ای میل کریں",
+      to: "بھیجیں",
+      owner: "مالک",
+      company: "کمپنی",
+      message: "پیغام",
+      messagePlaceholder: "اختیاری — انوائس کے خلاصے سے اوپر شامل ہوگا",
+      send: "ای میل بھیجیں",
+      sending: "بھیجا جا رہا ہے…",
     },
     duplicate: {
       title: "بلنگ کی نقل بنائیں",
@@ -3595,21 +3605,6 @@ export const ur: EnDict = {
       title: "بقایا",
       balance: "واجب الادا رقم",
       empty: "کوئی بقایا رقم نہیں۔",
-    },
-  },
-
-  globalSearch: {
-    placeholder: "کاروبار، کلائنٹس، انوائسز تلاش کریں…",
-    loading: "تلاش جاری ہے…",
-    empty: "کوئی نتیجہ نہیں ملا",
-    minChars: "کم از کم 2 حروف درج کریں",
-    groups: {
-      business: "کاروبار",
-      clients: "کلائنٹس",
-      staff: "عملہ",
-      subscriptions: "سبسکرپشن پلانز",
-      billings: "بلنگ",
-      clientSubscriptions: "کلائنٹ سبسکرپشنز",
     },
   },
 
@@ -4071,10 +4066,11 @@ export const ur: EnDict = {
     loadFailed: "قابلِ وصول رقوم لوڈ نہیں ہو سکیں",
     empty: "کسی کلائنٹ پر کچھ واجب نہیں۔",
     totalIn: "کل ({{currency}})",
+    overallTotalIn: "مجموعی کل ({{currency}})",
     asOf: "{{date}} تک",
     advanceAvailable: "ایڈوانس موجود",
     fields: {
-      client: "کلائنٹ",
+      client: "کلائنٹس",
       advances: "موجود کریڈٹ",
       net: "خالص واجب",
     },
@@ -4117,9 +4113,6 @@ export const ur: EnDict = {
         advance_refund: "ایڈوانس کی واپسی",
       },
     },
-    searchPlaceholder: "کلائنٹ تلاش کریں",
-    showing: "{{total}} میں سے {{shown}} کلائنٹس دکھائے جا رہے ہیں",
-    showMore: "مزید دکھائیں",
   },
 
   salesDocuments: {
@@ -4330,6 +4323,11 @@ export const ur: EnDict = {
   },
 
   cashAccounts: {
+    sections: {
+      account: "اکاؤنٹ",
+      bank: "بینک کی تفصیل",
+      balance: "ابتدائی بیلنس",
+    },
     title: "نقد اور بینک",
     description: "وہ نقد اور بینک اکاؤنٹس جن میں رقم آتی اور جن سے ادا ہوتی ہے، اور ہر ایک میں موجود رقم",
     new: "نیا اکاؤنٹ",

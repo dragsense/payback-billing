@@ -1,17 +1,20 @@
 import { AlertTriangle, BookOpenText, HandCoins, Scale, Wallet } from "lucide-react";
-import type {
-  IReceivablesAging,
-  IReceivablesAgingRow,
+import {
+  receivablesAgingQuerySchema,
+  type IReceivablesAging,
+  type IReceivablesAgingRow,
 } from "@payback-billing/contracts";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DataTable,
+  ListPagination,
   Money,
   StatCard,
   type TableColumnDef,
 } from "~/components/layout-ui";
+import { ListFilters } from "~/components/form-ui";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { useClientOptions } from "~/features/sales-documents";
 import { useDateFormat } from "~/features/settings";
 import { useI18n } from "~/hooks";
 import { cn } from "~/lib/utils";
@@ -25,8 +28,13 @@ const BUCKETS = [
   "daysOver90",
 ] as const;
 
-/** Client rows shown at first, and added by each "show more". */
-const PAGE = 50;
+/** The filters over the list. */
+const filterSchema = receivablesAgingQuerySchema.pick({
+  companyId: true,
+});
+
+/** Every amount on a row — what the page total adds up. */
+const AMOUNTS = [...BUCKETS, "outstanding", "advances", "net"] as const;
 
 /** Twelve months back, `YYYY-MM-DD` — where a ledger opens from. */
 const yearAgo = () => {
@@ -38,6 +46,8 @@ const yearAgo = () => {
 /** A client row, or the totals row under them. */
 type TRow = IReceivablesAgingRow & { isTotal?: boolean };
 
+type TTotal = NonNullable<IReceivablesAging["totals"]>[number];
+
 /**
  * What each client owes, by how far past due it is — and, across the top,
  * what that adds up to. A client's row opens their ledger.
@@ -48,12 +58,19 @@ export function ReceivablesAgingList({
   isError,
   error,
   store,
+  params,
+  setParams,
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
   const ledgerOp = useOp(store, "getClientLedger");
-  const [search, setSearch] = useState("");
-  const [shown, setShown] = useState(PAGE);
+  const clients = useClientOptions(store);
+
+  // The client filter's choices.
+  useEffect(() => {
+    clients.search("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const aging = data as IReceivablesAging | undefined;
   const errorMessage =
@@ -63,28 +80,55 @@ export function ReceivablesAgingList({
         ? t("receivables.loadFailed")
         : null;
 
-  // Narrowed by name here: the totals stay those of every client.
-  const matching = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    const all = aging?.rows ?? [];
-    return needle
-      ? all.filter((row) => row.companyName.toLowerCase().includes(needle))
-      : all;
-  }, [aging, search]);
+  // The totals over every client come with the first page only; later pages
+  // keep them. Back to the first page if they are of another currency.
+  const [kept, setKept] = useState<IReceivablesAging["totals"]>(null);
+  const [keptCurrency, setKeptCurrency] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aging) return;
+    if (aging.totals) {
+      setKept(aging.totals);
+      setKeptCurrency(aging.currency);
+    } else if (keptCurrency !== aging.currency) {
+      setParams({ ...params, page: 1 });
+    }
+  }, [aging]); // eslint-disable-line react-hooks/exhaustive-deps
+  const totals = aging?.totals ?? kept ?? [];
 
+  const totalRow = (total: TTotal, label: string): TRow => ({
+    ...total,
+    companyId: `total-${total.currency}`,
+    companyName: label,
+    isTotal: true,
+  });
+
+  // The clients on this page added up, under them — worked out again on
+  // every page.
   const rows = useMemo<TRow[]>(() => {
     if (!aging || aging.rows.length === 0) return [];
-    // A total per currency — amounts in different currencies are not added.
+    const cents = (key: (typeof AMOUNTS)[number]) =>
+      aging.rows.reduce((sum, row) => sum + Math.round(row[key] * 100), 0) /
+      100;
+    const pageTotal = {
+      currency: aging.currency,
+      ...Object.fromEntries(AMOUNTS.map((key) => [key, cents(key)])),
+    } as TTotal;
     return [
-      ...matching.slice(0, shown),
-      ...aging.totals.map((total) => ({
-        ...total,
-        companyId: `total-${total.currency}`,
-        companyName: t("receivables.totalIn", { currency: total.currency }),
-        isTotal: true,
-      })),
+      ...aging.rows,
+      totalRow(
+        pageTotal,
+        t("receivables.totalIn", { currency: aging.currency }),
+      ),
     ];
-  }, [aging, matching, shown, t]);
+  }, [aging, t]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Every client added up, above the list.
+  const overallRows = totals.map((total) =>
+    totalRow(
+      total,
+      t("receivables.overallTotalIn", { currency: total.currency }),
+    ),
+  );
 
   const columns = useMemo<TableColumnDef<TRow>[]>(() => {
     const amount = (value: number, row: TRow, danger = false) =>
@@ -188,7 +232,6 @@ export function ReceivablesAgingList({
     ];
   }, [t, ledgerOp]);
 
-  const totals = aging?.totals ?? [];
 
   return (
     <div className="space-y-4">
@@ -246,16 +289,22 @@ export function ReceivablesAgingList({
         );
       })}
 
-      {(aging?.rows.length ?? 0) > 10 ? (
-        <Input
-          className="max-w-xs"
-          value={search}
-          placeholder={t("receivables.searchPlaceholder")}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setShown(PAGE);
-          }}
-        />
+      <ListFilters
+        schema={filterSchema}
+        params={params}
+        setParams={setParams}
+        names={["companyId"]}
+        fieldConfig={{
+          companyId: {
+            type: "combobox",
+            label: t("salesDocuments.client"),
+            options: clients.options,
+            onSearch: clients.search,
+          },
+        }}
+      />
+      {overallRows.length > 0 && rows.length > 0 ? (
+        <DataTable columns={columns} items={overallRows} />
       ) : null}
       <DataTable
         columns={columns}
@@ -264,23 +313,16 @@ export function ReceivablesAgingList({
         error={errorMessage}
         emptyText={t("receivables.empty")}
       />
-      {matching.length > shown ? (
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
-            {t("receivables.showing", {
-              shown,
-              total: matching.length,
-            })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShown(shown + PAGE)}
-          >
-            {t("receivables.showMore")}
-          </Button>
-        </div>
+      {aging && aging.lastPage > 1 ? (
+        <ListPagination
+          page={aging.page}
+          lastPage={aging.lastPage}
+          hasNextPage={aging.hasNextPage}
+          onPrevious={() =>
+            setParams({ ...params, page: Math.max(1, aging.page - 1) })
+          }
+          onNext={() => setParams({ ...params, page: aging.page + 1 })}
+        />
       ) : null}
     </div>
   );

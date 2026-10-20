@@ -737,6 +737,24 @@ export const billingHistoryListQuerySchema = querySchema.extend({
  * Body for the non-payment status transitions (`cancel` / `refund` / `fail`).
  * Payment recording is handled by client receipts, so only audit fields remain.
  */
+/**
+ * `POST /billings/:id/send-email` body. Blank `to` sends to the billed
+ * company's owner, as before; `message` is added above the invoice summary.
+ */
+export const sendBillingEmailSchema = z.object({
+  to: field(
+    z.preprocess(
+      emptyToNull,
+      z.string().trim().email().max(255).nullable().optional(),
+    ),
+    { type: "email", label: "Send to", order: 1 },
+  ),
+  message: field(
+    z.preprocess(emptyToNull, z.string().trim().max(2000).nullable().optional()),
+    { type: "textarea", label: "Message", order: 2 },
+  ),
+});
+
 export const billingStatusChangeSchema = z.object({
   message: field(
     z.preprocess(emptyToNull, z.string().max(255).nullable().optional()),

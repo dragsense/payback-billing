@@ -440,6 +440,7 @@ export {
   duplicateBillingSchema,
   updateBillingNotesSchema,
   updateBillingDocumentsSchema,
+  sendBillingEmailSchema,
   sendBillingIntegrationSchema,
   taxFilingRateSchema,
   billingIntegrationOptionSchema,
@@ -465,6 +466,7 @@ export type {
   TUpdateBillingNotesData,
   TUpdateBillingDocumentsData,
   TBillingStatusChangeData,
+  TSendBillingEmailData,
   TSendBillingIntegrationData,
   TTaxFilingRate,
   TSendBillingIntegrationResponse,
@@ -869,18 +871,6 @@ export type {
   IStockBalance,
   TStockBalanceListQuery,
 } from "./inventory-movement/index";
-
-export {
-  ESearchModule,
-  globalSearchQuerySchema,
-  globalSearchResultItemSchema,
-  globalSearchResponseSchema,
-} from "./search/index";
-export type {
-  IGlobalSearchResultItem,
-  IGlobalSearchResponse,
-  TGlobalSearchQuery,
-} from "./search/index";
 
 export {
   EContactStatus,

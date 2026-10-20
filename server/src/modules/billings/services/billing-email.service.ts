@@ -4,7 +4,12 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { formatQuantity, lineAmount, type IBillingTotals } from '@payback-billing/contracts';
+import {
+  formatQuantity,
+  lineAmount,
+  type IBillingTotals,
+  type TSendBillingEmailData,
+} from '@payback-billing/contracts';
 import {
   BusinessEmailBrandingService,
   EmailService,
@@ -51,15 +56,19 @@ export class BillingEmailService {
    */
   async sendManual(
     billing: BillingWithDetails,
+    input: TSendBillingEmailData,
     /** The rendered invoice page, attached as an `.html` file. */
     invoiceHtml?: string,
-  ): Promise<void> {
-    if (!billing.company?.user?.email) {
+  ): Promise<string> {
+    const to = input.to ?? billing.company?.user?.email;
+    if (!to) {
       throw new BadRequestException(
-        "The billed company's owner has no email address",
+        "The billed company's owner has no email address — enter one to send to",
       );
     }
     const sent = await this.send(billing, {
+      to,
+      message: input.message ?? null,
       subjectSuffix: 'invoice',
       title: billing.title,
       intro: invoiceHtml
@@ -80,11 +89,16 @@ export class BillingEmailService {
         'The invoice email could not be sent. Check the mail settings and try again.',
       );
     }
+    return to;
   }
 
   private async send(
     billing: BillingWithDetails,
     opts: {
+      /** Defaults to the billed company's owner. */
+      to?: string;
+      /** The sender's own note, shown above the invoice summary. */
+      message?: string | null;
       subjectSuffix: string;
       title: string;
       intro: string;
@@ -94,14 +108,20 @@ export class BillingEmailService {
     // The owner of the billed company — only empty when `company.user`
     // wasn't loaded with the billing.
     const recipient = billing.company?.user;
-    if (!recipient?.email) {
+    const to = opts.to ?? recipient?.email;
+    if (!to) {
       this.logger.warn(`Billing ${billing.id}: no recipient email — skip send`);
       return false;
     }
 
-    const name = recipient.firstName || 'there';
+    // Greeted by name only when it goes to the owner themselves.
+    const name =
+      (to === recipient?.email && recipient?.firstName) || 'there';
+    const message = opts.message?.trim() || null;
     const currency = billing.billingCurrency;
-    const amount = money(billing.amount, currency);
+    // The worked-out total, as on the invoice; the stored amount only when the
+    // billing was loaded without its totals.
+    const amount = money(billing.totals?.grandTotal ?? billing.amount, currency);
     const due = new Date(billing.dueDate).toLocaleDateString(undefined, {
       year: 'numeric',
       month: 'short',
@@ -117,6 +137,7 @@ export class BillingEmailService {
       title: opts.title,
       greeting: `Hi ${escapeHtml(name)}`,
       content: `
+        ${message ? `<p>${escapeHtml(message).replace(/\r?\n/g, '<br/>')}</p>` : ''}
         <p>${opts.intro}</p>
         <p>
           ${invoiceNo ? `Invoice number: <strong>${escapeHtml(invoiceNo)}</strong><br/>` : ''}
@@ -131,6 +152,7 @@ export class BillingEmailService {
       title: opts.title,
       greeting: `Hi ${name}`,
       content: [
+        message,
         invoiceNo ? `Invoice number: ${invoiceNo}` : null,
         `Amount: ${amount}`,
         `Due date: ${due}`,
@@ -144,7 +166,7 @@ export class BillingEmailService {
     });
 
     const ok = await this.email.send({
-      to: recipient.email,
+      to,
       subject: invoiceNo
         ? `${billing.title} (${invoiceNo}) · ${opts.subjectSuffix}`
         : `${billing.title} · ${opts.subjectSuffix}`,
@@ -154,10 +176,67 @@ export class BillingEmailService {
     });
     if (ok) {
       this.logger.log(
-        `Billing email sent to ${recipient.email} (${billing.id})`,
+        `Billing email sent to ${to} (${billing.id})`,
       );
     }
     return ok;
+  }
+
+  /**
+   * The totals in the invoice's order (`InvoiceService`), so the email adds up
+   * the same way: taxable items → their taxes → taxable total → non-taxable
+   * items → bed tax → total → discount → grand total. With no taxable item
+   * there are no taxes. The invoice's hide toggles drop the same rows.
+   */
+  private totalsRows(
+    billing: BillingWithDetails,
+    totals: IBillingTotals,
+    row: (label: string, value: number, bold?: boolean) => string,
+  ): string {
+    const settings = billing.invoiceSettings ?? {};
+    const hasTaxableItems = (billing.lineItems ?? []).some((item) => item.isTaxable);
+    const hasNonTaxable = hasTaxableItems && totals.nonTaxableSubtotal > 0;
+
+    const taxRows = [
+      totals.usesFed
+        ? settings.hideFedPayable
+          ? ''
+          : row(`FED payable (${totals.mainTaxRate}%)`, totals.fedPayableAmount)
+        : row(`Sales tax (${totals.mainTaxRate}%)`, totals.salesTaxAmount),
+      totals.extraTaxRate && !settings.hideExtraTax
+        ? row(`Extra tax (${totals.extraTaxRate}%)`, totals.extraTaxAmount)
+        : '',
+      totals.furtherTaxRate && !settings.hideFurtherTax
+        ? row(`Further tax (${totals.furtherTaxRate}%)`, totals.furtherTaxAmount)
+        : '',
+      totals.withholdingRate && !settings.hideStWithheld
+        ? row(`ST withheld at source (${totals.withholdingRate}%)`, -totals.withholdingAmount)
+        : '',
+    ].join('');
+    const bedTax = totals.bedTaxRate
+      ? row(`Bed tax (${totals.bedTaxRate}%)`, totals.bedTaxAmount)
+      : '';
+    const discount =
+      totals.discountRate && !settings.hideDiscount
+        ? row(`Discount (${totals.discountRate}%)`, -totals.discountAmount)
+        : '';
+    // Worth its own line only when it sums two groups or a discount follows.
+    const totalBand = hasNonTaxable || discount ? row('Total', totals.combinedTotal, true) : '';
+
+    const body = !hasTaxableItems
+      ? [row('Subtotal', totals.subtotal), bedTax, totalBand, discount]
+      : [
+          row(hasNonTaxable ? 'Subtotal (taxable items)' : 'Subtotal', totals.taxableSubtotal),
+          taxRows,
+          hasNonTaxable
+            ? row('Taxable total', totals.total, true) +
+              row('Subtotal (non-taxable items)', totals.nonTaxableSubtotal)
+            : '',
+          bedTax,
+          totalBand,
+          discount,
+        ];
+    return [...body, row('Grand total', totals.grandTotal, true)].join('');
   }
 
   /** Line items and the totals summary, when the billing was loaded with them. */
@@ -182,33 +261,7 @@ export class BillingEmailService {
         <td colspan="3" style="padding:4px 8px;text-align:right;${bold ? 'font-weight:bold;' : ''}">${label}</td>
         <td style="padding:4px 8px;text-align:right;${bold ? 'font-weight:bold;' : ''}">${escapeHtml(money(value, currency))}</td>
       </tr>`;
-    const summary = totals
-      ? [
-          totalRow('Subtotal', totals.subtotal),
-          totals.mainTaxAmount > 0
-            ? totalRow(
-                totals.usesFed ? 'FED payable' : 'Sales tax',
-                totals.mainTaxAmount,
-              )
-            : '',
-          totals.extraTaxAmount > 0
-            ? totalRow('Extra tax', totals.extraTaxAmount)
-            : '',
-          totals.furtherTaxAmount > 0
-            ? totalRow('Further tax', totals.furtherTaxAmount)
-            : '',
-          totals.withholdingAmount > 0
-            ? totalRow('ST withheld at source', -totals.withholdingAmount)
-            : '',
-          totals.bedTaxAmount > 0
-            ? totalRow('Bed tax', totals.bedTaxAmount)
-            : '',
-          totals.discountAmount > 0
-            ? totalRow('Discount', -totals.discountAmount)
-            : '',
-          totalRow('Grand total', totals.grandTotal, true),
-        ].join('')
-      : '';
+    const summary = totals ? this.totalsRows(billing, totals, totalRow) : '';
     return `
       <table style="width:100%;border-collapse:collapse;font-size:14px;margin:12px 0">
         <thead>

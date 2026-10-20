@@ -8,6 +8,7 @@ import {
   type TCreateClientReceiptData,
   type TCreateBillingData,
   type TDuplicateBillingData,
+  type TSendBillingEmailData,
   type TSendBillingIntegrationData,
   type TTaxFilingRate,
   type TUpdateBillingDocumentsData,
@@ -48,6 +49,7 @@ import { EditLineItemsModal } from "../form/edit-line-items-modal";
 import { EditInvoiceSettingsModal } from "../form/edit-invoice-settings-modal";
 import { ImportBillingsModal } from "../form/import-billings-modal";
 import { SendBillingIntegrationModal } from "../form/send-billing-integration-modal";
+import { SendBillingEmailModal } from "../form/send-billing-email-modal";
 import { CreateBillingBackupModal } from "../form/create-billing-backup-modal";
 import { BillingDetail } from "../view/billing-detail";
 import { BillingsList } from "../list/billings-list";
@@ -537,10 +539,11 @@ export const billingsOpsCore = {
       action: EPermissionExtraAction.SEND_EMAIL,
     },
     mutate: (vars: unknown) => {
-      const { id } = vars as { id: string };
-      return billingsService.sendEmail(id);
+      const { id, ...body } = vars as { id: string } & TSendBillingEmailData;
+      return billingsService.sendEmail(id, body);
     },
-    auto: false,
+    component: SendBillingEmailModal,
+    auto: true,
     onSuccess: refreshDetail,
   },
   deleteBilling: {

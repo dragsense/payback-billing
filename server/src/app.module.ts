@@ -59,7 +59,6 @@ import { TicketsModule } from "./modules/tickets";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { LookupsModule } from "./modules/lookups";
 import { ExchangeRatesModule } from "./modules/exchange-rates";
-import { SearchModule } from "./modules/search";
 import { SubscriptionsModule } from "./modules/subscriptions";
 import { UsersModule } from "./modules/users";
 import { ProfilesModule } from "./modules/profiles";
@@ -130,7 +129,6 @@ import { HealthController } from "./health.controller";
     AuthModule,
     NotificationsModule,
     DashboardsModule,
-    SearchModule,
   ],
   controllers: [HealthController],
 })

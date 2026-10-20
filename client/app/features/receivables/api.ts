@@ -13,7 +13,7 @@ class ReceivablesService extends BaseService<IReceivablesAging> {
   }
 
   /** Unpaid invoices by client and age. */
-  aging(query: TReceivablesAgingQuery = {}) {
+  aging(query: Partial<TReceivablesAgingQuery> = {}) {
     return this.getSingle<IReceivablesAging>(query, "/aging");
   }
 

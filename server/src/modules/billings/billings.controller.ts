@@ -27,6 +27,7 @@ import {
   billingStatusChangeSchema,
   createBillingSchema,
   duplicateBillingSchema,
+  sendBillingEmailSchema,
   outstandingBillingsQuerySchema,
   outstandingBillingsPageQuerySchema,
   sendBillingIntegrationSchema,
@@ -57,6 +58,7 @@ import {
   type TCreateBillingData,
   type TCreateBillingResponse,
   type TDuplicateBillingData,
+  type TSendBillingEmailData,
   type TUpdateBillingData,
   type TUpdateBillingDocumentsData,
   type TUpdateBillingLineItemsData,
@@ -400,11 +402,13 @@ export class BillingsController {
   })
   async sendEmail(
     @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(sendBillingEmailSchema))
+    body: TSendBillingEmailData,
   ): Promise<IMessageResponse> {
     // The invoice goes as an attachment — the recipient may have no portal
     // login, so a link to the app would not help them.
     const invoiceHtml = await this.invoices.render(id);
-    return this.billings.sendEmailManually(id, invoiceHtml);
+    return this.billings.sendEmailManually(id, body, invoiceHtml);
   }
 
   /** Tax authorities this billing may be sent to. */

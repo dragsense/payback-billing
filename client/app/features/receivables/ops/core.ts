@@ -19,9 +19,14 @@ export const receivableOpsCore = {
     },
     queryKey: receivableKeys.aging,
     invalidateKey: receivableKeys.all,
-    initialParams: {},
+    initialParams: { page: 1 },
     fetch: (params: Record<string, unknown>) =>
-      receivablesService.aging({ currency: dateOnly(params.currency) }),
+      receivablesService.aging({
+        currency: dateOnly(params.currency),
+        search: dateOnly(params.search),
+        companyId: dateOnly(params.companyId),
+        page: Number(params.page ?? 1),
+      }),
     component: ReceivablesAgingList,
     auto: false,
   },

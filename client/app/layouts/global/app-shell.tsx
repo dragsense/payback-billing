@@ -11,7 +11,6 @@ import {
   SidebarTrigger,
 } from "~/components/ui/sidebar";
 import { useIdleLogout, useSession } from "~/features/auth";
-import { globalSearchOps } from "~/features/global-search";
 import {
   NotificationBell,
   notificationsBellOps,
@@ -45,7 +44,6 @@ export function AppShell({ user, children, className }: AppShellProps) {
   return (
     <>
       <SettingsPrefsSync />
-      <OpsProvider store={globalSearchOps} />
       <SidebarProvider className="min-h-0 flex-1 overflow-hidden">
         <AppSidebar
           user={user}
@@ -71,7 +69,7 @@ export function AppShell({ user, children, className }: AppShellProps) {
             }
             actions={
               <>
-                <GlobalSearch />
+                <GlobalSearch user={user} />
                 {/* The bell brings its own ops — nothing global to mount. */}
                 <OpsProvider store={notificationsBellOps}>
                   {({ store }) => <NotificationBell store={store} />}

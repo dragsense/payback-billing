@@ -175,11 +175,7 @@ export function BillingDetailSidebar({
             variant="secondary"
             className="w-full"
             disabled={sendEmail.isPending}
-            onClick={() =>
-              void sendEmail
-                .run({ id: billing.id })
-                .catch(() => {})
-            }
+            onClick={() => sendEmail.open(billing)}
           >
             <Mail className="size-4" />
             {t("billings.actions.sendEmail")}

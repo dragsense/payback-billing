@@ -5,7 +5,10 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { useDateFormat } from "~/features/settings";
+import { useRef } from "react";
+import { Printer } from "lucide-react";
 import { useI18n } from "~/hooks";
+import { printElement } from "~/lib/print-element";
 import type { QueryOpComponentProps } from "~/ops";
 
 function isLedger(value: unknown): value is ISupplierLedger {
@@ -33,6 +36,7 @@ export function SupplierLedgerModal({
 }: QueryOpComponentProps) {
   const { t } = useI18n();
   const { formatDate } = useDateFormat();
+  const printRef = useRef<HTMLDivElement>(null);
 
   if (!isOpen) return null;
 
@@ -75,9 +79,26 @@ export function SupplierLedgerModal({
           : null
       }
       footer={
-        <Button type="button" variant="outline" onClick={close}>
-          {t("common.actions.close")}
-        </Button>
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!ledger}
+            onClick={() => {
+              if (!printRef.current || !ledger) return;
+              printElement(
+                printRef.current,
+                t("payables.ledger.title", { name: ledger.supplier.name }),
+              );
+            }}
+          >
+            <Printer className="size-4" />
+            {t("common.actions.print")}
+          </Button>
+          <Button type="button" variant="outline" onClick={close}>
+            {t("common.actions.close")}
+          </Button>
+        </>
       }
     >
       <div className="space-y-4">
@@ -105,7 +126,10 @@ export function SupplierLedgerModal({
         </div>
 
         {ledger ? (
-          <div className="overflow-x-auto rounded-xl border border-border/70">
+          <div
+            ref={printRef}
+            className="overflow-x-auto rounded-xl border border-border/70"
+          >
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">

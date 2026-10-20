@@ -447,9 +447,7 @@ function BillingRow({
                 {sendEmail.allowed && sendEmail.kind === "mutation" ? (
                   <DropdownMenuItem
                     disabled={sendEmail.isPending}
-                    onSelect={() =>
-                      void sendEmail.run({ id: billing.id }).catch(() => {})
-                    }
+                    onSelect={() => sendEmail.open(billing)}
                   >
                     <Mail className="size-4" />
                     {t("billings.actions.sendEmail")}
