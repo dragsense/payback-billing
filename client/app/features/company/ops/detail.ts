@@ -1,5 +1,8 @@
 import { createOps, pickOps } from "~/ops";
-import { billingsOpsCore, billingsSectionOps } from "~/features/billings";
+// Deep paths, not the billings barrel — it imports billing bundles that need
+// companyOpsCore, so going through it is a circular import.
+import { billingsOpsCore } from "~/features/billings/ops/core";
+import { billingsSectionOps } from "~/features/billings/ops/bundles";
 import { companyOpsCore } from "./core";
 import { companyEditOps } from "./bundles";
 
