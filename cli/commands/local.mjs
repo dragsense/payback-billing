@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { c } from "../lib/color.mjs";
 import { appsFromArgv, askYesNo, pickApps } from "../lib/prompt.mjs";
 import { readLastServices, writeLastServices } from "../lib/profile.mjs";
+import { checkEnvKeys, checkLocalServer, maybeTypecheck, warnLowDisk } from "../lib/checks.mjs";
 import {
   ensureLocalEnvFiles,
   repoRoot,
@@ -164,6 +165,8 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
     );
   }
 
+  await checkEnvKeys("local", argv);
+  await maybeTypecheck(argv);
   console.log(
     `${c.cyan}bootstrap${c.reset}  host install + images  apps=${picked.join(",")}`,
   );
@@ -179,6 +182,7 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
     await dockerCompose(cfg, downArgs);
   }
 
+  await warnLowDisk();
   const images = buildable(cfg.services, cfg.jsonApps);
   for (const svc of images) {
     console.log(`${c.cyan}build${c.reset}  ${svc}`);
@@ -203,6 +207,9 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
     const { migrateCmd } = await import("./migrate.mjs");
     await migrateCmd(["run"]);
   }
+  if (startContainers && picked.includes("server")) {
+    await checkLocalServer(cfg, { migrated: runMigrations });
+  }
 
   console.log(`${c.green}✓ bootstrap complete${c.reset}`);
 }
@@ -210,6 +217,7 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
 export async function startCmd(argv) {
   ensureLocalEnvFiles();
   const picked = await resolvePicked(argv, "Which apps to start?");
+  await checkEnvKeys("local", argv);
   await requireDocker();
   const cfg = await dockerCfg(picked);
   const { collectHostPorts, assertHostPortsAvailable } = await import(
@@ -226,6 +234,7 @@ export async function startCmd(argv) {
   const port = cfg.dockerVars.GATEWAY_EXPOSE;
   console.log(`\n${c.green}http://localhost:${port}/${c.reset}`);
   console.log(`${c.dim}  /app/  /server/  /mcp/  /mailpit/${c.reset}\n`);
+  if (picked.includes("server")) await checkLocalServer(cfg);
 }
 
 export async function restartCmd(argv) {
@@ -265,6 +274,7 @@ export async function buildCmd(argv) {
   ensureLocalEnvFiles();
   const picked = await resolvePicked(argv, "Which apps to build?");
   await requireDocker();
+  await warnLowDisk();
   const cfg = await dockerCfg(picked);
   const images = buildable(cfg.services, cfg.jsonApps);
   for (const svc of images) {

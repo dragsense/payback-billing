@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { c } from "../lib/color.mjs";
 import { run } from "../lib/guard.mjs";
-import { ask, pickPreset } from "../lib/prompt.mjs";
+import { ask, askYesNo, pickPreset } from "../lib/prompt.mjs";
 
 const MIGRATE_MODES = [
   { key: "1", label: "Run pending", cmd: "run" },
@@ -28,6 +28,9 @@ export async function migrateCmd(argv = [], envName = "local") {
       ? argv[1] || (await ask(`${c.cyan}Migration name [auto]:${c.reset} `)) || "auto"
       : undefined;
   const cmd = migrationCommand(cfg, mode, name);
+  if (mode === "revert" && !(await askYesNo(argv, "--yes", "Revert the last migration on the local database?", "default No"))) {
+    throw new Error("Cancelled");
+  }
 
   const container = `${cfg.projectName}-server`;
   const running = execSync(

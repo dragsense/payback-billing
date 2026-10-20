@@ -38,6 +38,12 @@ import {
   migrationCommand,
 } from "./docker-env.mjs";
 import { assertHostPortsAvailable, collectHostPorts } from "./port-check.mjs";
+import {
+  HEALTH_PROBE,
+  MIN_FREE_GB,
+  freeGb,
+  pendingMigrations,
+} from "./checks.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const hostsPath = resolve(root, "deploy/hosts.json");
@@ -199,6 +205,7 @@ export function listHosts() {
   return Object.entries(raw.hosts || {}).map(([name, h]) => ({
     name,
     env: h.env,
+    confirm: Boolean(h.confirm),
     branch: h.branch ?? raw.branch ?? "main",
     isDefault: name === raw.defaultHost,
   }));
@@ -285,10 +292,18 @@ function assertProjectOnHost(h) {
   if (!r.out.includes("OK")) die(`No project at ${h.host}:${h.path} — run deploy first`);
 }
 
+/** Every host asks y/N; "confirm" hosts (production) need their name typed and must track main. */
 async function confirmRisky(h, args) {
-  if (!h.confirm || !RISKY.has(args.action) || args.yes) return;
-  const typed = await ask(`⚠ ${args.action} on ${h.name} (${h.host}). Type "${h.name}" to continue: `);
-  if (typed !== h.name) die("Cancelled");
+  if (h.confirm && h.branch !== "main") die(`hosts.${h.name} has "confirm" — its branch must be main, not ${h.branch}`);
+  if (!RISKY.has(args.action) || args.yes) return;
+  const where = `${args.action} on ${h.name} (${h.host}, branch ${h.branch})`;
+  if (h.confirm) {
+    const typed = await ask(`⚠ ${where}. Type "${h.name}" to continue: `);
+    if (typed !== h.name) die("Cancelled");
+    return;
+  }
+  const ans = (await ask(`⚠ ${where}. Continue? [y/N]: `)).toLowerCase();
+  if (ans !== "y" && ans !== "yes") die("Cancelled");
 }
 
 // ── env files (laptop) ────────────────────────────────────────────────
@@ -561,6 +576,17 @@ function migrate(cfg, mode = "run") {
   console.log(`✓ migration:${mode} done`);
 }
 
+/** After a deploy without --migrate: say if the database is behind the code. */
+function warnPending(cfg) {
+  const { dcCapture } = compose(cfg);
+  const r = dcCapture("exec", "-T", "-w", cfg.migrate.workdir, "server", ...migrationCommand(cfg, "show"));
+  const pending = pendingMigrations(r.out);
+  if (pending.length) {
+    console.log(`⚠ ${pending.length} migration(s) pending: ${pending.join(", ")}
+  run: pnpm remote <host> migrate`);
+  }
+}
+
 function runHost(args) {
   const envName = args.env;
   const apps = pickApps(envName, args, {
@@ -585,6 +611,10 @@ function runHost(args) {
 
     case "release": {
       checkPorts(cfg, services);
+      const free = freeGb("/");
+      if (free !== null && free < MIN_FREE_GB) {
+        die(`Only ${free.toFixed(1)} GB free (need ${MIN_FREE_GB}) — run clean --images or docker system prune first`);
+      }
       for (const app of cfg.apps) {
         console.log(`\n📦 build ${app}`);
         dc("build", app);
@@ -595,6 +625,11 @@ function runHost(args) {
       dc("up", "-d", "--no-deps", "--force-recreate", ...own);
       if (args.migrate && cfg.apps.includes("server")) migrate(cfg);
       console.log(`✓ released ${cfg.apps.join(", ")}`);
+      if (cfg.apps.includes("server")) {
+        const healthy = dcCapture("exec", "-T", "server", ...HEALTH_PROBE).status === 0;
+        console.log(healthy ? "✓ server healthy" : "⚠ server did not answer /api/health — check logs");
+        if (healthy && !args.migrate) warnPending(cfg);
+      }
       // Each build leaves the previous images untagged, and the build cache
       // only grows — clear both, keeping recent cache so builds stay fast.
       run("docker", ["image", "prune", "-f"]);

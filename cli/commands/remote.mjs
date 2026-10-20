@@ -1,7 +1,11 @@
 import { execSync } from "node:child_process";
 import { c } from "../lib/color.mjs";
 import { repoRoot, run } from "../lib/guard.mjs";
+import { checkEnvKeys, maybeTypecheck } from "../lib/checks.mjs";
 import { askYesNo, pickApps, pickPreset } from "../lib/prompt.mjs";
+
+/** CLI-only flags — answered here, not passed to scripts/remote.mjs. */
+const CLI_FLAGS = ["--pushed", "--sync-env", "--typecheck", "--ignore-env-keys"];
 
 const ACTIONS = [
   { label: "Deploy", cmd: "deploy", apps: true, detail: "Prepare host, optionally upload env, build + start picked apps." },
@@ -36,14 +40,18 @@ function git(args) {
 }
 
 /** The host resets to origin/<branch> — warn about what GitHub doesn't have, then ask. */
-async function confirmBranchPushed(host, branch, argv) {
+async function confirmBranchPushed({ name: host, branch, confirm }, argv) {
   console.log(`\n${c.bold}${host}${c.reset} will ${c.bold}git reset --hard origin/${branch}${c.reset} — code comes from GitHub, not this laptop.`);
   git(`fetch origin ${branch} --quiet`);
   const current = git("rev-parse --abbrev-ref HEAD");
   const dirty = git("status --porcelain")?.split("\n").filter(Boolean).length ?? 0;
   const unpushed = git(`rev-list --count origin/${branch}..${branch}`);
   const behind = git(`rev-list --count ${branch}..origin/${branch}`);
-  if (current !== branch) console.log(`${c.yellow}! checked out on ${current}, not ${branch}${c.reset}`);
+  if (current !== branch) {
+    // Production: deploy only from a checkout of its own branch.
+    if (confirm) throw new Error(`${host} deploys ${branch} — check out ${branch} first (on ${current})`);
+    console.log(`${c.yellow}! checked out on ${current}, not ${branch}${c.reset}`);
+  }
   if (dirty) console.log(`${c.yellow}! ${dirty} uncommitted change(s) — not deployed${c.reset}`);
   if (Number(unpushed)) console.log(`${c.yellow}! ${unpushed} local commit(s) on ${branch} not pushed${c.reset}`);
   if (Number(behind)) console.log(`${c.dim}origin/${branch} is ${behind} commit(s) ahead of local${c.reset}`);
@@ -70,7 +78,7 @@ export async function remoteCmd(argv = []) {
   let migrateMode = modeAt >= 0 ? argv[modeAt + 1] : null;
   const rest = modeAt >= 0 ? argv.filter((_, i) => i !== modeAt && i !== modeAt + 1) : argv;
   const words = rest.filter((a) => !a.startsWith("-"));
-  const flags = rest.filter((a) => a.startsWith("-") && a !== "--pushed" && a !== "--sync-env");
+  const flags = rest.filter((a) => a.startsWith("-") && !CLI_FLAGS.includes(a));
 
   let target = hosts.find((h) => h.name === words[0]);
   if (target) words.shift();
@@ -86,14 +94,14 @@ export async function remoteCmd(argv = []) {
     );
     target = hosts.find((h) => h.name === picked.cmd);
   }
-  const { name: host, env: envName, branch } = target;
+  const { name: host, env: envName } = target;
 
   let action = ACTIONS.find((a) => a.cmd === words[0]);
   if (action) words.shift();
   else action = await pickPreset(`Remote action on ${host}`, ACTIONS);
 
   if (action.cmd === "deploy" || action.cmd === "pull") {
-    await confirmBranchPushed(host, branch, argv);
+    await confirmBranchPushed(target, argv);
   }
 
   let apps = words;
@@ -110,6 +118,9 @@ export async function remoteCmd(argv = []) {
   ) {
     flags.push("--no-sync-env");
   }
+  if (action.cmd === "deploy" && !flags.includes("--no-sync-env")) await checkEnvKeys(envName, argv);
+  if (action.cmd === "env") await checkEnvKeys(envName, argv);
+  if (action.cmd === "deploy") await maybeTypecheck(argv);
   if (
     action.cmd === "deploy" &&
     (apps.includes("server") || flags.includes("--all")) &&

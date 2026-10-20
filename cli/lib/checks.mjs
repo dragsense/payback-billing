@@ -1,0 +1,64 @@
+import { spawnSync } from "node:child_process";
+import { c } from "./color.mjs";
+import { repoRoot } from "./guard.mjs";
+import { askYesNo } from "./prompt.mjs";
+
+/** Interactive wrappers over scripts/checks.mjs, shared by local + remote commands. */
+
+/** Missing keys vs the examples — asks to continue (default No). */
+export async function checkEnvKeys(envName, argv = []) {
+  const { listEnvFiles } = await import("../../scripts/docker-env.mjs");
+  const { envKeyGaps, formatEnvGaps } = await import("../../scripts/checks.mjs");
+  const gaps = envKeyGaps(repoRoot(), listEnvFiles(envName));
+  if (!gaps.length) {
+    console.log(`${c.dim}env keys match the examples${c.reset}`);
+    return;
+  }
+  console.log(`${c.yellow}⚠ env keys missing (in the .example, not in the file):${c.reset}\n${formatEnvGaps(gaps)}`);
+  if (!(await askYesNo(argv, "--ignore-env-keys", "Continue anyway?", "default No"))) {
+    throw new Error("Cancelled — add the missing keys first");
+  }
+}
+
+/** Optional tsc on contracts/server/client before building. */
+export async function maybeTypecheck(argv = []) {
+  if (!(await askYesNo(argv, "--typecheck", "Type-check before building?", "contracts, server, client — default No"))) return;
+  const { typecheck } = await import("../../scripts/checks.mjs");
+  if (!typecheck(repoRoot())) throw new Error("Type errors — fix them before building");
+  console.log(`${c.green}✓ typecheck passed${c.reset}`);
+}
+
+export async function warnLowDisk(path = repoRoot()) {
+  const { freeGb, MIN_FREE_GB } = await import("../../scripts/checks.mjs");
+  const free = freeGb(path);
+  if (free !== null && free < MIN_FREE_GB) {
+    console.log(`${c.yellow}⚠ only ${free.toFixed(1)} GB free — Docker builds may fail (pnpm clean / docker system prune)${c.reset}`);
+  }
+}
+
+/** Local server container: /api/health, then pending migrations when not migrating. */
+export async function checkLocalServer(cfg, { migrated = false } = {}) {
+  const { HEALTH_PROBE, pendingMigrations } = await import("../../scripts/checks.mjs");
+  const { migrationCommand } = await import("../../scripts/docker-env.mjs");
+  const container = `${cfg.projectName}-server`;
+  const exec = (cmd, workdir) =>
+    spawnSync("docker", ["exec", ...(workdir ? ["-w", workdir] : []), container, ...cmd], {
+      encoding: "utf8",
+    });
+  console.log(`${c.dim}waiting for server /api/health…${c.reset}`);
+  if (exec(HEALTH_PROBE).status !== 0) {
+    console.log(`${c.yellow}⚠ server did not answer /api/health — pnpm logs server${c.reset}`);
+    return;
+  }
+  console.log(`${c.green}✓ server healthy${c.reset}`);
+  if (migrated) return;
+  const show = exec(migrationCommand(cfg, "show"), cfg.migrate.workdir);
+  if (show.status !== 0) {
+    console.log(`${c.dim}could not list migrations${c.reset}`);
+    return;
+  }
+  const pending = pendingMigrations(show.stdout);
+  if (pending.length) {
+    console.log(`${c.yellow}⚠ ${pending.length} migration(s) pending: ${pending.join(", ")} — pnpm migrate run${c.reset}`);
+  }
+}
