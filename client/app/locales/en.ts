@@ -3435,6 +3435,7 @@ export const en = {
         hideFurtherTax: "Hide further tax row",
         hideStWithheld: "Hide ST withheld row",
         hideAmountInWords: "Hide amount in words",
+        hidePaidAmount: "Hide paid amount and remaining",
         hideConversion: "Hide conversion rate and converted total",
         topSpacing: "Space above invoice (px)",
       },

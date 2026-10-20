@@ -173,6 +173,8 @@ export const billingInvoiceSettingsSchema = z.object({
   hideStWithheld: z.boolean().optional(),
   /** The grand total spelled out under the totals. */
   hideAmountInWords: z.boolean().optional(),
+  /** The paid amount and remaining rows. */
+  hidePaidAmount: z.boolean().optional(),
   /** The conversion rate and the grand total in the converted currency. */
   hideConversion: z.boolean().optional(),
 

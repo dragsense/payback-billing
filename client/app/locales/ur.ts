@@ -3421,6 +3421,7 @@ export const ur: EnDict = {
         hideFurtherTax: "مزید ٹیکس کی سطر چھپائیں",
         hideStWithheld: "ST روکے گئے کی سطر چھپائیں",
         hideAmountInWords: "رقم الفاظ میں چھپائیں",
+        hidePaidAmount: "ادا شدہ اور باقی رقم چھپائیں",
         hideConversion: "تبادلہ شرح اور تبدیل شدہ کل رقم چھپائیں",
         topSpacing: "انوائس کے اوپر جگہ (px)",
       },

@@ -68,6 +68,7 @@ export const INVOICE_SETTING_GROUPS = [
       "hideFurtherTax",
       "hideStWithheld",
       "hideAmountInWords",
+      "hidePaidAmount",
       "hideConversion",
     ],
   },

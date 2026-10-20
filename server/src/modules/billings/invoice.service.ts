@@ -409,7 +409,8 @@ export class InvoiceService {
       200,
     );
 
-    const paid = Number(billing.paidAmount) || 0;
+    // Hidden paid rows read as nothing paid, which drops Remaining too.
+    const paid = settings.hidePaidAmount ? 0 : Number(billing.paidAmount) || 0;
     const remaining = Math.round((totals.grandTotal - paid) * 100) / 100;
     // How it stands on its money is worked out here, not read from a column.
     const displayStatus = billingDisplayStatus(billing);

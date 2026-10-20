@@ -1221,7 +1221,8 @@ export class BillingsService implements OnModuleInit {
     );
     const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef);
     const companyId = input.companyId ?? source.companyId;
-    if (companyId !== source.companyId) await this.assertBuyerCompany(companyId);
+    if (companyId && companyId !== source.companyId)
+      await this.assertBuyerCompany(companyId);
 
     const row = await this.entity.create({
       invoiceRef,
