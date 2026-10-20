@@ -9,7 +9,9 @@ import type { ICompany } from "@payback-billing/contracts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { DetailBoolean, DetailField } from "~/components/layout-ui";
-import { BillingImportMenu, OutstandingBalance } from "~/features/billings";
+// Deep paths: the billings barrel leads back to companyOpsCore (circular).
+import { BillingImportMenu } from "~/features/billings/view/billing-import-menu";
+import { OutstandingBalance } from "~/features/billings/view/outstanding-balance";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useMaybeOp, type QueryOpComponentProps } from "~/ops";
 
