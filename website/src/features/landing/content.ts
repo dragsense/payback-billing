@@ -113,7 +113,7 @@ export const PRICING = {
   eyebrow: "Pricing",
   title: "Simple pricing",
   support:
-    "Every plan includes digital invoicing and can connect to multiple tax authorities.",
+    "Every plan includes digital invoicing and a tax authority integration. Pro connects to multiple tax authorities.",
   feeTitle: "One-time integration setup",
   feeBody:
     "Each tax authority integration has a one-time setup fee at onboarding. Our team handles credentials, testing and go-live for you.",
@@ -122,7 +122,7 @@ export const PRICING = {
       tier: "Starter",
       desc: "For small businesses moving to digital invoicing and tax compliance.",
       features: [
-        "Digital invoicing & tax authority integration",
+        "Digital invoicing & one tax authority integration",
         "Multi-currency billing",
         "Currency conversion",
         "Client portal",
@@ -138,6 +138,7 @@ export const PRICING = {
       desc: "For growing businesses with recurring revenue, stock, staff and system integrations to manage.",
       features: [
         "Everything in Starter",
+        "Multiple tax authority integrations",
         "Client subscriptions & recurring billing",
         "Inventory management & payables",
         "API keys",
