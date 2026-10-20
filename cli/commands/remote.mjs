@@ -7,6 +7,9 @@ import { askYesNo, pickApps, pickPreset } from "../lib/prompt.mjs";
 /** CLI-only flags — answered here, not passed to scripts/remote.mjs. */
 const CLI_FLAGS = ["--pushed", "--sync-env", "--typecheck", "--ignore-env-keys"];
 
+/** Env upload/download picker entry for the environment's docker.env. */
+const DOCKER_ENV = "docker.env";
+
 const ACTIONS = [
   { label: "Deploy", cmd: "deploy", apps: true, detail: "Prepare host, optionally upload env, build + start picked apps." },
   { label: "Status", cmd: "status", detail: "Containers + Docker disk on the host." },
@@ -15,8 +18,8 @@ const ACTIONS = [
   { label: "Stop", cmd: "stop", apps: true, detail: "Containers kept." },
   { label: "Logs", cmd: "logs", apps: true, detail: "Ctrl+C detaches." },
   { label: "Migrate", cmd: "migrate", detail: "Run / revert / show TypeORM migrations in the running server." },
-  { label: "Upload env", cmd: "env", apps: true, detail: "env/<env>/*.env → host, then reload." },
-  { label: "Download env", cmd: "pull-env", detail: "Host env files → env/<env>/." },
+  { label: "Upload env", cmd: "env", apps: true, detail: "Picked apps' env (and/or docker.env) → host, then reload." },
+  { label: "Download env", cmd: "pull-env", apps: true, detail: "Picked apps' env (and/or docker.env) → env/<env>/." },
   { label: "Pull", cmd: "pull", detail: "git sync only (env/ kept)." },
   { label: "Backup", cmd: "backup", detail: "Pick database / uploads / redis / logs → backups/<host>-<timestamp>/ here." },
   { label: "Clean", cmd: "clean", apps: true, detail: "Remove picked containers (--images / --volumes to go further)." },
@@ -105,8 +108,15 @@ export async function remoteCmd(argv = []) {
   }
 
   let apps = words;
-  if (action.apps && !apps.length && !flags.includes("--all")) {
-    apps = await pickApps(`Which apps on ${host} (${envName})?`, listEnvApps(envName));
+  const envFiles = action.cmd === "env" || action.cmd === "pull-env";
+  if (action.apps && !apps.length && !flags.includes("--all") && !flags.includes("--docker-env")) {
+    const options = listEnvApps(envName);
+    // docker.env is its own pick here — only moved when asked for.
+    apps = await pickApps(`Which apps on ${host} (${envName})?`, envFiles ? [...options, DOCKER_ENV] : options);
+  }
+  if (apps.includes(DOCKER_ENV)) {
+    apps = apps.filter((a) => a !== DOCKER_ENV);
+    flags.push("--docker-env");
   }
   if (action.cmd === "backup" && !apps.length && !flags.includes("--all")) {
     apps = await pickApps(`What to back up from ${host}?`, BACKUP_PARTS);
@@ -114,7 +124,7 @@ export async function remoteCmd(argv = []) {
   if (
     action.cmd === "deploy" &&
     !flags.includes("--no-sync-env") &&
-    !(await askYesNo(argv, "--sync-env", "Sync env files first?", `default No — keep the env files on ${host}`))
+    !(await askYesNo(argv, "--sync-env", "Sync docker.env + the picked apps' env first?", `default No — keep the env files on ${host}`))
   ) {
     flags.push("--no-sync-env");
   }

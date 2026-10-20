@@ -441,15 +441,16 @@ export function composeArgs(cfg) {
 /**
  * Env files an environment reads, each paired with the example it is
  * created from (`<file>.example`, e.g. env/staging/server.env.example).
+ * `apps` narrows to those apps' files; `docker: false` leaves out docker.env.
  */
-export function listEnvFiles(envName) {
+export function listEnvFiles(envName, { apps, docker = true } = {}) {
   const raw = readConfig();
   const name = envName === "prod" ? "production" : envName;
   const block = raw.environments?.[name];
   if (!block) throw new Error(`Unknown environment: ${name}`);
   const files = [
-    block.dockerEnv,
-    ...raw.apps.map((app) => appBlock(block, app)?.env),
+    docker && block.dockerEnv,
+    ...(apps ?? raw.apps).map((app) => appBlock(block, app)?.env),
   ].filter(Boolean);
   return files.map((file) => ({ file, example: `${file}.example` }));
 }

@@ -87,6 +87,9 @@ Flags:
   --mode <m>     migrate: run (default) | revert | show
   --check-disk   deploy/release: stop if the host has under ${MIN_FREE_GB} GB free
   --no-sync-env  deploy: skip the env upload
+  --docker-env   env/pull-env: include docker.env (alone when no apps named).
+                 Env files move only for the picked apps; deploy always adds
+                 docker.env; --all moves everything
   --no-reload    env: upload only
   --volumes      clean: also remove volumes (with --all: compose down -v)
   --images       clean: also remove the app images
@@ -107,6 +110,7 @@ function parseArgs(argv) {
     migrateMode: "run",
     checkDisk: false,
     syncEnv: true,
+    dockerEnv: false,
     reload: true,
     volumes: false,
     images: false,
@@ -123,6 +127,7 @@ function parseArgs(argv) {
     else if (a === "--mode") out.migrateMode = argv[++i];
     else if (a === "--check-disk") out.checkDisk = true;
     else if (a === "--no-sync-env") out.syncEnv = false;
+    else if (a === "--docker-env") out.dockerEnv = true;
     else if (a === "--no-reload") out.reload = false;
     else if (a === "--volumes") out.volumes = true;
     else if (a === "--images") out.images = true;
@@ -315,8 +320,8 @@ async function confirmRisky(h, args) {
  * Env files the host's environment reads. A missing one is created from
  * its example and the run stops — never ship example values unread.
  */
-function localEnvFiles(envName) {
-  const files = listEnvFiles(envName);
+function localEnvFiles(envName, filter) {
+  const files = listEnvFiles(envName, filter);
   const created = [];
   for (const { file, example } of files) {
     const abs = resolve(root, file);
@@ -336,8 +341,21 @@ function localEnvFiles(envName) {
   return files.map((f) => f.file);
 }
 
-function pushEnv(h) {
-  const files = localEnvFiles(h.env);
+/** The picked apps' env files; docker.env with --docker-env or --all (deploy: always). */
+function envFilter(args, apps) {
+  return { apps, docker: args.action === "deploy" || args.dockerEnv || args.all };
+}
+
+/** env / pull-env: no apps named → docker.env alone with --docker-env, else everything. */
+function envApps(h, args) {
+  const all = args.all || (!args.apps.length && !args.dockerEnv);
+  const apps = pickApps(h.env, { ...args, all }, { required: false });
+  return { apps, filter: envFilter({ ...args, all }, apps) };
+}
+
+function pushEnv(h, filter) {
+  const files = localEnvFiles(h.env, filter);
+  if (!files.length) die("No env files to upload — pick apps or --docker-env");
   console.log(`→ env → ${h.name}: ${files.join(", ")}`);
   for (const dir of new Set(files.map((f) => dirname(`${h.path}/${f}`)))) ensureRemoteDir(h, dir);
   for (const f of files) {
@@ -346,9 +364,9 @@ function pushEnv(h) {
   console.log(`✓ ${files.length} env file(s) uploaded`);
 }
 
-function pullEnv(h) {
+function pullEnv(h, filter) {
   let n = 0;
-  for (const { file } of listEnvFiles(h.env)) {
+  for (const { file } of listEnvFiles(h.env, filter)) {
     const remote = `${h.path}/${file}`;
     if (!sshCapture(h, `[ -f ${q(remote)} ] && echo YES || echo NO`).out.includes("YES")) {
       console.log(`  ${file}: not on host — skip`);
@@ -506,9 +524,9 @@ async function runLaptop(args) {
   switch (args.action) {
     case "deploy": {
       const apps = pickApps(h.env, args);
-      if (args.syncEnv) localEnvFiles(h.env);
+      if (args.syncEnv) localEnvFiles(h.env, envFilter(args, apps));
       prepareHost(h);
-      if (args.syncEnv) pushEnv(h);
+      if (args.syncEnv) pushEnv(h, envFilter(args, apps));
       onHost(h, "release", { ...args, all: false }, apps);
       console.log(`\n✓ deployed ${apps.join(", ")} → ${h.name}`);
       return;
@@ -519,16 +537,16 @@ async function runLaptop(args) {
       return;
     case "env": {
       assertProjectOnHost(h);
-      pushEnv(h);
-      if (!args.reload) return;
+      const { apps, filter } = envApps(h, args);
+      pushEnv(h, filter);
+      if (!args.reload || !apps.length) return;
       // Built-in VITE_* values only change on deploy — reload what has a container.
-      const apps = pickApps(h.env, { ...args, all: args.all || !args.apps.length });
       onHost(h, "reload", { ...args, all: false }, apps);
       return;
     }
     case "pull-env":
       assertProjectOnHost(h);
-      pullEnv(h);
+      pullEnv(h, envApps(h, args).filter);
       return;
     case "backup":
       backup(h, args);
