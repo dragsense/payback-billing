@@ -14,7 +14,8 @@
     },
     "production": {
       "env": "production",
-      "host": "${PRODUCTION_HOST}",
+      "host": "18.227.39.116",
+      "sshKey": "~/.ssh/payback.pem",
       "branch": "main",
       "confirm": true
     }

@@ -10,6 +10,7 @@ import {
   ESubscriptionBillingCurrency,
 } from "@payback-billing/contracts";
 import { GeneralBaseEntity } from "../../../common/entities";
+import { encryptedTextTransformer } from "../../../common/encryption/db";
 import { BusinessEntity } from "../../../common/base/business/entities/business.entity";
 import type { CompanyEntity } from "../../companies/entities/company.entity";
 
@@ -46,11 +47,24 @@ export class BusinessIntegrationEntity extends GeneralBaseEntity {
   @Column({ type: "boolean", default: true })
   isEnabled!: boolean;
 
-  @Column({ type: "varchar", length: 512, nullable: true, select: false })
+  /** Encrypted at rest when `DB_ENCRYPTION_ENABLED` is on. */
+  @Column({
+    type: "varchar",
+    length: 512,
+    nullable: true,
+    select: false,
+    transformer: encryptedTextTransformer,
+  })
   token!: string | null;
 
-  /** The token of the authority's sandbox account. */
-  @Column({ type: "varchar", length: 512, nullable: true, select: false })
+  /** The token of the authority's sandbox account, encrypted like `token`. */
+  @Column({
+    type: "varchar",
+    length: 512,
+    nullable: true,
+    select: false,
+    transformer: encryptedTextTransformer,
+  })
   testToken!: string | null;
 
   /** PRA's POS registration number, sent on every PRA invoice. Unused by FBR. */
