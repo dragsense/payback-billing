@@ -563,6 +563,7 @@ export class BillingsService implements OnModuleInit {
 
   async update(id: string, input: TUpdateBillingData): Promise<IMessageResponse> {
     await this.assertPostSubmissionUpdate(id, input);
+    await this.assertRecipientChange(id, input.companyId);
     const { taxRate, bedTax, invoiceSettings, invoiceRef, ...rest } =
       input;
 
@@ -1158,6 +1159,25 @@ export class BillingsService implements OnModuleInit {
    * and are never billed, so naming one is a client error rather than a 500 on
    * the invoice later.
    */
+  /**
+   * A billing may move to another recipient until any of it is paid (filing in
+   * production already locks `companyId` — see `assertPostSubmissionUpdate`).
+   */
+  private async assertRecipientChange(
+    id: string,
+    companyId: string | undefined,
+  ): Promise<void> {
+    if (!companyId) return;
+    const current = await this.entity.require(id, { access: [] });
+    if (current.companyId === companyId) return;
+    if (Number(current.paidAmount) > 0) {
+      throw new BadRequestException(
+        "The recipient of a paid or partly-paid billing cannot be changed",
+      );
+    }
+    await this.assertBuyerCompany(companyId);
+  }
+
   private async assertBuyerCompany(companyId: string): Promise<void> {
     const company = await this.companies.findById(companyId);
     if (!company) {
@@ -1200,6 +1220,8 @@ export class BillingsService implements OnModuleInit {
       { access: [] },
     );
     const invoiceRef = await this.resolveInvoiceRef(input.invoiceRef);
+    const companyId = input.companyId ?? source.companyId;
+    if (companyId !== source.companyId) await this.assertBuyerCompany(companyId);
 
     const row = await this.entity.create({
       invoiceRef,
@@ -1215,7 +1237,7 @@ export class BillingsService implements OnModuleInit {
       conversionRate: source.conversionRate,
       conversionCurrency: source.conversionCurrency,
       notes: source.notes,
-      companyId: source.companyId,
+      companyId,
       hsCode: source.hsCode,
       uoM: source.uoM,
       saleType: source.saleType,

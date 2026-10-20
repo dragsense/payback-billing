@@ -677,6 +677,12 @@ export const duplicateBillingSchema = z.object({
       order: 2,
     },
   ),
+  /** The copy's recipient — omitted keeps the source's. */
+  companyId: field(z.string().uuid().optional(), {
+    type: "combobox",
+    label: "Company",
+    order: 3,
+  }),
 });
 
 /** PATCH /billings/:id/apply-credit body — the invoice a credit note's credit is set against. */

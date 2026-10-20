@@ -1,24 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { duplicateBillingSchema } from "@payback-billing/contracts";
+import {
+  duplicateBillingSchema,
+  type ICompany,
+  type IPaginatedResponse,
+} from "@payback-billing/contracts";
 import { Modal } from "~/components/layout-ui/modal";
 import { Button } from "~/components/ui/button";
 import { SchemaForm } from "~/components/form-ui";
 import { APP_ROUTES } from "~/config/routes.config";
 import { useI18n } from "~/hooks";
 import { useLevelRoute } from "~/lib/level-route";
-import type { MutationOpComponentProps } from "~/ops";
+import { useMaybeOp, type MutationOpComponentProps } from "~/ops";
 import { billingsService } from "../api";
 
 type DuplicatePayload = {
   id: string;
   title?: string;
+  companyId?: string | null;
+  company?: { companyName?: string | null } | null;
 };
 
 /**
- * Asks for the copy's title and invoice number before duplicating — a copy
- * must not reuse the source's number. The number is prefilled with the next
- * one in the sequence; clearing it lets the server assign that same number.
+ * Asks for the copy's title, invoice number and recipient before duplicating —
+ * a copy must not reuse the source's number. The number is prefilled with the
+ * next one in the sequence; clearing it lets the server assign that same
+ * number. The recipient defaults to the source's and can only be changed where
+ * the page store has `listCompanies`.
  */
 export function DuplicateBillingModal({
   isOpen,
@@ -28,12 +36,42 @@ export function DuplicateBillingModal({
   close,
   submit,
   isPending,
+  store,
 }: MutationOpComponentProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const toRoute = useLevelRoute();
   const row = (payload ?? {}) as DuplicatePayload;
   const [nextNumber, setNextNumber] = useState<string | null>(null);
+  // Absent on business / client detail stores: the copy keeps its recipient.
+  const companiesOp = useMaybeOp(store, "listCompanies");
+  const canPickRecipient = companiesOp?.kind === "query";
+
+  useEffect(() => {
+    if (isOpen && companiesOp?.kind === "query")
+      // Server caps `limit` at 100 (paginationQuerySchema) — more is a 400.
+      companiesOp.setParams({ page: 1, limit: 100 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const companies =
+    companiesOp?.kind === "query"
+      ? ((companiesOp.data as IPaginatedResponse<ICompany> | undefined)?.data ??
+          [])
+      : [];
+  const recipientOptions = useMemo(() => {
+    const options = companies.map((c) => ({
+      label: c.companyName || c.ntn || c.id,
+      value: c.id,
+    }));
+    // The source's recipient stays selectable even past the first page.
+    if (row.companyId && !options.some((o) => o.value === row.companyId))
+      options.unshift({
+        label: row.company?.companyName || row.companyId,
+        value: row.companyId,
+      });
+    return options;
+  }, [companies, row.companyId, row.company?.companyName]);
 
   useEffect(() => {
     if (!isOpen || !row.id) return;
@@ -98,6 +136,7 @@ export function DuplicateBillingModal({
               ? `${row.title} ${t("billings.duplicate.copySuffix")}`
               : "",
             invoiceRef: nextNumber,
+            companyId: row.companyId ?? undefined,
           }}
           fieldConfig={{
             title: { label: t("common.fields.title") },
@@ -105,6 +144,12 @@ export function DuplicateBillingModal({
               label: t("billings.fields.invoice"),
               placeholder: nextNumber || undefined,
             },
+            companyId: canPickRecipient
+              ? {
+                  label: t("billings.create.recipient"),
+                  options: recipientOptions,
+                }
+              : { hidden: true as const },
           }}
           className="grid gap-4"
           onSubmit={async (values) => {
@@ -123,6 +168,7 @@ export function DuplicateBillingModal({
             <>
               {fields.title}
               {fields.invoiceRef}
+              {canPickRecipient ? fields.companyId : null}
             </>
           )}
         </SchemaForm>

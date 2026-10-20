@@ -90,6 +90,14 @@ export function BillingFormModal({
   // never calls those APIs itself.
   // Absent on business / client detail stores, where the recipient is fixed.
   const companiesOp = useMaybeOp(store, COMPANIES_OP);
+  // An edit may move the invoice to another recipient until it is filed in
+  // production or any of it is paid — the server enforces the same.
+  const recipientEditable =
+    isEdit &&
+    companiesOp?.kind === "query" &&
+    !row.submittedToTaxAuthority &&
+    !(Number(row.paidAmount) > 0);
+  const pickRecipient = (!isEdit && !lockedRecipient) || recipientEditable;
   const { inventoryEnabled } = useInventorySettings();
   const { globalInvoiceSettings } = useSalesSettings();
   const productOptions = useProductOptions(store);
@@ -131,27 +139,25 @@ export function BillingFormModal({
   };
 
   useEffect(() => {
-    if (!isOpen || isEdit) return;
-    if (!lockedRecipient && companiesOp?.kind === "query")
+    if (!isOpen || !pickRecipient) return;
+    if (companiesOp?.kind === "query")
       // Server caps `limit` at 100 (paginationQuerySchema) — more is a 400.
       companiesOp.setParams({ page: 1, limit: 100 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isEdit, lockedRecipient]);
+  }, [isOpen, pickRecipient]);
 
   const companies =
     companiesOp?.kind === "query"
       ? ((companiesOp.data as IPaginatedResponse<ICompany> | undefined)?.data ??
           [])
       : [];
-  // Only the create form loads these; edit mode never starts the queries.
+  // Only a form with the recipient picker loads these.
   const loading =
-    !isEdit &&
-    !lockedRecipient &&
+    pickRecipient &&
     companiesOp?.kind === "query" &&
     companiesOp.isPending;
   const loadError =
-    !isEdit &&
-    !lockedRecipient &&
+    pickRecipient &&
     companiesOp?.kind === "query" &&
     companiesOp.isError
       ? t("billings.create.loadFailed")
@@ -173,11 +179,20 @@ export function BillingFormModal({
 
   const recipientOptions = useMemo(
     () =>
-      companies.map((c) => ({
+    {
+      const options = companies.map((c) => ({
         label: c.companyName || c.ntn || c.id,
         value: c.id,
-      })),
-    [companies],
+      }));
+      // The current recipient stays selectable even past the first page.
+      if (isEdit && row.companyId && !options.some((o) => o.value === row.companyId))
+        options.unshift({
+          label: row.company?.companyName || row.companyId,
+          value: row.companyId,
+        });
+      return options;
+    },
+    [companies, isEdit, row.companyId, row.company?.companyName],
   );
 
   // Shown on the collapsed header, so hidden fields stay discoverable.
@@ -273,7 +288,7 @@ export function BillingFormModal({
             description: { label: t("common.fields.description") },
             type: { label: t("common.fields.type") },
             notes: { label: t("common.fields.notes") },
-            ...(isEdit
+            ...(isEdit && !recipientEditable
               ? { companyId: { hidden: true as const } }
               : lockedRecipient
                 ? {
@@ -356,7 +371,7 @@ export function BillingFormModal({
               {/* The general fields are not collapsible — they are the form, so
                   they sit outside the sections rather than behind a toggle. */}
               <div className="sm:col-span-2">{fields.title}</div>
-              {isEdit ? null : (
+              {isEdit && !recipientEditable ? null : (
                 <div className="sm:col-span-2">{fields.companyId}</div>
               )}
               <div className="sm:col-span-2">{fields.description}</div>
