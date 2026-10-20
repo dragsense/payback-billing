@@ -166,7 +166,7 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
   }
 
   await checkEnvKeys("local", argv);
-  await maybeTypecheck(argv);
+  await maybeTypecheck(argv, picked);
   console.log(
     `${c.cyan}bootstrap${c.reset}  host install + images  apps=${picked.join(",")}`,
   );

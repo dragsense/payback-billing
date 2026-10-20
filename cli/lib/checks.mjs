@@ -25,14 +25,22 @@ export async function typecheckCmd(argv = []) {
   const { typecheck, TYPECHECK_TARGETS } = await import("../../scripts/checks.mjs");
   const fromArgv = appsFromArgv(argv, TYPECHECK_TARGETS);
   const targets = fromArgv.length ? fromArgv : await pickApps("What to type-check?", TYPECHECK_TARGETS);
-  if (!typecheck(repoRoot(), targets)) throw new Error("Type errors");
+  if (!typecheck(repoRoot(), targets)) throw new Error("Typecheck failed — see the output above");
   console.log(`${c.green}✓ typecheck passed: ${targets.join(", ")}${c.reset}`);
 }
 
-/** Optional type-check before building — asks which packages. */
-export async function maybeTypecheck(argv = []) {
-  if (!(await askYesNo(argv, "--typecheck", "Type-check before building?", "default No"))) return;
-  await typecheckCmd([]);
+/** Apps that import @payback-billing/contracts — checking them checks it too. */
+const USES_CONTRACTS = ["client", "server"];
+
+/** Optional type-check of the apps being built (+ contracts when they use it). */
+export async function maybeTypecheck(argv = [], apps = []) {
+  const { TYPECHECK_TARGETS } = await import("../../scripts/checks.mjs");
+  const targets = TYPECHECK_TARGETS.filter(
+    (t) => apps.includes(t) || (t === "contracts" && apps.some((a) => USES_CONTRACTS.includes(a))),
+  );
+  if (!targets.length) return;
+  if (!(await askYesNo(argv, "--typecheck", `Type-check ${targets.join(", ")} first?`, "default No"))) return;
+  await typecheckCmd(targets);
 }
 
 export async function warnLowDisk(path = repoRoot()) {

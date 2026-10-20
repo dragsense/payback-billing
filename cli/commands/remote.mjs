@@ -120,7 +120,7 @@ export async function remoteCmd(argv = []) {
   }
   if (action.cmd === "deploy" && !flags.includes("--no-sync-env")) await checkEnvKeys(envName, argv);
   if (action.cmd === "env") await checkEnvKeys(envName, argv);
-  if (action.cmd === "deploy") await maybeTypecheck(argv);
+  if (action.cmd === "deploy") await maybeTypecheck(argv, apps.length ? apps : listEnvApps(envName));
   if (
     action.cmd === "deploy" &&
     (apps.includes("server") || flags.includes("--all")) &&

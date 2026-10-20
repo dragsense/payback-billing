@@ -69,15 +69,17 @@ const TSC = ["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "fa
 
 /**
  * Steps per package. Website has no typescript of its own (@astrojs/check
- * fails to load under pnpm here), so it borrows server's tsc after
- * `astro sync` — .ts files only, not .astro.
+ * fails to load under pnpm here), so it borrows client's tsc (5.x — 6 rejects
+ * the website's baseUrl) — .ts/.tsx only,
+ * not .astro. No `astro sync`: it clears node_modules/.vite, which the dev
+ * container owns as root; that container keeps the generated types current.
  */
 const TYPECHECK_STEPS = {
   contracts: [["node", TSC]],
   server: [["node", TSC]],
   client: [["./node_modules/.bin/react-router", ["typegen"]], ["node", TSC]],
   mcp: [["node", TSC]],
-  website: [["./node_modules/.bin/astro", ["sync"]], ["node", [`../server/${TSC[0]}`, ...TSC.slice(1)]]],
+  website: [["node", [`../client/${TSC[0]}`, ...TSC.slice(1)]]],
 };
 
 export const TYPECHECK_TARGETS = Object.keys(TYPECHECK_STEPS);
