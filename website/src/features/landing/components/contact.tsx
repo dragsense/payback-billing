@@ -1,8 +1,9 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Check, LifeBuoy, MapPin, Phone } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui";
 import { getSiteConfig } from "@/config";
 import { CONTACT } from "../content";
+import { SectionHead } from "./section-head";
 
 type FormState = {
   firstName: string;
@@ -24,31 +25,8 @@ const EMPTY: FormState = {
   message: "",
 };
 
-const DETAIL_ICONS = { phone: Phone, map: MapPin, support: LifeBuoy };
-
-type ContactDetail = {
-  label: string;
-  value: string;
-  href: string;
-  icon: keyof typeof DETAIL_ICONS;
-};
-
 /** Contact form — same fields/copy as Payback home; posts to `POST /contact`. */
 export function LandingContact() {
-  const { supportEmail } = getSiteConfig();
-  const details: ContactDetail[] = [
-    ...CONTACT.details,
-    ...(supportEmail
-      ? [
-          {
-            label: "Technical support",
-            value: supportEmail,
-            href: `mailto:${supportEmail}`,
-            icon: "support" as const,
-          },
-        ]
-      : []),
-  ];
   const [form, setForm] = useState<FormState>(EMPTY);
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -104,12 +82,14 @@ export function LandingContact() {
   };
 
   return (
-    <section id="contact" className="lp-section lp-section--muted">
+    <section id="contact" className="lp-section lp-section--brand">
       <div className="lp-section__inner lp-contact">
         <div>
-          <p className="lp-eyebrow">{CONTACT.eyebrow}</p>
-          <h2 className="lp-title">{CONTACT.title}</h2>
-          <p className="lp-support lp-support--mb">{CONTACT.support}</p>
+          <SectionHead
+            eyebrow={CONTACT.eyebrow}
+            title={CONTACT.title}
+            support={CONTACT.support}
+          />
 
           <div className="lp-contact__points">
             {CONTACT.points.map((point) => (
@@ -123,30 +103,6 @@ export function LandingContact() {
                 </div>
               </div>
             ))}
-          </div>
-
-          <div className="lp-contact__details">
-            {details.map((detail) => {
-              const Icon = DETAIL_ICONS[detail.icon];
-              return (
-                <a
-                  key={detail.label}
-                  className="lp-contact__point lp-contact__detail"
-                  href={detail.href}
-                  {...(detail.href.startsWith("http")
-                    ? { target: "_blank", rel: "noopener noreferrer" }
-                    : {})}
-                >
-                  <div className="lp-tax__check">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="lp-tax__point-title">{detail.label}</div>
-                    <div className="lp-tax__point-desc">{detail.value}</div>
-                  </div>
-                </a>
-              );
-            })}
           </div>
         </div>
 
@@ -232,7 +188,6 @@ export function LandingContact() {
 
           <Button
             type="submit"
-            variant="secondary"
             className="w-full"
             disabled={loading || sent}
           >

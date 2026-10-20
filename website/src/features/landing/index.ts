@@ -1,9 +1,9 @@
 export {
   LandingHero,
   LandingMarquee,
-  LandingTaxIntegrations,
   LandingFeatures,
   LandingPricing,
+  LandingFaq,
   LandingContact,
 } from "./components";
-export { NAV_ITEMS, HERO, TAX_INTEGRATIONS, FEATURES, PRICING, CONTACT } from "./content";
+export { NAV_ITEMS, HERO, FEATURES, PRICING, CONTACT } from "./content";

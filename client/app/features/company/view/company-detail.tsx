@@ -9,7 +9,7 @@ import type { ICompany } from "@payback-billing/contracts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { DetailBoolean, DetailField } from "~/components/layout-ui";
-import { BillingImportMenu } from "~/features/billings/view/billing-import-menu";
+import { BillingImportMenu, OutstandingBalance } from "~/features/billings";
 import { useI18n } from "~/hooks";
 import { OpsComponent, useMaybeOp, type QueryOpComponentProps } from "~/ops";
 
@@ -134,6 +134,7 @@ export function CompanyDetail({
           <Receipt className="size-4" />
           {t("billings.title")}
         </h2>
+        <OutstandingBalance store={store} companyId={company.id} />
           {/* Each opens with this company pre-selected and locked. */}
           {createBilling?.allowed ||
           importBillings?.allowed ||

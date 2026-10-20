@@ -15,6 +15,7 @@ import { ServerGatewayModule } from "./common/gateways";
 import { BrowserHtmlModule } from "./common/http";
 import { LoggingModule } from "./common/logging";
 import { ApiKeysModule } from "./common/api-keys";
+import { DocsModule } from "./common/docs";
 import { RolesModule } from "./common/roles";
 import { ScheduleModule } from "./common/schedule";
 import { TenantModule } from "./common/tenant";
@@ -90,6 +91,7 @@ import { HealthController } from "./health.controller";
     EventsModule,
     ScheduleModule,
     ApiKeysModule,
+    DocsModule,
     UsersModule,
     ProfilesModule,
     BusinessModule,

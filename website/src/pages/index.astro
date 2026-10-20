@@ -4,9 +4,9 @@ import SiteShell from "../layouts/global/site-shell.astro";
 import {
   LandingHero,
   LandingMarquee,
-  LandingTaxIntegrations,
   LandingFeatures,
   LandingPricing,
+  LandingFaq,
   LandingContact,
 } from "../features/landing";
 import { getSiteConfig } from "../config";
@@ -15,21 +15,12 @@ const site = getSiteConfig();
 ---
 
 <Base title={site.name} description={site.description}>
-  <link
-    slot="head"
-    rel="preload"
-    as="image"
-    type="image/webp"
-    imagesrcset="/images/hero-cover-800.webp 800w, /images/hero-cover.webp 1280w"
-    imagesizes="100vw"
-    fetchpriority="high"
-  />
   <SiteShell>
     <LandingHero />
     <LandingMarquee />
-    <LandingTaxIntegrations />
-    <LandingFeatures />
+    <LandingFeatures client:visible />
     <LandingPricing />
+    <LandingFaq />
     <LandingContact client:load />
   </SiteShell>
 </Base>

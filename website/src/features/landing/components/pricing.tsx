@@ -1,14 +1,19 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui";
 import { PRICING } from "../content";
+import { PlansArt } from "./section-art";
+import { SectionHead } from "./section-head";
 
 export function LandingPricing() {
   return (
     <section id="pricing" className="lp-section">
       <div className="lp-section__inner">
-        <p className="lp-eyebrow">{PRICING.eyebrow}</p>
-        <h2 className="lp-title">{PRICING.title}</h2>
-        <p className="lp-support lp-support--mb">{PRICING.support}</p>
+        <SectionHead
+          eyebrow={PRICING.eyebrow}
+          title={PRICING.title}
+          support={PRICING.support}
+          art={<PlansArt />}
+        />
 
         <div className="lp-pricing">
           {PRICING.plans.map((plan) => (
@@ -33,6 +38,7 @@ export function LandingPricing() {
                   </li>
                 ))}
               </ul>
+              <p className="lp-plan__note">{PRICING.setupNote}</p>
               <Button
                 asChild
                 variant={plan.featured ? "secondary" : "outline"}
@@ -42,11 +48,6 @@ export function LandingPricing() {
               </Button>
             </article>
           ))}
-        </div>
-
-        <div className="lp-tax__fee lp-pricing__fee">
-          <div className="lp-tax__fee-title">{PRICING.feeTitle}</div>
-          <p className="lp-tax__fee-body">{PRICING.feeBody}</p>
         </div>
       </div>
     </section>

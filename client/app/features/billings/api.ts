@@ -136,11 +136,11 @@ class BillingsService extends BaseService<IBilling> {
     return this.patch({}, undefined, `/${id}/restore`) as Promise<IMessageResponse>;
   }
 
-  /** `userId` omitted → the caller's own outstanding summary. */
-  outstanding(userId?: string) {
+  /** What one company still owes, per currency. */
+  outstanding(companyId: string) {
     return this.getSingle<IBillingOutstandingSummary>(
       undefined,
-      userId ? `/user/${userId}/outstanding` : "/me/outstanding",
+      `/company/${companyId}/outstanding`,
     );
   }
 
@@ -186,8 +186,8 @@ class BillingsService extends BaseService<IBilling> {
 export const billingDownloadUrls = {
   invoice: (id: string) => `${API_BASE_URL}/billings/${id}/invoice`,
   importTemplate: () => `${API_BASE_URL}/billings/import/template`,
-  receivableAging: (userId: string) =>
-    `${API_BASE_URL}/billings/user/${userId}/export/receivable-aging`,
+  receivableAging: (companyId: string) =>
+    `${API_BASE_URL}/billings/company/${companyId}/export/receivable-aging`,
 };
 
 /** One live exchange rate, as the server's `/exchange-rates/convert` returns it. */

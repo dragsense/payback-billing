@@ -70,7 +70,6 @@ import {
   RequirePermissions,
   RequireUserLevels,
 } from "../../common/auth";
-import { RequestContext } from "../../common/context";
 import { sendPrintHtml, SkipEncryption } from "../../common/security";
 import { ZodValidationPipe } from "../../common/validation";
 import { BillingsService } from "./billings.service";
@@ -141,42 +140,31 @@ export class BillingsController {
     return this.billings.previewInvoiceNumber();
   }
 
-  @Get("me/outstanding")
+  @Get("company/:companyId/outstanding")
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
   })
-  myOutstanding(): Promise<IBillingOutstandingSummary> {
-    return this.billings.getOutstandingSummary(
-      RequestContext.get("userId") ?? "",
-    );
-  }
-
-  @Get("user/:userId/outstanding")
-  @RequirePermissions({
-    resource: EResource.BILLINGS,
-    action: EPermissionAction.READ,
-  })
-  userOutstanding(
-    @Param("userId", ParseUUIDPipe) userId: string,
+  companyOutstanding(
+    @Param("companyId", ParseUUIDPipe) companyId: string,
   ): Promise<IBillingOutstandingSummary> {
-    return this.billings.getOutstandingSummary(userId);
+    return this.billings.getOutstandingSummary(companyId);
   }
 
-  /** Receivable-aging report for one recipient, streamed as `.xlsx`. */
-  @Get("user/:userId/export/receivable-aging")
+  /** Receivable-aging report for one recipient company, streamed as `.xlsx`. */
+  @Get("company/:companyId/export/receivable-aging")
   @SkipEncryption()
-  // Any recipient's sheet, by user id — never a client's to pull.
+  // Any recipient's sheet, by company id — never a client's to pull.
   @MaxUserLevel(EUserLevels.STAFF)
   @RequirePermissions({
     resource: EResource.BILLINGS,
     action: EPermissionAction.READ,
   })
   async exportReceivableAging(
-    @Param("userId", ParseUUIDPipe) userId: string,
+    @Param("companyId", ParseUUIDPipe) companyId: string,
     @Res() res: Response,
   ): Promise<void> {
-    const rows = await this.billings.getReceivableAging(userId);
+    const rows = await this.billings.getReceivableAging(companyId);
     const workbook = await this.exports.exportReceivableAging(rows);
 
     res.setHeader(

@@ -2,25 +2,81 @@
 
 export const NAV_ITEMS = [
   { label: "Features", href: "/#features" },
-  { label: "Tax integrations", href: "/#tax-integrations" },
   { label: "Pricing", href: "/#pricing" },
+  { label: "FAQ", href: "/#faq" },
   { label: "Contact", href: "/#contact" },
 ] as const;
 
 export const HERO = {
-  badge: "Billing, subscriptions & digital invoicing platform",
-  titleBefore: "Billing software with",
-  titleAccent: "tax authority integration",
-  titleAfter: "and inventory built in",
+  badge: "Billing and business management platform",
+  titleBefore: "Run your",
+  titleAccent: "billing, payments and stock",
+  titleAfter: "from one place",
   support:
-    "One platform for invoicing, recurring client subscriptions, payments and inventory, with digital invoices submitted directly to your tax authorities. Multi-currency billing, a branded client portal and a billing API for your own systems.",
+    "Invoice clients, collect payments, pay suppliers and track stock in one system, with your staff and clients each getting their own portal.",
   ctaPrimary: { label: "Get access", href: "/#contact" },
-  ctaSecondary: { label: "See tax integrations", href: "/#tax-integrations" },
-  stats: [
-    { value: "50+", label: "Active businesses" },
-    { value: "Multi", label: "Tax authority integrations" },
-    { value: "API", label: "Billing API access" },
+  ctaSecondary: { label: "See features", href: "/#features" },
+  avatars: ["AT", "CT", "MF", "50+"],
+  trust: { value: "50+ businesses", label: "already bill with Payback Billing" },
+  highlights: [
+    { icon: "shield" as const, label: "Tax-authority ready" },
+    { icon: "currency" as const, label: "Multi-currency billing" },
+    { icon: "support" as const, label: "Real human support" },
   ],
+} as const;
+
+/** Placeholder business and figures for the hero laptop — not a real customer. */
+export const HERO_DASHBOARD = {
+  product: "Payback Billing",
+  business: { name: "Acme Traders", initials: "AT", email: "accounts@acme.pk" },
+  nav: [
+    { title: "Overview", items: ["Dashboard"] },
+    { title: "Sales", items: ["Billings", "Clients", "Subscriptions"] },
+    { title: "Finance", items: ["Cash and bank", "Receivables", "Receipts"] },
+    { title: "Inventory", items: ["Products", "Purchases"] },
+    { title: "System", items: ["Integrations", "API docs"] },
+  ],
+  activeNav: "Dashboard",
+  search: "Search pages...",
+  notifications: "3",
+  title: "Business dashboard",
+  subtitle: "Clients, staff, inventory, and billing at a glance",
+  currency: "PKR",
+  range: "Sep 21 – Oct 20, 2026",
+  collectedCard: {
+    label: "Collected",
+    value: "PKR 3,462,500",
+    note: "of PKR 4,820,000 billed across 64 billings",
+    rateLabel: "Collection rate",
+    rate: 71.8,
+  },
+  cards: [
+    { label: "Pending", value: "PKR 1.14M", note: "32 awaiting payment", tone: "pending" },
+    { label: "Overdue", value: "PKR 214K", note: "6 past due", tone: "overdue" },
+  ],
+  chart: {
+    title: "Revenue trend",
+    subtitle: "Billed and collected per day",
+    billed: "Billed",
+    collected: "Collected",
+    yTicks: ["400K", "300K", "200K", "100K", "0"],
+    xTicks: ["Sep 21", "Sep 26", "Oct 1", "Oct 6", "Oct 11", "Oct 16", "Oct 20"],
+  },
+  billed: [140, 150, 165, 160, 175, 190, 185, 200, 215, 210, 225, 240, 235, 250, 262, 258, 270, 285, 280, 295, 310, 305, 318, 330, 326, 340, 352, 348, 362, 375],
+  collected: [90, 98, 108, 112, 120, 128, 132, 140, 150, 154, 162, 170, 174, 182, 190, 194, 202, 212, 216, 224, 232, 236, 244, 252, 256, 264, 272, 276, 284, 292],
+  float: { title: "+ PKR 186,400", sub: "Payment received" },
+  performance: {
+    title: "Performance",
+    rates: [
+      { label: "Payment success rate", value: 81.3, note: "52 of 64 billings paid" },
+      { label: "Client engagement", value: 92.0, note: "23 of 25 clients active" },
+    ],
+    rows: [
+      { label: "Revenue this month", value: "PKR 4.82M" },
+      { label: "Average billing", value: "PKR 75,300" },
+      { label: "Filed with tax authorities", value: "61 of 64" },
+    ],
+  },
 } as const;
 
 export const MARQUEE_ITEMS = [
@@ -36,75 +92,95 @@ export const MARQUEE_ITEMS = [
   "Receivables & Payables",
 ] as const;
 
-export const TAX_INTEGRATIONS = {
-  eyebrow: "Tax authority integrations",
-  title: "Digital invoicing that files itself with your tax authorities",
+export const FEATURES = {
+  eyebrow: "Platform features",
+  title: "Everything in one place",
   support:
-    "Connect your business to one or more tax authorities and every invoice is submitted as a compliant digital invoice automatically. Sales tax, HS codes, buyer tax IDs and invoice types are handled for you, per line item and per authority. No manual uploads, no compliance risk.",
-  points: [
+    "Billing, collections, inventory and compliance in one platform, so your team stops juggling spreadsheets.",
+  cards: [
     {
-      title: "Multiple tax authorities, one invoice",
-      desc: "Register with more than one authority. Each line item is filed with the right one, federal or provincial, goods or services.",
+      key: "invoicing",
+      title: "Invoicing & sales documents",
+      desc: "Every sales document you need, numbered your way and ready to send.",
+      points: [
+        "Invoices, credit notes, debit notes and sales returns",
+        "Custom number series for each document type",
+        "Print, PDF and email straight from the invoice",
+      ],
     },
     {
-      title: "Automatic e-invoice submission",
-      desc: "Sale invoices, credit notes and debit notes are submitted on creation, with sales tax, extra tax, further tax and withholding calculated for you.",
+      key: "tax",
+      title: "Tax authority filing",
+      desc: "Invoices filed with your tax authorities as they are raised.",
+      points: [
+        "Connect one or more authorities",
+        "Each invoice line routed to the right one",
+        "Filing status and history on every invoice",
+      ],
     },
     {
-      title: "Submission status on every bill",
-      desc: "Submitted, failed or skipped, tracked per authority with a full history log and timestamps.",
+      key: "subscriptions",
+      title: "Subscriptions & client portal",
+      desc: "Recurring plans that bill themselves, and a branded portal for your clients.",
+      points: [
+        "Weekly, monthly or quarterly cycles with proration",
+        "Clients view invoices and payments under your branding",
+        "Pause, resume or cancel any time",
+      ],
+    },
+    {
+      key: "receivables",
+      title: "Payments, receivables & currencies",
+      desc: "Know who owes you, in any currency.",
+      points: [
+        "Partial payments, advances and refunds",
+        "Ageing by 30, 60 and 90+ days",
+        "Bill in any currency, report in your base currency",
+      ],
+    },
+    {
+      key: "inventory",
+      title: "Inventory",
+      desc: "Stock that updates itself with every sale and purchase.",
+      points: ["Multiple warehouses", "Opening stock, movements and adjustments", "Low-stock and inventory reports"],
+    },
+    {
+      key: "reporting",
+      title: "Team, reports & API",
+      desc: "Your staff, your numbers and your other systems, all connected.",
+      points: [
+        "A staff portal with roles and permissions down to each action",
+        "Dashboards for revenue, dues and stock",
+        "Billing API with scoped keys for your website, app or ERP",
+      ],
     },
   ],
 } as const;
 
-export const FEATURES = {
-  eyebrow: "Platform features",
-  title: "Everything your business needs to bill, collect and stay compliant",
+export const FAQ = {
+  eyebrow: "FAQ",
+  title: "Questions, answered",
+  support: "Anything else? Send us a message and we will get back within a day.",
   items: [
     {
-      title: "Invoicing & digital invoices",
-      desc: "Sale invoices, credit and debit notes with line items, tax breakdowns, custom numbering, PDF printing and email delivery.",
-      icon: "receipt" as const,
+      q: "Which tax authorities are supported?",
+      a: "Today we file with FBR (Federal Board of Revenue) for goods and PRA (Punjab Revenue Authority) for services, and more provincial authorities are being added. One business can be registered with several authorities at once: each invoice line is routed to the right one based on its sale type, and the tax rates, HS or service codes and buyer details each authority requires are filled in for you.",
     },
     {
-      title: "Client subscriptions & recurring billing",
-      desc: "Subscription plans with signup fees, proration and weekly, monthly or quarterly recurrence. Invoices are generated automatically.",
-      icon: "credit-card" as const,
+      q: "Do I need technical knowledge to get started?",
+      a: "No. Our team handles onboarding, credentials and testing. You only need your tax registration details.",
     },
     {
-      title: "Inventory management",
-      desc: "Products, warehouses, purchases, returns, opening stock and stock adjustments, with live stock levels and inventory reports.",
-      icon: "package" as const,
+      q: "Can I import my existing clients and invoices?",
+      a: "Yes. Clients, products, suppliers and invoices can be imported from spreadsheets during setup or any time later.",
     },
     {
-      title: "Payments & receivables",
-      desc: "Client receipts with partial payments and advances, supplier payments, cash accounts and a clear view of what you are owed and what you owe.",
-      icon: "banknote" as const,
+      q: "What happens if a submission fails?",
+      a: "The invoice is marked as failed with the reason, and you can fix and resend it. Every attempt is kept in its history.",
     },
     {
-      title: "API keys & billing API",
-      desc: "Create API keys and connect your website, app or ERP to create clients and billings programmatically.",
-      icon: "key" as const,
-    },
-    {
-      title: "Client portal customization",
-      desc: "Your logo, colours and theme on a branded client portal where customers view invoices, subscriptions and payment history.",
-      icon: "layout" as const,
-    },
-    {
-      title: "Multi-currency billing",
-      desc: "Invoice in any currency with automatic exchange-rate conversion to your base currency.",
-      icon: "globe" as const,
-    },
-    {
-      title: "Staff, roles & permissions",
-      desc: "Add staff with granular access per resource and action. Staff collect payments and manage their work from their own portal.",
-      icon: "shield" as const,
-    },
-    {
-      title: "Imports, backups & audit logs",
-      desc: "Import invoices, clients, products and suppliers from spreadsheets, export billing backups, and keep a full audit trail of every action.",
-      icon: "activity" as const,
+      q: "Can my customers see their invoices?",
+      a: "Yes. Each client gets a branded portal to view invoices, subscriptions and payment history.",
     },
   ],
 } as const;
@@ -114,9 +190,8 @@ export const PRICING = {
   title: "Simple pricing",
   support:
     "Start with what you need today and move up as your business grows.",
-  feeTitle: "One-time integration setup",
-  feeBody:
-    "Each tax authority integration has a one-time setup fee at onboarding. Our team handles credentials, testing and go-live for you.",
+  /** Shown on every plan: only a tax authority integration carries a setup fee. */
+  setupNote: "+ One-time setup fee if a tax authority integration is needed",
   plans: [
     {
       tier: "Starter",
@@ -162,21 +237,21 @@ export const PRICING = {
 
 export const CONTACT = {
   eyebrow: "Get access",
-  title: "Ready to get started?",
+  title: "Let's get you invoicing",
   support:
     "We onboard businesses personally for a smooth setup. Reach out and our team will have you invoicing within 48 hours, tax authority integration included.",
   points: [
     {
       title: "Guided onboarding",
-      desc: "No self-signup: we set up your account, invoice settings and tax integrations for you",
+      desc: "We set up your account and integrations for you.",
     },
     {
       title: "Live in 48 hours",
-      desc: "We connect and test your tax authority integrations end to end.",
+      desc: "Connected and tested end to end.",
     },
     {
       title: "Dedicated support",
-      desc: "Direct contact with our team throughout onboarding and beyond",
+      desc: "A real person to talk to, always.",
     },
   ],
   details: [
@@ -200,4 +275,11 @@ export const CONTACT = {
     { value: "pro", label: "Pro" },
     { value: "custom", label: "Custom" },
   ],
+} as const;
+
+export const FOOTER = {
+  blurb:
+    "Digital invoicing, recurring billing and tax authority filing in one place.",
+  contactTitle: "Contact",
+  legalTitle: "Legal",
 } as const;

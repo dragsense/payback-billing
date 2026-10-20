@@ -8,11 +8,12 @@ export type HelmetSetupOptions = {
 };
 
 /**
- * Pages that need inline script: the Scalar API reference (`/api/docs`) and
- * the SPA when Nest serves it (`/app`). Everything else — JSON, files —
- * gets a CSP with no inline script at all.
+ * Pages that need inline script: the Scalar API references (`/api/docs`, and
+ * the signed-in `/api/api-reference`) and the SPA when Nest serves it
+ * (`/app`). Everything else — JSON, files — gets a CSP with no inline script.
  */
-const INLINE_SCRIPT_PATHS = /^\/(?:api\/docs|api\/docs-json|api\/swagger-docs|app)(?:\/|$)/;
+const INLINE_SCRIPT_PATHS =
+  /^\/(?:api\/docs|api\/docs-json|api\/swagger-docs|api\/api-reference|app)(?:\/|$)/;
 
 /**
  * Helmet with CSP + standard browser hardening headers. Two policies: a

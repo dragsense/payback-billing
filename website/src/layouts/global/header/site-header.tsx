@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getSiteChrome } from "@/config";
 import { cn } from "@/lib/utils";
 
@@ -9,9 +9,18 @@ export type SiteHeaderProps = {
 
 export function SiteHeader({ className, children }: SiteHeaderProps) {
   const { brand, homeHref, navItems } = getSiteChrome();
+  // Fully transparent at the top of the page; a frosted bar as soon as it scrolls.
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <header className={cn("site-header", className)}>
+    <header className={cn("site-header", scrolled && "is-scrolled", className)}>
       <a className="site-header__brand" href={homeHref} aria-label={brand}>
         <img
           className="site-header__logo"

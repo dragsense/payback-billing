@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ENV_BANNER_HEIGHT_PX,
   ENV_BANNER_OFFSET_CLASS,
@@ -10,6 +10,8 @@ import {
 } from "@/lib/app-environment";
 import { cn } from "@/lib/utils";
 
+const ENV_BAR_DISMISSED_KEY = "payback:env-bar-dismissed";
+
 export type BlankShellProps = {
   children: ReactNode;
   className?: string;
@@ -17,7 +19,24 @@ export type BlankShellProps = {
 
 /** Outermost shell — env banner + content offset. */
 export function BlankShell({ children, className }: BlankShellProps) {
-  const showEnv = isNonProductionEnvironment(getAppEnvironment());
+  // The bar can be closed for the rest of the browser session.
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    try {
+      setDismissed(sessionStorage.getItem(ENV_BAR_DISMISSED_KEY) === "1");
+    } catch {
+      // Storage unavailable: the bar simply stays.
+    }
+  }, []);
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      sessionStorage.setItem(ENV_BAR_DISMISSED_KEY, "1");
+    } catch {
+      // Storage unavailable: hidden until reload.
+    }
+  };
+  const showEnv = isNonProductionEnvironment(getAppEnvironment()) && !dismissed;
 
   return (
     <div
@@ -30,10 +49,11 @@ export function BlankShell({ children, className }: BlankShellProps) {
           : undefined
       }
     >
-      <EnvironmentBanner />
+      {showEnv ? <EnvironmentBanner onClose={dismiss} /> : null}
       <div
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto",
+          // clip, not hidden: no scroll container here, so the header can stick.
+          "relative flex min-h-0 flex-1 flex-col overflow-x-clip",
           showEnv && ENV_BANNER_OFFSET_CLASS,
         )}
       >

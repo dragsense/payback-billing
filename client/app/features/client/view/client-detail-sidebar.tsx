@@ -3,7 +3,6 @@ import { EClientType, type IClient } from "@payback-billing/contracts";
 import { Pencil, UserRound } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { ReceivableAgingButton } from "~/features/billings";
 import { useI18n } from "~/hooks";
 
 /**
@@ -63,7 +62,6 @@ export function ClientDetailSidebar({
             {t("common.actions.edit")}
           </Button>
         ) : null}
-        <ReceivableAgingButton userId={client.userId} />
       </div>
 
       {children ? (

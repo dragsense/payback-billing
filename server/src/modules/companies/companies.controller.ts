@@ -26,7 +26,7 @@ import {
   type TQuery,
   type TUpdateCompanyData,
 } from "@payback-billing/contracts";
-import { RequirePermissions } from "../../common/auth";
+import { AllowApiKey, RequirePermissions } from "../../common/auth";
 import { ZodValidationPipe } from "../../common/validation";
 import { CompaniesService } from "./companies.service";
 
@@ -37,6 +37,7 @@ import { CompaniesService } from "./companies.service";
  */
 @ApiTags("Companies")
 @ApiBearerAuth("access-token")
+@AllowApiKey()
 @Controller("companies")
 export class CompaniesController {
   constructor(private readonly companies: CompaniesService) {}

@@ -1046,20 +1046,23 @@ export class BillingsService implements OnModuleInit {
 
   /**
    * What a recipient still owes: per-currency totals of every unsettled
-   * billing. Ports `getOutstandingBillingSummary`. This is the one billing
-   * summary — business and client detail pages call it with the owner's /
-   * client's user, which covers every company that user owns, and list the
-   * rows themselves through `listBillings` filtered by `companyId`.
+   * billing. Ports `getOutstandingBillingSummary`. Scoped to one company, the
+   * recipient.
    */
   async getOutstandingSummary(
-    userId: string,
+    companyId: string,
   ): Promise<IBillingOutstandingSummary> {
+    // The custom access below replaces the owner scope, so narrow here: a
+    // client or business owner only reaches the companies they own.
+    const level = RequestContext.get("userLevel");
+    const ownerOnly =
+      level === EUserLevels.SUPER_ADMIN || level === EUserLevels.CLIENT;
     const page = await this.entity.list(
       {
         page: 1,
         limit: 1,
-        // The custom access below replaces the owner scope, so narrow here.
-        companyUserId: reachableUserId(userId),
+        companyId,
+        ...(ownerOnly ? { companyUserId: reachableUserId("") } : {}),
         sortBy: "dueDate",
         sortOrder: "ASC",
       },
@@ -1116,13 +1119,13 @@ export class BillingsService implements OnModuleInit {
    * Unsettled billings for a recipient bucketed by how far past due they are —
    * the data behind the receivable-aging Excel export.
    */
-  getReceivableAging(userId: string): Promise<IReceivableAgingRow[]> {
+  getReceivableAging(companyId: string): Promise<IReceivableAgingRow[]> {
     return this.entity
       .getRepository()
       .createQueryBuilder("billing")
       .leftJoin("billing.company", "company")
       .leftJoin("company.user", "companyUser")
-      .where("company.userId = :userId", { userId: reachableUserId(userId) })
+      .where("billing.companyId = :companyId", { companyId })
       .andWhere('billing."tenantId" = :tenantId', { tenantId: requestTenantId() })
       .andWhere("billing.deletedAt IS NULL")
       .andWhere(billingPaymentSql("billing").owing)

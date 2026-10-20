@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import {
   getAppEnvironment,
   isNonProductionEnvironment,
@@ -49,7 +50,14 @@ const GATEWAY_LINKS: { href: string; label: string }[] = [
 ];
 
 /** Non-prod bar + overlay. Production → null. Matches client chrome. */
-export function EnvironmentBanner({ className }: { className?: string }) {
+export function EnvironmentBanner({
+  className,
+  onClose,
+}: {
+  className?: string;
+  /** Shows a close button on the bar; the caller hides the banner. */
+  onClose?: () => void;
+}) {
   const env = getAppEnvironment();
   if (!isNonProductionEnvironment(env)) return null;
 
@@ -101,6 +109,16 @@ export function EnvironmentBanner({ className }: { className?: string }) {
             </a>
           ))}
         </nav>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Hide environment bar"
+            className="pointer-events-auto absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md opacity-70 transition hover:bg-black/10 hover:opacity-100"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
     </>
   );

@@ -8,21 +8,21 @@ import { cn } from "~/lib/utils";
 import { billingDownloadUrls } from "../api";
 
 /**
- * Downloads one recipient's receivable-aging sheet (`.xlsx`) — a plain file
+ * Downloads one recipient company's receivable-aging sheet (`.xlsx`) — a plain file
  * URL, not an op. Shown to staff and above who can read billings, as the
  * server allows; a client never gets it.
  */
 export function ReceivableAgingButton({
-  userId,
+  companyId,
   className,
 }: {
-  userId: string | null | undefined;
+  companyId: string | null | undefined;
   className?: string;
 }) {
   const { t } = useI18n();
   const user = useSession()?.user;
   if (
-    !userId ||
+    !companyId ||
     !user ||
     user.level > EUserLevels.STAFF ||
     !hasPermission(user, EResource.BILLINGS, [EPermissionAction.READ])
@@ -36,7 +36,7 @@ export function ReceivableAgingButton({
       className={cn("w-full", className)}
       asChild
     >
-      <a href={billingDownloadUrls.receivableAging(userId)}>
+      <a href={billingDownloadUrls.receivableAging(companyId)}>
         <Download className="size-4" />
         {t("billings.actions.exportReceivableAging")}
       </a>

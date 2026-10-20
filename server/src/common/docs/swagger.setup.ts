@@ -5,6 +5,7 @@ import { apiReference } from "@scalar/nestjs-api-reference";
 import type { AppConfig } from "../../config";
 import type { ScalarConfig } from "../../config/scalar.config";
 import type { AppLoggerService } from "../logging";
+import { setApiKeyReference } from "./api-key-reference";
 
 /**
  * Mount Scalar OpenAPI UI at `/api/docs`.
@@ -57,6 +58,9 @@ export function setupApiDocumentation(
   const document = SwaggerModule.createDocument(app, config, {
     ignoreGlobalPrefix: true,
   });
+  setApiKeyReference(document, { title, description });
+
+  if (!appConfig?.apiDocsEnabled) return;
 
   app.use(
     "/api/docs",

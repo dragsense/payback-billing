@@ -3620,6 +3620,7 @@ export const en = {
       title: "Outstanding",
       balance: "Outstanding balance",
       empty: "Nothing outstanding.",
+      unpaidCount: "{{count}} unpaid invoice(s)",
     },
   },
 
@@ -3824,27 +3825,19 @@ export const en = {
     overviewTitle: "How API keys work",
     overviewBody:
       "An API key lets another program — your website, POS or accounting tool — call this system without signing in. Every request made with the key acts as this admin account, inside this business only, with the same permissions you have here.",
-    getKeyTitle: "1. Get a key",
-    getKeyBody:
-      "Keys are issued by the platform, not from this panel. Ask your business owner to request one from platform support, with a name for the key (e.g. \"Website\") and, if you like, an expiry in days.",
-    getKeyOnce:
-      "The full key (starting with {{prefix}}) is shown only once when it is created. Store it somewhere safe — it cannot be shown again; a lost key must be replaced.",
-    authTitle: "2. Send the key with each request",
     authBody:
       "Put the key in the X-Api-Key header, or as a Bearer token in the Authorization header. Both work the same way.",
     baseUrl: "Base URL",
-    exampleTitle: "3. Try it",
-    exampleBody: "This lists your clients. Replace the key with your own.",
-    limitsTitle: "What a key can and cannot do",
     limitKeys: "It cannot create, list or revoke API keys — that needs a signed-in session.",
     limitInvalid:
       "A key stops working when it expires, is revoked, or the business is removed — requests then get 401 Unauthorized.",
-    securityTitle: "Keep keys safe",
     securityServer: "Use keys only from your server, never in browser or mobile app code.",
-    securityOne: "Use a separate key for each program so one can be revoked on its own.",
     securityLeak: "If a key leaks, ask the platform to revoke it right away and issue a new one.",
     referenceTitle: "Available endpoints",
-    referenceBody: "API keys work only on the Clients and Billings endpoints below. List endpoints take page, limit and search query parameters.",
+    referenceBody: "API keys work only on the Clients, Companies and Billings endpoints below. List endpoints take page, limit and search query parameters. Open an endpoint to see its query, body and response.",
+    query: "Query",
+    body: "Request body",
+    response: "Response",
     copy: "Copy",
     copied: "Copied",
   },

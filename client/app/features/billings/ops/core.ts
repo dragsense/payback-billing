@@ -112,13 +112,14 @@ export const billingsOpsCore = {
       resource: EResource.BILLINGS,
       action: EPermissionAction.READ,
     },
-    initialParams: { userId: "" },
+    initialParams: { companyId: "" },
     queryKey: billingKeys.outstanding,
     invalidateKey: billingKeys.all,
     fetch: (params: Record<string, unknown>) => {
-      const userId = typeof params.userId === "string" ? params.userId : "";
-      if (!userId) return Promise.resolve(null);
-      return billingsService.outstanding(userId);
+      const companyId =
+        typeof params.companyId === "string" ? params.companyId : "";
+      if (!companyId) return Promise.resolve(null);
+      return billingsService.outstanding(companyId);
     },
     auto: false,
   },
