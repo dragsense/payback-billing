@@ -31,6 +31,17 @@ const strnSchema = z
   .max(50)
   .transform((value) => (value === "" ? null : value));
 
+/** Same treatment, with the email format checked when one is given. */
+const companyEmailSchema = z
+  .string()
+  .trim()
+  .max(255)
+  .refine(
+    (value) => value === "" || z.string().email().safeParse(value).success,
+    "Enter a valid email",
+  )
+  .transform((value) => (value === "" ? null : value));
+
 /**
  * A company: the tax identity printed on an invoice, owned by a user.
  *
@@ -65,6 +76,8 @@ export const companySchema = z.object({
   companyName: z.string().max(255).nullable(),
   companyAddress: z.string().nullable(),
   companyPhoneNumber: z.string().max(20).nullable(),
+  /** The company's own email, printed on invoices. */
+  companyEmail: z.string().max(255).nullable().optional(),
   companyProvince: z.string().nullable(),
   companyCountry: z.string().nullable(),
   companyLogoId: z.string().uuid().nullable(),
@@ -106,6 +119,11 @@ export const companyFieldsSchema = z.object({
     z.string().max(20).nullable().optional().default(null),
     { type: "text", label: "Phone", order: 4 },
   ),
+  companyEmail: field(companyEmailSchema.nullable().optional().default(null), {
+    type: "email",
+    label: "Email",
+    order: 4.5,
+  }),
   companyProvince: field(
     z.string().max(255).nullable().optional().default(null),
     { type: "text", label: "Province", order: 5 },
@@ -242,6 +260,11 @@ export const companyFormSchema = z.object({
     type: "text",
     label: "Phone",
     order: 4,
+  }),
+  companyEmail: field(z.string().max(255).optional().default(""), {
+    type: "email",
+    label: "Email",
+    order: 4.5,
   }),
   companyProvince: field(z.string().max(255).optional().default(""), {
     type: "text",

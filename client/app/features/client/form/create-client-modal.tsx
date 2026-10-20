@@ -107,6 +107,9 @@ export function CreateClientModal({
               "company.companyPhoneNumber": {
                 label: t("clients.fields.phone"),
               },
+              "company.companyEmail": {
+                label: t("clients.fields.companyEmail"),
+              },
               "company.bankNotes": {
                 type: "textarea",
                 label: t("clients.fields.bankNotes"),
@@ -194,6 +197,9 @@ export function CreateClientModal({
                     <div className="grid gap-3 sm:grid-cols-2">
                       {fields["company.companyName"]}
                       {fields["company.companyPhoneNumber"]}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {fields["company.companyEmail"]}
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {fields["company.ntn"]}

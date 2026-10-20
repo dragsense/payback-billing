@@ -321,8 +321,10 @@ export class BillingsService implements OnModuleInit {
     input: TUpdateBillingData,
   ): Promise<void> {
     if ((await this.submittedAmong([id])).size === 0) return;
+    const current = await this.entity.require(id, { access: [] });
     const forbidden = billingPostSubmissionForbiddenKeys(
       input as Record<string, unknown>,
+      current as unknown as Record<string, unknown>,
     );
     if (forbidden.length === 0) return;
     throw new BadRequestException(

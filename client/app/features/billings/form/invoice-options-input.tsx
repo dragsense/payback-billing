@@ -41,6 +41,7 @@ export const INVOICE_SETTING_GROUPS = [
       "hideClientAddress",
       "hideClientNtn",
       "hideClientStrn",
+      "hideBuyerOwnerName",
     ],
   },
   {
@@ -51,6 +52,7 @@ export const INVOICE_SETTING_GROUPS = [
       "hideSellerPhone",
       "hideSellerNtn",
       "hideSellerStrn",
+      "hideSellerOwnerName",
     ],
   },
   {

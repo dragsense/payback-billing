@@ -35,6 +35,7 @@ type IntegrationFieldKey =
   | "ntn"
   | "companyName"
   | "companyPhoneNumber"
+  | "companyEmail"
   | "companyProvince"
   | "companyCountry"
   | "companyAddress"
@@ -163,6 +164,7 @@ function IntegrateForm({
           strn: row.company?.strn ?? null,
           companyName: row.company?.companyName ?? "",
           companyPhoneNumber: row.company?.companyPhoneNumber ?? null,
+          companyEmail: row.company?.companyEmail ?? null,
           companyProvince: row.company?.companyProvince ?? null,
           companyCountry: row.company?.companyCountry ?? null,
           companyAddress: row.company?.companyAddress ?? null,
@@ -194,6 +196,7 @@ function IntegrateForm({
         "company.strn": { label: t("businesses.fields.strn") },
         "company.companyName": { label: f("companyName") },
         "company.companyPhoneNumber": { label: f("companyPhoneNumber") },
+        "company.companyEmail": { label: f("companyEmail") },
         "company.companyAddress": {
           type: "textarea",
           label: f("companyAddress"),
@@ -244,6 +247,7 @@ function IntegrateForm({
             {fields["company.strn"]}
             {fields["company.companyName"]}
             {fields["company.companyPhoneNumber"]}
+            {fields["company.companyEmail"]}
             {fields["company.companyCountry"]}
             {/* The field is generated like any other; this only keeps the
                 catalogue scoped to the country above. */}

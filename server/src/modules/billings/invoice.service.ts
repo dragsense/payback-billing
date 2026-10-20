@@ -73,7 +73,10 @@ type Party = {
   strn: string | null;
   address: string | null;
   phone: string | null;
+  /** The company's own email. */
   email: string | null;
+  /** The name of the user who owns the company. */
+  ownerName: string | null;
 };
 
 /**
@@ -178,10 +181,8 @@ export class InvoiceService {
         strn: sellerCompany?.strn ?? null,
         address: sellerCompany?.companyAddress ?? null,
         phone: sellerCompany?.companyPhoneNumber ?? null,
-        email: this.getSellerEmail(
-          sellerCompany?.user?.email,
-          sellerCompany?.user?.tenantId,
-        ),
+        email: sellerCompany?.companyEmail ?? null,
+        ownerName: this.fullName(sellerCompany?.user),
       },
       // The company's own logo, else the one the business set for its portal.
       logoUrl:
@@ -251,14 +252,10 @@ export class InvoiceService {
     return numbers.length ? numbers.join(", ") : null;
   }
 
-  private getSellerEmail(
-    email: string | null | undefined,
-    tenantId: string | null | undefined,
+  private fullName(
+    user: { firstName?: string | null; lastName?: string | null } | null | undefined,
   ): string | null {
-    const tenantSuffix = tenantId ? `_${tenantId}` : "";
-    return email && tenantSuffix && email.endsWith(tenantSuffix)
-      ? email.slice(0, -tenantSuffix.length)
-      : email ?? null;
+    return `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim() || null;
   }
 
   /**
@@ -330,18 +327,18 @@ export class InvoiceService {
       conversion: Conversion | null;
     },
   ): string {
-    // Buyer: the company the invoice names, and its owning portal user for the
-    // contact name and email.
+    // Buyer: the company the invoice names, and its owning portal user.
     const buyerCompany = details.company ?? null;
     const recipient = details.company?.user;
     const buyer: Party = {
-      name: `${recipient?.firstName ?? ""} ${recipient?.lastName ?? ""}`.trim(),
+      name: buyerCompany?.companyName ?? "",
       companyName: buyerCompany?.companyName ?? null,
       ntn: buyerCompany?.ntn ?? null,
       strn: buyerCompany?.strn ?? null,
       address: buyerCompany?.companyAddress ?? null,
       phone: buyerCompany?.companyPhoneNumber ?? null,
-      email: recipient?.email ?? null,
+      email: buyerCompany?.companyEmail ?? null,
+      ownerName: this.fullName(recipient),
     };
 
     return this.buildHtml(details, details.lineItems, details.totals, {
@@ -421,8 +418,11 @@ export class InvoiceService {
     const hasTaxableItems = lineItems.some((item) => item.isTaxable);
     const hasSellerCnic = /^\d{13}$/.test(seller.ntn ?? "");
     const hasBuyerCnic = /^\d{13}$/.test(buyer.ntn ?? "");
+    const showSellerOwnerName = !settings.hideSellerOwnerName;
+    const showBuyerOwnerName = !settings.hideBuyerOwnerName;
     const hasSellerInfo = Boolean(
-      (seller.address && !settings.hideSellerAddress) ||
+      (seller.ownerName && showSellerOwnerName) ||
+        (seller.address && !settings.hideSellerAddress) ||
         (seller.email && !settings.hideSellerEmail) ||
         (seller.phone && !settings.hideSellerPhone) ||
         (seller.ntn && !settings.hideSellerNtn) ||
@@ -842,6 +842,7 @@ export class InvoiceService {
         <div>
           ${hasSellerInfo ? '<div class="label seller-label">Seller Information</div>' : ""}
           <div class="company-name">${esc(seller.name)}</div>
+          ${seller.ownerName && showSellerOwnerName ? `<div class="company-line">${esc(seller.ownerName)}</div>` : ""}
           ${seller.address && !settings.hideSellerAddress ? `<div class="company-line">${esc(seller.address)}</div>` : ""}
           ${seller.email && !settings.hideSellerEmail ? `<div class="company-line"><b>Email:</b> ${esc(seller.email)}</div>` : ""}
           ${seller.phone && !settings.hideSellerPhone ? `<div class="company-line"><b>Contact No:</b> ${esc(seller.phone)}</div>` : ""}
@@ -864,9 +865,9 @@ export class InvoiceService {
     <div class="parties">
       <div class="card bill-to">
         <div class="label">Buyer Information</div>
-        <div class="party-name">${esc(buyer.name) || "-"}</div>
+        ${buyer.companyName ? `<div class="party-name">${esc(buyer.companyName)}</div>` : ""}
+        ${showBuyerOwnerName ? partyLine(null, buyer.ownerName) : ""}
         ${settings.hideClientEmail ? "" : partyLine("Email", buyer.email)}
-        ${buyer.companyName ? `<div class="party-company">${esc(buyer.companyName)}</div>` : ""}
         ${settings.hideClientAddress ? "" : partyLine(null, buyer.address)}
         ${settings.hideClientPhone ? "" : partyLine("Contact No", buyer.phone)}
         ${settings.hideClientNtn ? "" : partyLine(hasBuyerCnic ? "CNIC" : "NTN", buyer.ntn)}

@@ -91,6 +91,7 @@ export function CompanyFormModal({
           strn: company?.strn ?? null,
           companyAddress: company?.companyAddress ?? null,
           companyPhoneNumber: company?.companyPhoneNumber ?? null,
+          companyEmail: company?.companyEmail ?? null,
           companyCountry: company?.companyCountry ?? null,
           companyProvince: company?.companyProvince ?? null,
           bankNotes: company?.bankNotes ?? null,
@@ -108,6 +109,9 @@ export function CompanyFormModal({
           },
           companyPhoneNumber: {
             label: t("companyInformation.fields.phone"),
+          },
+          companyEmail: {
+            label: t("companyInformation.fields.email"),
           },
           bankNotes: {
             type: "textarea",
@@ -139,6 +143,9 @@ export function CompanyFormModal({
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.companyName}
               {fields.companyPhoneNumber}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {fields.companyEmail}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.ntn}

@@ -78,6 +78,7 @@ export function EditClientCompanyModal({
           strn: company?.strn ?? null,
           companyAddress: company?.companyAddress ?? null,
           companyPhoneNumber: company?.companyPhoneNumber ?? null,
+          companyEmail: company?.companyEmail ?? null,
           companyCountry: company?.companyCountry ?? null,
           companyProvince: company?.companyProvince ?? null,
           bankNotes: company?.bankNotes ?? null,
@@ -92,6 +93,7 @@ export function EditClientCompanyModal({
             label: t("clients.fields.address"),
           },
           companyPhoneNumber: { label: t("clients.fields.phone") },
+          companyEmail: { label: t("clients.fields.companyEmail") },
           bankNotes: { type: "textarea", label: t("clients.fields.bankNotes") },
           isRegistered: { label: t("clients.fields.isRegistered") },
           companyLogoId: { hidden: true },
@@ -117,6 +119,7 @@ export function EditClientCompanyModal({
             {fields.strn}
             {fields.companyAddress}
             {fields.companyPhoneNumber}
+            {fields.companyEmail}
             {fields.companyCountry}
             {/* The field is generated like any other; this only keeps the
                 catalogue scoped to the country above. */}

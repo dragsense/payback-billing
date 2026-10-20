@@ -138,19 +138,25 @@ export const billingInvoiceSettingsSchema = z.object({
   hideDueDate: z.boolean().optional(),
   hideStatus: z.boolean().optional(),
 
-  // Buyer fields
+  // Buyer fields. The email is the buyer company's own.
   hideClientEmail: z.boolean().optional(),
   hideClientPhone: z.boolean().optional(),
   hideClientAddress: z.boolean().optional(),
   hideClientNtn: z.boolean().optional(),
   hideClientStrn: z.boolean().optional(),
 
-  // Seller fields
+  /** The name of the user who owns the buyer company. */
+  hideBuyerOwnerName: z.boolean().optional(),
+
+  // Seller fields. The email is the seller company's own.
   hideSellerEmail: z.boolean().optional(),
   hideSellerAddress: z.boolean().optional(),
   hideSellerPhone: z.boolean().optional(),
   hideSellerNtn: z.boolean().optional(),
   hideSellerStrn: z.boolean().optional(),
+
+  /** The name of the user who owns the seller company. */
+  hideSellerOwnerName: z.boolean().optional(),
 
   // Individual FBR strip entries, for hiding one without hiding the strip
   hideHsCode: z.boolean().optional(),

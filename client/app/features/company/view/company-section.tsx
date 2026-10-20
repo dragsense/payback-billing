@@ -91,6 +91,7 @@ export function CompanySection({
     [t("companyInformation.fields.ntnOrCnic"), company.ntn],
     [t("businesses.fields.strn"), company.strn],
     [t("companyInformation.fields.phone"), company.companyPhoneNumber],
+    [t("companyInformation.fields.email"), company.companyEmail],
     [t("companyInformation.fields.province"), company.companyProvince],
     [t("companyInformation.fields.country"), company.companyCountry],
     [t("companyInformation.fields.address"), company.companyAddress],

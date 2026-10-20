@@ -73,6 +73,10 @@ export class CompanyEntity extends GeneralBaseEntity {
   @Column({ type: "varchar", length: 20, nullable: true })
   companyPhoneNumber!: string | null;
 
+  /** The company's own email, printed on invoices. */
+  @Column({ type: "varchar", length: 255, nullable: true })
+  companyEmail!: string | null;
+
   @Column({ type: "text", nullable: true })
   companyProvince!: string | null;
 

@@ -554,6 +554,21 @@ export class BusinessIntegrations1787200000000 implements MigrationInterface {
         )
     `);
 
+    // Payback kept bank details on the admin company, which has just become the
+    // integration's seller company. The business's own company gets a copy
+    // where it has none, so its company information shows them too.
+    await queryRunner.query(`
+      UPDATE "companies" c
+      SET "bankNotes" = seller."bankNotes"
+      FROM "business_company" bc
+      JOIN "business_integrations" bi
+        ON bi."businessId" = bc."businessId" AND bi."type" = 'FBR'
+      JOIN "companies" seller ON seller."id" = bi."companyId"
+      WHERE c."id" = bc."companyId"
+        AND NULLIF(c."bankNotes", '') IS NULL
+        AND NULLIF(seller."bankNotes", '') IS NOT NULL
+    `);
+
     // Each billing that was filed keeps its outcome, now as an FBR status row.
     await queryRunner.query(`
       DO $$ BEGIN

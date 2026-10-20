@@ -194,6 +194,9 @@ export function BusinessFormModal({
               "company.companyPhoneNumber": {
                 label: t("businesses.fields.phone"),
               },
+              "company.companyEmail": {
+                label: t("businesses.fields.companyEmail"),
+              },
               ...lookupPickerFieldAt(
                 store,
                 "company.companyCountry",
@@ -297,6 +300,9 @@ export function BusinessFormModal({
                       <div className="grid gap-3 sm:grid-cols-2">
                         {fields["company.companyName"]}
                         {fields["company.companyPhoneNumber"]}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {fields["company.companyEmail"]}
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {fields["company.ntn"]}
