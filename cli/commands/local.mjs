@@ -182,7 +182,7 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
     await dockerCompose(cfg, downArgs);
   }
 
-  await warnLowDisk();
+  await warnLowDisk(argv);
   const images = buildable(cfg.services, cfg.jsonApps);
   for (const svc of images) {
     console.log(`${c.cyan}build${c.reset}  ${svc}`);
@@ -274,7 +274,7 @@ export async function buildCmd(argv) {
   ensureLocalEnvFiles();
   const picked = await resolvePicked(argv, "Which apps to build?");
   await requireDocker();
-  await warnLowDisk();
+  await warnLowDisk(argv);
   const cfg = await dockerCfg(picked);
   const images = buildable(cfg.services, cfg.jsonApps);
   for (const svc of images) {

@@ -77,7 +77,8 @@ const TSC = ["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "fa
 const TYPECHECK_STEPS = {
   contracts: [["node", TSC]],
   server: [["node", TSC]],
-  client: [["./node_modules/.bin/react-router", ["typegen"]], ["node", TSC]],
+  // No `react-router typegen`: .react-router/ is root-owned, written by the dev container.
+  client: [["node", TSC]],
   mcp: [["node", TSC]],
   website: [["node", [`../client/${TSC[0]}`, ...TSC.slice(1)]]],
 };

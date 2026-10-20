@@ -43,7 +43,9 @@ export async function maybeTypecheck(argv = [], apps = []) {
   await typecheckCmd(targets);
 }
 
-export async function warnLowDisk(path = repoRoot()) {
+/** Asked (default No); warns when under MIN_FREE_GB. */
+export async function warnLowDisk(argv = [], path = repoRoot()) {
+  if (!(await askYesNo(argv, "--check-disk", "Check free disk space first?", "default No"))) return;
   const { freeGb, MIN_FREE_GB } = await import("../../scripts/checks.mjs");
   const free = freeGb(path);
   if (free !== null && free < MIN_FREE_GB) {

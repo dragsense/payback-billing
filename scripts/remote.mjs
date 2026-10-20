@@ -85,6 +85,7 @@ Flags:
   --all          every app in the environment
   --migrate      deploy/release: run migrations after the server starts
   --mode <m>     migrate: run (default) | revert | show
+  --check-disk   deploy/release: stop if the host has under ${MIN_FREE_GB} GB free
   --no-sync-env  deploy: skip the env upload
   --no-reload    env: upload only
   --volumes      clean: also remove volumes (with --all: compose down -v)
@@ -104,6 +105,7 @@ function parseArgs(argv) {
     all: false,
     migrate: false,
     migrateMode: "run",
+    checkDisk: false,
     syncEnv: true,
     reload: true,
     volumes: false,
@@ -119,6 +121,7 @@ function parseArgs(argv) {
     else if (a === "--all" || a === "all") out.all = true;
     else if (a === "--migrate") out.migrate = true;
     else if (a === "--mode") out.migrateMode = argv[++i];
+    else if (a === "--check-disk") out.checkDisk = true;
     else if (a === "--no-sync-env") out.syncEnv = false;
     else if (a === "--no-reload") out.reload = false;
     else if (a === "--volumes") out.volumes = true;
@@ -489,6 +492,7 @@ function onHost(h, action, args, apps) {
   if (args.all) parts.push("--all");
   if (args.migrate) parts.push("--migrate");
   if (args.migrateMode !== "run") parts.push("--mode", args.migrateMode);
+  if (args.checkDisk) parts.push("--check-disk");
   if (args.volumes) parts.push("--volumes");
   if (args.images) parts.push("--images");
   console.log(`▸ ${action} on ${h.name}${apps.length ? `: ${apps.join(", ")}` : ""}`);
@@ -611,7 +615,8 @@ function runHost(args) {
 
     case "release": {
       checkPorts(cfg, services);
-      const free = freeGb("/");
+      const free = args.checkDisk ? freeGb("/") : null;
+      if (free !== null) console.log(`▸ disk: ${free.toFixed(1)} GB free`);
       if (free !== null && free < MIN_FREE_GB) {
         die(`Only ${free.toFixed(1)} GB free (need ${MIN_FREE_GB}) — run clean --images or docker system prune first`);
       }

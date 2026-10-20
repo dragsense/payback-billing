@@ -120,6 +120,13 @@ export async function remoteCmd(argv = []) {
   }
   if (action.cmd === "deploy" && !flags.includes("--no-sync-env")) await checkEnvKeys(envName, argv);
   if (action.cmd === "env") await checkEnvKeys(envName, argv);
+  if (
+    action.cmd === "deploy" &&
+    !flags.includes("--check-disk") &&
+    (await askYesNo([], "--check-disk", `Check free disk space on ${host} first?`, "default No — stops the deploy if low"))
+  ) {
+    flags.push("--check-disk");
+  }
   if (action.cmd === "deploy") await maybeTypecheck(argv, apps.length ? apps : listEnvApps(envName));
   if (
     action.cmd === "deploy" &&
