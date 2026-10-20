@@ -113,7 +113,7 @@ export const PRICING = {
   eyebrow: "Pricing",
   title: "Simple pricing",
   support:
-    "Every plan includes digital invoicing and a tax authority integration. Pro connects to multiple tax authorities.",
+    "Start with what you need today and move up as your business grows.",
   feeTitle: "One-time integration setup",
   feeBody:
     "Each tax authority integration has a one-time setup fee at onboarding. Our team handles credentials, testing and go-live for you.",
