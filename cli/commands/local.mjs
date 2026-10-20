@@ -201,7 +201,7 @@ ${c.yellow}${c.bold}Before Docker build${c.reset}
 
   if (runMigrations) {
     const { migrateCmd } = await import("./migrate.mjs");
-    await migrateCmd();
+    await migrateCmd(["run"]);
   }
 
   console.log(`${c.green}✓ bootstrap complete${c.reset}`);

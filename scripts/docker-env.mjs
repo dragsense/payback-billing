@@ -464,3 +464,19 @@ export function listDockerEnvironments() {
 }
 
 export { root as dockerEnvRoot, configPath as dockerEnvConfigPath };
+
+/**
+ * `server.migrate.cmd` is the `migration:run` command; revert/show swap that
+ * token. Generate needs the TypeScript source, so it only works locally.
+ */
+export function migrationCommand(cfg, mode = "run", name = "auto") {
+  if (!cfg.migrate?.cmd?.length) {
+    throw new Error(`environments.${cfg.name}.server.migrate is not set`);
+  }
+  const cmd = cfg.migrate.cmd.map((p) =>
+    p === "migration:run" ? `migration:${mode}` : p,
+  );
+  if (mode !== "generate") return cmd;
+  if (cfg.name !== "local") throw new Error("migration:generate only runs locally");
+  return [...cmd, `src/migrations/${name}`];
+}

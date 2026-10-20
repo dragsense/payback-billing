@@ -159,7 +159,7 @@ async function dispatch(cmd, argv) {
       await installCmd(argv);
       return;
     case "migrate":
-      await migrateCmd();
+      await migrateCmd(argv);
       return;
     case "remote":
       await remoteCmd(argv);

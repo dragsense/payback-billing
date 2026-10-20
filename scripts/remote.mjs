@@ -35,6 +35,7 @@ import {
   listEnvApps,
   listEnvFiles,
   loadDockerEnvironment,
+  migrationCommand,
 } from "./docker-env.mjs";
 import { assertHostPortsAvailable, collectHostPorts } from "./port-check.mjs";
 
@@ -77,6 +78,7 @@ Host actions (--host runs them over SSH, --env runs them here):
 Flags:
   --all          every app in the environment
   --migrate      deploy/release: run migrations after the server starts
+  --mode <m>     migrate: run (default) | revert | show
   --no-sync-env  deploy: skip the env upload
   --no-reload    env: upload only
   --volumes      clean: also remove volumes (with --all: compose down -v)
@@ -95,6 +97,7 @@ function parseArgs(argv) {
     apps: [],
     all: false,
     migrate: false,
+    migrateMode: "run",
     syncEnv: true,
     reload: true,
     volumes: false,
@@ -109,6 +112,7 @@ function parseArgs(argv) {
     else if (a === "--action") out.action = argv[++i];
     else if (a === "--all" || a === "all") out.all = true;
     else if (a === "--migrate") out.migrate = true;
+    else if (a === "--mode") out.migrateMode = argv[++i];
     else if (a === "--no-sync-env") out.syncEnv = false;
     else if (a === "--no-reload") out.reload = false;
     else if (a === "--volumes") out.volumes = true;
@@ -195,6 +199,7 @@ export function listHosts() {
   return Object.entries(raw.hosts || {}).map(([name, h]) => ({
     name,
     env: h.env,
+    branch: h.branch ?? raw.branch ?? "main",
     isDefault: name === raw.defaultHost,
   }));
 }
@@ -468,6 +473,7 @@ function onHost(h, action, args, apps) {
   const parts = ["node", "./scripts/remote.mjs", "--env", h.env, "--action", action, ...apps];
   if (args.all) parts.push("--all");
   if (args.migrate) parts.push("--migrate");
+  if (args.migrateMode !== "run") parts.push("--mode", args.migrateMode);
   if (args.volumes) parts.push("--volumes");
   if (args.images) parts.push("--images");
   console.log(`▸ ${action} on ${h.name}${apps.length ? `: ${apps.join(", ")}` : ""}`);
@@ -547,12 +553,12 @@ function checkPorts(cfg, services) {
   assertHostPortsAvailable(cfg.projectName, collectHostPorts(cfg, services, root));
 }
 
-function migrate(cfg) {
-  if (!cfg.migrate?.cmd?.length) die(`environments.${cfg.name}.server.migrate is not set`);
-  console.log(`▸ migrate: ${cfg.migrate.cmd.join(" ")}`);
+function migrate(cfg, mode = "run") {
+  const cmd = migrationCommand(cfg, mode);
+  console.log(`▸ migrate: ${cmd.join(" ")}`);
   const { dc } = compose(cfg);
-  dc("exec", "-T", "-w", cfg.migrate.workdir, "server", ...cfg.migrate.cmd);
-  console.log("✓ migrations applied");
+  dc("exec", "-T", "-w", cfg.migrate.workdir, "server", ...cmd);
+  console.log(`✓ migration:${mode} done`);
 }
 
 function runHost(args) {
@@ -620,7 +626,7 @@ function runHost(args) {
     }
 
     case "migrate":
-      migrate(cfg);
+      migrate(cfg, args.migrateMode);
       return;
 
     case "clean": {

@@ -1,6 +1,13 @@
 import { execSync } from "node:child_process";
 import { c } from "../lib/color.mjs";
 import { run } from "../lib/guard.mjs";
+import { ask, pickPreset } from "../lib/prompt.mjs";
+
+const MIGRATE_MODES = [
+  { key: "1", label: "Run pending", cmd: "run" },
+  { key: "2", label: "Generate", cmd: "generate", detail: "Diff entities → server/src/migrations/<name>.ts" },
+  { key: "3", label: "Revert last", cmd: "revert" },
+];
 
 /**
  * Run TypeORM migrations inside the running server container.
@@ -8,13 +15,20 @@ import { run } from "../lib/guard.mjs";
  * (local: ts-node from source; staging/production: the built data-source).
  * DATABASE_URL points at the Docker hostname `postgres`, which only
  * resolves inside the compose network — so never on the host.
+ * `pnpm migrate [run|generate|revert] [name]` — the mode is asked when missing.
  */
-export async function migrateCmd(envName = "local") {
-  const { loadDockerEnvironment } = await import("../../scripts/docker-env.mjs");
+export async function migrateCmd(argv = [], envName = "local") {
+  const { loadDockerEnvironment, migrationCommand } = await import("../../scripts/docker-env.mjs");
   const cfg = loadDockerEnvironment(envName, { apps: ["server"] });
-  if (!cfg.migrate?.cmd?.length) {
-    throw new Error(`environments.${cfg.name}.server.migrate is not set`);
-  }
+  const mode =
+    MIGRATE_MODES.find((m) => m.cmd === argv[0])?.cmd ??
+    (await pickPreset("Migrate", MIGRATE_MODES)).cmd;
+  const name =
+    mode === "generate"
+      ? argv[1] || (await ask(`${c.cyan}Migration name [auto]:${c.reset} `)) || "auto"
+      : undefined;
+  const cmd = migrationCommand(cfg, mode, name);
+
   const container = `${cfg.projectName}-server`;
   const running = execSync(
     `docker ps --filter name=^/${container}$ --format "{{.Names}}"`,
@@ -26,13 +40,7 @@ export async function migrateCmd(envName = "local") {
   }
 
   console.log(
-    `${c.cyan}migrate${c.reset}  ${cfg.migrate.cmd.join(" ")} ${c.dim}(${container}, env=${cfg.name})${c.reset}`,
+    `${c.cyan}migrate${c.reset}  ${cmd.join(" ")} ${c.dim}(${container}, env=${cfg.name})${c.reset}`,
   );
-  await run("docker", [
-    "exec",
-    "-w",
-    cfg.migrate.workdir,
-    container,
-    ...cfg.migrate.cmd,
-  ]);
+  await run("docker", ["exec", "-w", cfg.migrate.workdir, container, ...cmd]);
 }
