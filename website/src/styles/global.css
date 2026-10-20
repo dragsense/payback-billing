@@ -234,12 +234,12 @@
 .site-header__link {
   font-size: 0.82rem;
   font-weight: 550;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   transition: color 160ms ease;
 }
 
 .site-header__link:hover {
-  color: var(--foreground);
+  color: var(--primary);
 }
 
 .site-header__end {

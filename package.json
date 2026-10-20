@@ -16,6 +16,7 @@
     "add-pkg": "node ./cli/index.mjs pkg",
     "migrate": "node ./cli/index.mjs migrate",
     "remote": "node ./cli/index.mjs remote",
+    "typecheck": "node ./cli/index.mjs typecheck",
     "clear-cache": "node ./cli/index.mjs clear-cache",
     "clean": "node ./cli/index.mjs clean",
     "install-deps": "node ./cli/index.mjs install-deps"

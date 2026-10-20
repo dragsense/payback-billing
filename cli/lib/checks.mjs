@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { c } from "./color.mjs";
 import { repoRoot } from "./guard.mjs";
-import { askYesNo } from "./prompt.mjs";
+import { appsFromArgv, askYesNo, pickApps } from "./prompt.mjs";
 
 /** Interactive wrappers over scripts/checks.mjs, shared by local + remote commands. */
 
@@ -20,12 +20,19 @@ export async function checkEnvKeys(envName, argv = []) {
   }
 }
 
-/** Optional tsc on contracts/server/client before building. */
+/** `pnpm typecheck [contracts|server|client|mcp|website|all]` — packages asked when missing. */
+export async function typecheckCmd(argv = []) {
+  const { typecheck, TYPECHECK_TARGETS } = await import("../../scripts/checks.mjs");
+  const fromArgv = appsFromArgv(argv, TYPECHECK_TARGETS);
+  const targets = fromArgv.length ? fromArgv : await pickApps("What to type-check?", TYPECHECK_TARGETS);
+  if (!typecheck(repoRoot(), targets)) throw new Error("Type errors");
+  console.log(`${c.green}✓ typecheck passed: ${targets.join(", ")}${c.reset}`);
+}
+
+/** Optional type-check before building — asks which packages. */
 export async function maybeTypecheck(argv = []) {
-  if (!(await askYesNo(argv, "--typecheck", "Type-check before building?", "contracts, server, client — default No"))) return;
-  const { typecheck } = await import("../../scripts/checks.mjs");
-  if (!typecheck(repoRoot())) throw new Error("Type errors — fix them before building");
-  console.log(`${c.green}✓ typecheck passed${c.reset}`);
+  if (!(await askYesNo(argv, "--typecheck", "Type-check before building?", "default No"))) return;
+  await typecheckCmd([]);
 }
 
 export async function warnLowDisk(path = repoRoot()) {

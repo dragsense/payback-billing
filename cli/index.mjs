@@ -23,6 +23,7 @@ import {
 import { addPkgCmd } from "./commands/pkg.mjs";
 import { migrateCmd } from "./commands/migrate.mjs";
 import { remoteCmd } from "./commands/remote.mjs";
+import { typecheckCmd } from "./lib/checks.mjs";
 
 const ACTION_PRESETS = [
   {
@@ -97,6 +98,12 @@ const ACTION_PRESETS = [
     detail: "pnpm install --filter for picked apps on the host. Env local bind-mounts it — no Docker install.",
     cmd: "install-deps",
   },
+  {
+    key: "13",
+    label: "Typecheck",
+    detail: "tsc --noEmit for picked packages: contracts, server, client, mcp, website.",
+    cmd: "typecheck",
+  },
 ];
 
 function help() {
@@ -104,7 +111,7 @@ function help() {
 ${c.cyan}${c.bold}payback-billing${c.reset} — one menu, or direct scripts
 
   ${c.cyan}pnpm tpl${c.reset}                 ask what to do
-  ${c.cyan}pnpm bootstrap|start|reload|stop|logs|build|add-pkg|migrate|remote|clear-cache|clean|install-deps${c.reset}
+  ${c.cyan}pnpm bootstrap|start|reload|stop|logs|build|add-pkg|migrate|remote|typecheck|clear-cache|clean|install-deps${c.reset}
 
 ${c.dim}Do not use \`pnpm setup\`, \`pnpm restart\`, \`pnpm pkg\`, or \`pnpm deploy\`. Use bootstrap / reload / add-pkg / remote.${c.reset}
 
@@ -157,6 +164,9 @@ async function dispatch(cmd, argv) {
       return;
     case "install-deps":
       await installCmd(argv);
+      return;
+    case "typecheck":
+      await typecheckCmd(argv);
       return;
     case "migrate":
       await migrateCmd(argv);

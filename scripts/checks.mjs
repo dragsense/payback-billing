@@ -65,20 +65,36 @@ export function pendingMigrations(showOut) {
     .map((l) => l.replace(/^\s*\[ \]\s*/, "").trim());
 }
 
-/** tsc --noEmit in contracts, server, client (client typegen first). True when all pass. */
-export function typecheck(root) {
-  const tsc = ["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false"];
-  const steps = [
-    ["contracts", "node", tsc],
-    ["server", "node", tsc],
-    ["client", "./node_modules/.bin/react-router", ["typegen"]],
-    ["client", "node", tsc],
-  ];
-  let ok = true;
-  for (const [dir, cmd, args] of steps) {
-    console.log(`▸ typecheck ${dir}: ${cmd} ${args.join(" ")}`);
-    const r = spawnSync(cmd, args, { cwd: resolve(root, dir), stdio: "inherit" });
-    if (r.status !== 0) ok = false;
+const TSC = ["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false"];
+
+/**
+ * Steps per package. Website has no typescript of its own (@astrojs/check
+ * fails to load under pnpm here), so it borrows server's tsc after
+ * `astro sync` — .ts files only, not .astro.
+ */
+const TYPECHECK_STEPS = {
+  contracts: [["node", TSC]],
+  server: [["node", TSC]],
+  client: [["./node_modules/.bin/react-router", ["typegen"]], ["node", TSC]],
+  mcp: [["node", TSC]],
+  website: [["./node_modules/.bin/astro", ["sync"]], ["node", [`../server/${TSC[0]}`, ...TSC.slice(1)]]],
+};
+
+export const TYPECHECK_TARGETS = Object.keys(TYPECHECK_STEPS);
+
+/** tsc --noEmit in each picked package. True when all pass. */
+export function typecheck(root, targets = ["contracts", "server", "client"]) {
+  const failed = [];
+  for (const dir of targets) {
+    for (const [cmd, args] of TYPECHECK_STEPS[dir]) {
+      console.log(`▸ typecheck ${dir}: ${cmd} ${args.join(" ")}`);
+      const r = spawnSync(cmd, args, { cwd: resolve(root, dir), stdio: "inherit" });
+      if (r.status !== 0) {
+        failed.push(dir);
+        break;
+      }
+    }
   }
-  return ok;
+  if (failed.length) console.log(`✗ typecheck failed: ${failed.join(", ")}`);
+  return !failed.length;
 }
