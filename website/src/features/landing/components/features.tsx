@@ -131,6 +131,9 @@ const ICONS: Record<CardKey, LucideIcon> = {
 /** How long each feature stays on screen before the next one. */
 const SLIDE_MS = 5000;
 
+/** Side-by-side layout from here up; below it the details open under the item. */
+const WIDE = "(min-width: 960px)";
+
 /**
  * Feature showcase: every feature listed on the left, the active one shown
  * with its animated visual on the right. Advances on a timer; clicking jumps,
@@ -140,14 +143,43 @@ export function LandingFeatures() {
   const cards = FEATURES.cards;
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  // On small screens the details sit inside the list — auto-advancing would
+  // make the page jump while someone reads, so only clicks move it there.
+  const [wide, setWide] = useState(true);
 
   useEffect(() => {
-    if (paused) return;
+    const mq = window.matchMedia(WIDE);
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (paused || !wide) return;
     const t = setTimeout(() => setActive((i) => (i + 1) % cards.length), SLIDE_MS);
     return () => clearTimeout(t);
-  }, [active, paused, cards.length]);
+  }, [active, paused, wide, cards.length]);
 
   const card = cards[active];
+  // key remounts the visual so its animation replays on every slide.
+  const stage = (
+    <div key={card.key} className="showcase__stage">
+      <div className="showcase__visual">{VISUALS[card.key]}</div>
+      <div className="showcase__caption">
+        <span className="showcase__count">
+          {String(active + 1).padStart(2, "0")} / {String(cards.length).padStart(2, "0")}
+        </span>
+        <h3>{card.title}</h3>
+        <p>{card.desc}</p>
+        <ul>
+          {card.points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 
   return (
     <section id="features" className="lp-section lp-section--tint">
@@ -169,7 +201,13 @@ export function LandingFeatures() {
                   type="button"
                   className={`showcase__item${i === active ? " is-active" : ""}`}
                   aria-current={i === active}
-                  onClick={() => setActive(i)}
+                  onClick={(e) => {
+                    setActive(i);
+                    if (wide) return;
+                    // The item above collapsing moves this one up — bring it back into view.
+                    const item = e.currentTarget;
+                    requestAnimationFrame(() => item.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
                 >
                   <span className="showcase__text">
                     <span className="showcase__title">{item.title}</span>
@@ -179,7 +217,7 @@ export function LandingFeatures() {
                     const Icon = ICONS[item.key];
                     return <Icon className="showcase__icon" aria-hidden="true" />;
                   })()}
-                  {i === active ? (
+                  {i === active && wide ? (
                     <span
                       key={active}
                       className={`showcase__progress${paused ? " is-paused" : ""}`}
@@ -187,26 +225,12 @@ export function LandingFeatures() {
                     />
                   ) : null}
                 </button>
+                {i === active && !wide ? stage : null}
               </li>
             ))}
           </ol>
 
-          {/* key remounts the visual so its animation replays on every slide. */}
-          <div key={card.key} className="showcase__stage">
-            <div className="showcase__visual">{VISUALS[card.key]}</div>
-            <div className="showcase__caption">
-              <span className="showcase__count">
-                {String(active + 1).padStart(2, "0")} / {String(cards.length).padStart(2, "0")}
-              </span>
-              <h3>{card.title}</h3>
-              <p>{card.desc}</p>
-              <ul>
-                {card.points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          {wide ? stage : null}
         </div>
       </div>
     </section>

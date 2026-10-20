@@ -1900,6 +1900,8 @@
 /* ---------- Features showcase: list left, animated visual right ---------- */
 .showcase {
   display: grid;
+  /* minmax(0, …): without it the column grows to the widest visual and overflows. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
 
@@ -1912,6 +1914,8 @@
 
 .showcase__list {
   display: grid;
+  /* Keeps the details opened inside an item (small screens) to the list's width. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin: 0;
   padding: 0;
@@ -1931,6 +1935,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  /* Clears the sticky header when a tap scrolls the item into view. */
+  scroll-margin-top: 5rem;
   transition: background-color 200ms ease, border-color 200ms ease;
 }
 
@@ -2306,8 +2312,15 @@
   box-shadow: none;
 }
 
+/* Small screens: the active feature's details open right under it. */
+.showcase__list .showcase__stage {
+  margin: 0.5rem 0 1.25rem;
+}
+
 .showcase__visual {
+  min-width: 0;
   padding: 1rem 0;
+  overflow-x: clip;
   background: none;
 }
 
@@ -2403,6 +2416,18 @@
 /* Keep document numbers on one line. */
 .fx-panel { width: min(100%, 30rem); }
 .fx-col b { white-space: nowrap; }
+
+/* Phones: the visual opens inside the list, so the rows must fit a narrow card. */
+@media (max-width: 559px) {
+  .showcase__list .showcase__visual { padding: 0.5rem 0; }
+  .fx-panel { padding: 0.75rem; }
+  .fx-head { flex-wrap: wrap; }
+  .fx-row { flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+  .fx-doc, .fx-status { min-width: 0; }
+  .fx-col { flex-basis: calc(100% - 7rem); }
+  .fx-col b { overflow: hidden; text-overflow: ellipsis; }
+  .fx-amt { margin-left: auto; }
+}
 
 /* ---------- Hero copy: pill badge, gradient accent, pill buttons, trust row ---------- */
 .hero__badge {

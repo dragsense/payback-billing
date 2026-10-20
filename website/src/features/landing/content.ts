@@ -103,9 +103,10 @@ export const FEATURES = {
       title: "Invoicing & sales documents",
       desc: "Every sales document you need, numbered your way and ready to send.",
       points: [
-        "Invoices, credit notes, debit notes and sales returns",
+        "Invoices, receipts, credit notes, debit notes and sales returns",
         "Custom number series for each document type",
         "Print, PDF and email straight from the invoice",
+        "Import from spreadsheets and back up your data",
       ],
     },
     {
@@ -142,7 +143,11 @@ export const FEATURES = {
       key: "inventory",
       title: "Inventory",
       desc: "Stock that updates itself with every sale and purchase.",
-      points: ["Multiple warehouses", "Opening stock, movements and adjustments", "Low-stock and inventory reports"],
+      points: [
+        "Opening stock, movements and adjustments",
+        "Batch and expiry tracking",
+        "Reorder, stock valuation and dead-stock reports",
+      ],
     },
     {
       key: "reporting",
@@ -239,7 +244,7 @@ export const CONTACT = {
   eyebrow: "Get access",
   title: "Let's get you invoicing",
   support:
-    "We onboard businesses personally for a smooth setup. Reach out and our team will have you invoicing within 48 hours, tax authority integration included.",
+    "We onboard businesses personally for a smooth setup. Reach out and our team will get you invoicing quickly. Need tax authority integration? We have it live within 48 hours.",
   points: [
     {
       title: "Guided onboarding",
@@ -247,7 +252,7 @@ export const CONTACT = {
     },
     {
       title: "Live in 48 hours",
-      desc: "Connected and tested end to end.",
+      desc: "Tax authority integration connected and tested end to end.",
     },
     {
       title: "Dedicated support",
