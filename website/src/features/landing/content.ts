@@ -77,7 +77,7 @@ export const FEATURES = {
       icon: "package" as const,
     },
     {
-      title: "Payments, receivables & payables",
+      title: "Payments & receivables",
       desc: "Client receipts with partial payments and advances, supplier payments, cash accounts and a clear view of what you are owed and what you owe.",
       icon: "banknote" as const,
     },
@@ -135,25 +135,27 @@ export const PRICING = {
     },
     {
       tier: "Pro",
-      desc: "For growing businesses with recurring revenue, subscriptions and stock to manage.",
+      desc: "For growing businesses with recurring revenue, stock, staff and system integrations to manage.",
       features: [
         "Everything in Starter",
         "Client subscriptions & recurring billing",
-        "Inventory management",
-      ],
-      cta: "Get started",
-      featured: true,
-    },
-    {
-      tier: "Enterprise",
-      desc: "For larger teams that need staff access control and system integrations via API.",
-      features: [
-        "Everything in Pro",
+        "Inventory management & payables",
         "API keys",
         "Staff management & staff portal",
         "Roles & permissions",
       ],
       cta: "Get started",
+      featured: true,
+    },
+    {
+      tier: "Custom",
+      desc: "Pick exactly the features your business needs and pay only for those.",
+      features: [
+        "Choose any features, individually",
+        "Pricing tailored to your selection",
+        "Add or remove features as you grow",
+      ],
+      cta: "Contact us",
       featured: false,
     },
   ],
@@ -197,6 +199,6 @@ export const CONTACT = {
   plans: [
     { value: "starter", label: "Starter" },
     { value: "pro", label: "Pro" },
-    { value: "enterprise", label: "Enterprise" },
+    { value: "custom", label: "Custom" },
   ],
 } as const;
